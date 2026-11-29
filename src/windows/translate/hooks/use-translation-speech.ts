@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'process';
 
-import { platform, signal } from 'nsh';
+import { cleanup, platform, signal } from 'nsh';
 
 const voices: Record<string, string> = {
   'zh-Hans': 'Tingting',
@@ -10,7 +10,7 @@ const voices: Record<string, string> = {
   ko: 'Yuna',
 };
 
-export function createTranslationSpeech() {
+export function useTranslationSpeech() {
   const supported = platform.os === 'macos';
   const playing = signal<{ profileId: string; child: ChildProcess } | null>(
     null,
@@ -55,7 +55,8 @@ export function createTranslationSpeech() {
     }
   }
 
+  cleanup(stop);
   return { supported, playing, failed, stop, toggle };
 }
 
-export type TranslationSpeech = ReturnType<typeof createTranslationSpeech>;
+export type TranslationSpeech = ReturnType<typeof useTranslationSpeech>;

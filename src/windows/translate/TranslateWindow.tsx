@@ -1,4 +1,3 @@
-import { Pin, Settings as SettingsIcon } from 'lucide';
 import {
   batch,
   cleanup,
@@ -14,10 +13,7 @@ import {
 import { currentWindow, Window } from 'nsh/desktop';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, IconButton, iconButtonGlyph } from '@/components/ui/button';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
-import { TitleBar } from '@/components/ui/title-bar';
-import { Icon } from '@/lib/ui/icons';
 
 import {
   providerConnectionsSupported,
@@ -28,18 +24,16 @@ import '../../feature/settings/appearance/theme';
 import { translationLanguages } from '../../translation-languages';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
+import { pinned, TranslateTopBar } from './components/TranslateTopBar';
+import { useTranslationSpeech } from './hooks/use-translation-speech';
 import {
   createTranslationSession,
   type TranslationSession,
 } from './translation-session';
-import { createTranslationSpeech } from './translation-speech';
 
+const translateWindowId = 'translate';
 const windowMinSize = { width: 480, height: 320 };
-const pinned = signal(false);
-
-export function toggleTranslatePin() {
-  pinned.set(!pinned());
-}
+const requestedText = signal<string | null>(null);
 
 export function TranslateWindow() {
   let inputRef: InputRef | undefined;
@@ -47,6 +41,7 @@ export function TranslateWindow() {
   const source = signal('');
   const target = signal(translationLanguages[0].value);
   const sessions = signal<TranslationSession[]>([]);
+  const settingsLoaded = signal(false);
   const configError = signal('');
   const available = computed(() =>
     sessions().filter((session) => !session.unavailable()),
@@ -54,12 +49,13 @@ export function TranslateWindow() {
   const pending = computed(() =>
     sessions().some((session) => session.pending()),
   );
-  const submitLabel = () => {
-    if (pending()) return '取消翻译';
-    return available().length > 1 ? '全部翻译' : '翻译';
-  };
-  const speech = createTranslationSpeech();
+  const speech = useTranslationSpeech();
+  const submission =
+    window.id === translateWindowId
+      ? requestedText
+      : signal<string | null>(null);
   let mounted = true;
+  let wasVisible = false;
 
   effect(() => {
     const profiles = Settings.current()?.profiles ?? [];
@@ -95,39 +91,56 @@ export function TranslateWindow() {
   }
 
   function stopActivity() {
+    submission.set(null);
     cancel();
     speech.stop();
   }
 
-  function translate() {
-    if (pending()) return cancel();
-    const text = source();
-    if (!text.trim() || configError()) return;
+  function translate(text: string) {
+    const ready = available();
+    if (configError() || !ready.length) return;
     speech.stop();
     const language = target();
     batch(() => {
-      for (const session of available()) session.submit(language, text);
+      for (const session of ready) session.submit(language, text);
     });
   }
 
-  void Settings.read().catch((cause) => {
-    if (mounted) {
-      configError.set(
-        cause instanceof SettingsError
-          ? cause.message
-          : '无法读取翻译服务商配置。',
-      );
-    }
+  void Settings.read()
+    .catch((cause) => {
+      if (mounted) {
+        configError.set(
+          cause instanceof SettingsError
+            ? cause.message
+            : '无法读取翻译服务商配置。',
+        );
+      }
+    })
+    .then(() => {
+      if (mounted) settingsLoaded.set(true);
+    });
+
+  // 等浮窗显示且配置加载后再提交，隐藏时丢弃未处理的提交。
+  effect(() => {
+    const visible = window.state()?.visible === true;
+    if (!visible && wasVisible) untracked(stopActivity);
+    wasVisible = visible;
+    if (!visible || !settingsLoaded()) return;
+
+    const text = submission();
+    if (text === null) return;
+    untracked(() => {
+      submission.set(null);
+      source.set(text);
+      translate(text);
+    });
   });
 
-  effect(() => window.set({ level: pinned() ? 'aboveDock' : 'normal' }));
-  effect(() => {
-    if (window.state()?.visible === false) untracked(stopActivity);
-  });
   window.on('close', stopActivity);
   cleanup(() => {
     mounted = false;
-    stopActivity();
+    submission.set(null);
+    cancel();
     pinned.set(false);
   });
 
@@ -152,28 +165,7 @@ export function TranslateWindow() {
           window.state()?.contentBounds.size.width || windowMinSize.width,
       }}
     >
-      <TitleBar
-        testID="translation-toolbar"
-        style={{
-          justifyContent: 'space-between',
-          backgroundColor: 'transparent',
-          borderBottomColor: ' transparent',
-        }}
-      >
-        <IconButton
-          accessibilityLabel={pinned() ? '取消固定窗口' : '固定窗口'}
-          selected={pinned()}
-          onPress={toggleTranslatePin}
-        >
-          <Icon icon={Pin} {...iconButtonGlyph({ selected: pinned() })} />
-        </IconButton>
-        <IconButton
-          accessibilityLabel="打开设置"
-          onPress={() => Window.get('main')?.focus()}
-        >
-          <Icon icon={SettingsIcon} {...iconButtonGlyph()} />
-        </IconButton>
-      </TitleBar>
+      <TranslateTopBar />
       <View class="min-h-0 flex-1 gap-2 px-2 pb-4">
         <TranslateInput
           inputRef={(node) => {
@@ -182,6 +174,9 @@ export function TranslateWindow() {
           value={source()}
           readonly={pending()}
           onChange={source.set}
+          onSubmit={(text) => {
+            if (!pending() && text.trim()) submission.set(text);
+          }}
         />
         <View class="shrink-0 flex-row items-center justify-between gap-2">
           <Select
@@ -198,18 +193,6 @@ export function TranslateWindow() {
             />
             <SelectContent items={translationLanguages} cover={false} />
           </Select>
-          <Button
-            testID="translation-submit"
-            disabled={
-              !pending() &&
-              (!available().length || !source().trim() || !!configError())
-            }
-            accessibilityLabel={submitLabel()}
-            onPress={translate}
-            style={{ width: 96, flexShrink: 0 }}
-          >
-            {submitLabel()}
-          </Button>
         </View>
         <Scroll
           testID="translation-results"
@@ -247,13 +230,13 @@ export function TranslateWindow() {
 }
 
 export function openTranslateWindow() {
-  const currentWindow = Window.get('translate');
+  const currentWindow = Window.get(translateWindowId);
   if (currentWindow) {
     currentWindow.focus();
     return;
   }
   const window = Window.open(TranslateWindow, {
-    id: 'translate',
+    id: translateWindowId,
     frame: 'none',
     transparent: true,
     backdrop: 'none',
@@ -266,4 +249,10 @@ export function openTranslateWindow() {
   });
   window.focus();
   return window;
+}
+
+export function translateText(text: string) {
+  if (!text.trim()) return;
+  openTranslateWindow();
+  requestedText.set(text);
 }

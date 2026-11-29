@@ -40,11 +40,34 @@ test('重复 ID 拒绝受理，取消只结束对应请求一次，其他请求�
   ]);
 });
 
+test('程序提交唤起浮窗，直接翻译原文并可再次提交', async () => {
+  const app = await openTasks();
+  const input = 'id:translation-source-input';
+  const window = app.window('translate');
+  await app.host.send('translate-text', ' \n ');
+  expect(window.state()).toBeNull();
+  expect(app.requests()).toEqual([]);
+
+  const first = ' 第一行\n第二行 ';
+  await app.host.send('translate-text', first);
+  await app.waitUntil(() => app.requests().length === 1);
+  expect(window.state()).toMatchObject({ visible: true, focused: true });
+  expect(app.value(input)).toBe(first);
+
+  const next = '下一段原文';
+  await app.host.send('translate-text', next);
+  await app.waitFor('id:translation-result-ready >> text:译文');
+  expect(app.value(input)).toBe(next);
+  expect(
+    app.requests().map(({ body }) => JSON.parse(body!).messages[1].content),
+  ).toEqual([first, next]);
+});
+
 test('关闭进行中翻译的浮窗立即取消任务，重开后旧响应不进入新窗口', async () => {
   const app = await openTasks();
   await app.host.send('open-translate');
   await app.type('id:translation-source-input', '示例');
-  await app.press('label:翻译');
+  await app.submit('id:translation-source-input');
   await app.waitUntil(() => app.requests().length === 1);
   await app.window('translate').pressClose();
   await app.waitUntil(() => events(app).length === 1, { timeout: 500 });

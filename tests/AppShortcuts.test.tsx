@@ -85,7 +85,10 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('space');
   expect(app.value(input)).toBe('');
   await key('b');
-  expect(app.value(input)).toBe('b');
+  await key('shift+enter');
+  await key('c');
+  expect(app.value(input)).toBe('b\nc');
+  expect(app.requests()).toEqual([]);
 
   await key('tab'); // 复制原文
   await key('tab'); // 清空原文
@@ -93,10 +96,15 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('enter');
   await app.waitFor('text:繁體中文');
   await key('escape');
-  expect(app.enabled('id:translation-submit')).toBe(true);
-  await key('tab'); // 翻译
-  await key('space');
+  await key('shift+tab'); // 清空原文
+  await key('shift+tab'); // 复制原文
+  await key('shift+tab'); // 原文
+  await key('enter');
   await app.waitFor('id:translation-result-ready >> text:键盘译文');
+  await app.waitUntil(() => app.enabled(input));
+  await key('tab'); // 复制原文
+  await key('tab'); // 清空原文
+  await key('tab'); // 目标语言
   await key('tab'); // 展开或折叠译文
   const disclosure = 'label:键盘测试服务翻译内容';
   await key('space');
@@ -134,7 +142,7 @@ test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响�
   });
   await app.host.send('open-translate');
   await app.type('id:translation-source-input', 'Fake source');
-  await app.press('label:翻译');
+  await app.submit('id:translation-source-input');
   await app.waitUntil(() => app.requests().length === 1);
   await app.host.send('hide-translate');
   expect(app.window('translate').state()?.visible).toBe(false);
@@ -145,7 +153,7 @@ test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响�
     true,
   );
   expect(app.shows('id:translation-result-ready >> text:迟到译文')).toBe(false);
-  expect(app.enabled('label:翻译')).toBe(true);
+  expect(app.enabled('id:translation-source-input')).toBe(true);
 });
 
 test('设置窗口录入不触发翻译窗口动作，浮窗隐藏或关闭后解绑', async () => {

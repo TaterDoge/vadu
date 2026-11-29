@@ -1,10 +1,8 @@
 import { cleanup, computed, effect, keymap, platform, signal } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
-import {
-  openTranslateWindow,
-  toggleTranslatePin,
-} from '../../../windows/translate/TranslateWindow';
+import { toggleTranslatePin } from '../../../windows/translate/components/TranslateTopBar';
+import { openTranslateWindow } from '../../../windows/translate/TranslateWindow';
 import { type AppSettings, currentSettings } from '../store';
 import { SettingsError } from '../validation';
 import { GLOBAL_SHORTCUT_ID } from './config';

@@ -411,6 +411,70 @@ test('右侧模型抽屉支持多选、取消勾选和手动添加，保存后�
   expect(reopened.shows(`${model} >> text:custom-model`)).toBe(true);
 });
 
+test('保存星标默认模型后，已打开的翻译窗同步选择和请求模型', async () => {
+  const storage = providerStorage(
+    provider('1', 'test', { model: ['model-a', 'model-b', 'model-c'] }),
+  );
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    width: 960,
+    height: 800,
+    host: {},
+    storage,
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: { 'content-type': 'text/event-stream' },
+        body: 'data: {"choices":[{"delta":{"content":"译文"}}]}\n\ndata: [DONE]\n\n',
+      },
+    },
+  });
+  const picker = 'id:translation-model-1';
+  const input = 'id:translation-source-input';
+  const selected = (id: string) => `${picker} >> text:${id}`;
+  const star = (id: string) => `${model} >> label:将 ${id} 设为默认模型`;
+  const defaultA = `${model} >> label:默认模型 model-a`;
+  const defaultB = `${model} >> label:默认模型 model-b`;
+  const removeB = `${model} >> label:移除模型 model-b`;
+  await app.press(category);
+  await app.host.send('open-translate');
+  await app.waitFor(selected('model-a'));
+  await app.type(input, '示例');
+  await app.host.send('open-settings');
+
+  expect(app.shows(defaultA)).toBe(true);
+  expect(app.layout(star('model-b'))!.x).toBeLessThan(app.layout(removeB)!.x);
+  expect(app.layout(star('model-b'))!.y).toBe(app.layout(removeB)!.y);
+  await app.press(star('model-b'));
+  expect(app.shows(defaultA)).toBe(false);
+  expect(app.shows(defaultB)).toBe(true);
+  expect(app.storage()).toEqual(storage);
+  await app.press('label:保存');
+  expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
+    'model-b',
+    'model-a',
+    'model-c',
+  ]);
+
+  await app.host.send('hide-settings');
+  await app.host.send('open-translate');
+  await app.waitFor(selected('model-b'));
+  await app.press(picker);
+  await app.press('text:model-c');
+  await app.waitFor(selected('model-c'));
+
+  await app.host.send('open-settings');
+  await app.press(star('model-a'));
+  await app.press('label:保存');
+  await app.host.send('open-translate');
+  await app.waitFor(selected('model-a'));
+  expect(app.value(input)).toBe('示例');
+
+  await app.submit(input);
+  await app.waitFor('id:translation-result-1 >> text:译文');
+  expect(app.requests()).toHaveLength(1);
+  expect(JSON.parse(app.requests()[0].body!).model).toBe('model-a');
+});
+
 test('已选模型可逐项移除，保存后写入配置', async () => {
   const storage = providerStorage(
     provider('1', 'test', { model: ['model-a', 'model-b'] }),
@@ -424,6 +488,7 @@ test('已选模型可逐项移除，保存后写入配置', async () => {
   await app.press(removeFirst);
   expect(app.shows(first)).toBe(false);
   expect(app.shows(second)).toBe(true);
+  expect(app.shows(`${model} >> label:默认模型 model-b`)).toBe(true);
   expect(app.storage()).toEqual(storage);
 
   await app.press('label:保存');
@@ -786,6 +851,11 @@ test('高级选项可折叠，保存后随服务商恢复', async () => {
     expect(app.shows(field)).toBe(false);
   }
   await app.press(advanced);
+  const trigger = app.layout(advanced)!;
+  const fields = app.layout('id:provider-advanced-fields')!;
+  const inset = fields.x - trigger.x;
+  expect(inset).toBeGreaterThan(0);
+  expect(trigger.x + trigger.width - (fields.x + fields.width)).toBe(inset);
   expect(app.texts()).toContain(optionsJson);
   expect(app.texts()).toContain(headersJson);
   expect(app.value(temperature)).toBe('0.3');

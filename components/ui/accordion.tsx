@@ -312,21 +312,22 @@ export interface DisclosurePanelOptions {
   /** Room after the content: as much as `start` keeps a row's hover fill (`listRow`) off both
    * edges of the revealed region, which clips what reaches past it. */
   end?: number;
+  /** 内容与面板底边的距离，默认沿用主题间距。 */
+  paddingBottom?: number;
   /** The gap between its lines, default 6. */
   gap?: number;
 }
 
 /**
  * A panel's content under its trigger (a view inside an `AccordionPanel`, or
- * a `Collapsible`'s `content`): padded at the bottom, 12 points with a
- * pointer, 14 on a touch screen. The padding is the content's, not the
- * panel's: a revealed panel is zero high while closed.
+ * a `Collapsible`'s `content`). Keeping padding on the content lets the panel
+ * collapse to zero height.
  */
 export function disclosurePanel(o?: DisclosurePanelOptions): ViewStyle {
   return {
     paddingStart: o?.start ?? 0,
     paddingEnd: o?.end ?? 0,
-    paddingBottom: controlSize.padding + 6,
+    paddingBottom: o?.paddingBottom ?? controlSize.padding + 6,
     gap: o?.gap ?? 6,
   };
 }

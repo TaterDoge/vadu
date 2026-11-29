@@ -34,8 +34,11 @@ export function ProviderAdvancedFields(props: {
       >
         高级选项
       </CollapsibleTrigger>
-      <CollapsibleContent>
-        <View class="gap-2.5">
+      <CollapsibleContent
+        class="rounded-md bg-muted/50"
+        panel={{ start: 8, end: 8 }}
+      >
+        <View testID="provider-advanced-fields" class="gap-2.5 pt-2">
           <View class="gap-1.5">
             <Text class={providerHeadingClass}>温度</Text>
             <NumberInput

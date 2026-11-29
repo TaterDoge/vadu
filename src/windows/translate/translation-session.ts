@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { batch, computed, signal } from 'nsh';
+import { batch, signal } from 'nsh';
 
 import { Translation } from '../../api/translation-task';
 import { providerConnectionsSupported } from '../../feature/settings';
@@ -9,17 +9,14 @@ import type { ProviderProfile } from '../../feature/settings/providers/config';
 export function createTranslationSession(initialProfile: ProviderProfile) {
   const profile = signal(initialProfile);
   const selectedModel = signal<string | null>(null);
-  const model = computed(() => {
-    const selected = selectedModel();
-    const models = profile().model;
-    return selected && models.includes(selected) ? selected : models[0];
-  });
-  const unavailable = computed(() => {
+  // 会话会跨设置同步 effect 的重跑复用，直接读取信号以免保留旧值。
+  const model = () => selectedModel() ?? profile().model[0];
+  const unavailable = () => {
     if (!providerConnectionsSupported) return '当前平台不支持服务商连接。';
     if (profile().protocol !== 'chat-completions')
       return '该 API 协议尚未接入。';
     return model() ? '' : '请在设置中为此服务商保存模型。';
-  });
+  };
   const language = signal('');
   const requestId = signal<string | null>(null);
   const result = signal('');
@@ -37,7 +34,12 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     const before = profile();
     const previousModel = model();
     profile.set(next);
-    if (!next.model.includes(selectedModel() ?? '')) selectedModel.set(null);
+    if (
+      next.model[0] !== before.model[0] ||
+      !next.model.includes(selectedModel() ?? '')
+    ) {
+      selectedModel.set(null);
+    }
     if (
       next.baseUrl !== before.baseUrl ||
       next.protocol !== before.protocol ||

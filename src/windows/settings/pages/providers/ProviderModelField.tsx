@@ -1,4 +1,4 @@
-import { Activity, Layers, Minus, RefreshCw, X } from 'lucide';
+import { Activity, Layers, Minus, RefreshCw, Star, X } from 'lucide';
 import { cleanup, computed, effect, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
@@ -25,7 +25,13 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
-import { Item, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemTitle,
+} from '@/components/ui/item';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Icon } from '@/lib/ui/icons';
 
@@ -381,24 +387,48 @@ export function createProviderModelField({
           <CardContent>
             <ItemGroup testID="provider-model" accessibilityLabel="已选模型">
               <Each of={draft().model}>
-                {(model) => (
-                  <Item size="sm" variant="outline">
-                    <ItemContent>
-                      <ItemTitle>{model()}</ItemTitle>
-                    </ItemContent>
-                    <IconButton
-                      icon={Minus}
-                      size="sm"
-                      accessibilityLabel={`移除模型 ${model()}`}
-                      disabled={busy()}
-                      onPress={() =>
-                        changeModel(
-                          draft().model.filter((id) => id !== model()),
-                        )
-                      }
-                    />
-                  </Item>
-                )}
+                {(model) => {
+                  const isDefault = () => draft().model[0] === model();
+                  return (
+                    <Item size="sm" variant="outline">
+                      <ItemContent>
+                        <ItemTitle>{model()}</ItemTitle>
+                      </ItemContent>
+                      <ItemActions>
+                        <IconButton
+                          icon={Star}
+                          size="sm"
+                          selected={isDefault()}
+                          accessibilityLabel={
+                            isDefault()
+                              ? `默认模型 ${model()}`
+                              : `将 ${model()} 设为默认模型`
+                          }
+                          disabled={busy()}
+                          onPress={() => {
+                            if (isDefault()) return;
+                            const id = model();
+                            changeModel([
+                              id,
+                              ...draft().model.filter((other) => other !== id),
+                            ]);
+                          }}
+                        />
+                        <IconButton
+                          icon={Minus}
+                          size="sm"
+                          accessibilityLabel={`移除模型 ${model()}`}
+                          disabled={busy()}
+                          onPress={() =>
+                            changeModel(
+                              draft().model.filter((id) => id !== model()),
+                            )
+                          }
+                        />
+                      </ItemActions>
+                    </Item>
+                  );
+                }}
               </Each>
               <If when={draft().model.length === 0}>
                 <Text class={hintClass}>未选择模型</Text>

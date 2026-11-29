@@ -1,7 +1,10 @@
 import { cleanup, host, mount, signal, Text } from 'nsh';
 
 import { Translation } from '../../src/api/translation-task';
-import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
+import {
+  openTranslateWindow,
+  translateText,
+} from '../../src/windows/translate/TranslateWindow';
 
 function TranslationTasks() {
   const events = signal<string[]>([]);
@@ -17,6 +20,7 @@ function TranslationTasks() {
   });
 
   host.on('open-translate', openTranslateWindow);
+  host.on<string>('translate-text', translateText);
   host.on<string>('start', (id) => {
     const failure = Translation.start(
       {

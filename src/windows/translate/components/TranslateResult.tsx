@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
+import type { TranslationSpeech } from '../hooks/use-translation-speech';
 import type { TranslationSession } from '../translation-session';
-import type { TranslationSpeech } from '../translation-speech';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 
 export function TranslateResult(props: {
@@ -61,6 +61,7 @@ export function TranslateResult(props: {
           }}
         />
         <CollapsibleContent
+          panel={{ paddingBottom: 4 }}
           renderHeader={(trigger) => (
             <View class="min-w-0 flex-row items-center gap-2 bg-muted px-2 py-1">
               <View class="min-w-0 flex-1 flex-row items-center gap-2">
@@ -123,7 +124,7 @@ export function TranslateResult(props: {
             </View>
           )}
         >
-          <View class="gap-1 px-2 pt-2 pb-1">
+          <View class="gap-1 p-2">
             <If when={session.error()}>
               <Alert variant="destructive" style={{ padding: 4 }}>
                 <AlertDescription>{session.error()}</AlertDescription>

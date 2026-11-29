@@ -17,7 +17,7 @@
 | `src/windows/settings/pages/shortcuts/ShortcutsPage.tsx`                                                     | 全局 / 局内分组，行末开关，全局项录入、校验、重置与注册状态，局内键帽和开关只读                                                                                                                                                                                                                                    | 局内组合的跨平台原生验证                                           |
 | `src/feature/settings/shortcuts/runtime.ts`、`tests/GlobalShortcuts.test.tsx`                                | 集中声明 action、作用域与执行函数，统一管理全局 / 局内绑定、配置换绑、录入暂停、窗口焦点边界与卸载清理；headless 覆盖过期回调、延迟注册结果、局内暂停恢复及管理器卸载 / 重挂                                                                                                                                       | 跨应用真实按键触发与 Windows / Linux 原生验证                      |
 | `components/ui/`、`lib/ui/`、`nsh-ui.json`                                                                   | shadcn-nsh v0.11.0 的组件、主题与交互样式。Item、Kbd / KbdGroup 由 registry 提供                                                                                                                                                                                                                                   | 设置值、持久化与快捷键逻辑                                         |
-| `src/windows/translate/TranslateWindow.tsx`、`tests/TranslateWindow.test.tsx`、`tests/AppShortcuts.test.tsx` | 选择目标语言和已配置的服务商，点击翻译后逐段显示译文。主动取消、隐藏或关闭会向请求传递中止信号。保留原文工具、快捷键、置顶及深浅主题                                                                                                                                                                               | 朗读、真实厂商与跨平台原生验证                                     |
+| `src/windows/translate/TranslateWindow.tsx`、`tests/TranslateWindow.test.tsx`、`tests/AppShortcuts.test.tsx` | 按启用的服务商渲染结果卡片，各卡可选模型并独立显示增量译文。并行翻译，支持逐卡复制、macOS 系统朗读和隐藏或关闭时取消                                                                                                                                                                                               | 其他平台的译文朗读、真实厂商与跨平台原生验证                       |
 | `App.test.tsx`、`tests/Item.test.tsx`、`tests/Kbd.test.tsx`、`tests/Theme.test.tsx`                          | 五个分类的独立挂载与卸载、无公共标题与占位说明、快捷键与可访问名称、Item 可选插槽与响应式更新、Kbd 单键 / 组合键、响应式样式透传与方形尺寸回归、禁用状态和键盘交互、系统外观跟随与手动优先、强调色恢复、字体切换时保持内置字号与打开翻译窗口后的主题状态保留；侧栏通过独立 Scroll 容器支持矮窗口滚动并保留当前分类 | 翻译窗口生命周期与业务、插件与配置测试                             |
 | `src/feature/settings/`、`tests/Settings.test.tsx`                                                           | 外观、快捷键、服务商按模块校验，通过一个队列读写配置和地址绑定的 API Key。                                                                                                                                                                                                                                         | 可靠落盘回执、真实磁盘恢复验证                                     |
 | `src/api/`                                                                                                   | 由 NSH `fetch` 发起模型列表、模型健康检测与 SSE 请求，按请求取消                                                                                                                                                                                                                                                   | 第三方插件 VM 与安装、备份导入 / 导出                              |
@@ -47,7 +47,7 @@ NSH 生成文件位于 `.nsh/`。
 
 翻译工作台使用固定窗口 ID `translate`。全局快捷键调用 `openTranslateWindow()` 创建或聚焦同一浮窗。未固定时，焦点移到其他窗口会自动隐藏浮窗并保留原文。图钉和 `mod+p` 切换 `aboveDock` / `normal` 层级。固定状态下失焦保持可见。headless 回归覆盖重复唤起、失焦隐藏、恢复草稿、最小化恢复和关闭重开。macOS 前台宿主已验证切到设置窗口时隐藏以及再次唤起保留草稿。唤起按钮仅在测试 fixture 中。
 
-翻译浮窗默认和最小内容尺寸均为 480 × 320 逻辑点，顶部使用 shadcn-nsh 的 `TitleBar` 提供原生拖拽。原文草稿保留在当前窗口，支持复制和清空。浮窗逐项列出已启用且协议已接入的服务商所保存的模型，用户明确选择服务商及模型后可翻译。结果逐段显示，取消或失败后的部分译文保留在结果区。朗读暂未接入。
+翻译浮窗默认和最小内容尺寸均为 480 × 320 逻辑点，窗口高度跟随原文和结果区内容。顶部使用 shadcn-nsh 的 `TitleBar` 提供原生拖拽。原文输入框从 80 逻辑点起随内容增高，达到 256 逻辑点后在输入框内滚动。原文草稿保留在当前窗口，支持复制和清空。译文按当前窗口宽度换行。结果区最高 320 逻辑点，超出后在区内滚动。结果区按配置顺序显示已启用的服务商，缺少模型或协议尚未接入的卡片会提示原因。每次按卡片当前模型并行请求可用服务商，各卡独立显示增量、错误及取消状态。卡片底部支持复制和 macOS 系统朗读，保留取消或失败前已显示的译文。
 
 五个分类通过独立 Page 渲染，窗口不再统一显示页面标题、分类说明或业务未迁移提示；通用、备份恢复页仅为空容器。外观页已提供显示模式、六种主题色、Nova / Lyra 字体切换与预览，组件样式读取 shadcn-nsh 主题，选择保存到 `settings.appearance`，启动时恢复；主题细节见 [README](../README.md#原生主题)。快捷键页支持全局组合的录入、校验与持久化。保存成功立即退出录入和焦点，恢复独立灰底键帽，不额外显示成功提示，修正后清除旧错误。「点击录入」和「请按下快捷键…」共用键帽、最小宽度与整组背景。开始录入后，对应 Item 下方显示规则提示。悬停不改变键帽底色，键盘焦点沿用 shadcn-nsh 预设光环。配置读取错误通过窗口顶部居中的 Toast 持续提示；录入错误持续提示至取消或修正，用户也可滑动关闭；再次点击当前录制键帽、Esc / Tab、失焦、切页或退后台取消录入，保留原绑定并停止捕获按键；只有全局项提供恢复默认按钮，清空键位后以 Toast 提示结果。全局与局内动作统一在 `src/feature/settings/shortcuts/runtime.ts` 定义和绑定，窗口组件不承担快捷键配置与绑定逻辑。全局项默认未绑定，录入组合并开启后显示注册结果。关闭开关会释放组合，重新开启会沿用原键位。录入期间暂停全局与局内动作，取消后恢复。“浮窗内打开设置”默认 `mod+,`，仅翻译窗可见且聚焦时生效，可以恢复隐藏或最小化的设置窗口并保留当前分类。两个局内动作的键帽和行末开关均为只读。配置通过 TS Settings 使用 NSH Storage 保存，备份恢复只有设计、没有可用 UI 或 API。插件安装入口的具体 UI 留在插件管理切片中确定，不为此扩充本轮导航。
 
@@ -66,7 +66,7 @@ NSH 生成文件位于 `.nsh/`。
 - **保留用户安装第三方 JS 插件**，采用自包含 bundle 与独立插件 VM；插件运行时是待实现能力。
 - Plugin / Profile / Preset / Settings / Secrets 分开；API Key 按 Profile 隔离，存在 NSH Storage 的独立键 `vadu.secret.<profileId>` 中，不写入普通配置。设置页可按需临时查看。
 - 翻译按 `requestId` 逐块输出并传播取消信号。OCR 返回文本，TTS 返回音频，两者一次性且可取消。
-- 核心解析明确选择的 Profile，不保留旧工作台“取首个 AI 配置”的耦合。
+- 每个翻译请求由工作台显式传入 Profile 和模型 ID，核心核对其已保存配置。
 
 调用、错误和权限细节分别以 [native-api.md](./nsh/native-api.md) 与 [plugin-spec.md](./nsh/plugin-spec.md) 为准，避免多处复制契约。
 

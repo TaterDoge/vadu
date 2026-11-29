@@ -1,5 +1,6 @@
 import { Pin, Settings as SettingsIcon } from 'lucide';
 import {
+  batch,
   cleanup,
   computed,
   effect,
@@ -14,7 +15,6 @@ import { currentWindow, Window } from 'nsh/desktop';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, IconButton, iconButtonGlyph } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { TitleBar } from '@/components/ui/title-bar';
 import { Icon } from '@/lib/ui/icons';
@@ -27,8 +27,14 @@ import {
 import '../../feature/settings/appearance/theme';
 import { translationLanguages } from '../../translation-languages';
 import { TranslateInput } from './components/TranslateInput';
-import { createTranslationSession } from './translation-session';
+import { TranslateResult } from './components/TranslateResult';
+import {
+  createTranslationSession,
+  type TranslationSession,
+} from './translation-session';
+import { createTranslationSpeech } from './translation-speech';
 
+const windowMinSize = { width: 480, height: 320 };
 const pinned = signal(false);
 
 export function toggleTranslatePin() {
@@ -40,28 +46,69 @@ export function TranslateWindow() {
   const window = currentWindow();
   const source = signal('');
   const target = signal(translationLanguages[0].value);
-  const selection = signal<string | null>(null);
-  const { result, error, cancelled, pending, submit, cancel } =
-    createTranslationSession();
+  const sessions = signal<TranslationSession[]>([]);
   const configError = signal('');
-  const modelChoices = computed(() =>
-    (Settings.current()?.profiles ?? [])
-      .filter(
-        ({ enabled, protocol }) => enabled && protocol === 'chat-completions',
-      )
-      .flatMap(({ id, name, model }) =>
-        model.map((modelId) => ({
-          value: JSON.stringify([id, modelId]),
-          title: `${name} · ${modelId}`,
-          profileId: id,
-          model: modelId,
-        })),
-      ),
+  const available = computed(() =>
+    sessions().filter((session) => !session.unavailable()),
   );
-  const chosen = computed(() =>
-    modelChoices().find(({ value }) => value === selection()),
+  const pending = computed(() =>
+    sessions().some((session) => session.pending()),
   );
+  const submitLabel = () => {
+    if (pending()) return '取消翻译';
+    return available().length > 1 ? '全部翻译' : '翻译';
+  };
+  const speech = createTranslationSpeech();
   let mounted = true;
+
+  effect(() => {
+    const profiles = Settings.current()?.profiles ?? [];
+    untracked(() =>
+      batch(() => {
+        // 用 Profile ID 保留重排前的译文和模型选择，停用时取消卡片请求。
+        const previous = new Map(
+          sessions().map((session) => [session.profile().id, session]),
+        );
+        const next = [];
+        for (const profile of profiles) {
+          if (!profile.enabled) continue;
+          const session = previous.get(profile.id);
+          if (session) {
+            previous.delete(profile.id);
+            session.updateProfile(profile);
+          }
+          next.push(session ?? createTranslationSession(profile));
+        }
+        for (const [id, session] of previous) {
+          session.cancel();
+          speech.stop(id);
+        }
+        sessions.set(next);
+      }),
+    );
+  });
+
+  function cancel() {
+    batch(() => {
+      for (const session of sessions()) session.cancel();
+    });
+  }
+
+  function stopActivity() {
+    cancel();
+    speech.stop();
+  }
+
+  function translate() {
+    if (pending()) return cancel();
+    const text = source();
+    if (!text.trim() || configError()) return;
+    speech.stop();
+    const language = target();
+    batch(() => {
+      for (const session of available()) session.submit(language, text);
+    });
+  }
 
   void Settings.read().catch((cause) => {
     if (mounted) {
@@ -75,11 +122,12 @@ export function TranslateWindow() {
 
   effect(() => window.set({ level: pinned() ? 'aboveDock' : 'normal' }));
   effect(() => {
-    if (window.state()?.visible === false) untracked(cancel);
+    if (window.state()?.visible === false) untracked(stopActivity);
   });
-  window.on('close', cancel);
+  window.on('close', stopActivity);
   cleanup(() => {
     mounted = false;
+    stopActivity();
     pinned.set(false);
   });
 
@@ -97,6 +145,12 @@ export function TranslateWindow() {
       role="region"
       accessibilityLabel="翻译工作台"
       class="min-w-0 flex-1 overflow-hidden rounded-xl bg-background text-foreground"
+      // 按当前窗口宽度测量内容，让译文在结果区内换行。
+      style={{
+        minHeight: windowMinSize.height,
+        maxWidth:
+          window.state()?.contentBounds.size.width || windowMinSize.width,
+      }}
     >
       <TitleBar
         testID="translation-toolbar"
@@ -129,7 +183,7 @@ export function TranslateWindow() {
           readonly={pending()}
           onChange={source.set}
         />
-        <View class="shrink-0 flex-row items-center gap-2">
+        <View class="shrink-0 flex-row items-center justify-between gap-2">
           <Select
             value={target()}
             onChange={({ value }) => {
@@ -144,77 +198,49 @@ export function TranslateWindow() {
             />
             <SelectContent items={translationLanguages} cover={false} />
           </Select>
-          <Select
-            value={chosen()?.value ?? null}
-            onChange={({ value }) => selection.set(value)}
-            disabled={
-              !providerConnectionsSupported ||
-              modelChoices().length === 0 ||
-              pending()
-            }
-            placeholder="选择服务商"
-          >
-            <SelectTrigger
-              testID="translation-provider"
-              accessibilityLabel="翻译服务商"
-              style={{ flex: 1, minWidth: 0 }}
-            />
-            <SelectContent items={modelChoices()} cover={false} />
-          </Select>
           <Button
             testID="translation-submit"
             disabled={
               !pending() &&
-              (!providerConnectionsSupported || !chosen() || !source().trim())
+              (!available().length || !source().trim() || !!configError())
             }
-            accessibilityLabel={pending() ? '取消翻译' : '翻译'}
-            onPress={() => {
-              const choice = chosen();
-              if (pending()) cancel();
-              else if (choice)
-                submit(choice.profileId, choice.model, target(), source());
-            }}
+            accessibilityLabel={submitLabel()}
+            onPress={translate}
             style={{ width: 96, flexShrink: 0 }}
           >
-            {pending() ? '取消翻译' : '翻译'}
+            {submitLabel()}
           </Button>
         </View>
-        <Card
-          testID="translation-result"
+        <Scroll
+          testID="translation-results"
           role="region"
           accessibilityLabel="翻译结果"
-          style={{ flex: 2, minHeight: 0, padding: 10, gap: 4 }}
+          // 用内容高度参与窗口测量，超出上限后在结果区滚动。
+          style={{ flexGrow: 1, flexShrink: 1, maxHeight: 320 }}
+          contentClass="gap-2"
         >
-          <If when={error() || configError()}>
+          <If when={configError()}>
             <Alert variant="destructive" style={{ padding: 4 }}>
-              <AlertDescription>{error() || configError()}</AlertDescription>
+              <AlertDescription>{configError()}</AlertDescription>
             </Alert>
           </If>
-          <If when={cancelled()}>
-            <Text class="text-xs text-muted-foreground">已取消翻译</Text>
-          </If>
-          <Scroll class="min-h-0 flex-1">
-            <View selectable>
-              <Text
-                class={`text-sm leading-5 ${result() ? 'text-foreground' : 'text-muted-foreground'}`}
-              >
-                {result() || (pending() ? '正在翻译…' : '翻译结果')}
-              </Text>
-            </View>
-          </Scroll>
-          <If
-            when={
-              !providerConnectionsSupported ||
-              (!modelChoices().length && !configError())
-            }
-          >
-            <Text class="text-xs text-muted-foreground">
+          <If when={!sessions().length && !configError()}>
+            <Text class="px-2 pt-2 text-sm text-muted-foreground">
               {providerConnectionsSupported
                 ? '请在设置中启用服务商并保存模型。'
                 : '当前平台不支持服务商连接。'}
             </Text>
           </If>
-        </Card>
+          <Each of={sessions()} key={(session) => session.profile().id}>
+            {(session) => (
+              <TranslateResult
+                session={session()}
+                pending={pending()}
+                speech={speech}
+              />
+            )}
+          </Each>
+        </Scroll>
       </View>
     </View>
   );
@@ -232,9 +258,9 @@ export function openTranslateWindow() {
     transparent: true,
     backdrop: 'none',
     workspaces: 'all',
-    defaultSize: { width: 480, height: 320 },
-    minSize: { width: 480, height: 320 },
-    sizeToContent: false,
+    defaultSize: windowMinSize,
+    minSize: windowMinSize,
+    sizeToContent: 'height',
     defaultPosition: 'center',
     shadow: true,
   });

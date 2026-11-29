@@ -44,8 +44,6 @@ test('关闭进行中翻译的浮窗立即取消任务，重开后旧响应不�
   const app = await openTasks();
   await app.host.send('open-translate');
   await app.type('id:translation-source-input', '示例');
-  await app.press('id:translation-provider');
-  await app.press('text:测试服务商 · demo-model');
   await app.press('label:翻译');
   await app.waitUntil(() => app.requests().length === 1);
   await app.window('translate').pressClose();
@@ -54,7 +52,7 @@ test('关闭进行中翻译的浮窗立即取消任务，重开后旧响应不�
   await app.host.send('open-translate');
   await app.wait(2100);
   expect(app.value('id:translation-source-input')).toBe('');
-  expect(app.shows('id:translation-result >> text:翻译结果')).toBe(true);
+  expect(app.shows('id:translation-result-ready >> text:翻译结果')).toBe(true);
   await app.window('translate').pressClose();
   expect(events(app)).toHaveLength(1);
 });

@@ -83,6 +83,7 @@ export function DisclosureChevron(props: DisclosureChevronProps) {
   const icon = controlSize.check;
   return props.accordion ? (
     <View
+      testID="disclosure-chevron"
       class="transition-transform duration-200 group-aria-expanded:rotate-180 motion-reduce:transition-none"
       style={{
         width: icon,

@@ -11,73 +11,198 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.shows('label:翻译工作台')).toBe(true);
   expect(app.shows('id:translation-toolbar')).toBe(true);
   expect(app.shows('id:translation-source-panel')).toBe(true);
-  expect(app.shows('id:translation-result >> text:翻译结果')).toBe(true);
+  expect(app.shows('id:translation-results')).toBe(true);
   expect(app.shows('text:简体中文')).toBe(true);
   expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
   expect(app.enabled('label:固定窗口')).toBe(true);
   expect(app.enabled('label:打开设置')).toBe(true);
-  for (const label of [
-    '朗读原文',
-    '复制原文',
-    '清空原文',
-    '翻译服务商',
-    '翻译',
-  ]) {
+  for (const label of ['朗读原文', '复制原文', '清空原文', '翻译']) {
     expect(app.shows('label:' + label)).toBe(true);
     expect(app.enabled('label:' + label)).toBe(false);
   }
 
   await app.type('id:translation-source-input', 'a\n待翻译的文本');
   expect(app.value('id:translation-source-input')).toBe('a\n待翻译的文本');
-  expect(app.shows('id:translation-result >> text:翻译结果')).toBe(true);
+  expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.requests()).toEqual([]);
   expect(app.storage()).toEqual(initialStorage);
 });
 
-test('浮窗仅列出已启用、已设模型且协议已接入的配置，必须手动选择', async () => {
+test('独立翻译窗长文本自动换行，随内容增高而保持宽度', async () => {
+  const paragraph = `Styled UI for Native Shell (NSH), built on nsh/base and delivered with zero third-party runtime dependencies. Use it either as a TSX nshm (nsh add) or as copy-into-app files via the CLI — the model shadcn/ui brings to React, adapted for native phone, desktop, web, and terminal surfaces.
+
+Docs, live previews, and API reference: https://shadcn-nsh.aning.dev/
+
+Data-driven appearance. Components read colors, radii, surfaces, control slots, and motion from the theme layer — never hardcoded literals — so switching a theme transforms the entire UI.
+Native behavior where it matters. Interaction, keyboard navigation, and accessibility live in nsh/base; each component adds styled shells that adapt automatically across pointer, touch, and terminal tiers.
+Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for how nsh/base, the 3-layer theme system, and component shells fit together.`;
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    platform: 'macos',
+    host: {},
+    storage: providerStorage(readyProfile),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody(paragraph),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  const clear = 'label:清空原文';
+  const results = 'id:translation-results';
+  const submit = 'id:translation-submit';
+  const window = app.window('translate');
+  const height = () => window.state()?.contentBounds.size.height ?? 0;
+  await app.host.send('open-translate');
+  await app.waitFor(result + ' >> text:翻译结果');
+  const initialHeight = height();
+  expect(window.state()?.contentBounds.size.width).toBe(480);
+  expect(app.layout(input)?.height).toBe(80);
+  expect(app.layout(result)?.clipped).toBe(false);
+
+  await app.paste(input, { text: paragraph });
+  await app.waitUntil(() => height() > initialHeight);
+  const sourceHeight = height();
+  expect(app.layout(input)?.height).toBe(256);
+  expect(app.value(input)).toBe(paragraph);
+  expect(app.layout(submit)?.clipped).toBe(false);
+  expect(app.layout(result)?.clipped).toBe(false);
+
+  await app.press(submit);
+  const text = result + ' >> text:' + paragraph;
+  await app.waitFor(text);
+  await app.waitUntil(() => height() > sourceHeight);
+  const list = app.layout(results)!;
+  const bounds = app.layout(text)!;
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(list.x + list.width);
+  expect(bounds.height).toBeGreaterThan(20 * paragraph.split('\n').length);
+  expect(list.height).toBe(320);
+  expect(list.clipped).toBe(false);
+  expect(bounds.y).toBeLessThan(list.y + list.height);
+  expect(window.state()?.contentBounds.size.width).toBe(480);
+
+  await app.press(clear);
+  expect(app.layout(input)?.height).toBe(80);
+});
+
+test('每个已启用的服务商显示一张卡片，不可用的卡片说明原因且不发送请求', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
+    height: 580,
     storage: providerStorage(
       provider('ready', '本轮服务'),
       provider('disabled', '停用配置', { enabled: false }),
       provider('no-model', '还没选模型', { model: [] }),
       provider('future', 'Responses 配置', { protocol: 'responses' }),
     ),
-  });
-  await app.type('id:translation-source-input', '待翻译');
-  expect(app.enabled('id:translation-submit')).toBe(false);
-  await app.press('id:translation-provider');
-  expect(app.texts().filter((text) => text.endsWith(' · demo-model'))).toEqual([
-    '本轮服务 · demo-model',
-  ]);
-  await app.press('text:本轮服务 · demo-model');
-  expect(app.enabled('id:translation-submit')).toBe(true);
-});
-
-test('同一服务商的多个模型可分别选择，实际请求使用选中的模型 ID', async () => {
-  const storage = providerStorage(
-    provider('ready', '本轮服务', {
-      model: ['model-a', 'model-b'],
-    }),
-  );
-  const app = await open('./fixtures/Translate.tsx', {
-    ...viewport,
-    storage,
     network: {
-      'POST https://example.com/v1/chat/completions': {
-        headers: { 'content-type': 'text/event-stream' },
-        body: 'data: {"choices":[{"delta":{"content":"译文"}}]}\n\ndata: [DONE]\n\n',
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('可用服务译文'),
       },
     },
   });
+  expect(app.shows('id:translation-result-ready >> text:demo-model')).toBe(
+    true,
+  );
+  expect(app.shows('id:translation-result-disabled')).toBe(false);
+  expect(
+    app.shows(
+      'id:translation-result-no-model >> text:请在设置中为此服务商保存模型。',
+    ),
+  ).toBe(true);
+  expect(
+    app.shows('id:translation-result-future >> text:该 API 协议尚未接入。'),
+  ).toBe(true);
+  for (const label of ['朗读译文', '复制译文']) {
+    expect(app.enabled('id:translation-result-ready >> label:' + label)).toBe(
+      false,
+    );
+  }
+  await app.type('id:translation-source-input', '待翻译');
+  expect(app.enabled('id:translation-submit')).toBe(true);
+  await app.press('id:translation-submit');
+  await app.waitFor('id:translation-result-ready >> text:可用服务译文');
+  expect(app.requests()).toHaveLength(1);
+});
+
+test('结果卡片折叠按钮悬停时箭头居中', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    reducedMotion: true,
+    storage: providerStorage(readyProfile),
+  });
+  const trigger = result + ' >> label:本轮服务翻译内容';
+  const chevron = trigger + ' >> id:disclosure-chevron';
+
+  await app.hover(trigger);
+  const button = app.layout(trigger)!;
+  const arrow = app.layout(chevron)!;
+  expect(arrow.x + arrow.width / 2).toBe(button.x + button.width / 2);
+  expect(arrow.y + arrow.height / 2).toBe(button.y + button.height / 2);
+});
+
+test('并行翻译、折叠及复制互不串卡，重新展开可查看译文', async () => {
+  const other = provider('other', '第二个服务', {
+    baseUrl: 'https://second.example.com/v1',
+    model: ['model-c'],
+  });
+  const otherRoute = `POST ${other.baseUrl}/chat/completions`;
+  const otherResult = 'id:translation-result-other';
+  const disclosure = 'label:本轮服务翻译内容';
+  const firstText = '第一张译文';
+  const secondText = ' 第二张译文\n下一行 ';
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 520,
+    reducedMotion: true,
+    storage: providerStorage(
+      provider('ready', '本轮服务', { model: ['model-a', 'model-b'] }),
+      other,
+    ),
+    clock: {},
+    network: {
+      [completionRoute]: {
+        delay: 1200,
+        headers: sseHeaders,
+        body: translationBody(firstText),
+      },
+      [otherRoute]: { headers: sseHeaders, body: translationBody(secondText) },
+    },
+  });
   await app.type('id:translation-source-input', '示例');
-  await app.press('id:translation-provider');
-  expect(app.shows('text:本轮服务 · model-a')).toBe(true);
-  await app.press('text:本轮服务 · model-b');
-  await app.press('label:翻译');
-  await app.waitFor('id:translation-result >> text:译文');
-  expect(JSON.parse(app.requests()[0].body!).model).toBe('model-b');
+  await app.press('id:translation-model-ready');
+  await app.press('text:model-b');
+  expect(app.accessibility(disclosure)?.expanded).toBe(true);
+  expect(app.requests()).toEqual([]);
+  await app.press('label:全部翻译');
+  await app.waitFor(otherResult + ' >> text:' + secondText);
+  expect(app.shows(result + ' >> text:正在翻译…')).toBe(true);
+  expect(app.enabled(result + ' >> label:复制译文')).toBe(false);
+  const expandedHeight = app.layout(result)?.height ?? 0;
+  await app.press(disclosure);
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
+  expect(app.layout(result)?.height).toBeLessThan(expandedHeight);
+  expect(app.shows('id:translation-model-ready')).toBe(true);
+  expect(app.shows(result + ' >> label:复制译文')).toBe(false);
+  await app.press(otherResult + ' >> label:复制译文');
+  await app.waitUntil(() => app.clipboard() === secondText);
+  await app.waitFor('label:全部翻译');
+  expect(app.shows(result + ' >> text:' + firstText)).toBe(false);
+  await app.press(disclosure);
+  await app.waitFor(result + ' >> text:' + firstText);
+  await app.press(result + ' >> label:复制译文');
+  await app.waitUntil(() => app.clipboard() === firstText);
+  expect(
+    app
+      .requests()
+      .map(({ url, body }) => [url, JSON.parse(body!).model])
+      .sort(),
+  ).toEqual([
+    [readyProfile.baseUrl + '/chat/completions', 'model-b'],
+    [other.baseUrl + '/chat/completions', 'model-c'],
+  ]);
 });
 
 const readyProfile = provider('ready', '本轮服务', {
@@ -87,7 +212,11 @@ const readyProfile = provider('ready', '本轮服务', {
 const translationKey = 'fake-translation-key';
 const completionRoute = `POST ${readyProfile.baseUrl}/chat/completions`;
 const sseHeaders = { 'content-type': 'text/event-stream; charset=utf-8' };
-const result = 'id:translation-result';
+const result = 'id:translation-result-ready';
+
+function translationBody(text: string) {
+  return `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`;
+}
 
 async function openReadyTranslation(network: OpenOptions['network']) {
   const app = await open('./fixtures/Translate.tsx', {
@@ -103,8 +232,6 @@ async function openReadyTranslation(network: OpenOptions['network']) {
     clock: {},
   });
   await app.type('id:translation-source-input', 'Fake source');
-  await app.press('id:translation-provider');
-  await app.press('text:本轮服务 · demo-model');
   return app;
 }
 
@@ -238,24 +365,33 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
   });
 
   await app.type('id:translation-source-input', '原文');
-  await app.press('id:translation-provider');
-  await app.press('text:本轮服务 · demo-model');
   expect(app.enabled('label:翻译')).toBe(true);
   expect(app.spanStyle('text:简体中文').color).toBe('#101319ff');
   expect(app.spanStyle('id:translation-submit >> text:翻译').color).toBe(
     '#13160cff',
   );
   expect(app.spanStyle('text:翻译结果').color).toBe('#5f636aff');
+  expect(app.viewStyle(result)?.backgroundColor).toBe('#f3f4f7ff');
   await app.setColorScheme('dark');
   expect(app.spanStyle('text:简体中文').color).toBe('#eeeff1ff');
   expect(app.spanStyle('id:translation-submit >> text:翻译').color).toBe(
     '#13160cff',
   );
   expect(app.spanStyle('text:翻译结果').color).toBe('#9a9ea5ff');
+  expect(app.viewStyle(result)?.backgroundColor).toBe('#33353bff');
 });
 
-test('翻译窗口缩放后保留输入、操作行与结果分区', async () => {
-  const app = await open('./fixtures/Translate.tsx', viewport);
+test('缩放后结果区独立滚动，仍可操作输入并看到最后一张卡片', async () => {
+  const list = 'id:translation-results';
+  const lastCard = 'id:translation-result-last';
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: providerStorage(
+      readyProfile,
+      provider('middle', '中间'),
+      provider('last', '最后'),
+    ),
+  });
   await app.type('id:translation-source-input', '草稿');
 
   for (const [width, height] of [
@@ -264,9 +400,12 @@ test('翻译窗口缩放后保留输入、操作行与结果分区', async () =>
     [480, 320],
   ]) {
     await app.setViewport(width, height);
-    expect(app.shows('id:translation-language')).toBe(true);
-    expect(app.shows('id:translation-submit')).toBe(true);
-    expect(app.shows('id:translation-result >> text:翻译结果')).toBe(true);
+    const position = app.layout('id:translation-source-panel');
+    await app.scroll(list, 1000);
+    expect(app.layout(lastCard + ' >> label:复制译文')?.clipped).toBe(false);
+    expect(app.layout('id:translation-source-panel')).toEqual(position);
+    expect(app.layout('id:translation-language')?.clipped).toBe(false);
+    expect(app.layout('id:translation-submit')?.clipped).toBe(false);
     expect(app.value('id:translation-source-input')).toBe('草稿');
   }
 });

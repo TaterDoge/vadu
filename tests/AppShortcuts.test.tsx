@@ -93,15 +93,20 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('enter');
   await app.waitFor('text:繁體中文');
   await key('escape');
-  await key('tab'); // 翻译服务商
-  await key('enter');
-  await app.waitFor('text:键盘测试服务 · demo-model');
-  await key('down');
-  await key('enter');
   expect(app.enabled('id:translation-submit')).toBe(true);
   await key('tab'); // 翻译
   await key('space');
-  await app.waitFor('id:translation-result >> text:键盘译文');
+  await app.waitFor('id:translation-result-ready >> text:键盘译文');
+  await key('tab'); // 展开或折叠译文
+  const disclosure = 'label:键盘测试服务翻译内容';
+  await key('space');
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
+  await key('enter');
+  expect(app.accessibility(disclosure)?.expanded).toBe(true);
+  await key('tab'); // 朗读译文
+  await key('tab'); // 复制译文
+  await key('space');
+  await app.waitUntil(() => app.clipboard() === '键盘译文');
 });
 
 test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输入焦点', async () => {
@@ -129,8 +134,6 @@ test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响�
   });
   await app.host.send('open-translate');
   await app.type('id:translation-source-input', 'Fake source');
-  await app.press('id:translation-provider');
-  await app.press('text:本轮服务 · demo-model');
   await app.press('label:翻译');
   await app.waitUntil(() => app.requests().length === 1);
   await app.host.send('hide-translate');
@@ -138,8 +141,10 @@ test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响�
 
   await app.wait(3000);
   await app.host.send('open-translate');
-  expect(app.shows('id:translation-result >> text:已取消翻译')).toBe(true);
-  expect(app.shows('id:translation-result >> text:迟到译文')).toBe(false);
+  expect(app.shows('id:translation-result-ready >> text:已取消翻译')).toBe(
+    true,
+  );
+  expect(app.shows('id:translation-result-ready >> text:迟到译文')).toBe(false);
   expect(app.enabled('label:翻译')).toBe(true);
 });
 

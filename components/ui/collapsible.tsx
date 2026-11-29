@@ -46,6 +46,8 @@ export type CollapsibleContentProps = Omit<
 > & {
   children?: JSX.Element;
   panel?: DisclosurePanelOptions;
+  /** 让标题内的其他控件与折叠按钮并列。 */
+  renderHeader?: (trigger: JSX.Element) => JSX.Element;
 };
 
 /** Toggles open: a disclosure row, not a `Button`. String children are the title. */
@@ -127,11 +129,17 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
       disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
     >
       <RowDivider show={!props.first} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexGrow: 1 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexGrow: 1,
+          justifyContent: props.children == null ? 'center' : 'flex-start',
+        }}
+      >
         {(() => {
-          // Read once, here where the row is drawn (`marker.tsx` reads in the same shape): a
-          // string is the row's label, anything else presses where it lies.
           const kids = props.children;
+          if (kids == null) return null;
           return typeof kids === 'string' ? (
             <RowLabel label={kids} strong />
           ) : (
@@ -151,8 +159,14 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
 /** The collapsible region; the registered trigger is the base child. */
 export function CollapsibleContent(props: CollapsibleContentProps) {
   const ctx = useCollapsible();
-  const trigger = ctx.trigger.get();
-  const [, rest] = split(props, ['style', 'children', 'reveal', 'panel']);
+  const trigger = ctx.trigger.get() ?? <View />;
+  const [, rest] = split(props, [
+    'style',
+    'children',
+    'reveal',
+    'panel',
+    'renderHeader',
+  ]);
   const panel = props.panel;
   return (
     <BaseCollapsible
@@ -162,7 +176,7 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
       style={[{ alignItems: 'stretch' }, props.style ?? null]}
       content={<View style={disclosurePanel(panel)}>{props.children}</View>}
     >
-      {trigger ?? <View />}
+      {props.renderHeader ? props.renderHeader(trigger) : trigger}
     </BaseCollapsible>
   );
 }

@@ -1,15 +1,9 @@
-import { Copy, Eraser, Volume2 } from 'lucide';
-import { Clipboard, type InputRef, signal, Text, View } from 'nsh';
+import { type InputRef, View } from 'nsh';
 
-import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Icon } from '@/lib/ui/icons';
-import { alpha, colors } from '@/lib/ui/theme';
+import { colors } from '@/lib/ui/theme';
 
-// Gallery 的默认悬停色与原文面板同色。
-const sourceToolHoverStyle = () => ({
-  backgroundColor: alpha(colors.foreground, 0.05),
-});
+import { TranslateTextToolbar } from './TranslateTextToolbar';
 
 export function TranslateInput(props: {
   inputRef: (node: InputRef) => void;
@@ -18,35 +12,23 @@ export function TranslateInput(props: {
   onChange: (value: string) => void;
 }) {
   let input: InputRef | undefined;
-  const copyFailed = signal(false);
-  const hasText = () => props.value.trim().length > 0;
-
-  async function copySource() {
-    try {
-      await Clipboard.writeText(props.value);
-      copyFailed.set(false);
-    } catch {
-      copyFailed.set(true);
-    }
-  }
 
   function clearSource() {
     props.onChange('');
-    copyFailed.set(false);
     input?.focus();
   }
 
   return (
     <View
       testID="translation-source-panel"
-      class="rounded-md border border-transparent bg-muted"
-      style={{ flex: 3, minHeight: 0 }}
+      class="shrink-0 rounded-md border border-transparent bg-muted"
       focusWithinStyle={{ borderColor: colors.border }}
     >
       <Input
         variant="ghost"
         // 原文编辑区与工具栏共用外层焦点边框。
-        focusWithinStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
+        focusStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
+        // focusWithinStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
         ref={(node) => {
           input = node;
           props.inputRef(node);
@@ -58,40 +40,17 @@ export function TranslateInput(props: {
         testID="translation-source-input"
         accessibilityLabel="原文"
         multiline
+        // 限制输入测量高度，长原文在输入框内滚动。
+        grow={8}
         placeholder="输入要翻译的文本…"
         autoFocus
-        style={{ flex: 1, minHeight: 0 }}
+        style={{ minHeight: 80, maxHeight: 400 }}
       />
-      <View class="mx-1 mb-1 shrink-0 flex-row items-center gap-1">
-        <IconButton size="sm" accessibilityLabel="朗读原文" disabled>
-          <Icon icon={Volume2} {...iconButtonGlyph({ size: 'sm' })} />
-        </IconButton>
-        <IconButton
-          size="sm"
-          accessibilityLabel="复制原文"
-          hoverStyle={sourceToolHoverStyle()}
-          disabled={!hasText()}
-          onPress={copySource}
-        >
-          <Icon icon={Copy} {...iconButtonGlyph({ size: 'sm' })} />
-        </IconButton>
-        <View class="flex-1">
-          <If when={copyFailed()}>
-            <Text role="alert" class="text-xs text-destructive">
-              复制原文失败
-            </Text>
-          </If>
-        </View>
-        <IconButton
-          size="sm"
-          accessibilityLabel="清空原文"
-          hoverStyle={sourceToolHoverStyle()}
-          disabled={props.readonly || !hasText()}
-          onPress={clearSource}
-        >
-          <Icon icon={Eraser} {...iconButtonGlyph({ size: 'sm' })} />
-        </IconButton>
-      </View>
+      <TranslateTextToolbar
+        value={props.value}
+        label="原文"
+        clear={{ disabled: props.readonly, onPress: clearSource }}
+      />
     </View>
   );
 }

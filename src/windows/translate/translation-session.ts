@@ -1,39 +1,82 @@
 import { randomUUID } from 'crypto';
 
-import { cleanup, signal } from 'nsh';
+import { batch, computed, signal } from 'nsh';
 
 import { Translation } from '../../api/translation-task';
+import { providerConnectionsSupported } from '../../feature/settings';
+import type { ProviderProfile } from '../../feature/settings/providers/config';
 
-export function createTranslationSession() {
+export function createTranslationSession(initialProfile: ProviderProfile) {
+  const profile = signal(initialProfile);
+  const selectedModel = signal<string | null>(null);
+  const model = computed(() => {
+    const selected = selectedModel();
+    const models = profile().model;
+    return selected && models.includes(selected) ? selected : models[0];
+  });
+  const unavailable = computed(() => {
+    if (!providerConnectionsSupported) return '当前平台不支持服务商连接。';
+    if (profile().protocol !== 'chat-completions')
+      return '该 API 协议尚未接入。';
+    return model() ? '' : '请在设置中为此服务商保存模型。';
+  });
+  const language = signal('');
   const requestId = signal<string | null>(null);
   const result = signal('');
   const error = signal('');
   const cancelled = signal(false);
 
-  function submit(
-    profileId: string,
-    model: string,
-    target: string,
-    text: string,
-  ) {
-    const id = randomUUID();
-    requestId.set(id);
+  function reset() {
+    cancel();
     result.set('');
     error.set('');
     cancelled.set(false);
+  }
+
+  function updateProfile(next: ProviderProfile) {
+    const before = profile();
+    const previousModel = model();
+    profile.set(next);
+    if (!next.model.includes(selectedModel() ?? '')) selectedModel.set(null);
+    if (
+      next.baseUrl !== before.baseUrl ||
+      next.protocol !== before.protocol ||
+      model() !== previousModel
+    ) {
+      reset();
+    }
+  }
+
+  function selectModel(value: string | null) {
+    if (!value || value === model() || !profile().model.includes(value)) return;
+    batch(() => {
+      reset();
+      selectedModel.set(value);
+    });
+  }
+
+  function submit(target: string, text: string) {
+    const chosen = model();
+    if (!chosen || unavailable()) return;
+    const id = randomUUID();
+    reset();
+    language.set(target);
+    requestId.set(id);
     try {
       const failure = Translation.start(
-        { requestId: id, profileId, model, target, text },
+        { requestId: id, profileId: profile().id, model: chosen, target, text },
         (event) => {
           if (event.requestId !== requestId()) return;
           if (event.type === 'delta') {
             result.set(result() + event.text);
             return;
           }
-          requestId.set(null);
-          if (event.type === 'done') result.set(event.text);
-          if (event.type === 'error') error.set(event.error.message);
-          if (event.type === 'cancelled') cancelled.set(true);
+          batch(() => {
+            requestId.set(null);
+            if (event.type === 'done') result.set(event.text);
+            if (event.type === 'error') error.set(event.error.message);
+            if (event.type === 'cancelled') cancelled.set(true);
+          });
         },
       );
       if (!failure) return;
@@ -53,8 +96,13 @@ export function createTranslationSession() {
     Translation.cancel(id);
   }
 
-  cleanup(cancel);
   return {
+    profile,
+    updateProfile,
+    model,
+    selectModel,
+    unavailable,
+    language,
     pending: () => requestId() !== null,
     result,
     error,
@@ -63,3 +111,5 @@ export function createTranslationSession() {
     cancel,
   };
 }
+
+export type TranslationSession = ReturnType<typeof createTranslationSession>;

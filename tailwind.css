@@ -6,9 +6,9 @@
 
 @theme {
   --radius: var(--radius);
-  --radius-control: var(--radius-control);
-  --radius-container: var(--radius-container);
-  --radius-modal: var(--radius-modal);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
   --color-scrim: var(--scrim);
   --color-media: var(--media);
   --color-on-media: var(--on-media);

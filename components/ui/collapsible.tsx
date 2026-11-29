@@ -16,6 +16,8 @@ import {
   type Slot,
 } from '../../lib/ui/state';
 import { RowDivider, RowLabel } from '../../lib/ui/surface';
+import { motion } from '../../lib/ui/theme';
+import { joinClass } from '../../lib/ui/utils';
 import {
   DisclosureChevron,
   disclosurePanel,
@@ -61,7 +63,10 @@ export type CollapsibleTriggerProps = {
    */
   chevron?: 'along' | 'down';
   disabled?: boolean;
+  /** Tailwind classes on the row, after the disclosure look. */
   class?: string | null;
+  /** Tailwind classes toggled on the row. */
+  classList?: Record<string, boolean | null | undefined>;
   style?: StyleProp<ViewStyle>;
   hoverStyle?: StyleProp<ViewStyle>;
   activeStyle?: StyleProp<ViewStyle>;
@@ -73,19 +78,6 @@ export type CollapsibleTriggerProps = {
   first?: boolean;
   start?: number;
 };
-
-type CollapsibleContextValue = OpenState & {
-  trigger: Slot<JSX.Element>;
-};
-
-const CollapsibleContext = context<CollapsibleContextValue | null>(null);
-
-function useCollapsible() {
-  const ctx = CollapsibleContext();
-  if (!ctx)
-    throw new Error('Collapsible parts must be used within <Collapsible>');
-  return ctx;
-}
 
 /** Owns open state for `CollapsibleTrigger` and `CollapsibleContent`. */
 export function Collapsible(props: CollapsibleProps) {
@@ -101,6 +93,21 @@ export function Collapsible(props: CollapsibleProps) {
 /** Registers the disclosure row; `CollapsibleContent` renders it as the base child. */
 export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
   const ctx = useCollapsible();
+  const [, rest] = split(props, [
+    'children',
+    'chevron',
+    'disabled',
+    'class',
+    'classList',
+    'style',
+    'hoverStyle',
+    'activeStyle',
+    'focusVisibleStyle',
+    'disabledStyle',
+    'accessibilityLabel',
+    'first',
+    'start',
+  ]);
   // The trigger is an element, as an app hands one to `nsh/base` (`trigger={<View …>}`, the shape
   // upstream's demos use): built once, here, and placed by the content without building it again
   // on every layout. Its children are read where they are drawn, below, so a child that reads a
@@ -113,11 +120,13 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
   const disabled = Boolean(props.disabled);
   ctx.trigger.set(
     <View
+      {...rest}
       accessible
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? undefined}
       accessibilityState={{ expanded: ctx.open(), disabled }}
-      class={props.class ? `${look.class} ${props.class}` : look.class}
+      class={joinClass(look.class, props.class)}
+      classList={props.classList}
       onPress={disabled ? undefined : () => ctx.setOpen(!ctx.open())}
       style={[look.style, props.style ?? null]}
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
@@ -161,22 +170,44 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
   const ctx = useCollapsible();
   const trigger = ctx.trigger.get() ?? <View />;
   const [, rest] = split(props, [
+    'class',
+    'classList',
     'style',
     'children',
     'reveal',
+    'revealSpring',
     'panel',
     'renderHeader',
   ]);
   const panel = props.panel;
+  const revealSpring = props.revealSpring ?? motion.revealSpring;
   return (
     <BaseCollapsible
       {...rest}
       open={ctx.open()}
       reveal={props.reveal ?? true}
+      {...(revealSpring !== undefined ? { revealSpring } : {})}
+      class={props.class}
+      classList={props.classList}
       style={[{ alignItems: 'stretch' }, props.style ?? null]}
       content={<View style={disclosurePanel(panel)}>{props.children}</View>}
     >
       {props.renderHeader ? props.renderHeader(trigger) : trigger}
     </BaseCollapsible>
   );
+}
+
+// Private helpers & looks
+
+type CollapsibleContextValue = OpenState & {
+  trigger: Slot<JSX.Element>;
+};
+
+const CollapsibleContext = context<CollapsibleContextValue | null>(null);
+
+function useCollapsible() {
+  const ctx = CollapsibleContext();
+  if (!ctx)
+    throw new Error('Collapsible parts must be used within <Collapsible>');
+  return ctx;
 }

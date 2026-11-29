@@ -1,19 +1,21 @@
 // A desktop window's title bar and the window controls it holds: the bar that drags a window whose
 // title bar is hidden, the window buttons of a frameless window, and the edges that resize it.
 
-import { Plus, X } from 'lucide';
-import type { ViewProps, ViewStyle } from 'nsh';
+import type { StyleProp, ViewProps, ViewStyle } from 'nsh';
 import { signal, split, View } from 'nsh';
+import {
+  TitleBar as BaseTitleBar,
+  type TitleBarProps as BaseTitleBarProps,
+} from 'nsh/base';
 import {
   currentWindow,
   isAvailable,
   type ResizeEdge,
-  titleBar,
   type WindowControl,
   type WindowRef,
 } from 'nsh/desktop';
 
-import { Icon } from '../../lib/ui/icons';
+import { Icon, Plus, X } from '../../lib/ui/icons';
 import { alpha, colors, stroke, surface, tints } from '../../lib/ui/theme';
 import { type Live, read } from '../../lib/ui/utils';
 
@@ -26,6 +28,112 @@ export const TRAFFIC_LIGHT = 12;
 /** How wide a caption button is: the bar's height, a little wider. */
 export const CAPTION_BUTTON = 46;
 
+/** A window's controls as the platform draws them: `traffic-lights`, macOS's three discs at the
+ * leading end of the bar; `caption`, Windows' and Linux's cells at its trailing end. */
+export type WindowControlsVariant = 'traffic-lights' | 'caption';
+
+/** A title bar's props: every `nsh/base` `TitleBar` prop passes through; `style` goes over the outer bar, and `contentStyle` styles the inner content row. */
+export type TitleBarProps = BaseTitleBarProps & {
+  /** Style applied to the inner content row (use this for horizontal padding so the outer bar keeps `nsh/base`'s automatic window-control inset). */
+  contentStyle?: StyleProp<ViewStyle>;
+};
+
+/**
+ * A desktop window's title bar built on `nsh/base`'s `TitleBar`: the row that drags the window
+ * while its title bar is hidden, zooming or maximizing on double click, and at least
+ * `TITLE_BAR_HEIGHT` tall while automatically clearing the current window's system buttons
+ * (including across split views and full-screen transitions). Its children are the app's — a logo,
+ * the document's name, a search field, a button — and the views inside that take presses stay
+ * clickable. Use `contentStyle` for extra padding inside the bar rather than `style` padding, which
+ * would replace the system inset.
+ *
+ * It draws nothing where there is no window of the app's own (the web, phones): a browser's page
+ * has the browser's window, and a phone has no title bar to hide.
+ */
+export function TitleBar(props: TitleBarProps) {
+  // No window, no bar: this is chrome for a window the app draws itself.
+  if (!isAvailable) return null;
+  const [, rest] = split(props, ['style', 'contentStyle', 'children']);
+  const look = titleBarLook();
+  return (
+    <BaseTitleBar {...rest} style={[look.root(), props.style ?? null]}>
+      <View style={[look.content(), props.contentStyle ?? null]}>
+        {props.children}
+      </View>
+    </BaseTitleBar>
+  );
+}
+
+/** A window's controls' props: every `nsh` view prop passes through; `style` goes over the
+ * look's. */
+export type WindowControlsProps = ViewProps & {
+  /** Default `traffic-lights`. */
+  variant?: WindowControlsVariant;
+};
+
+/**
+ * The window buttons of a frameless window (`frame: "none"`), which the app draws itself:
+ * `traffic-lights`, macOS's close, minimize and zoom discs at the leading end of the bar — their
+ * glyphs shown while the pointer is over them, grey while the window is in the background — or
+ * `caption`, Windows' and Linux's minimize, maximize and close cells filling the bar's height at
+ * its trailing end, the close cell washing the danger tint while the pointer is on it.
+ *
+ * Each button is the system's button, not a picture of one: the platform hit-tests it as that
+ * button (Windows 11's snap layouts over maximize) and carries out the press, and assistive
+ * technologies see a button with its name. The window it acts on is the one the bar renders in.
+ */
+export function WindowControls(props: WindowControlsProps) {
+  const [, rest] = split(props, ['variant', 'style']);
+  // The glyphs show while the pointer is over the lights, as the system's do: one signal for the
+  // three of them, so moving along the group keeps them in.
+  const over = signal(false);
+  if ((props.variant ?? 'traffic-lights') === 'caption')
+    return (
+      <View
+        {...rest}
+        style={[titleBarLook().controls('caption'), props.style ?? null]}
+      >
+        <Cell control="minimize" />
+        <Cell control="maximize" />
+        <Cell control="close" />
+      </View>
+    );
+  return (
+    <View
+      {...rest}
+      onMouseEnter={() => over.set(true)}
+      onMouseLeave={() => over.set(false)}
+      style={[titleBarLook().controls('traffic-lights'), props.style ?? null]}
+    >
+      <Light control="close" shown={over} />
+      <Light control="minimize" shown={over} />
+      <Light control="maximize" shown={over} />
+    </View>
+  );
+}
+
+/**
+ * The edges and corners of a frameless window, which resize it: eight strips over the window's
+ * border, the four corners 12 points square and the edges 5 thick between them. Draw it as the
+ * last child of the window's root, which is the box the strips sit at the edges of.
+ */
+export function WindowResizeEdges() {
+  return (
+    <>
+      <Each of={edges}>
+        {(edge) => (
+          <View
+            desktop={{ windowResize: edge() }}
+            style={titleBarLook().resize(edge())}
+          />
+        )}
+      </Each>
+    </>
+  );
+}
+
+// Private helpers & looks
+
 /** The gap between two traffic lights. */
 const lightGap = 8;
 
@@ -35,10 +143,6 @@ const barPad = 12;
 /** A resize strip's thickness, and the corner its own strip takes. */
 const resizeEdge = 5;
 const resizeCorner = 12;
-
-/** A window's controls as the platform draws them: `traffic-lights`, macOS's three discs at the
- * leading end of the bar; `caption`, Windows' and Linux's cells at its trailing end. */
-export type WindowControlsVariant = 'traffic-lights' | 'caption';
 
 /**
  * The boxes the resize strips take in a window: the four edges between the corners, and the four
@@ -100,17 +204,17 @@ const lightTone: Record<WindowControl, string> = {
 };
 
 /** The ink drawn on a traffic light: black at half, as macOS draws it. */
-export const lightInk = alpha('#000000', 0.5); // color: the traffic lights' own ink, the same under every theme
+const lightInk = alpha('#000000', 0.5); // color: the traffic lights' own ink, the same under every theme
 
 /** The hairline round a traffic light: black at an eighth, as macOS draws it. */
-export const lightEdge = alpha('#000000', 0.12); // color: the traffic lights' own ink, the same under every theme
+const lightEdge = alpha('#000000', 0.12); // color: the traffic lights' own ink, the same under every theme
 
 /** A title bar's parts as the styles they wear: spread each one. */
-export interface TitleBarLook {
-  /** The bar: a row that drags the window, `TITLE_BAR_HEIGHT` tall or the height the system's
-   * title bar has, padded clear of the system's window buttons, on the inset fill with a hairline
-   * under it. */
+interface TitleBarLook {
+  /** The outer bar (`BaseTitleBar`): at least `TITLE_BAR_HEIGHT` tall, on the inset fill with a hairline under it. */
   root(): ViewStyle;
+  /** The inner content row: fills the remaining bar after `BaseTitleBar`'s automatic button inset. */
+  content(): ViewStyle;
   /** The window buttons' row: the traffic lights' group, or the caption buttons' cells. */
   controls(variant: WindowControlsVariant): ViewStyle;
   /** A traffic light: a disc in its tone, grey while the window is in the background. */
@@ -136,39 +240,27 @@ function activeWindow(): WindowRef | null {
 /**
  * A title bar's look, from the platform: macOS's traffic lights in the system's hues on the bar of
  * an inset fill, or Windows' and Linux's caption cells at the trailing end, the glyphs' ink over
- * them and the close cell washing the danger tint while the pointer is on it. The bar keeps
- * `barPad` (12 points) beside the system's window buttons — the traffic lights on macOS, the
- * caption buttons on Windows and Linux — so a hidden title bar's own content starts after them.
- *
- * `titleBar()` is the area the system's window buttons take: it is zero while the system's title
- * bar shows and in a frameless window, so a bar of `TITLE_BAR_HEIGHT` (40 points) is drawn there.
- * Pass `win` captured during setup so reactive styles do not call `currentWindow()` inside effects.
+ * them and the close cell washing the danger tint while the pointer is on it. The inner row keeps
+ * `barPad` (12 points) around its children while `BaseTitleBar` pads the outer bar clear of the
+ * system's window controls.
  */
-export function titleBarLook(win?: WindowRef | null): TitleBarLook {
-  const bar = () => {
-    if (win) return win.titleBar();
-    try {
-      return titleBar();
-    } catch {
-      return { height: 0, left: 0, right: 0 };
-    }
-  };
+function titleBarLook(): TitleBarLook {
   return {
-    root: (): ViewStyle => {
-      const area = bar();
-      return {
-        height: area.height || TITLE_BAR_HEIGHT,
-        flexShrink: 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingStart: area.left + barPad,
-        paddingEnd: area.right + barPad,
-        backgroundColor: surface('inset').style.backgroundColor,
-        borderBottomWidth: stroke.hairline,
-        borderBottomColor: colors.line,
-      };
-    },
+    root: (): ViewStyle => ({
+      minHeight: TITLE_BAR_HEIGHT,
+      flexShrink: 0,
+      alignItems: 'stretch',
+      backgroundColor: surface('inset').style.backgroundColor,
+      borderBottomWidth: stroke.hairline,
+      borderBottomColor: colors.line,
+    }),
+    content: (): ViewStyle => ({
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: barPad,
+    }),
     controls: (variant: WindowControlsVariant): ViewStyle =>
       variant === 'caption'
         ? { flexDirection: 'row', alignSelf: 'stretch' }
@@ -209,83 +301,6 @@ export function titleBarLook(win?: WindowRef | null): TitleBarLook {
   };
 }
 
-/** A title bar's props: every `nsh` view prop passes through; `style` goes over the look's. */
-export type TitleBarProps = ViewProps;
-
-/**
- * A desktop window's title bar: the row that drags the window while its title bar is hidden
- * (`desktop={{ windowDrag: true }}`), a double click zooming or maximizing it, padded clear of
- * the system's window buttons and `TITLE_BAR_HEIGHT` tall where the window reports no height of
- * its own. Its children are the app's — a logo, the document's name, a search field, a button —
- * and the views inside that take presses (a field, a button) stay clickable.
- *
- * It draws nothing where there is no window of the app's own (the web, phones): a browser's page
- * has the browser's window, and a phone has no title bar to hide.
- */
-export function TitleBar(props: TitleBarProps) {
-  // No window, no bar: this is chrome for a window the app draws itself.
-  if (!isAvailable) return null;
-  const [, rest] = split(props, ['style']);
-  const win = activeWindow();
-  return (
-    <View
-      {...rest}
-      desktop={{ windowDrag: true }}
-      style={[titleBarLook(win).root(), props.style ?? null]}
-    >
-      {props.children}
-    </View>
-  );
-}
-
-/** A window's controls' props: every `nsh` view prop passes through; `style` goes over the
- * look's. */
-export type WindowControlsProps = ViewProps & {
-  /** Default `traffic-lights`. */
-  variant?: WindowControlsVariant;
-};
-
-/**
- * The window buttons of a frameless window (`frame: "none"`), which the app draws itself:
- * `traffic-lights`, macOS's close, minimize and zoom discs at the leading end of the bar — their
- * glyphs shown while the pointer is over them, grey while the window is in the background — or
- * `caption`, Windows' and Linux's minimize, maximize and close cells filling the bar's height at
- * its trailing end, the close cell washing the danger tint while the pointer is on it.
- *
- * Each button is the system's button, not a picture of one: the platform hit-tests it as that
- * button (Windows 11's snap layouts over maximize) and carries out the press, and assistive
- * technologies see a button with its name. The window it acts on is the one the bar renders in.
- */
-export function WindowControls(props: WindowControlsProps) {
-  const [, rest] = split(props, ['variant', 'style']);
-  // The glyphs show while the pointer is over the lights, as the system's do: one signal for the
-  // three of them, so moving along the group keeps them in.
-  const over = signal(false);
-  if ((props.variant ?? 'traffic-lights') === 'caption')
-    return (
-      <View
-        {...rest}
-        style={[titleBarLook().controls('caption'), props.style ?? null]}
-      >
-        <Cell control="minimize" />
-        <Cell control="maximize" />
-        <Cell control="close" />
-      </View>
-    );
-  return (
-    <View
-      {...rest}
-      onMouseEnter={() => over.set(true)}
-      onMouseLeave={() => over.set(false)}
-      style={[titleBarLook().controls('traffic-lights'), props.style ?? null]}
-    >
-      <Light control="close" shown={over} />
-      <Light control="minimize" shown={over} />
-      <Light control="maximize" shown={over} />
-    </View>
-  );
-}
-
 /** The eight edges and corners, in the order they are drawn. */
 const edges: ResizeEdge[] = [
   'top',
@@ -297,26 +312,6 @@ const edges: ResizeEdge[] = [
   'bottomLeft',
   'bottomRight',
 ];
-
-/**
- * The edges and corners of a frameless window, which resize it: eight strips over the window's
- * border, the four corners 12 points square and the edges 5 thick between them. Draw it as the
- * last child of the window's root, which is the box the strips sit at the edges of.
- */
-export function WindowResizeEdges() {
-  return (
-    <>
-      <Each of={edges}>
-        {(edge) => (
-          <View
-            desktop={{ windowResize: edge() }}
-            style={titleBarLook().resize(edge())}
-          />
-        )}
-      </Each>
-    </>
-  );
-}
 
 /** A traffic light: its disc, the window's own button, and the glyph shown while the pointer is
  * over the lights. */

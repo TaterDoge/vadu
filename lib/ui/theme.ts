@@ -1,6 +1,6 @@
 /**
  * Theme v5 runtime: unified colors, shapes, metrics, surfaces, feedback, motion, and control recipes
- * (`docs/decisions/0020-theme-v5.md`).
+ * (`docs/theme.md`).
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
@@ -8,6 +8,7 @@ import type {
   AnimatedValue,
   BackdropMaterial,
   Easing as EasingCurve,
+  MacOsBackdrop,
   MotionSpec as NshMotionSpec,
   TextStyle,
   Theme,
@@ -52,6 +53,7 @@ import {
   SHARED_TYPE_SCALE,
   type SlotCorner,
   type SlotSize,
+  type SpringRole,
   type SurfaceEffectKind,
   type SurfaceEffectSpec,
   type SurfaceLayer,
@@ -66,6 +68,7 @@ import {
   type ToneColorKey,
   type TypeRole,
 } from './schema';
+import { controlHeights, controlSpacing } from './terminal-metrics';
 
 export type {
   AnyColorKey,
@@ -79,6 +82,7 @@ export type {
   ModeOrFlat,
   MotionSpringSpec,
   ResolvedSurfaceEffect,
+  SpringRole,
   SlotCorner,
   SlotSize,
   SurfaceEffectKind,
@@ -153,6 +157,65 @@ export function currentTheme(): string | null {
   return theme === null ? null : theme.id;
 }
 
+/**
+ * Everything a derived theme value depends on besides the spec: the selected theme, the light/dark
+ * scheme, and reduced motion. The epoch carries all three as one number, so a getter reads one
+ * signal to stay subscribed and knows when its memo tables are stale. Deriving a theme value costs
+ * a full surface compile plus color resolution; a committed tree reads thousands of them per
+ * switch, so each is computed once per theme instead of once per read.
+ */
+let epochs = 0;
+const epoch = computed(() => {
+  void selected();
+  void colorScheme();
+  void reduceMotion();
+  return ++epochs;
+});
+
+interface Memo {
+  readonly tokens: Map<string, unknown>;
+  readonly aliases: Map<string, string>;
+  readonly colors: Map<string, string | null>;
+  readonly tints: Map<string, string>;
+  readonly charts: Map<number, string>;
+  readonly surfaces: Map<SurfaceRole, ResolvedSurface>;
+  readonly layers: WeakMap<SurfaceLayer, ResolvedSurface>;
+  readonly merged: WeakMap<SurfaceSpec, SurfaceLayer>;
+  readonly controls: Map<string, unknown>;
+  readonly washes: Map<string, ViewStyle>;
+  readonly elevations: Map<ElevationLevel, string>;
+  readonly transitions: Map<string, ViewStyle>;
+  scale?: ElevationScale;
+}
+
+const newMemo = (): Memo => ({
+  tokens: new Map(),
+  aliases: new Map(),
+  colors: new Map(),
+  tints: new Map(),
+  charts: new Map(),
+  surfaces: new Map(),
+  layers: new WeakMap(),
+  merged: new WeakMap(),
+  controls: new Map(),
+  washes: new Map(),
+  elevations: new Map(),
+  transitions: new Map(),
+});
+
+let memo: Memo = newMemo();
+let memoEpoch = -1;
+
+/** Memo tables for the active theme, empty again after a theme, appearance, or motion change. */
+function cache(): Memo {
+  const current = epoch();
+  if (current !== memoEpoch) {
+    memoEpoch = current;
+    memo = newMemo();
+  }
+  return memo;
+}
+
 /** Reactive token proxy object backed by NSH `token()`. */
 function tokenGetters<K extends string>(
   names: Record<K, keyof Tokens>,
@@ -161,7 +224,7 @@ function tokenGetters<K extends string>(
   for (const key of Object.keys(names) as K[]) {
     Object.defineProperty(out, key, {
       enumerable: true,
-      get: () => token(names[key]) as string,
+      get: () => readToken(names[key]) as string,
     });
   }
   return out;
@@ -194,8 +257,14 @@ export interface Palette {
   onMedia: string;
 }
 
-/** Palette colors read reactively from active `theme.json` tokens. */
-export const colors: Palette = tokenGetters<keyof Palette>({
+/** Palette role. NSH's default `Tokens` omits several of these until a `theme.json` adds them. */
+type ColorRole = keyof Palette;
+
+/**
+ * Palette role → token name. The cast keeps `nsh check` clean in an app that has no `theme.json`
+ * and only switches themes with `selectTheme`.
+ */
+const COLOR_TOKENS = {
   background: 'background',
   card: 'card',
   popover: 'popover',
@@ -220,7 +289,20 @@ export const colors: Palette = tokenGetters<keyof Palette>({
   scrim: 'scrim',
   media: 'media',
   onMedia: 'on-media',
-});
+} as unknown as Record<ColorRole, keyof Tokens>;
+
+/** Palette colors read reactively from active `theme.json` tokens. */
+export const colors: Palette = tokenGetters(COLOR_TOKENS);
+
+/**
+ * Read one token by name, once per theme. Same reason as `COLOR_TOKENS`: a consumer without
+ * `theme.json` does not list `radius-*` or `font-*` on `Tokens`.
+ */
+function readToken(name: string): unknown {
+  const m = cache();
+  if (!m.tokens.has(name)) m.tokens.set(name, token(name as keyof Tokens));
+  return m.tokens.get(name);
+}
 
 /** Mix `color` with transparency (`0`–`1`) using CSS `color-mix`. */
 export function alpha(color: string, a: number): string {
@@ -235,6 +317,15 @@ const atAlpha = (color: string, a: number) =>
     .padStart(2, '0')}`;
 
 function resolveTokenAliases(value: string): string {
+  const m = cache();
+  const cached = m.aliases.get(value);
+  if (cached !== undefined) return cached;
+  const out = aliases(value);
+  m.aliases.set(value, out);
+  return out;
+}
+
+function aliases(value: string): string {
   return value
     .replace(relativeAlpha, (whole, name: string, a: string) => {
       const c = token(name as keyof Tokens);
@@ -251,6 +342,19 @@ function resolveTokenAliases(value: string): string {
 }
 
 function resolveTintValue(
+  role: 'brand' | ToneColorKey,
+  customAlpha?: number,
+): string {
+  const m = cache();
+  const key = `${role}:${customAlpha ?? ''}`;
+  const cached = m.tints.get(key);
+  if (cached !== undefined) return cached;
+  const out = resolveTintValue0(role, customAlpha);
+  m.tints.set(key, out);
+  return out;
+}
+
+function resolveTintValue0(
   role: 'brand' | ToneColorKey,
   customAlpha?: number,
 ): string {
@@ -357,6 +461,28 @@ export function resolveColor(
   expr: ModeOrFlat<ColorExpr | 'none' | null> | undefined,
 ): string | null {
   if (expr === undefined || expr === null) return null;
+  const m = cache();
+  const key = colorKey(expr);
+  if (m.colors.has(key)) return m.colors.get(key)!;
+  const out = resolveColor0(expr);
+  m.colors.set(key, out);
+  return out;
+}
+
+/** Structural memo key for a color expression; the active mode is part of the epoch. */
+function colorKey(expr: ModeOrFlat<ColorExpr | 'none' | null>): string {
+  if (expr === null) return 'null';
+  if (typeof expr === 'string') return `s:${expr}`;
+  if ('light' in expr && 'dark' in expr)
+    return `m:${colorKey(expr.light)}|${colorKey(expr.dark)}`;
+  if ('tint' in expr) return `t:${expr.tint}:${expr.alpha ?? ''}`;
+  return `c:${expr.color}:${expr.alpha ?? ''}`;
+}
+
+function resolveColor0(
+  expr: ModeOrFlat<ColorExpr | 'none' | null> | undefined,
+): string | null {
+  if (expr === undefined || expr === null) return null;
   const unwrapped = readMode(expr);
   if (unwrapped === null || unwrapped === 'none') return null;
   if (typeof unwrapped === 'string') {
@@ -378,6 +504,15 @@ export function resolveColor(
 
 /** Reactive 5-series chart colors (defaults to `[brand, info, success, warning, destructive]`). */
 function chartAt(index: 0 | 1 | 2 | 3 | 4): string {
+  const m = cache();
+  const cached = m.charts.get(index);
+  if (cached !== undefined) return cached;
+  const value = chartAt0(index);
+  m.charts.set(index, value);
+  return value;
+}
+
+function chartAt0(index: 0 | 1 | 2 | 3 | 4): string {
   const mode: Mode = isDark() ? 'dark' : 'light';
   const custom = activeSpec().tokens.chart?.[mode];
   if (custom) return resolveColor(custom[index]) ?? colors.primary;
@@ -411,13 +546,13 @@ export const chart = {
 /** Corner radii by layer, read reactively from `theme.json` + active `ThemeSpec`. */
 export const shape = {
   get control(): number {
-    return token('radius-control') as number;
+    return readToken('radius-md') as number;
   },
   get container(): number {
-    return token('radius-container') as number;
+    return readToken('radius-lg') as number;
   },
   get modal(): number {
-    return token('radius-modal') as number;
+    return readToken('radius-xl') as number;
   },
   get curve(): 'continuous' | 'circular' {
     return activeSpec().tokens.radius.curve;
@@ -459,6 +594,14 @@ export const font = {
     >,
   letterSpacing: (role: TypeRole) =>
     activeSpec().metrics.typography[role].letterSpacing,
+  get sans(): string {
+    // NSH leaves a generic `system-ui` out of `Tokens` (the system font). Built-in
+    // themes write that default; a missing token falls back.
+    return (readToken('font-sans') as string | undefined) ?? 'system-ui';
+  },
+  get mono(): string {
+    return (readToken('font-mono') as string | undefined) ?? 'monospace';
+  },
 };
 
 /** Stroke widths (`hairline`, `control`). */
@@ -471,16 +614,31 @@ export const stroke = {
   },
 };
 
-/** Control heights by size (`sm`, `md`, `lg`) at active tier. */
+/**
+ * Control heights by size (`sm`, `md`, `lg`). The active tier's heights, or one character row in
+ * the terminal (`TERMINAL_ROW`).
+ */
 export const controlHeight = {
   get sm() {
-    return activeSpec().metrics.height[tier].sm;
+    return controlHeights(
+      terminal,
+      activeSpec().metrics.height[tier],
+      TERMINAL_ROW,
+    ).sm;
   },
   get md() {
-    return activeSpec().metrics.height[tier].md;
+    return controlHeights(
+      terminal,
+      activeSpec().metrics.height[tier],
+      TERMINAL_ROW,
+    ).md;
   },
   get lg() {
-    return activeSpec().metrics.height[tier].lg;
+    return controlHeights(
+      terminal,
+      activeSpec().metrics.height[tier],
+      TERMINAL_ROW,
+    ).lg;
   },
 };
 
@@ -500,10 +658,18 @@ export const iconSize = {
 /** Minimum touch/pointer hit target size at active tier. */
 export const hitTarget = (): number => activeSpec().metrics.hit[tier];
 
-/** Grouped metrics namespace (`metrics.height`, `metrics.icon`, `metrics.stroke`, `metrics.font`, etc.). */
+/**
+ * Grouped metrics namespace (`metrics.height`, `metrics.icon`, `metrics.stroke`, `metrics.font`, etc.).
+ * In the terminal `height` is one character row on every step and `control` is one character column
+ * of padding and gap. Other idioms return the active tier's objects unchanged.
+ */
 export const metrics = {
   get height() {
-    return activeSpec().metrics.height[tier];
+    return controlHeights(
+      terminal,
+      activeSpec().metrics.height[tier],
+      TERMINAL_ROW,
+    );
   },
   get icon() {
     return activeSpec().metrics.icon[tier];
@@ -512,7 +678,11 @@ export const metrics = {
     return activeSpec().metrics.density[tier];
   },
   get control() {
-    return activeSpec().metrics.control[tier];
+    return controlSpacing(
+      terminal,
+      activeSpec().metrics.control[tier],
+      TERMINAL_COLUMN,
+    );
   },
   get item() {
     return activeSpec().metrics.item[tier];
@@ -539,13 +709,22 @@ export type ElevationLevel = 'sm' | 'md' | 'lg' | 'xl';
 
 /** Active appearance shadow scale. */
 export function elevationScale(): ElevationScale {
-  const scale = activeSpec().elevation;
-  return isDark() ? scale.dark : scale.light;
+  const m = cache();
+  if (m.scale === undefined) {
+    const scale = activeSpec().elevation;
+    m.scale = isDark() ? scale.dark : scale.light;
+  }
+  return m.scale;
 }
 
 /** Single shadow step (`sm | md | lg | xl`), or `"none"`. */
 export function elevation(level: ElevationLevel): string {
-  return elevationScale()[level] ?? 'none';
+  const m = cache();
+  const cached = m.elevations.get(level);
+  if (cached !== undefined) return cached;
+  const value = elevationScale()[level] ?? 'none';
+  m.elevations.set(level, value);
+  return value;
 }
 
 function resolveShadow(shadow: ShadowExpr | undefined): string | undefined {
@@ -567,6 +746,7 @@ function resolveShadow(shadow: ShadowExpr | undefined): string | undefined {
 export interface PlatformMaterialProps {
   readonly ios?: { backdropMaterial: BackdropMaterial };
   readonly windows?: { backdrop: { material: WindowsBackdropMaterial } };
+  readonly macos?: { readonly backdrop: MacOsBackdrop };
   readonly android?: { elevation?: number };
 }
 
@@ -585,6 +765,15 @@ function backdropFilterFor(resolved: ResolvedMaterial): string {
 }
 
 function compileSurfaceLayer(layer: SurfaceLayer): ResolvedSurface {
+  const m = cache();
+  const cached = m.layers.get(layer);
+  if (cached !== undefined) return cached;
+  const out = compileSurfaceLayer0(layer);
+  m.layers.set(layer, out);
+  return out;
+}
+
+function compileSurfaceLayer0(layer: SurfaceLayer): ResolvedSurface {
   const style: ViewStyle = {};
   const bg = resolveColor(layer.background);
   if (bg !== null) style.backgroundColor = bg;
@@ -600,9 +789,10 @@ function compileSurfaceLayer(layer: SurfaceLayer): ResolvedSurface {
   if (borderBottom !== null) style.borderBottomColor = borderBottom;
 
   const resolved = layer.material ? resolveMaterial(layer.material) : undefined;
-  if (layer.backdropFilter !== undefined) {
-    if (layer.backdropFilter !== null)
-      style.backdropFilter = layer.backdropFilter;
+  // A string is a hand-written filter. `null` clears an inherited one and still lets a material
+  // generate `blur()` / `saturate()`. `undefined` does the same when a material is present.
+  if (typeof layer.backdropFilter === 'string') {
+    style.backdropFilter = layer.backdropFilter;
   } else if (resolved) {
     style.backdropFilter = backdropFilterFor(resolved);
   }
@@ -632,6 +822,7 @@ function compileSurfaceLayer(layer: SurfaceLayer): ResolvedSurface {
   const platformProps: PlatformMaterialProps = {
     ...(resolved?.props.ios ? { ios: resolved.props.ios } : {}),
     ...(resolved?.props.windows ? { windows: resolved.props.windows } : {}),
+    ...(resolved?.props.macos ? { macos: resolved.props.macos } : {}),
     ...(typeof layer.elevation === 'number'
       ? { android: { elevation: layer.elevation } }
       : {}),
@@ -643,13 +834,25 @@ function compileSurfaceLayer(layer: SurfaceLayer): ResolvedSurface {
 }
 
 function mergeSurfaceSpec(spec: SurfaceSpec): SurfaceLayer {
+  const m = cache();
+  const cached = m.merged.get(spec);
+  if (cached !== undefined) return cached;
   const mode: Mode = isDark() ? 'dark' : 'light';
-  return { ...spec, ...spec[mode] };
+  const merged = { ...spec, ...spec[mode] };
+  m.merged.set(spec, merged);
+  return merged;
 }
 
 /** Resolve one named semantic surface (`card`, `raised`, `inset`, `overlay`, `modal`, `inverse`, `glass`, `accent`, `fill`, ...). */
 export function surface(role: SurfaceRole): ResolvedSurface {
-  return compileSurfaceLayer(mergeSurfaceSpec(activeSpec().surfaces[role]));
+  const m = cache();
+  const cached = m.surfaces.get(role);
+  if (cached !== undefined) return cached;
+  const out = compileSurfaceLayer(
+    mergeSurfaceSpec(activeSpec().surfaces[role]),
+  );
+  m.surfaces.set(role, out);
+  return out;
 }
 
 /** Width in points for a surface border (`0` when `"transparent"` or absent, else `stroke.hairline`). */
@@ -756,6 +959,18 @@ const motionRole = (read: () => TimingSpec): Timing => {
 export type MotionPresetName = 'popoverEnter' | 'dialogEnter';
 export type EnterSide = 'top' | 'bottom' | 'left' | 'right';
 
+/**
+ * The spring a preset asks for. `true` is `motion.spring`; a role is that named spring,
+ * falling back to `motion.spring` when the role is unset. Reduced motion asks for none.
+ */
+function resolveSpringSetting(
+  setting: boolean | SpringRole | undefined,
+): MotionSpringSpec | undefined {
+  if (!setting || reduceMotion()) return undefined;
+  if (setting === true) return activeSpec().motion.spring;
+  return motion.springOf(setting);
+}
+
 /** Motion timing channels, optional spring, CSS transition helper, and enter/indicator presets. */
 export const motion = {
   fast: motionRole(() => activeSpec().motion.fast),
@@ -764,6 +979,27 @@ export const motion = {
   state: motionRole(() => activeSpec().motion.state),
   get spring(): MotionSpringSpec | undefined {
     return activeSpec().motion.spring;
+  },
+  /** Named spring, or `motion.spring` when the role is omitted or that role is unset. */
+  springOf(role?: SpringRole): MotionSpringSpec | undefined {
+    const spec = activeSpec().motion;
+    if (role && spec.springs?.[role]) return spec.springs[role];
+    return spec.spring;
+  },
+  /** NSH `transitionTimingFunction: spring(...)`. Mass 1 (the default) is omitted. */
+  springCss(spring: MotionSpringSpec): `spring(${string})` {
+    if (spring.mass === undefined || spring.mass === 1) {
+      return `spring(${spring.stiffness}, ${spring.damping})`;
+    }
+    return `spring(${spring.stiffness}, ${spring.damping}, ${spring.mass})`;
+  },
+  /** Resolved reveal spring (`presets.reveal`), or `undefined` when the theme asks for none. */
+  get revealSpring(): MotionSpringSpec | undefined {
+    return resolveSpringSetting(activeSpec().motion.presets.reveal?.spring);
+  },
+  /** Resolved press spring (`presets.press`), or `undefined` when the theme asks for none. */
+  get pressSpring(): MotionSpringSpec | undefined {
+    return resolveSpringSetting(activeSpec().motion.presets.press?.spring);
   },
   preset(name: MotionPresetName) {
     const m = activeSpec().motion;
@@ -774,7 +1010,7 @@ export const motion = {
       fromY: reduced ? 0 : p.fromY,
       role: p.timing,
       timing: motion[p.timing],
-      spring: !reduced && p.spring && m.spring ? m.spring : undefined,
+      spring: resolveSpringSetting(p.spring),
     };
   },
   /** Build an NSH `MotionSpec` from a named theme enter preset, honoring `reduceMotion()` and `spring`. */
@@ -815,11 +1051,10 @@ export const motion = {
     readonly timing: Timing;
     readonly spring: MotionSpringSpec | undefined;
   } {
-    const m = activeSpec().motion;
-    const g = m.presets.indicatorGlide;
+    const g = activeSpec().motion.presets.indicatorGlide;
     return {
       timing: motion[g.timing],
-      spring: !reduceMotion() && g.spring && m.spring ? m.spring : undefined,
+      spring: resolveSpringSetting(g.spring),
     };
   },
   /** Transition policy when switching runtime themes (`selectTheme`). */
@@ -839,15 +1074,32 @@ export const motion = {
   transition(
     properties: string,
     role: 'state' | 'fast' | 'default' | 'slow' = 'state',
+    spring?: MotionSpringSpec,
   ): ViewStyle {
     if (reduceMotion()) return { transitionProperty: 'none' };
-    const spec = activeSpec().motion[role];
-    const [x1, y1, x2, y2] = EASING_BEZIERS[spec.easing];
-    return {
-      transitionProperty: properties,
-      transitionDuration: spec.duration,
-      transitionTimingFunction: `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`,
-    };
+    const m = cache();
+    const key = spring
+      ? `${properties}|spring:${spring.stiffness}:${spring.damping}:${spring.mass ?? 1}`
+      : `${properties}|${role}`;
+    const cached = m.transitions.get(key);
+    if (cached !== undefined) return cached;
+    let out: ViewStyle;
+    if (spring) {
+      out = {
+        transitionProperty: properties,
+        transitionTimingFunction: motion.springCss(spring),
+      };
+    } else {
+      const spec = activeSpec().motion[role];
+      const [x1, y1, x2, y2] = EASING_BEZIERS[spec.easing];
+      out = {
+        transitionProperty: properties,
+        transitionDuration: spec.duration,
+        transitionTimingFunction: `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`,
+      };
+    }
+    m.transitions.set(key, out);
+    return out;
   },
 };
 
@@ -900,11 +1152,16 @@ function stateLayerStyle(
   kind: 'hover' | 'pressed',
   ink: AnyColorKey = 'foreground',
 ): ViewStyle {
+  const m = cache();
+  const key = `${kind}:${ink}`;
+  const cached = m.washes.get(key);
+  if (cached !== undefined) return cached;
   const wash = stateLayerColor(kind, ink);
-  if (!wash) return {};
-  return {
-    backgroundImage: `linear-gradient(180deg, ${wash} 0%, ${wash} 100%)`,
-  };
+  const style: ViewStyle = wash
+    ? { backgroundImage: `linear-gradient(180deg, ${wash} 0%, ${wash} 100%)` }
+    : {};
+  m.washes.set(key, style);
+  return style;
 }
 
 /**
@@ -1127,9 +1384,21 @@ const FOCUS_BG_MAP: Record<string, string> = {
 };
 
 /**
- * Strongly typed reactive reader for every control group in `controls` (`docs/decisions/0020-theme-v5.md`).
+ * Strongly typed reactive reader for every control group in `controls` (`docs/theme.md`).
  */
 export function control<K extends keyof ThemeSpec['controls']>(
+  name: K,
+): ResolvedControlMap[K] {
+  const m = cache();
+  const key = String(name);
+  const cached = m.controls.get(key) as ResolvedControlMap[K] | undefined;
+  if (cached !== undefined) return cached;
+  const out = control0(name);
+  m.controls.set(key, out);
+  return out;
+}
+
+function control0<K extends keyof ThemeSpec['controls']>(
   name: K,
 ): ResolvedControlMap[K] {
   const c = activeSpec().controls;
@@ -1160,7 +1429,11 @@ export function control<K extends keyof ThemeSpec['controls']>(
         corner: buttonCorner,
         shade: shadeStyle,
         selected: {
-          style: selFace?.style ?? {},
+          style: {
+            borderColor: 'transparent',
+            boxShadow: 'none',
+            ...(selFace?.style ?? {}),
+          } satisfies ViewStyle,
           ink: resolveColor(b.selected.ink) ?? colors.primaryForeground,
         },
         secondary: {

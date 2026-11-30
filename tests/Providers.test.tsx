@@ -1,6 +1,10 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
-import { provider, providerStorage } from './fixtures/provider-config';
+import {
+  provider,
+  providerStorage,
+  providerStorageWithKeys,
+} from './fixtures/provider-config';
 
 const list = 'id:providers-list-scroll';
 const emptyList = 'id:providers-list-empty';
@@ -28,7 +32,9 @@ const providerOptions = 'label:服务商选项';
 const headers = 'label:请求头';
 const category = 'id:settings-providers';
 const compactViewportWidth = 500;
-const seeded = providerStorage(provider('1', 'test'), provider('2', 'aaa'));
+const profiles = [provider('1', 'test'), provider('2', 'aaa')];
+const seeded = providerStorage(...profiles);
+const seededWithKeys = providerStorageWithKeys(...profiles);
 
 async function openProviders(options: OpenOptions = {}) {
   const app = await open('../App.tsx', {
@@ -92,6 +98,7 @@ test('连续新增各自使用独立草稿，创建和删除后同步列表选�
 
   await app.type(name, '新服务商');
   await app.type(address, 'https://new.example/v1');
+  await app.type(keyInput, 'fake-new-provider-key');
   await app.press('label:保存');
   await app.press('label:确认地址并保存');
   expect(app.value('label:搜索服务商')).toBe('');
@@ -253,11 +260,16 @@ test('首次保存允许空模型，地址需确认，启停与删除写入配�
   expect(app.enabled(modelRefresh)).toBe(false);
   await app.press(modelDone);
 
+  const dialog = 'id:provider-confirm-dialog';
   await app.type(name, ' 新服务商 ');
-  await app.type(keyInput, key);
   await app.type(address, 'http://127.0.0.1:9876/v1/');
   await app.press('label:保存');
-  const dialog = 'id:provider-confirm-dialog';
+  await app.waitFor(`${toast} >> text:请填写 API Key。`);
+  expect(app.shows(dialog)).toBe(false);
+  expect(app.storage()).toEqual(initialStorage);
+
+  await app.type(keyInput, key);
+  await app.press('label:保存');
   expect(app.shows(dialog)).toBe(true);
   expect(app.texts().join(' ')).toContain('HTTP 不加密');
   await app.press('label:取消');
@@ -370,7 +382,7 @@ test('右侧模型抽屉支持多选、取消勾选和手动添加，保存后�
     },
   };
   const app = await openProviders({
-    storage: providerStorage(provider('one', '测试', { model: [] })),
+    storage: providerStorageWithKeys(provider('one', '测试', { model: [] })),
     network,
   });
   await app.press(modelList);
@@ -413,7 +425,7 @@ test('右侧模型抽屉支持多选、取消勾选和手动添加，保存后�
 });
 
 test('保存星标默认模型后，已打开的翻译窗同步选择和请求模型', async () => {
-  const storage = providerStorage(
+  const storage = providerStorageWithKeys(
     provider('1', 'test', { model: ['model-a', 'model-b', 'model-c'] }),
   );
   const app = await open('./fixtures/Windows.tsx', {
@@ -477,7 +489,7 @@ test('保存星标默认模型后，已打开的翻译窗同步选择和请求�
 });
 
 test('已选模型可逐项移除，保存后写入配置', async () => {
-  const storage = providerStorage(
+  const storage = providerStorageWithKeys(
     provider('1', 'test', { model: ['model-a', 'model-b'] }),
   );
   const app = await openProviders({ height: 800, storage });
@@ -531,7 +543,7 @@ test('先填的草稿密钥可用于首次确认的地址，改址后须重新�
 
 test('API 协议可切换并随服务商保存，未接入协议不发请求', async () => {
   const selector = 'id:provider-protocol';
-  const app = await openProviders({ height: 940 });
+  const app = await openProviders({ height: 940, storage: seededWithKeys });
   expect(
     app.shows(`${selector} >> text:Chat Completions (/chat/completions)`),
   ).toBe(true);
@@ -657,11 +669,6 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
     'demo-model',
   ]);
-  await app.press('label:保存');
-  expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
-    'model-b',
-  ]);
-
   await app.press(modelList);
   expect(app.shows('label:model-b')).toBe(true);
   expect(lists).toBe(1);
@@ -676,6 +683,11 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   await app.keyboard.press('escape');
   expect(app.shows(modelSearch)).toBe(false);
   expect(app.shows(`${model} >> text:model-b`)).toBe(true);
+  await app.type(keyInput, key);
+  await app.press('label:保存');
+  expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
+    'model-b',
+  ]);
 
   await app.clear(address);
   await app.type(address, 'https://different.example/v1');
@@ -690,7 +702,7 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
 });
 
 test('未启用模型时也能检测选中的单个模型', async () => {
-  const storage = providerStorage(provider('1', 'test', { model: [] }));
+  const storage = providerStorageWithKeys(provider('1', 'test', { model: [] }));
   const baseUrl = 'https://example.com/v1';
   const app = await openProviders({
     storage,
@@ -716,7 +728,7 @@ test('未启用模型时也能检测选中的单个模型', async () => {
   expect(app.storage()).toEqual(storage);
 });
 
-test('模型查询不发送旧地址密钥，并限制响应大小和等待时间', async () => {
+test('模型查询需要当前地址的密钥，并限制响应大小和等待时间', async () => {
   const baseUrl = 'https://new.example/v1';
   const models = { data: [{ id: 'demo-model' }] };
   let requests = 0;
@@ -737,9 +749,22 @@ test('模型查询不发送旧地址密钥，并限制响应大小和等待时�
           : { body: models, delay: 30_000 },
     },
   });
+  const originalStorage = app.storage();
+  await app.press('label:保存');
+  await app.waitFor(`${toast} >> text:请填写 API Key。`);
+  expect(app.storage()).toEqual(originalStorage);
+
+  await app.press(modelList);
+  await app.waitFor(`${toast} >> text:请在设置中为此服务商填写 API Key。`);
+  expect(app.requests()).toEqual([]);
+  await app.press(modelDone);
+  await app.type(keyInput, 'fake-current-address-key');
+  await app.press('label:保存');
   await app.press(modelList);
   await app.waitFor(`${toast} >> text:服务商返回的响应格式无效或不完整。`);
-  expect(app.requests()[0].headers.authorization).toBeUndefined();
+  expect(app.requests()[0].headers.authorization).toBe(
+    'Bearer fake-current-address-key',
+  );
   expect(app.shows('label:demo-model')).toBe(false);
 
   await app.press(modelRefresh);
@@ -755,7 +780,7 @@ test('取消弹窗或隐藏设置窗口中止模型检测，恢复后可立即�
     platform: 'macos',
     width: 960,
     height: 800,
-    storage: seeded,
+    storage: seededWithKeys,
     host: {},
     clock: {},
     network: {
@@ -845,7 +870,7 @@ test('损坏的密钥提示重新输入并保留存储内容', async () => {
 });
 
 test('高级选项可折叠，保存后随服务商恢复', async () => {
-  const app = await openProviders({ height: 940 });
+  const app = await openProviders({ height: 940, storage: seededWithKeys });
   const optionsJson = '{\n  "enable_thinking": false\n}';
   const headersJson = '{\n  "X-Client": "vadu"\n}';
   for (const field of [temperature, providerOptions, headers]) {
@@ -1054,8 +1079,11 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
   await app.press('label:隐藏密钥');
   expect(app.value(keyInput)).toBe(key);
   await app.clear(keyInput);
+  await app.type(name, ' 草稿');
   await app.press('label:保存');
-  expect(app.value(keyInput)).toBe(key);
+  await app.waitFor(`${toast} >> text:请填写 API Key。`);
+  expect(app.value(keyInput)).toBe('');
+  expect(app.storage()).toEqual(stored);
   await app.clear(address);
   expect(app.value(keyInput)).toBe('');
   expect(app.enabled('label:显示密钥')).toBe(false);

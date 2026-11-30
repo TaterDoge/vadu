@@ -3,7 +3,7 @@ import type { ProviderProfile } from '../feature/settings/providers/config';
 import { ProviderRequestError } from './request';
 
 export type Connection = Pick<ProviderProfile, 'baseUrl' | 'headers'> & {
-  key: string | null;
+  key: string;
 };
 type Payload = {
   stream: boolean;
@@ -40,6 +40,12 @@ export async function savedConnection(profileId: string, signal?: AbortSignal) {
   // 密钥读取时再次比对请求地址，避免保存新地址后把新密钥交给旧请求。
   const key = await Settings.readProfileKey(profile.id, profile.baseUrl);
   signal?.throwIfAborted();
+  if (!key) {
+    throw new ProviderRequestError(
+      'AUTH_FAILED',
+      '请在设置中为此服务商填写 API Key。',
+    );
+  }
   return { ...profile, key };
 }
 
@@ -48,7 +54,7 @@ export function providerEndpoint(
   path: string,
 ) {
   const requestHeaders: Record<string, string> = JSON.parse(headers || '{}');
-  if (key) requestHeaders.Authorization = `Bearer ${key}`;
+  requestHeaders.Authorization = `Bearer ${key}`;
   return {
     url: `${baseUrl.replace(/\/$/, '')}/${path}`,
     headers: requestHeaders,

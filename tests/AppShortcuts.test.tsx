@@ -1,6 +1,6 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
-import { provider, providerStorage } from './fixtures/provider-config';
+import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 import { defaultShortcuts, settingsDocument } from './fixtures/settings-config';
 
 async function openWindows(options: OpenOptions = {}) {
@@ -57,7 +57,7 @@ test('翻译窗口首次唤起即把键盘输入交给原文输入', async () =>
 
 test('浮窗可用 Tab 到达并激活主要控件', async () => {
   const app = await openWindows({
-    storage: providerStorage(provider('ready', '键盘测试服务')),
+    storage: providerStorageWithKeys(provider('ready', '键盘测试服务')),
     network: {
       'POST https://example.com/v1/chat/completions': {
         headers: { 'content-type': 'text/event-stream' },
@@ -130,7 +130,7 @@ test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输�
 
 test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响应', async () => {
   const app = await openWindows({
-    storage: providerStorage(provider('ready', '本轮服务')),
+    storage: providerStorageWithKeys(provider('ready', '本轮服务')),
     clock: {},
     network: {
       'POST https://example.com/v1/chat/completions': {

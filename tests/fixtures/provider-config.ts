@@ -28,3 +28,15 @@ export function providerStorage(...profiles: ProviderProfile[]) {
     }),
   };
 }
+
+export function providerStorageWithKeys(...profiles: ProviderProfile[]) {
+  return {
+    ...providerStorage(...profiles),
+    ...Object.fromEntries(
+      profiles.map(({ id, baseUrl }) => [
+        `vadu.secret.${id}`,
+        JSON.stringify({ base_url: baseUrl, key: 'fake-provider-key' }),
+      ]),
+    ),
+  };
+}

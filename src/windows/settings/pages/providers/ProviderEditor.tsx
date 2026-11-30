@@ -20,6 +20,7 @@ import {
   SettingsError,
 } from '../../../../feature/settings';
 import {
+  apiKeyError,
   defaultProfileFields,
   type ProviderProfile,
 } from '../../../../feature/settings/providers/config';
@@ -60,16 +61,18 @@ export function ProviderEditor(props: {
   const draftKey = signal<{ value: string; baseUrl: string } | null>(null);
   const keyVisible = signal(false);
   const confirmation = signal<Confirmation | null>(null);
-  const connection = computed(() => {
+  const keyProfile = computed(() => {
     const profile = saved();
-    const value = draft();
     return providerConnectionsSupported &&
       profile &&
-      value.baseUrl.trim() === profile.baseUrl &&
-      value.protocol === profile.protocol
+      draft().baseUrl.trim() === profile.baseUrl
       ? profile
       : null;
   });
+  const connection = () => {
+    const profile = keyProfile();
+    return profile?.protocol === draft().protocol ? profile : null;
+  };
   const toastId = 'provider-toast';
   function showToast(message: string) {
     if (mounted) toast(message, { id: toastId, duration: 3000 });
@@ -142,16 +145,13 @@ export function ProviderEditor(props: {
   function patchDraft(patch: Partial<ProviderFields>) {
     const value = draft();
     if (busy()) return;
-    if (
-      (patch.baseUrl !== undefined && patch.baseUrl !== value.baseUrl) ||
-      (patch.protocol !== undefined && patch.protocol !== value.protocol)
-    ) {
-      if (draftKey()?.baseUrl || saved()) {
-        draftKey.set(null);
-        keyVisible.set(false);
-      }
-      resetModels();
+    const addressChanged =
+      patch.baseUrl !== undefined && patch.baseUrl !== value.baseUrl;
+    if (addressChanged && (draftKey()?.baseUrl || saved())) {
+      draftKey.set(null);
+      keyVisible.set(false);
     }
+    if (addressChanged || patch.protocol !== undefined) resetModels();
     draft.set({ ...value, ...patch });
   }
 
@@ -171,12 +171,19 @@ export function ProviderEditor(props: {
         providerOptions: value.providerOptions.trim(),
         headers: value.headers.trim(),
       });
+      const key = draftKey()?.value.trim() ?? null;
+      if (key !== null || profile.baseUrl !== saved()?.baseUrl) {
+        const issue = apiKeyError(key ?? '');
+        if (issue) {
+          showError(issue);
+          return;
+        }
+      }
       const action = async () => {
-        const key = draftKey()?.value.trim() ?? '';
         keyVisible.set(false);
-        draftKey.set(null);
         const { keyError } = await Settings.saveProfile(profile, create, key);
         if (!mounted) return;
+        draftKey.set(null);
         if (create) props.onCreated();
         draft.set(profile);
         if (keyError) {
@@ -276,7 +283,7 @@ export function ProviderEditor(props: {
         <Text class={hintClass}>填写含版本路径的接口根地址。</Text>
       </View>
       <ProviderKeyField
-        connection={connection()}
+        connection={keyProfile()}
         busy={busy()}
         draftKey={draftKey()?.value ?? null}
         onChange={(value) =>

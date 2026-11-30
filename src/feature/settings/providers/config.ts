@@ -35,6 +35,11 @@ export function isValidApiKey(key: string) {
   return key.length > 0 && key.length <= 2048 && !/[^!-~]/.test(key);
 }
 
+export function apiKeyError(key: string) {
+  if (!key) return '请填写 API Key。';
+  return isValidApiKey(key) ? '' : '请输入不含空白的有效 API Key。';
+}
+
 export const defaultProfileFields: Omit<ProviderProfile, 'id'> = {
   name: '',
   protocol: 'chat-completions',

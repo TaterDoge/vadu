@@ -23,7 +23,10 @@ import {
   Settings,
   SettingsError,
 } from '../../../../feature/settings';
-import type { ProviderProfile } from '../../../../feature/settings/providers/config';
+import {
+  apiKeyError,
+  type ProviderProfile,
+} from '../../../../feature/settings/providers/config';
 import { hintClass, providerHeadingClass } from './providerStyles';
 
 export function ProviderKeyField(props: {
@@ -37,6 +40,9 @@ export function ProviderKeyField(props: {
   const savedKey = signal('');
   const keyStatus = signal('');
   const apiKey = () => props.draftKey ?? savedKey();
+  const issue = computed(() =>
+    props.draftKey === null ? '' : apiKeyError(props.draftKey.trim()),
+  );
   const window = currentWindow();
   const windowActive = computed(() => {
     const state = window.state();
@@ -78,11 +84,13 @@ export function ProviderKeyField(props: {
 
   return (
     <View class="gap-1.5">
-      <Text class={providerHeadingClass}>API Key</Text>
-      <InputGroup>
+      <Text class={providerHeadingClass}>
+        API Key<Text class="text-destructive"> *</Text>
+      </Text>
+      <InputGroup invalid={!!issue()}>
         <InputGroupInput
           testID="provider-api-key"
-          accessibilityLabel="API Key"
+          accessibilityLabel="API Key（必填）"
           masked={!keyVisible()}
           autoCapitalize="none"
           autoCorrect={false}
@@ -101,9 +109,15 @@ export function ProviderKeyField(props: {
           </IconButton>
         </InputGroupAddon>
       </InputGroup>
-      <Text class={hintClass}>
+      <Text
+        class={issue() ? 'text-xs text-destructive' : hintClass}
+        accessibilityLiveRegion="polite"
+      >
         {providerConnectionsSupported
-          ? keyStatus() || 'API Key 随服务商保存，留空保持已有 Key。'
+          ? issue() ||
+            (props.draftKey === null
+              ? keyStatus() || '填写服务商的 API Key。'
+              : 'API Key 将随服务商保存。')
           : '当前平台不支持服务商连接。'}
       </Text>
     </View>

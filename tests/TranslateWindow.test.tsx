@@ -1,6 +1,10 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
-import { provider, providerStorage } from './fixtures/provider-config';
+import {
+  provider,
+  providerStorage,
+  providerStorageWithKeys,
+} from './fixtures/provider-config';
 
 const viewport = { width: 480, height: 320, platform: 'macos' } as const;
 
@@ -59,7 +63,7 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   const app = await open('./fixtures/TranslationTasks.tsx', {
     platform: 'macos',
     host: {},
-    storage: providerStorage(readyProfile),
+    storage: providerStorageWithKeys(readyProfile),
     network: {
       [completionRoute]: {
         headers: sseHeaders,
@@ -112,7 +116,7 @@ test('每个已启用的服务商显示一张卡片，不可用的卡片说明�
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     height: 580,
-    storage: providerStorage(
+    storage: providerStorageWithKeys(
       provider('ready', '本轮服务'),
       provider('disabled', '停用配置', { enabled: false }),
       provider('no-model', '还没选模型', { model: [] }),
@@ -200,7 +204,7 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
     ...viewport,
     height: 520,
     reducedMotion: true,
-    storage: providerStorage(
+    storage: providerStorageWithKeys(
       provider('ready', '本轮服务', { model: ['model-a', 'model-b'] }),
       other,
     ),
@@ -272,7 +276,7 @@ test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部�
   const app = await open('./fixtures/TranslationTasks.tsx', {
     platform: 'macos',
     host: {},
-    storage: providerStorage(readyProfile),
+    storage: providerStorageWithKeys(readyProfile),
     network: {
       [completionRoute]: {
         headers: sseHeaders,
@@ -312,7 +316,7 @@ test('上翻后保留阅读位置，重新提交恢复译文末尾跟随', async
   const end = 'id:translation-result-delayed >> text:第二张卡片译文';
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: providerStorage(readyProfile, delayed),
+    storage: providerStorageWithKeys(readyProfile, delayed),
     clock: {},
     network: {
       [completionRoute]: {
@@ -432,6 +436,56 @@ test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安
     false,
   );
   expect(app.enabled('id:translation-source-input')).toBe(true);
+});
+
+test('翻译缺少 API Key 时不请求，后续请求使用设置中最新保存的密钥', async () => {
+  const rejectedKey = 'fake-rejected-key';
+  const app = await open('./fixtures/Windows.tsx', {
+    width: 1200,
+    height: 940,
+    platform: 'macos',
+    storage: providerStorage(readyProfile),
+    host: {},
+    network: {
+      [completionRoute]: ({ headers }) =>
+        headers.authorization === `Bearer ${translationKey}`
+          ? { headers: sseHeaders, body: translationBody('本轮译文') }
+          : { status: 401, body: 'fake upstream details' },
+    },
+  });
+  const input = 'id:translation-source-input';
+  const keyInput = 'id:provider-api-key';
+
+  await app.host.send('open-translate');
+  await app.type(input, 'Fake source');
+  await app.submit(input);
+  await app.waitFor(`${result} >> text:请在设置中为此服务商填写 API Key。`);
+  expect(app.requests()).toEqual([]);
+
+  await app.host.send('open-settings');
+  await app.press('id:settings-providers');
+  await app.type(keyInput, translationKey);
+  await app.press('label:保存');
+  await app.waitFor('text:服务商已保存。');
+  await app.host.send('open-translate');
+  await app.submit(input);
+  await app.waitFor(`${result} >> text:本轮译文`);
+
+  await app.host.send('open-settings');
+  await app.clear(keyInput);
+  await app.type(keyInput, rejectedKey);
+  await app.press('label:保存');
+  await app.host.send('open-translate');
+  await app.submit(input);
+  await app.waitFor(
+    `${result} >> text:服务商拒绝访问，请检查 API Key 和权限。`,
+  );
+  expect(app.requests().map(({ headers }) => headers.authorization)).toEqual([
+    `Bearer ${translationKey}`,
+    `Bearer ${rejectedKey}`,
+  ]);
+  expect(app.shows(`${result} >> text:本轮译文`)).toBe(false);
+  expect(app.texts().join(' ')).not.toContain('fake upstream details');
 });
 
 test('隐藏浮窗取消翻译后丢弃迟到的响应，并可重试同一服务商', async () => {

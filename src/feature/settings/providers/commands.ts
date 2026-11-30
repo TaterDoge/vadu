@@ -1,8 +1,18 @@
 import { platform, Storage } from 'nsh';
 
 import { updateSettings, withSettings } from '../store';
-import { hasFields, isRecord, SettingsError } from '../validation';
-import { checkProfile, isValidApiKey, type ProviderProfile } from './config';
+import {
+  hasFields,
+  invalidConfig,
+  isRecord,
+  SettingsError,
+} from '../validation';
+import {
+  apiKeyError,
+  checkProfile,
+  isValidApiKey,
+  type ProviderProfile,
+} from './config';
 
 export const providerConnectionsSupported = [
   'macos',
@@ -39,32 +49,35 @@ export function readProfileKey(id: string, baseUrl: string) {
       );
     }
 
-    const data = await Storage.getItem(secretStorageKey(id));
-    if (data === null) return null;
-    const damaged = () =>
-      new SettingsError('INVALID_CONFIG', 'API Key 数据损坏，请重新输入。');
-    let secret: unknown;
-    try {
-      secret = JSON.parse(data);
-    } catch {
-      throw damaged();
-    }
-    if (
-      !hasFields(secret, ['base_url', 'key']) ||
-      typeof secret.base_url !== 'string' ||
-      typeof secret.key !== 'string' ||
-      !isValidApiKey(secret.key)
-    ) {
-      throw damaged();
-    }
-    return secret.base_url === baseUrl ? secret.key : null;
+    return readBoundKey(id, baseUrl);
   });
+}
+
+async function readBoundKey(id: string, baseUrl: string) {
+  const data = await Storage.getItem(secretStorageKey(id));
+  if (data === null) return null;
+  const damaged = () => invalidConfig('API Key 数据损坏，请重新输入。');
+  let secret: unknown;
+  try {
+    secret = JSON.parse(data);
+  } catch {
+    throw damaged();
+  }
+  if (
+    !hasFields(secret, ['base_url', 'key']) ||
+    typeof secret.base_url !== 'string' ||
+    typeof secret.key !== 'string' ||
+    !isValidApiKey(secret.key)
+  ) {
+    throw damaged();
+  }
+  return secret.base_url === baseUrl ? secret.key : null;
 }
 
 export function saveProfile(
   value: ProviderProfile,
   create: boolean,
-  key: string,
+  key: string | null,
 ) {
   return withSettings(async ({ profiles }, commit) => {
     const { profile } = checkProfile(value);
@@ -75,18 +88,26 @@ export function saveProfile(
         '服务商配置已变更，请重新打开后再保存。',
       );
     }
+    if (!providerConnectionsSupported) {
+      throw new SettingsError(
+        'PERMISSION_DENIED',
+        '当前平台不支持服务商连接。',
+      );
+    }
+    const effectiveKey =
+      key ??
+      (profiles[index]?.baseUrl === profile.baseUrl
+        ? await readBoundKey(profile.id, profile.baseUrl)
+        : null);
+    const issue = apiKeyError(effectiveKey ?? '');
+    if (issue) throw invalidConfig(issue);
+
     if (create) profiles.push(profile);
     else profiles[index] = profile;
 
     // 凭据绑定已保存的地址。普通配置写入失败时，保留原凭据。
     await commit();
-    if (!key) return { keyError: null };
-    if (!providerConnectionsSupported) {
-      return { keyError: '当前平台不支持服务商连接。' };
-    }
-    if (!isValidApiKey(key)) {
-      return { keyError: '请输入不含空白的有效 API Key。' };
-    }
+    if (key === null) return { keyError: null };
     try {
       await Storage.setItem(
         secretStorageKey(profile.id),

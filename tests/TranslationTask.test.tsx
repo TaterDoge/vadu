@@ -1,11 +1,11 @@
 import { expect, open, test } from 'nsh/test';
 
-import { provider, providerStorage } from './fixtures/provider-config';
+import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
 function openTasks() {
   return open('./fixtures/TranslationTasks.tsx', {
     platform: 'macos',
-    storage: providerStorage(provider('ready', '测试服务商')),
+    storage: providerStorageWithKeys(provider('ready', '测试服务商')),
     clock: {},
     host: {},
     network: {

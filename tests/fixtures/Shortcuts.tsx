@@ -6,7 +6,14 @@ import {
   shortcutRecording,
   translateShortcutStatus,
 } from '../../src/feature/settings/shortcuts/runtime';
+import { openSettings } from '../../src/windows/settings/open';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
+import { setupSettingsFixture } from './setup';
+
+function SettingsWithSetup() {
+  setupSettingsFixture();
+  return <SettingsWindow />;
+}
 
 function ShortcutsFixture() {
   const windowOptions = signal('{}');
@@ -85,7 +92,7 @@ function ShortcutsFixture() {
   );
   host.on('close-translate', () => Window.get('translate')?.close());
   host.on('minimize-translate', () => Window.get('translate')?.minimize());
-  host.on('focus-settings', () => Window.get('main')?.focus());
+  host.on('focus-settings', openSettings);
   host.on('hide-settings', () => Window.get('main')?.hide());
   host.on('update-appearance', () => {
     void Settings.setAppearance({ mode: 'dark' });
@@ -94,7 +101,7 @@ function ShortcutsFixture() {
   return (
     <View class="flex-1">
       <If when={mounted()}>
-        <SettingsWindow />
+        <SettingsWithSetup />
       </If>
       <Text>{`窗口参数 ${windowOptions()}`}</Text>
       <Text>{`窗口更新 ${windowUpdates()}`}</Text>

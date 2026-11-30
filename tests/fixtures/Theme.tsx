@@ -7,8 +7,10 @@ import { currentTheme, focusRing, press, surface } from '@/lib/ui/theme';
 import { themePreferences } from '../../src/feature/settings/appearance/theme';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
 import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
+import { setupSettingsFixture } from './setup';
 
 function ThemeFixture() {
+  setupSettingsFixture();
   return (
     <View class="flex-1">
       <SettingsWindow />

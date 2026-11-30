@@ -1,8 +1,10 @@
 import { Pin, Settings as SettingsIcon } from 'lucide';
 import { effect, signal, View } from 'nsh';
-import { currentWindow, Window } from 'nsh/desktop';
+import { currentWindow } from 'nsh/desktop';
 
 import { IconButton } from '@/components/ui/button';
+
+import { openSettings } from '../../settings/open';
 
 // 固定状态跨窗口重开保留，由窗口自身决定层级与失焦隐藏。
 export const pinned = signal(false);
@@ -33,7 +35,7 @@ export function TranslateTopBar() {
         size="sm"
         icon={SettingsIcon}
         accessibilityLabel="打开设置"
-        onPress={() => Window.get('main')?.focus()}
+        onPress={openSettings}
       />
     </View>
   );

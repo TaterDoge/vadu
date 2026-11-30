@@ -6,6 +6,7 @@ test('侧栏显示品牌与五个分类，切换时不显示公共标题与说�
     height: 800,
     platform: 'macos',
   });
+  await app.reopen();
 
   expect(app.shows('text:vadu')).toBe(true);
   expect(app.shows('text:管理面板')).toBe(true);
@@ -64,6 +65,7 @@ test('快捷键分类挂载独立页面，切换后不残留内容', async () =>
     height: 800,
     platform: 'macos',
   });
+  await app.reopen();
 
   expect(app.count('id:settings-shortcuts-page')).toBe(0);
   await app.press('id:settings-shortcuts');
@@ -113,6 +115,7 @@ test('窄窗口侧栏只显示居中图标，底部按钮可展开和折叠', as
     height: 800,
     platform: 'macos',
   });
+  await app.reopen();
   const collapsedWidth = 64;
   const expandedWidth = 216;
   const assertCollapsed = () => {
@@ -175,6 +178,7 @@ test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
     height: 800,
     platform: 'macos',
   });
+  await app.reopen();
 
   await app.keyboard.press('tab');
   await app.keyboard.press('tab');
@@ -197,6 +201,7 @@ for (const reducedMotion of [false, true]) {
       reducedMotion,
       clock: {},
     });
+    await app.reopen();
 
     for (const id of [
       'general',
@@ -224,6 +229,7 @@ test('矮窗口可滚动侧栏，调整尺寸保留分类', async () => {
     height: 800,
     platform: 'macos',
   });
+  await app.reopen();
 
   await app.setViewport(600, 240);
   await app.scroll('id:settings-sidebar-scroll', 400);

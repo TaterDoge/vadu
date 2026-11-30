@@ -14,7 +14,8 @@
 `App.tsx` 只负责启动，窗口实现放在 `src/windows/`：
 
 ```text
-App.tsx                                  # 挂载设置主窗口
+App.tsx                                  # 根组件：托盘、主题、快捷键初始化与设置窗口声明
+src/windows/settings/open.ts              # 设置窗口的打开信号与 openSettings / hideSettings
 src/windows/settings/SettingsWindow.tsx   # 设置侧栏与内容路由
 components/ui/                           # shadcn-nsh 组件
 lib/ui/                                  # shadcn-nsh 主题、样式与图标工具
@@ -25,7 +26,7 @@ src/feature/settings/store.ts            # 整包读写、串行更新与响应�
 src/feature/settings/appearance/         # 显示模式、强调色、风格的校验、保存与应用
 src/feature/settings/shortcuts/          # 默认组合、冲突校验、保存重置与全局 / 局内绑定
 src/feature/settings/providers/          # Profile 结构、校验、保存排序与地址绑定的密钥
-src/tray.ts                              # 原生托盘与主窗口关闭隐藏
+src/tray.ts                              # 原生托盘菜单
 src/windows/translate/TranslateWindow.tsx # 翻译浮窗与唤起函数
 src/windows/translate/translation-session.ts # 当前窗口的活动请求、结果和取消
 src/api/request.ts                       # NSH fetch、HTTP 校验与 JSON 请求
@@ -41,9 +42,9 @@ src/api/translation-task.ts              # 翻译事件、请求生命周期与�
 
 ## 菜单栏托盘
 
-启动仍显示设置窗口，并通过 NSH `Tray` 显示 `hugeicons:translate` 托盘图标（macOS 为菜单栏图标）。点击图标展开「打开设置 / 退出 Vadu」菜单；关闭设置窗口只隐藏，不退出应用；「打开设置」重新显示并聚焦原窗口，保留当前分类与运行期外观。「退出 Vadu」使用原生 `quit` 角色结束应用。Dock 图标保持不变，未添加开机自启。
+启动不显示设置窗口，只通过 NSH `Tray` 显示 `hugeicons:translate` 托盘图标（macOS 为菜单栏图标）。点击图标展开「打开设置 / 退出 Vadu」菜单；「打开设置」、macOS Dock 的 reopen 事件或翻译浮窗的「打开设置」会创建并聚焦设置窗口。关闭设置窗口只隐藏，不退出应用，重新打开保留当前分类与运行期外观。「退出 Vadu」使用原生 `quit` 角色结束应用。Dock 图标保持不变，未添加开机自启。
 
-`src/tray.ts` 在设置窗口挂载时注册托盘与关闭监听，卸载时移除托盘；`nsh.json` 的 `window.closeOnPress: false` 阻止关闭按钮销毁主窗口。`tests/Tray.test.tsx` 覆盖启动可见、重复关闭隐藏与聚焦恢复；原生菜单栏图标和菜单行为仍需 macOS 实测，headless 不提供托盘菜单驱动。
+NSH 0.7.2 的 window model v2 中 `nsh.json` 的 `window.defaultVisible` 不再生效，静默启动由 `App.tsx` 根组件自己实现：`<Window id="main" open={settingsOpen()} closeOnPress={false} onClosePress={hideSettings}>`，`settingsOpen` 初始为 `false`，首次打开前不挂载设置页内容。托盘、主题与快捷键都在根组件初始化，因此设置窗口未打开时全局快捷键也已可用；根组件同时设置 `Application.setQuitMode('explicit')` 并监听 `reopen`，避免没有窗口时退出。`tests/Tray.test.tsx` 覆盖启动无窗口、reopen 打开、重复关闭隐藏与分类保留；原生菜单栏图标和菜单行为仍需 macOS 实测，headless 不提供托盘菜单驱动。
 
 ## 原生主题
 
@@ -68,7 +69,7 @@ src/api/translation-task.ts              # 翻译事件、请求生命周期与�
 
 已实现的动作由 `src/feature/settings/shortcuts/runtime.ts` 集中声明 action ID、作用域与执行函数，`setupShortcuts` 统一处理配置更新、全局注册与局内焦点边界。翻译窗口不再自行读取快捷键配置或调用 keymap；设置页仅负责录入 UI 与临时捕获。
 
-“唤起翻译浮窗”默认开启、键位为空。录入后立即注册，关闭开关会释放组合，重新开启会沿用已保存的键位。恢复默认会清空键位，保留开关状态。重复按键会聚焦同一浮窗。未固定时，点击其他窗口或切换 Space 使浮窗失焦时会自动隐藏。macOS 上，浮窗聚焦时也可按 `⌘W` 隐藏，下次唤起保留原文。若已将 `⌘W` 分配给其他快捷键，优先使用已保存的绑定。设置窗口隐藏后快捷键仍有效。录入期间暂停全局与局内动作，取消后恢复，设置窗口卸载时统一清理绑定。全局项显示实际注册状态。注册失败会保留已保存的组合，可换键或释放占用后重新开启。
+“唤起翻译浮窗”默认开启、键位为空。录入后立即注册，关闭开关会释放组合，重新开启会沿用已保存的键位。恢复默认会清空键位，保留开关状态。重复按键会聚焦同一浮窗。未固定时，点击其他窗口或切换 Space 使浮窗失焦时会自动隐藏。macOS 上，浮窗聚焦时也可按 `⌘W` 隐藏，下次唤起保留原文。若已将 `⌘W` 分配给其他快捷键，优先使用已保存的绑定。设置窗口隐藏后快捷键仍有效。录入期间暂停全局与局内动作，取消后恢复，根组件卸载时统一清理绑定。全局项显示实际注册状态。注册失败会保留已保存的组合，可换键或释放占用后重新开启。
 
 使用 Rift 管理虚拟工作区时，可将翻译窗排除在工作区分配之外。在 `~/.config/rift/config.toml` 的 `virtual_workspaces.app_rules` 中添加以下规则，匹配 NSH 开发宿主中的翻译窗标题。
 

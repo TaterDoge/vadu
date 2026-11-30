@@ -1,6 +1,7 @@
 import { cleanup, computed, effect, keymap, platform, signal } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
+import { openSettings } from '../../../windows/settings/open';
 import { toggleTranslatePin } from '../../../windows/translate/components/TranslateTopBar';
 import { openTranslateWindow } from '../../../windows/translate/TranslateWindow';
 import { type AppSettings, currentSettings } from '../store';
@@ -16,7 +17,7 @@ const shortcutActions = [
   {
     id: 'open-settings',
     scope: 'translate',
-    run: () => Window.get('main')?.focus(),
+    run: openSettings,
   },
   {
     id: 'pin-translate',

@@ -16,6 +16,7 @@ async function openShortcuts(options: OpenOptions = {}) {
     platform: 'macos',
     ...options,
   });
+  await app.reopen();
   await app.press('id:settings-shortcuts');
   return app;
 }

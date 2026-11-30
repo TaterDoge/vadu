@@ -3,11 +3,14 @@ import { Window } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
 
+import { openSettings } from '../../src/windows/settings/open';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
 import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
+import { setupSettingsFixture } from './setup';
 
 function Windows() {
-  host.on('open-settings', () => Window.get('main')?.focus());
+  setupSettingsFixture();
+  host.on('open-settings', openSettings);
   host.on('hide-settings', () => Window.get('main')?.hide());
   host.on('minimize-settings', () => Window.get('main')?.minimize());
   host.on('open-translate', openTranslateWindow);

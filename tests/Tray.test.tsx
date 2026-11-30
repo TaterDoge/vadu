@@ -1,7 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 
-test('主窗口启动显示，关闭后隐藏，重新聚焦保留分类', async () => {
-  const app = await open('./fixtures/Windows.tsx', {
+test('启动不显示设置窗口，重新打开或托盘聚焦后保留分类', async () => {
+  const app = await open('../App.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
@@ -9,14 +9,16 @@ test('主窗口启动显示，关闭后隐藏，重新聚焦保留分类', async
   });
   const main = app.window('main');
 
-  expect(main.state()).toMatchObject({ visible: true });
+  expect(main.state()).toBeNull();
+
+  await app.reopen();
+  expect(main.state()).toMatchObject({ visible: true, focused: true });
   await app.press('id:settings-appearance');
 
-  for (let i = 0; i < 2; i++) {
+  for (let round = 0; round < 2; round += 1) {
     await main.pressClose();
     expect(main.state()).toMatchObject({ visible: false });
-
-    await app.host.send('open-settings');
+    await app.reopen();
     expect(main.state()).toMatchObject({ visible: true, focused: true });
     expect(app.count('label:外观')).toBe(2);
   }

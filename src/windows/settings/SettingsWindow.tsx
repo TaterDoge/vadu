@@ -6,7 +6,6 @@ import {
   Settings as SettingsIcon,
 } from 'lucide';
 import { effect, Scroll, signal, Text, View, windowSize } from 'nsh';
-import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
 import { createNavStack, NavPage, NavStack } from '@/components/ui/nav-stack';
@@ -27,10 +26,6 @@ import { Icon } from '@/lib/ui/icons';
 import { rounded, shape } from '@/lib/ui/theme';
 
 import { Logo } from '../../components/Logo';
-import { Settings } from '../../feature/settings';
-import { setupTheme } from '../../feature/settings/appearance/theme';
-import { setupShortcuts } from '../../feature/settings/shortcuts/runtime';
-import { setupTray } from '../../tray';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
 import { GeneralPage } from './pages/general/GeneralPage';
@@ -137,9 +132,6 @@ function SettingsSidebarMenu(props: {
 }
 
 export function SettingsWindow() {
-  setupTray(currentWindow());
-  setupTheme();
-  setupShortcuts(Settings.read());
   const nav = createNavStack<SettingsRoute>([settingsPages[0]]);
   const activeNav = () => nav.routes()[nav.routes().length - 1];
   const sidebarOpen = signal(windowSize().width >= SETTINGS_SIDEBAR_BREAKPOINT);

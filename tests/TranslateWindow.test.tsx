@@ -287,10 +287,15 @@ test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部�
   const window = app.window('translate');
   const frame = () => window.state()?.contentBounds;
   const input = 'id:translation-source-input';
+  const source = 'id:translation-source-panel';
+  const list = 'id:translation-results';
+  const backToTop = 'label:回到顶部';
   await app.host.send('open-translate');
   await app.waitFor(result + ' >> label:本轮服务翻译内容');
   // 默认居中于 1920 × 1080 的虚拟屏幕。
   expect(frame()?.origin.y).toBe(380);
+  expect(app.shows(backToTop)).toBe(false);
+  const top = app.layout(source)?.y;
 
   await app.paste(input, { text: '长译文' });
   await app.submit(input);
@@ -300,10 +305,24 @@ test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部�
   );
   // 流式期间贴底跟随：顶栏保留在顶部，原文已滚出视口，译文末尾可见。
   expect(app.layout('id:translation-toolbar')?.y).toBe(0);
-  expect(app.layout('id:translation-source-panel')?.clipped).toBe(true);
-  expect(
-    app.layout(`${result} >> text:第 120 行译文，用于撑满屏幕高度。`)?.clipped,
-  ).toBe(false);
+  expect(app.layout(source)?.clipped).toBe(true);
+  const lastLine = `${result} >> text:第 120 行译文，用于撑满屏幕高度。`;
+  expect(app.layout(lastLine)?.clipped).toBe(false);
+
+  await app.waitUntil(() => app.enabled(input));
+  const button = app.layout(backToTop)!;
+  expect(button.clipped).toBe(false);
+  expect(button.y + button.height).toBeGreaterThan(frame()!.size.height - 20);
+  await app.scroll(list, -200);
+  expect(app.layout(backToTop)).toEqual(button);
+  await app.press(backToTop);
+  await app.waitUntil(() => app.layout(source)?.y === top);
+  expect(app.layout(source)?.clipped).toBe(false);
+  expect(app.shows(backToTop)).toBe(false);
+  expect(app.value(input)).toBe('长译文');
+  expect(app.shows(lastLine)).toBe(true);
+  await app.keyboard.press('a');
+  expect(app.value(input)).toBe('长译文a');
 });
 
 test('上翻后保留阅读位置，重新提交恢复译文末尾跟随', async () => {

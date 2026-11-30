@@ -1,7 +1,7 @@
-import { Server } from 'lucide';
+import { CircleAlert, Server } from 'lucide';
 import { effect, Text, untracked, View } from 'nsh';
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, ALERT_ICON, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import {
   Collapsible,
@@ -134,7 +134,12 @@ export function TranslateResult(props: {
         >
           <View class="gap-1 p-2">
             <If when={session.error()}>
-              <Alert variant="destructive" style={{ padding: 4 }}>
+              <Alert variant="destructive">
+                <Icon
+                  icon={CircleAlert}
+                  size={ALERT_ICON}
+                  tint={colors.destructive}
+                />
                 <AlertDescription>{session.error()}</AlertDescription>
               </Alert>
             </If>

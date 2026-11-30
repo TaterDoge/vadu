@@ -1,3 +1,4 @@
+import { ArrowUpToLine } from 'lucide';
 import {
   batch,
   cleanup,
@@ -5,6 +6,7 @@ import {
   effect,
   type InputRef,
   Scroll,
+  type ScrollRef,
   signal,
   Text,
   untracked,
@@ -14,6 +16,7 @@ import {
 import { currentWindow, Window } from 'nsh/desktop';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { RoundButton } from '@/components/ui/button';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 
 import {
@@ -37,7 +40,8 @@ import {
 } from './translation-session';
 
 const translateWindowId = 'translate';
-const windowMinSize = { width: 480, height: 320 };
+const windowMinSize = { width: 480, height: 0 };
+const windowDefaultSize = { width: 480, height: 320 };
 const requestedText = signal<string | null>(null);
 
 export function TranslateWindow() {
@@ -63,8 +67,11 @@ export function TranslateWindow() {
     ),
   );
   const speech = useTranslationSpeech();
+  let scrollRef: ScrollRef | undefined;
   let resultsRef: ViewRef | undefined;
   const atBottom = signal(true);
+  const showBackToTop = signal(false);
+  let returningToTop = false;
   const submission =
     window.id === translateWindowId
       ? requestedText
@@ -106,6 +113,7 @@ export function TranslateWindow() {
   }
 
   function stopActivity() {
+    returningToTop = false;
     submission.set(null);
     cancel();
     speech.stop();
@@ -122,6 +130,7 @@ export function TranslateWindow() {
     if (configError() || !ready.length) return;
     speech.stop();
     const language = target();
+    returningToTop = false;
     batch(() => {
       atBottom.set(true);
       for (const session of ready) session.submit(language, text);
@@ -186,9 +195,10 @@ export function TranslateWindow() {
   window.on('focusChange', ({ focused }) => {
     if (focused) {
       inputRef?.focus();
-    } else if (!pinned()) {
-      window.hide();
+      return;
     }
+    returningToTop = false;
+    if (!pinned()) window.hide();
   });
 
   return (
@@ -207,8 +217,26 @@ export function TranslateWindow() {
         testID="translation-results"
         role="region"
         accessibilityLabel="翻译结果"
+        ref={(node) => {
+          scrollRef = node;
+        }}
+        onWheel={() => {
+          returningToTop = false;
+        }}
+        onScrollDragStart={() => {
+          returningToTop = false;
+        }}
         onScroll={({ offset, contentSize, size }) => {
-          atBottom.set(offset.y + size.height >= contentSize.height - 1);
+          const atTop = offset.y <= 1;
+          if (returningToTop && atTop) {
+            returningToTop = false;
+            // 提前聚焦会把输入框立即滚入视口，打断动画。
+            inputRef?.focus();
+          }
+          atBottom.set(
+            !returningToTop && offset.y + size.height >= contentSize.height - 1,
+          );
+          showBackToTop.set(!atTop && contentSize.height > size.height + 1);
         }}
         // 上限取所在屏幕可用高度，屏幕未知时不限制，交给窗口测量。
         style={{
@@ -278,6 +306,21 @@ export function TranslateWindow() {
           </Each>
         </View>
       </Scroll>
+      <If when={showBackToTop()}>
+        <RoundButton
+          variant="secondary"
+          size="lg"
+          icon={ArrowUpToLine}
+          accessibilityLabel="回到顶部"
+          style={{ position: 'absolute', right: 16, bottom: 8, zIndex: 1 }}
+          onPress={() => {
+            if (!scrollRef) return;
+            returningToTop = true;
+            atBottom.set(false);
+            scrollRef.scrollTo({ y: 0, animated: true });
+          }}
+        />
+      </If>
     </View>
   );
 }
@@ -294,8 +337,8 @@ export function openTranslateWindow() {
     transparent: true,
     backdrop: 'none',
     workspaces: 'all',
-    defaultSize: windowMinSize,
-    // minSize: windowMinSize,
+    defaultSize: windowDefaultSize,
+    minSize: windowMinSize,
     sizeToContent: 'height',
     defaultPosition: 'center',
     shadow: true,

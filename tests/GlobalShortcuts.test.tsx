@@ -305,15 +305,14 @@ test('统一管理器卸载释放局内绑定，重挂后绑定已打开的翻�
 });
 
 for (const registration of ['occupied', 'reject', 'throw']) {
-  test(`系统注册失败明确提示且允许换键重试：${registration}`, async () => {
+  test(`系统注册失败后保留原键位且允许换键重试：${registration}`, async () => {
     const app = await openFixture({ host: { params: { registration } } });
     await app.press('id:settings-shortcuts');
     const message =
       registration === 'occupied'
         ? '注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。'
         : '注册失败，请重新录入快捷键后重试。';
-    expect(app.shows('id:shortcut-toggle-translate-status')).toBe(true);
-    expect(app.shows(`text:${message}`)).toBe(true);
+    expect(app.shows(`text:快捷键状态 ${message}`)).toBe(true);
     expect(JSON.parse(app.storage()['vadu.config'])).toEqual(savedConfig);
     await app.press(input);
     await app.keyboard.press('alt+k');

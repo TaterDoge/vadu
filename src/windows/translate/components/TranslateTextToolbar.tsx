@@ -1,5 +1,5 @@
-import { Copy, Eraser, Square, Volume2 } from 'lucide';
-import { Clipboard, signal, Text, View } from 'nsh';
+import { Check, Copy, Eraser, Square, Volume2 } from 'lucide';
+import { cleanup, Clipboard, signal, Text, View } from 'nsh';
 
 import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import { Icon } from '@/lib/ui/icons';
@@ -17,6 +17,11 @@ export function TranslateTextToolbar(props: {
   clear?: { disabled: boolean; onPress: () => void };
 }) {
   const copyFailedFor = signal<string | null>(null);
+  const copiedFor = signal<string | null>(null);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => clearTimeout(copiedTimer));
+  const copied = () => copiedFor() === props.value;
+  const copyGlyph = iconButtonGlyph({ size: 'sm' });
   const hasText = () => !!props.value.trim();
   const error = () =>
     copyFailedFor() === props.value
@@ -30,8 +35,12 @@ export function TranslateTextToolbar(props: {
     try {
       await Clipboard.writeText(text);
       copyFailedFor.set(null);
+      copiedFor.set(text);
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => copiedFor.set(null), 1500);
     } catch {
       copyFailedFor.set(text);
+      copiedFor.set(null);
     }
   }
 
@@ -53,12 +62,16 @@ export function TranslateTextToolbar(props: {
       </IconButton>
       <IconButton
         size="sm"
-        accessibilityLabel={'复制' + props.label}
+        accessibilityLabel={(copied() ? '已复制' : '复制') + props.label}
         hoverStyle={toolHoverStyle()}
         disabled={!hasText()}
         onPress={copy}
       >
-        <Icon icon={Copy} {...iconButtonGlyph({ size: 'sm' })} />
+        <Icon
+          icon={copied() ? Check : Copy}
+          {...copyGlyph}
+          tint={copied() ? colors.success : copyGlyph.tint}
+        />
       </IconButton>
       <View class="min-w-0 flex-1">
         <If when={hasText() && error()}>
@@ -75,6 +88,7 @@ export function TranslateTextToolbar(props: {
           disabled={props.clear?.disabled}
           onPress={() => {
             copyFailedFor.set(null);
+            copiedFor.set(null);
             props.clear?.onPress();
           }}
         >

@@ -610,6 +610,7 @@ test('有原文时可完整复制并清空，空白时工具置灰禁用', async
   expect(app.enabled(clear)).toBe(true);
   await app.press(copy);
   await app.waitUntil(() => app.clipboard() === original);
+  await app.waitFor('label:已复制原文');
   expect(app.value(input)).toBe(original);
 
   await app.press(clear);

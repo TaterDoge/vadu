@@ -9,6 +9,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import { TextView, textViewCaretClass } from '@/components/ui/text-view';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
@@ -138,13 +139,21 @@ export function TranslateResult(props: {
                 session.result() || (!session.error() && !session.cancelled())
               }
             >
-              <View selectable>
-                <Text
-                  class={`text-sm leading-5 ${session.result() ? 'text-foreground' : 'text-muted-foreground'}`}
-                >
-                  {session.result() || summary()}
-                </Text>
-              </View>
+              <TextView
+                testID={`translation-result-text-${id}`}
+                selectable
+                class={`text-sm leading-5 ${session.result() ? 'text-foreground' : 'text-muted-foreground'}`}
+                markdown={session.result() || summary()}
+                options={{ streaming: session.pending() }}
+                streamingCaret={
+                  session.pending() ? (
+                    <View
+                      testID={`translation-result-caret-${id}`}
+                      class={textViewCaretClass}
+                    />
+                  ) : undefined
+                }
+              />
             </If>
           </View>
           <TranslateTextToolbar

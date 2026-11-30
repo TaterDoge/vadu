@@ -88,8 +88,11 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   expect(app.layout(result)?.clipped).toBe(false);
 
   await app.submit(input);
-  const text = result + ' >> text:' + paragraph;
-  await app.waitFor(text);
+  const text = result + ' >> id:translation-result-text-ready';
+  await app.waitFor(
+    result +
+      ' >> text:Docs, live previews, and API reference: https://shadcn-nsh.aning.dev/',
+  );
   await app.waitUntil(() => height() > sourceHeight);
   const list = app.layout(results)!;
   const bounds = app.layout(text)!;
@@ -204,8 +207,10 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
   expect(app.accessibility(disclosure)?.expanded).toBe(true);
   expect(app.requests()).toEqual([]);
   await app.submit('id:translation-source-input');
-  await app.waitFor(otherResult + ' >> text:' + secondText);
-  expect(app.shows(result + ' >> text:正在翻译…')).toBe(true);
+  await app.waitFor(otherResult + ' >> text:第二张译文 下一行');
+  expect(app.shows(result + ' >> id:translation-result-caret-ready')).toBe(
+    true,
+  );
   expect(app.enabled(result + ' >> label:复制译文')).toBe(false);
   const expandedHeight = app.layout(result)?.height ?? 0;
   await app.press(disclosure);
@@ -262,6 +267,40 @@ async function openReadyTranslation(network: OpenOptions['network']) {
   return app;
 }
 
+test('译文分段流式渲染 Markdown，完成后隐藏光标且复制原始文本', async () => {
+  const markdown = '# 译题\n\n**重点**\n\n- 第一项\n\n```txt\n代码\n```';
+  const splitAt = markdown.indexOf('重点');
+  const delta = (content: string) =>
+    `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+  const app = await openReadyTranslation({
+    [completionRoute]: {
+      delay: 1200,
+      headers: sseHeaders,
+      body:
+        delta(markdown.slice(0, splitAt)) +
+        delta(markdown.slice(splitAt)) +
+        'data: [DONE]\n\n',
+    },
+  });
+  await app.setViewport(480, 580);
+  await app.submit('id:translation-source-input');
+  const caret = `${result} >> id:translation-result-caret-ready`;
+  await app.waitFor(caret);
+  expect(app.shows(caret)).toBe(true);
+
+  await app.waitFor(`${result} >> text:重点`);
+  await app.waitUntil(() => app.enabled('id:translation-source-input'));
+  for (const text of ['译题', '第一项', '代码']) {
+    expect(app.shows(`${result} >> text:${text}`)).toBe(true);
+  }
+  for (const syntax of ['# 译题', '**重点**', '```txt']) {
+    expect(app.shows(`${result} >> text:${syntax}`)).toBe(false);
+  }
+  expect(app.shows(caret)).toBe(false);
+  await app.press(`${result} >> label:复制译文`);
+  await app.waitUntil(() => app.clipboard() === markdown);
+});
+
 test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安全错误', async () => {
   const first =
     ': heartbeat\r\n\r\ndata: {"choices":[\r\ndata: {"delta":{"content":"原"}}]}\r\n\r\n';
@@ -296,6 +335,9 @@ test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安
   await app.submit('id:translation-source-input');
   await app.waitFor(`${result} >> text:服务商返回的响应格式无效或不完整。`);
   expect(app.shows(`${result} >> text:原`)).toBe(true);
+  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
+    false,
+  );
   expect(app.enabled('id:translation-source-input')).toBe(true);
 });
 
@@ -333,6 +375,9 @@ test('隐藏浮窗取消翻译后丢弃迟到的响应，并可重试同一服�
   await app.host.send('open-translate');
   expect(app.shows(`${result} >> text:已取消翻译`)).toBe(true);
   expect(app.shows(`${result} >> text:译文`)).toBe(false);
+  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
+    false,
+  );
 
   await app.submit(input);
   await app.waitFor(`${result} >> text:译文`);

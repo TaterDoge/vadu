@@ -5,7 +5,8 @@ import {
   Server,
   Settings as SettingsIcon,
 } from 'lucide';
-import { effect, Scroll, signal, Text, View, windowSize } from 'nsh';
+import { effect, Scroll, signal, Text, View } from 'nsh';
+import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
 import { createNavStack, NavPage, NavStack } from '@/components/ui/nav-stack';
@@ -134,10 +135,14 @@ function SettingsSidebarMenu(props: {
 export function SettingsWindow() {
   const nav = createNavStack<SettingsRoute>([settingsPages[0]]);
   const activeNav = () => nav.routes()[nav.routes().length - 1];
-  const sidebarOpen = signal(windowSize().width >= SETTINGS_SIDEBAR_BREAKPOINT);
-  let isNarrow = windowSize().width < SETTINGS_SIDEBAR_BREAKPOINT;
+  const window = currentWindow();
+  const sidebarOpen = signal(true);
+  let isNarrow = false;
   effect(() => {
-    const nextIsNarrow = windowSize().width < SETTINGS_SIDEBAR_BREAKPOINT;
+    // 多窗口共用的 windowSize 可能来自翻译浮窗。
+    const width = window.state()?.contentBounds.size.width ?? 0;
+    if (width <= 0) return;
+    const nextIsNarrow = width < SETTINGS_SIDEBAR_BREAKPOINT;
     if (nextIsNarrow === isNarrow) return;
     isNarrow = nextIsNarrow;
     sidebarOpen.set(!nextIsNarrow);

@@ -2,12 +2,14 @@ import { expect, open, test } from 'nsh/test';
 
 test('侧栏显示品牌与五个分类，切换时不显示公共标题与说明', async () => {
   const app = await open('./App.tsx', {
-    width: 1200,
-    height: 800,
+    width: 960,
+    height: 620,
     platform: 'macos',
   });
   await app.reopen();
 
+  expect(app.layout('id:settings-sidebar')?.width).toBe(216);
+  expect(app.shows('label:折叠侧栏')).toBe(true);
   expect(app.shows('text:vadu')).toBe(true);
   expect(app.shows('text:管理面板')).toBe(true);
   expect(app.shows('label:设置分类')).toBe(true);
@@ -57,6 +59,24 @@ test('侧栏显示品牌与五个分类，切换时不显示公共标题与说�
     expect(error).toMatchObject({ code: 'ERR_NSH_TEST_NO_BACK' });
   });
   expect(app.count('label:通用')).toBe(2);
+});
+
+test('先打开翻译浮窗，默认宽度的设置侧栏仍展开', async () => {
+  const app = await open('./tests/fixtures/SettingsSidebar.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+  });
+  const settings = app.window('main');
+  await app.waitFor('id:translation-toolbar >> label:打开设置');
+  expect(settings.state()).toBeNull();
+  expect(app.window('translate').state()?.contentBounds.size.width).toBe(480);
+
+  await app.press('id:translation-toolbar >> label:打开设置');
+  await app.waitFor('id:settings-sidebar');
+  expect(settings.state()?.contentBounds.size.width).toBe(960);
+  expect(app.layout('id:settings-sidebar')?.width).toBe(216);
+  expect(app.shows('id:settings-general >> text:通用')).toBe(true);
 });
 
 test('快捷键分类挂载独立页面，切换后不残留内容', async () => {
@@ -153,6 +173,9 @@ test('窄窗口侧栏只显示居中图标，底部按钮可展开和折叠', as
   expect(app.layout('id:settings-sidebar')!.width).toBe(expandedWidth);
   expect(app.shows('text:vadu')).toBe(true);
   expect(app.shows('id:settings-general >> text:通用')).toBe(true);
+  await app.setViewport(700, 800);
+  expect(app.layout('id:settings-sidebar')!.width).toBe(expandedWidth);
+  await app.setViewport(0, 800);
   await app.setViewport(700, 800);
   expect(app.layout('id:settings-sidebar')!.width).toBe(expandedWidth);
 

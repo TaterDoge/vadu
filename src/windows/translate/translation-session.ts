@@ -22,12 +22,18 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   const result = signal('');
   const error = signal('');
   const cancelled = signal(false);
+  const open = signal(false);
 
   function reset() {
     cancel();
     result.set('');
     error.set('');
     cancelled.set(false);
+  }
+
+  function clear() {
+    reset();
+    open.set(false);
   }
 
   function updateProfile(next: ProviderProfile) {
@@ -109,6 +115,8 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     result,
     error,
     cancelled,
+    open,
+    clear,
     submit,
     cancel,
   };

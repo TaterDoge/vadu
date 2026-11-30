@@ -72,7 +72,7 @@ export function TranslateTextToolbar(props: {
           size="sm"
           accessibilityLabel="清空原文"
           hoverStyle={toolHoverStyle()}
-          disabled={props.clear?.disabled || !hasText()}
+          disabled={props.clear?.disabled}
           onPress={() => {
             copyFailedFor.set(null);
             props.clear?.onPress();

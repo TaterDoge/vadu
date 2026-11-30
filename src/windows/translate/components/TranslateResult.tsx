@@ -27,6 +27,12 @@ export function TranslateResult(props: {
   const id = profile().id;
   const summary = () =>
     session.pending() ? '正在翻译…' : session.unavailable() || '翻译结果';
+  // 折叠状态随会话保留，清空原文时由 clear 收起。
+  const open = session.open;
+
+  effect(() => {
+    if (session.pending()) open.set(true);
+  });
 
   effect(() => {
     if (!session.result()) untracked(() => speech.stop(id));
@@ -45,9 +51,10 @@ export function TranslateResult(props: {
       }}
     >
       <Collapsible
-        defaultOpen
-        onOpenChange={({ open }) => {
-          if (!open) speech.stop(id);
+        open={open()}
+        onOpenChange={({ open: next }) => {
+          open.set(next);
+          if (!next) speech.stop(id);
         }}
       >
         <CollapsibleTrigger

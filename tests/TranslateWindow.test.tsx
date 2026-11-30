@@ -73,7 +73,7 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   const window = app.window('translate');
   const height = () => window.state()?.contentBounds.size.height ?? 0;
   await app.host.send('open-translate');
-  await app.waitFor(result + ' >> text:翻译结果');
+  await app.waitFor(result + ' >> label:本轮服务翻译内容');
   const initialHeight = height();
   expect(window.state()?.contentBounds.size.width).toBe(480);
   expect(app.layout(input)?.height).toBe(80);
@@ -129,6 +129,18 @@ test('每个已启用的服务商显示一张卡片，不可用的卡片说明�
     true,
   );
   expect(app.shows('id:translation-result-disabled')).toBe(false);
+  const readyDisclosure =
+    'id:translation-result-ready >> label:本轮服务翻译内容';
+  expect(app.accessibility(readyDisclosure)?.expanded).toBe(false);
+  await app.press(readyDisclosure);
+  const noModelDisclosure =
+    'id:translation-result-no-model >> label:还没选模型翻译内容';
+  const futureDisclosure =
+    'id:translation-result-future >> label:Responses 配置翻译内容';
+  expect(app.accessibility(noModelDisclosure)?.expanded).toBe(false);
+  expect(app.accessibility(futureDisclosure)?.expanded).toBe(false);
+  await app.press(noModelDisclosure);
+  await app.press(futureDisclosure);
   expect(
     app.shows(
       'id:translation-result-no-model >> text:请在设置中为此服务商保存模型。',
@@ -205,10 +217,11 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
   await app.type('id:translation-source-input', '示例');
   await app.press('id:translation-model-ready');
   await app.press('text:model-b');
-  expect(app.accessibility(disclosure)?.expanded).toBe(true);
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
   expect(app.requests()).toEqual([]);
   await app.submit('id:translation-source-input');
   await app.waitFor(otherResult + ' >> text:第二张译文 下一行');
+  expect(app.accessibility(disclosure)?.expanded).toBe(true);
   expect(app.shows(result + ' >> id:translation-result-caret-ready')).toBe(
     true,
   );
@@ -271,7 +284,7 @@ test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部�
   const frame = () => window.state()?.contentBounds;
   const input = 'id:translation-source-input';
   await app.host.send('open-translate');
-  await app.waitFor(result + ' >> text:翻译结果');
+  await app.waitFor(result + ' >> label:本轮服务翻译内容');
   // 默认居中于 1920 × 1080 的虚拟屏幕。
   expect(frame()?.origin.y).toBe(380);
 
@@ -465,6 +478,37 @@ test('隐藏浮窗取消翻译后丢弃迟到的响应，并可重试同一服�
   expect(app.shows(`${result} >> text:已取消翻译`)).toBe(false);
 });
 
+test('清空原文同时清除译文并收起结果卡片', async () => {
+  const app = await openReadyTranslation({
+    [completionRoute]: {
+      headers: sseHeaders,
+      body: translationBody('待清除译文'),
+    },
+  });
+  const input = 'id:translation-source-input';
+  const disclosure = `${result} >> label:本轮服务翻译内容`;
+  await app.submit(input);
+  await app.waitFor(`${result} >> text:待清除译文`);
+  await app.waitUntil(() => app.enabled(input));
+  expect(app.accessibility(disclosure)?.expanded).toBe(true);
+
+  // 原文为空但仍有译文时，清空按钮保持可用。
+  await app.clear(input);
+  expect(app.value(input)).toBe('');
+  expect(app.enabled('label:清空原文')).toBe(true);
+  await app.press('label:清空原文');
+  expect(app.shows(`${result} >> text:待清除译文`)).toBe(false);
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
+  expect(app.enabled('label:清空原文')).toBe(false);
+
+  // 没有译文但手动展开的卡片，清空时也应收起。
+  await app.type(input, '无译文');
+  await app.press(disclosure);
+  expect(app.accessibility(disclosure)?.expanded).toBe(true);
+  await app.press('label:清空原文');
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
+});
+
 test('有原文时可完整复制并清空，空白时工具置灰禁用', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
@@ -536,6 +580,9 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
   });
 
   expect(app.spanStyle('text:简体中文').color).toBe('#101319ff');
+  const disclosure = 'id:translation-result-ready >> label:本轮服务翻译内容';
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
+  await app.press(disclosure);
   expect(app.spanStyle('text:翻译结果').color).toBe('#5f636aff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#f3f4f7ff');
   await app.setColorScheme('dark');
@@ -556,6 +603,9 @@ test('缩放后整窗随内容滚动，仍可操作输入并看到最后一张�
     ),
   });
   await app.type('id:translation-source-input', '草稿');
+  for (const label of ['本轮服务', '中间', '最后']) {
+    await app.press(`label:${label}翻译内容`);
+  }
 
   for (const [width, height] of [
     [320, 320],

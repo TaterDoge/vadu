@@ -9,13 +9,16 @@ export function TranslateInput(props: {
   inputRef: (node: InputRef) => void;
   value: string;
   readonly: boolean;
+  hasResults: boolean;
   onChange: (value: string) => void;
+  onClear: () => void;
   onSubmit: (text: string) => void;
 }) {
   let input: InputRef | undefined;
 
   function clearSource() {
     props.onChange('');
+    props.onClear();
     input?.focus();
   }
 
@@ -52,7 +55,11 @@ export function TranslateInput(props: {
       <TranslateTextToolbar
         value={props.value}
         label="原文"
-        clear={{ disabled: props.readonly, onPress: clearSource }}
+        clear={{
+          disabled:
+            props.readonly || (!props.value.trim() && !props.hasResults),
+          onPress: clearSource,
+        }}
       />
     </View>
   );

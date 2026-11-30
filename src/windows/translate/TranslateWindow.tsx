@@ -54,6 +54,14 @@ export function TranslateWindow() {
   const pending = computed(() =>
     sessions().some((session) => session.pending()),
   );
+  const hasResults = computed(() =>
+    sessions().some(
+      (session) =>
+        Boolean(session.result()) ||
+        Boolean(session.error()) ||
+        session.cancelled(),
+    ),
+  );
   const speech = useTranslationSpeech();
   let resultsRef: ViewRef | undefined;
   const atBottom = signal(true);
@@ -101,6 +109,12 @@ export function TranslateWindow() {
     submission.set(null);
     cancel();
     speech.stop();
+  }
+
+  function clearResults() {
+    submission.set(null);
+    speech.stop();
+    for (const session of sessions()) session.clear();
   }
 
   function translate(text: string) {
@@ -185,9 +199,7 @@ export function TranslateWindow() {
       class="min-w-0 flex-1 overflow-hidden rounded-xl bg-background text-foreground"
       // 按当前窗口宽度测量内容，让译文在结果区内换行。
       style={{
-        minHeight: windowMinSize.height,
-        maxWidth:
-          window.state()?.contentBounds.size.width || windowMinSize.width,
+        maxWidth: window.state()?.contentBounds.size.width,
       }}
     >
       <TranslateTopBar />
@@ -198,13 +210,13 @@ export function TranslateWindow() {
         onScroll={({ offset, contentSize, size }) => {
           atBottom.set(offset.y + size.height >= contentSize.height - 1);
         }}
-        // 内容高度参与窗口测量撑高窗口，达到屏幕上限后在窗内滚动。
+        // 上限取所在屏幕可用高度，屏幕未知时不限制，交给窗口测量。
         style={{
           flexGrow: 1,
           flexShrink: 1,
-          maxHeight:
-            (window.state()?.display?.visibleBounds.size.height ??
-              windowMinSize.height + toolbarHeight) - toolbarHeight,
+          maxHeight: window.state()?.display
+            ? window.state()!.display!.visibleBounds.size.height - toolbarHeight
+            : undefined,
         }}
         contentClass="gap-2 px-2"
       >
@@ -214,7 +226,9 @@ export function TranslateWindow() {
           }}
           value={source()}
           readonly={pending()}
+          hasResults={hasResults()}
           onChange={source.set}
+          onClear={clearResults}
           onSubmit={(text) => {
             if (!pending() && text.trim()) submission.set(text);
           }}
@@ -281,7 +295,7 @@ export function openTranslateWindow() {
     backdrop: 'none',
     workspaces: 'all',
     defaultSize: windowMinSize,
-    minSize: windowMinSize,
+    // minSize: windowMinSize,
     sizeToContent: 'height',
     defaultPosition: 'center',
     shadow: true,

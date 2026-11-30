@@ -98,10 +98,11 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   const bounds = app.layout(text)!;
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(list.x + list.width);
   expect(bounds.height).toBeGreaterThan(20 * paragraph.split('\n').length);
-  expect(list.height).toBe(320);
-  expect(list.clipped).toBe(false);
-  expect(bounds.y).toBeLessThan(list.y + list.height);
-  expect(window.state()?.contentBounds.size.width).toBe(480);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(list.y + list.height);
+  expect(app.layout('id:translation-source-panel')?.clipped).toBe(false);
+  const frame = window.state()!.contentBounds;
+  expect(frame.size.width).toBe(480);
+  expect(frame.origin.y + frame.size.height).toBeLessThanOrEqual(1080);
 
   await app.press(clear);
   expect(app.layout(input)?.height).toBe(80);
@@ -249,6 +250,85 @@ const result = 'id:translation-result-ready';
 function translationBody(text: string) {
   return `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`;
 }
+
+test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部越出屏幕时上移', async () => {
+  const longText = Array.from(
+    { length: 120 },
+    (_, index) => `第 ${index + 1} 行译文，用于撑满屏幕高度。`,
+  ).join('\n\n');
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    platform: 'macos',
+    host: {},
+    storage: providerStorage(readyProfile),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody(longText),
+      },
+    },
+  });
+  const window = app.window('translate');
+  const frame = () => window.state()?.contentBounds;
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.waitFor(result + ' >> text:翻译结果');
+  // 默认居中于 1920 × 1080 的虚拟屏幕。
+  expect(frame()?.origin.y).toBe(380);
+
+  await app.paste(input, { text: '长译文' });
+  await app.submit(input);
+  await app.waitFor(`${result} >> text:第 120 行译文，用于撑满屏幕高度。`);
+  await app.waitUntil(
+    () => frame()?.size.height === 1080 && frame()?.origin.y === 0,
+  );
+  // 流式期间贴底跟随：顶栏保留在顶部，原文已滚出视口，译文末尾可见。
+  expect(app.layout('id:translation-toolbar')?.y).toBe(0);
+  expect(app.layout('id:translation-source-panel')?.clipped).toBe(true);
+  expect(
+    app.layout(`${result} >> text:第 120 行译文，用于撑满屏幕高度。`)?.clipped,
+  ).toBe(false);
+});
+
+test('上翻后保留阅读位置，重新提交恢复译文末尾跟随', async () => {
+  const delayed = provider('delayed', '较慢的服务', {
+    baseUrl: 'https://delayed.example.com/v1',
+  });
+  const input = 'id:translation-source-input';
+  const source = 'id:translation-source-panel';
+  const list = 'id:translation-results';
+  const end = 'id:translation-result-delayed >> text:第二张卡片译文';
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: providerStorage(readyProfile, delayed),
+    clock: {},
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('足以撑开内容的一行译文。\n\n'.repeat(24)),
+      },
+      [`POST ${delayed.baseUrl}/chat/completions`]: {
+        headers: sseHeaders,
+        body: translationBody('第二张卡片译文'),
+        delay: 2000,
+      },
+    },
+  });
+
+  await app.type(input, '原文');
+  await app.submit(input);
+  await app.waitUntil(() => app.layout(source)?.clipped === true);
+  expect(app.enabled(input)).toBe(false);
+  await app.scroll(list, -2000);
+  const readingPosition = app.layout(source);
+  expect(readingPosition?.clipped).toBe(false);
+  await app.waitUntil(() => app.enabled(input));
+  expect(app.layout(source)).toEqual(readingPosition);
+  expect(app.layout(end)?.clipped).toBe(true);
+
+  await app.submit(input);
+  await app.waitUntil(() => app.layout(end)?.clipped === false);
+  expect(app.layout(source)?.clipped).toBe(true);
+});
 
 async function openReadyTranslation(network: OpenOptions['network']) {
   const app = await open('./fixtures/Translate.tsx', {
@@ -464,7 +544,7 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
   expect(app.viewStyle(result)?.backgroundColor).toBe('#33353bff');
 });
 
-test('缩放后结果区独立滚动，仍可操作输入并看到最后一张卡片', async () => {
+test('缩放后整窗随内容滚动，仍可操作输入并看到最后一张卡片', async () => {
   const list = 'id:translation-results';
   const lastCard = 'id:translation-result-last';
   const app = await open('./fixtures/Translate.tsx', {
@@ -483,11 +563,11 @@ test('缩放后结果区独立滚动，仍可操作输入并看到最后一张�
     [480, 320],
   ]) {
     await app.setViewport(width, height);
-    const position = app.layout('id:translation-source-panel');
+    const before = app.layout('id:translation-source-panel')!;
     await app.scroll(list, 1000);
     expect(app.layout(lastCard + ' >> label:复制译文')?.clipped).toBe(false);
-    expect(app.layout('id:translation-source-panel')).toEqual(position);
-    expect(app.layout('id:translation-language')?.clipped).toBe(false);
+    // 原文面板随整窗滚动上移，不再固定。
+    expect(app.layout('id:translation-source-panel')!.y).toBeLessThan(before.y);
     expect(app.value('id:translation-source-input')).toBe('草稿');
   }
 });

@@ -9,6 +9,7 @@ import {
   Text,
   untracked,
   View,
+  type ViewRef,
 } from 'nsh';
 import { currentWindow, Window } from 'nsh/desktop';
 
@@ -24,7 +25,11 @@ import '../../feature/settings/appearance/theme';
 import { translationLanguages } from '../../translation-languages';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
-import { pinned, TranslateTopBar } from './components/TranslateTopBar';
+import {
+  pinned,
+  toolbarHeight,
+  TranslateTopBar,
+} from './components/TranslateTopBar';
 import { useTranslationSpeech } from './hooks/use-translation-speech';
 import {
   createTranslationSession,
@@ -50,6 +55,8 @@ export function TranslateWindow() {
     sessions().some((session) => session.pending()),
   );
   const speech = useTranslationSpeech();
+  let resultsRef: ViewRef | undefined;
+  const atBottom = signal(true);
   const submission =
     window.id === translateWindowId
       ? requestedText
@@ -102,6 +109,7 @@ export function TranslateWindow() {
     speech.stop();
     const language = target();
     batch(() => {
+      atBottom.set(true);
       for (const session of ready) session.submit(language, text);
     });
   }
@@ -144,6 +152,23 @@ export function TranslateWindow() {
     pinned.set(false);
   });
 
+  // 用外框坐标限制窗口位置，与 setBounds 使用同一坐标。
+  window.on('boundsChange', () => {
+    const state = window.state();
+    if (!state?.display) return;
+    const { bounds, display } = state;
+    const { origin, size } = display.visibleBounds;
+    const y = Math.max(origin.y, origin.y + size.height - bounds.size.height);
+    if (bounds.origin.y > y) window.setBounds({ origin: { y } });
+  });
+
+  // 仅在贴底阅读时订阅译文增量，并在当轮布局完成后显示末尾。
+  effect(() => {
+    if (!pending() || !atBottom()) return;
+    for (const session of sessions()) session.result();
+    untracked(() => resultsRef?.reveal({ vertical: 'end', animated: false }));
+  });
+
   window.on('focusChange', ({ focused }) => {
     if (focused) {
       inputRef?.focus();
@@ -166,7 +191,23 @@ export function TranslateWindow() {
       }}
     >
       <TranslateTopBar />
-      <View class="min-h-0 flex-1 gap-2 px-2 pb-4">
+      <Scroll
+        testID="translation-results"
+        role="region"
+        accessibilityLabel="翻译结果"
+        onScroll={({ offset, contentSize, size }) => {
+          atBottom.set(offset.y + size.height >= contentSize.height - 1);
+        }}
+        // 内容高度参与窗口测量撑高窗口，达到屏幕上限后在窗内滚动。
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          maxHeight:
+            (window.state()?.display?.visibleBounds.size.height ??
+              windowMinSize.height + toolbarHeight) - toolbarHeight,
+        }}
+        contentClass="gap-2 px-2"
+      >
         <TranslateInput
           inputRef={(node) => {
             inputRef = node;
@@ -194,13 +235,11 @@ export function TranslateWindow() {
             <SelectContent items={translationLanguages} cover={false} />
           </Select>
         </View>
-        <Scroll
-          testID="translation-results"
-          role="region"
-          accessibilityLabel="翻译结果"
-          // 用内容高度参与窗口测量，超出上限后在结果区滚动。
-          style={{ flexGrow: 1, flexShrink: 1, maxHeight: 320 }}
-          contentClass="gap-2"
+        <View
+          class="gap-2 pb-4"
+          ref={(node) => {
+            resultsRef = node;
+          }}
         >
           <If when={configError()}>
             <Alert variant="destructive" style={{ padding: 4 }}>
@@ -223,8 +262,8 @@ export function TranslateWindow() {
               />
             )}
           </Each>
-        </Scroll>
-      </View>
+        </View>
+      </Scroll>
     </View>
   );
 }

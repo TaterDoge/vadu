@@ -6,6 +6,8 @@ import { IconButton } from '@/components/ui/button';
 
 import { openSettings } from '../../settings/open';
 
+export const toolbarHeight = 28;
+
 // 固定状态跨窗口重开保留，由窗口自身决定层级与失焦隐藏。
 export const pinned = signal(false);
 
@@ -21,7 +23,8 @@ export function TranslateTopBar() {
   return (
     <View
       testID="translation-toolbar"
-      class="shrink-0 flex-row items-center justify-between px-2 py-0.5"
+      class="shrink-0 flex-row items-center justify-between px-2"
+      style={{ height: toolbarHeight }}
       desktop={{ windowDrag: true }}
     >
       <IconButton

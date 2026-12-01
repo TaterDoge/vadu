@@ -43,12 +43,14 @@ const translateWindowId = 'translate';
 const windowMinSize = { width: 480, height: 0 };
 const windowDefaultSize = { width: 480, height: 320 };
 const requestedText = signal<string | null>(null);
+const sourceSpeechId = Symbol('source-speech');
 
 export function TranslateWindow() {
   let inputRef: InputRef | undefined;
   const window = currentWindow();
   const source = signal('');
   const target = signal(translationLanguages[0].value);
+  const sourceSpeechLanguage = signal('en');
   const sessions = signal<TranslationSession[]>([]);
   const settingsLoaded = signal(false);
   const configError = signal('');
@@ -119,6 +121,12 @@ export function TranslateWindow() {
     speech.stop();
   }
 
+  function updateSource(text: string) {
+    if (text === source()) return;
+    speech.stop(sourceSpeechId);
+    source.set(text);
+  }
+
   function clearResults() {
     submission.set(null);
     speech.stop();
@@ -162,7 +170,7 @@ export function TranslateWindow() {
     if (text === null) return;
     untracked(() => {
       submission.set(null);
-      source.set(text);
+      updateSource(text);
       translate(text);
     });
   });
@@ -255,7 +263,12 @@ export function TranslateWindow() {
           value={source()}
           readonly={pending()}
           hasResults={hasResults()}
-          onChange={source.set}
+          speech={speech.controls(
+            sourceSpeechId,
+            source(),
+            speech.online() ? sourceSpeechLanguage() : undefined,
+          )}
+          onChange={updateSource}
           onClear={clearResults}
           onSubmit={(text) => {
             if (!pending() && text.trim()) submission.set(text);
@@ -276,6 +289,27 @@ export function TranslateWindow() {
             />
             <SelectContent items={translationLanguages} cover={false} />
           </Select>
+          <If when={speech.online()}>
+            <View class="flex-row items-center gap-2">
+              <Text class="text-xs text-muted-foreground">原文朗读语言</Text>
+              <Select
+                value={sourceSpeechLanguage()}
+                onChange={({ value }) => {
+                  if (value !== null && value !== sourceSpeechLanguage()) {
+                    speech.stop(sourceSpeechId);
+                    sourceSpeechLanguage.set(value);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  testID="source-speech-language"
+                  accessibilityLabel="原文朗读语言"
+                  style={{ width: 120, minWidth: 0 }}
+                />
+                <SelectContent items={translationLanguages} cover={false} />
+              </Select>
+            </View>
+          </If>
         </View>
         <View
           class="gap-2 pb-4"

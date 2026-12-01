@@ -1,0 +1,22 @@
+import { host, mount, signal, Text } from 'nsh';
+
+import { bingSpeechChunks } from '../../src/api/speech/bing';
+
+function BingSpeechFixture() {
+  const status = signal('等待音频');
+  async function readAudio() {
+    const sizes: number[] = [];
+    for await (const chunk of bingSpeechChunks(
+      String(host.params.text),
+      'ja',
+      new AbortController().signal,
+    )) {
+      sizes.push(chunk.byteLength);
+    }
+    status.set(sizes.join(','));
+  }
+  void readAudio().catch(() => status.set('合成失败'));
+  return <Text>{status()}</Text>;
+}
+
+mount(BingSpeechFixture);

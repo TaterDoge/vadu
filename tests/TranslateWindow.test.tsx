@@ -1,5 +1,7 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
+import { googleSpeechUrls, youdaoSpeechUrl } from '../src/api/speech/urls';
+import type { SpeechProvider } from '../src/feature/settings';
 import {
   provider,
   providerStorage,
@@ -582,7 +584,7 @@ test('清空原文同时清除译文并收起结果卡片', async () => {
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
 });
 
-test('有原文时可完整复制并清空，空白时工具置灰禁用', async () => {
+test('有原文时可朗读、完整复制并清空，空白时工具置灰禁用', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     clipboard: '原剪贴板内容',
@@ -600,14 +602,10 @@ test('有原文时可完整复制并清空，空白时工具置灰禁用', async
   }
   const original = ' 第一行\n第二行 ';
   await app.type(input, '第一行\n第二行 ');
-  for (const tool of [copy, clear]) {
+  for (const tool of tools) {
     expect(app.viewStyle(tool)?.opacity).toBe(1);
+    expect(app.enabled(tool)).toBe(true);
   }
-
-  expect(app.viewStyle(read)?.opacity).toBeLessThan(1);
-  expect(app.enabled(read)).toBe(false);
-  expect(app.enabled(copy)).toBe(true);
-  expect(app.enabled(clear)).toBe(true);
   await app.press(copy);
   await app.waitUntil(() => app.clipboard() === original);
   await app.waitFor('label:已复制原文');
@@ -622,6 +620,239 @@ test('有原文时可完整复制并清空，空白时工具置灰禁用', async
   }
   await app.keyboard.press('a');
   expect(app.value(input)).toBe('a');
+});
+
+test('Google 朗读分段保留代理对和查询参数中的特殊字符', () => {
+  const first = '字'.repeat(179);
+  const second = '😀&?=';
+  const urls = [...googleSpeechUrls(first + second, 'zh-Hant')];
+  expect(urls.map((url) => new URL(url).searchParams.get('q'))).toEqual([
+    first,
+    second,
+  ]);
+  expect(urls.map((url) => new URL(url).searchParams.get('tl'))).toEqual([
+    'zh-TW',
+    'zh-TW',
+  ]);
+});
+
+function speechStorage(speechProvider: SpeechProvider) {
+  const storage = providerStorageWithKeys(readyProfile);
+  const config = JSON.parse(storage['vadu.config']);
+  config.settings.speechProvider = speechProvider;
+  return { ...storage, 'vadu.config': JSON.stringify(config) };
+}
+
+for (const sample of [
+  {
+    provider: 'google',
+    origin: 'https://translate.google.com',
+    text: 'q',
+    language: 'tl',
+    ja: 'ja',
+    zh: 'zh-CN',
+    size: 180,
+  },
+  {
+    provider: 'baidu',
+    origin: 'https://fanyi.baidu.com',
+    text: 'text',
+    language: 'lan',
+    ja: 'jp',
+    zh: 'zh',
+    size: 400,
+  },
+] as const) {
+  test(`${sample.provider} 朗读原文和译文，按各自语种分段播放`, async () => {
+    const first = '我'.repeat(sample.size - 4) + '说。';
+    const second = '第二句。';
+    const storage = speechStorage(sample.provider);
+    const app = await open('./fixtures/Translate.tsx', {
+      ...viewport,
+      height: 620,
+      storage,
+      network: {
+        [completionRoute]: {
+          headers: sseHeaders,
+          body: translationBody(first + second),
+        },
+      },
+    });
+    const opened = () =>
+      app
+        .audio()
+        .filter((call) => call.command === 'open')
+        .map((call) => {
+          const { origin, searchParams } = new URL(call.src);
+          expect(origin).toBe(sample.origin);
+          return [
+            searchParams.get(sample.text),
+            searchParams.get(sample.language),
+          ];
+        });
+    const input = 'id:translation-source-input';
+    const source = '発音';
+    await app.press('id:source-speech-language');
+    await app.press('text:日语');
+    await app.type(input, source);
+    expect(opened()).toEqual([]);
+    await app.press('label:朗读原文');
+    await app.waitFor('label:停止朗读原文');
+    expect(opened()).toEqual([[source, sample.ja]]);
+    await app.press('label:停止朗读原文');
+    expect(app.audio().at(-1)?.command).toBe('close');
+
+    const read = result + ' >> label:朗读译文';
+    await app.submit(input);
+    await app.waitUntil(() => app.enabled(input) && app.enabled(read));
+    await app.press('id:translation-language');
+    await app.press('text:英语');
+    await app.press(read);
+    await app.waitFor(result + ' >> label:停止朗读译文');
+    expect(opened()).toEqual([
+      [source, sample.ja],
+      [first, sample.zh],
+    ]);
+    await app.endAudio();
+    expect(opened()).toEqual([
+      [source, sample.ja],
+      [first, sample.zh],
+      [second, sample.zh],
+    ]);
+    await app.endAudio();
+    expect(app.enabled(read)).toBe(true);
+    expect(app.audio().at(-1)?.command).toBe('close');
+    expect(app.storage()).toEqual(storage);
+  });
+}
+
+test('有道朗读单词和长句，按 600 字符分段', async () => {
+  const storage = speechStorage('youdao');
+  const app = await open('./fixtures/Translate.tsx', { ...viewport, storage });
+  const input = 'id:translation-source-input';
+  const read = 'label:朗读原文';
+  const opened = () =>
+    app
+      .audio()
+      .filter((call) => call.command === 'open')
+      .map((call) => new URL(call.src).searchParams.get('word'));
+
+  await app.type(input, 'hello');
+  await app.press(read);
+  await app.waitUntil(() => opened().length === 1);
+  const url = new URL(app.audio().find((call) => call.command === 'open')!.src);
+  expect(url.origin + url.pathname).toBe(
+    'https://dict.youdao.com/pronounce/base',
+  );
+  expect(url.searchParams.get('le')).toBe('en');
+  expect(url.searchParams.get('keyid')).toBe('voiceDictWeb');
+  expect(url.searchParams.get('type')).toBe(null);
+  expect(url.searchParams.get('sign')).toMatch(/^[0-9a-f]{32}$/);
+  await app.endAudio();
+
+  await app.clear(input);
+  await app.type(input, 'a'.repeat(601));
+  await app.press(read);
+  await app.waitUntil(() => opened().length === 2);
+  expect(opened()).toEqual(['hello', 'a'.repeat(600)]);
+  await app.endAudio();
+  await app.waitUntil(() => opened().length === 3);
+  expect(opened().at(-1)).toBe('a');
+  await app.endAudio();
+  expect(app.shows('text:朗读原文失败')).toBe(false);
+  expect(app.storage()).toEqual(storage);
+});
+
+test('有道朗读签名与网页接口一致', () => {
+  const text =
+    'A tmux-style terminal database client with Vim keybindings for PostgreSQL, MySQL, SqlServer, Redis, and more.';
+  const url = new URL(youdaoSpeechUrl(text, 'zh-Hans', 1796041984862));
+  expect(url.searchParams.get('sign')).toBe('40418c7e499c5ab6065981d00b4b25cd');
+  expect(url.searchParams.get('pointParam')).toBe(
+    'appVersion,client,imei,keyfrom,keyid,le,mid,model,mysticTime,network,product,rate,screen,vendor,word,yduuid,key',
+  );
+});
+
+const bingPage = 'https://www.bing.com/translator';
+const bingAudio = 'POST https://www.bing.com/tfettts?*';
+const bingSession = {
+  headers: { 'content-type': 'text/html; charset=utf-8' },
+  body: '<div data-iid="translator.1"></div> {IG:"ABCDEF"} var params_AbusePreventionHelper = [123,"test-token",3600000];',
+};
+
+test('Bing 朗读按语种生成 SSML 并读取各段 MP3', async () => {
+  const first = 'あ'.repeat(996) + '&<>。';
+  const second = '次の文。';
+  const app = await open('./fixtures/BingSpeech.tsx', {
+    ...viewport,
+    host: { params: { text: first + second } },
+    network: {
+      [bingPage]: bingSession,
+      [bingAudio]: { headers: { 'content-type': 'audio/mpeg' }, body: 'ID3' },
+    },
+  });
+  await app.waitFor('text:3,3');
+  const requests = app.requests();
+  expect(requests.map((request) => request.method)).toEqual([
+    'GET',
+    'POST',
+    'POST',
+  ]);
+  const submitted = requests.slice(1).map(({ url, body }) => {
+    const target = new URL(url);
+    expect(target.origin + target.pathname).toBe(
+      'https://www.bing.com/tfettts',
+    );
+    expect(target.searchParams.get('IG')).toBe('ABCDEF');
+    expect(target.searchParams.get('IID')).toBe('translator.1');
+    const form = new URLSearchParams(String(body));
+    expect(form.get('token')).toBe('test-token');
+    expect(form.get('key')).toBe('123');
+    expect(form.get('ssml')).toContain('name="ja-JP-NanamiNeural"');
+    return form.get('ssml');
+  });
+  expect(submitted[0]).toContain('あ'.repeat(996) + '&amp;&lt;&gt;。');
+  expect(submitted[1]).toContain(second);
+});
+
+test('停止 Bing 朗读会中止会话请求，迟到响应不会发起合成', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: speechStorage('bing'),
+    network: { [bingPage]: { ...bingSession, delay: 200 } },
+  });
+  await app.type('id:translation-source-input', 'hello');
+  await app.press('label:朗读原文');
+  await app.waitUntil(() =>
+    app.requests().some((request) => request.url === bingPage),
+  );
+  await app.press('label:停止朗读原文');
+  await app.wait(240);
+  expect(app.requests().map((request) => request.url)).toEqual([bingPage]);
+  expect(app.audio()).toEqual([]);
+  expect(app.enabled('label:朗读原文')).toBe(true);
+  expect(app.shows('text:朗读原文失败')).toBe(false);
+});
+
+test('系统朗读失败时在原文工具栏提示，编辑原文后可重试', async () => {
+  // Headless 宿主不启动本机语音进程。
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: speechStorage('system'),
+  });
+  const input = 'id:translation-source-input';
+  const read = 'label:朗读原文';
+  const failure = 'text:朗读原文失败';
+
+  await app.type(input, '示例');
+  await app.press(read);
+  await app.waitFor(failure);
+  expect(app.shows('label:停止朗读原文')).toBe(false);
+  expect(app.requests()).toEqual([]);
+
+  await app.type(input, '文本');
+  expect(app.shows(failure)).toBe(false);
+  expect(app.enabled(read)).toBe(true);
 });
 
 test('原文工具在深浅主题中都有可见的悬停背景', async () => {

@@ -15,6 +15,11 @@
         }
       ]
     },
+    "audio": true,
+    "fs": {
+      "read": ["${dataDir}/speech"],
+      "write": ["${dataDir}/speech"]
+    },
     "process": { "execute": ["/usr/bin/say"] },
     "windows": true,
     "application": true,

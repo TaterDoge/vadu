@@ -60,6 +60,7 @@ function SettingsFixture() {
   async function updateModules() {
     await Promise.all([
       Settings.setAppearance({ mode: 'dark' }),
+      Settings.setSpeechProvider('bing'),
       Settings.setShortcutEnabled('toggle-translate', false),
       Settings.saveProfile(provider('one', '测试'), true, 'test-key'),
       Settings.setAppearance({ accent: 'blue' }),

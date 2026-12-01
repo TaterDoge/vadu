@@ -115,6 +115,24 @@ const invalidDocuments = [
     name: '外观' + name,
     value: { ...config(), settings: { shortcuts: defaults, appearance } },
   })),
+  {
+    name: '朗读服务未知',
+    value: {
+      ...config(),
+      settings: { ...config().settings, speechProvider: 'unknown' },
+    },
+  },
+  {
+    name: '旧版系统朗读开关不是布尔值',
+    value: {
+      ...config(),
+      settings: {
+        appearance: defaultAppearance,
+        shortcuts: defaults,
+        systemSpeechEnabled: 'false',
+      },
+    },
+  },
   { name: '未知顶层字段', value: { ...config(), extra: true } },
   {
     name: '未知设置字段',
@@ -260,7 +278,12 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
     };
     expect(status(app)).toEqual({
       results: [{ status: 'fulfilled' }, { status: 'fulfilled' }],
-      settings: { ...settings, appearance: defaultAppearance, profiles: [] },
+      settings: {
+        ...settings,
+        appearance: defaultAppearance,
+        speechProvider: 'youdao',
+        profiles: [],
+      },
     });
     expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
       config(settings.shortcuts),
@@ -385,18 +408,16 @@ test('读取旧温度不写盘，修改快捷键时按数字保存并保留凭�
   expect(app.storage()['vadu.secret.one']).toBe(storage['vadu.secret.one']);
 });
 
-test('外观、快捷键与服务商并发保存，一份配置保留每项修改，密钥独立', async () => {
+test('外观、快捷键、朗读服务与翻译服务商并发保存，各项保留且密钥独立', async () => {
   const app = await open('fixtures/Settings.tsx', { platform: 'macos' });
   await app.press('id:update-modules');
   const appearance = { ...defaultAppearance, mode: 'dark', accent: 'blue' };
   const shortcuts = [{ ...defaults[0], enabled: false }, ...defaults.slice(1)];
   const profiles = [provider('one', '测试')];
-  expect(status(app).settings).toEqual({ appearance, shortcuts, profiles });
+  const settings = { appearance, shortcuts, speechProvider: 'bing' };
+  expect(status(app).settings).toEqual({ ...settings, profiles });
   const storage = app.storage();
-  expect(JSON.parse(storage['vadu.config'])).toEqual({
-    settings: { appearance, shortcuts },
-    profiles,
-  });
+  expect(JSON.parse(storage['vadu.config'])).toEqual({ settings, profiles });
   expect(JSON.parse(storage['vadu.secret.one'])).toEqual({
     base_url: profiles[0].baseUrl,
     key: 'test-key',
@@ -462,6 +483,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
     settings: {
       appearance: defaultAppearance,
       shortcuts: [{ ...defaults[0], enabled: false }, ...defaults.slice(1)],
+      speechProvider: 'youdao',
       profiles: [],
     },
   });

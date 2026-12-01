@@ -3,6 +3,7 @@ import { type InputRef, View } from 'nsh';
 import { Input } from '@/components/ui/input';
 import { colors } from '@/lib/ui/theme';
 
+import type { SpeechControls } from '../hooks/use-translation-speech';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 
 export function TranslateInput(props: {
@@ -10,6 +11,7 @@ export function TranslateInput(props: {
   value: string;
   readonly: boolean;
   hasResults: boolean;
+  speech?: SpeechControls;
   onChange: (value: string) => void;
   onClear: () => void;
   onSubmit: (text: string) => void;
@@ -30,7 +32,8 @@ export function TranslateInput(props: {
     >
       <Input
         variant="ghost"
-        // 原文编辑区与工具栏共用外层焦点边框。
+        // 原文编辑区与工具栏共用外层焦点边框；静止时也去掉描边，否则失焦时
+        // 描边宽度先恢复、颜色仍在过渡，会闪一下焦点边框。
         focusStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
         ref={(node) => {
           input = node;
@@ -50,11 +53,12 @@ export function TranslateInput(props: {
         placeholder="输入原文，按回车翻译…"
         autoFocus
         autoCorrect={false}
-        style={{ minHeight: 80, maxHeight: 400 }}
+        style={{ minHeight: 80, maxHeight: 400, outlineWidth: 0 }}
       />
       <TranslateTextToolbar
         value={props.value}
         label="原文"
+        speech={props.speech}
         clear={{
           disabled:
             props.readonly || (!props.value.trim() && !props.hasResults),

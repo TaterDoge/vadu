@@ -12,6 +12,7 @@ import {
   setShortcut,
   setShortcutEnabled,
 } from './shortcuts/commands';
+import { setSpeechProvider } from './speech/commands';
 import { currentSettings, readSettings } from './store';
 
 export { providerConnectionsSupported } from './providers/commands';
@@ -20,6 +21,7 @@ export {
   GLOBAL_SHORTCUT_ID,
   type ShortcutBinding,
 } from './shortcuts/config';
+export { type SpeechProvider, systemSpeechSupported } from './speech/config';
 export type { AppSettings } from './store';
 export { SettingsError } from './validation';
 
@@ -30,6 +32,7 @@ export const Settings = {
   setShortcut,
   resetShortcut,
   setShortcutEnabled,
+  setSpeechProvider,
   checkProfile,
   readProfile,
   readProfileKey,

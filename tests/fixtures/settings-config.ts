@@ -12,7 +12,11 @@ export const defaultShortcuts = [
 
 export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
   return {
-    settings: { shortcuts, appearance: defaultAppearance },
+    settings: {
+      shortcuts,
+      appearance: defaultAppearance,
+      speechProvider: 'youdao',
+    },
     profiles: [],
   };
 }

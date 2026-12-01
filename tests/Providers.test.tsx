@@ -50,7 +50,7 @@ async function openProviders(options: OpenOptions = {}) {
   return app;
 }
 
-test('服务商可选择、用搜索框内的图标筛选与切换分类，识别和语音标明尚未接入', async () => {
+test('服务商可选择、筛选与切换翻译、识别、朗读分类', async () => {
   const app = await openProviders();
   const searchBar = 'label:服务商搜索与筛选';
   const bar = app.layout(searchBar)!;
@@ -73,16 +73,80 @@ test('服务商可选择、用搜索框内的图标筛选与切换分类，识�
   expect(app.shows('label:test，已启用')).toBe(true);
   expect(app.shows('label:aaa，已启用')).toBe(false);
 
-  for (const tab of ['识别', '语音']) {
-    await app.press(`label:${tab}`);
-    expect(app.shows(`${emptyList} >> text:暂无服务商`)).toBe(true);
-    expect(
-      app.shows(`id:provider-editor-scroll >> text:${tab}服务尚未接入`),
-    ).toBe(true);
-    expect(app.shows('label:新增翻译服务商')).toBe(false);
-  }
+  await app.press('label:识别');
+  expect(app.shows(`${emptyList} >> text:暂无服务商`)).toBe(true);
+  expect(app.shows('text:识别服务尚未接入')).toBe(true);
+  expect(app.shows('label:新增翻译服务商')).toBe(false);
+  await app.press('label:朗读');
+  expect(app.shows('id:speech-providers >> text:有道')).toBe(true);
+  expect(app.shows('label:新增翻译服务商')).toBe(false);
   await app.press('label:翻译');
   expect(app.shows(`${list} >> label:aaa，已启用`)).toBe(true);
+});
+
+for (const legacy of [
+  { speechProvider: 'off' },
+  { systemSpeechEnabled: false },
+]) {
+  test(`语音设置将旧关闭项 ${Object.keys(legacy)[0]} 读为系统朗读并可改选 Bing`, async () => {
+    const old = JSON.parse(seededWithKeys['vadu.config']);
+    delete old.settings.speechProvider;
+    const storage: Record<string, string> = {
+      ...seededWithKeys,
+      'vadu.config': JSON.stringify({
+        ...old,
+        settings: { ...old.settings, ...legacy },
+      }),
+    };
+    const select = 'id:speech-provider';
+    const app = await openProviders({ storage });
+    await app.press('label:朗读');
+    await app.waitUntil(() => app.enabled(select));
+    expect(app.shows('id:speech-providers >> text:系统')).toBe(true);
+    expect(app.storage()).toEqual(storage);
+
+    await app.press(select);
+    expect(app.shows('text:关闭朗读')).toBe(false);
+    await app.press('text:bing');
+    await app.waitUntil(() => app.enabled(select));
+    const saved = app.storage();
+    expect(JSON.parse(saved['vadu.config'])).toEqual({
+      ...old,
+      settings: { ...old.settings, speechProvider: 'bing' },
+    });
+    expect(saved['vadu.secret.1']).toBe(storage['vadu.secret.1']);
+
+    const reopened = await openProviders({ storage: saved });
+    await reopened.press('label:朗读');
+    await reopened.waitUntil(() => reopened.enabled(select));
+    expect(reopened.shows('text:bing')).toBe(true);
+  });
+}
+
+test('首次使用默认有道，非 macOS 可选在线朗读，系统选项禁用', async () => {
+  const app = await openProviders({ platform: 'windows', storage: {} });
+  await app.press('label:朗读');
+  expect(app.shows('id:speech-providers >> text:有道')).toBe(true);
+  expect(JSON.parse(app.storage()['vadu.config']).settings.speechProvider).toBe(
+    'youdao',
+  );
+  await app.press('id:speech-provider');
+  expect(
+    app.accessibility('role:listbox')?.children.map(({ name, disabled }) => ({
+      name,
+      disabled,
+    })),
+  ).toEqual([
+    { name: '有道', disabled: false },
+    { name: 'google', disabled: false },
+    { name: 'bing', disabled: false },
+    { name: 'baidu', disabled: false },
+    { name: '系统', disabled: true },
+  ]);
+  await app.press('text:baidu');
+  expect(JSON.parse(app.storage()['vadu.config']).settings.speechProvider).toBe(
+    'baidu',
+  );
 });
 
 test('连续新增各自使用独立草稿，创建和删除后同步列表选中项', async () => {

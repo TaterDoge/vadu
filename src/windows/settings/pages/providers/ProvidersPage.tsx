@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { AudioLines, ScanText, Server } from 'lucide';
+import { ScanText, Server } from 'lucide';
 import { cleanup, computed, Scroll, signal, View } from 'nsh';
 
 import {
@@ -18,10 +18,10 @@ import { colors } from '@/lib/ui/theme';
 import { Settings } from '../../../../feature/settings';
 import { ProviderEditor } from './ProviderEditor';
 import { ProviderList } from './ProviderList';
+import { SpeechProviders } from './SpeechProviders';
 
-const capabilities = ['翻译', '识别', '语音'] as const;
+const capabilities = ['翻译', '识别', '朗读'] as const;
 export type Capability = (typeof capabilities)[number];
-const capabilityIcons = { 翻译: Server, 识别: ScanText, 语音: AudioLines };
 
 export function ProvidersPage() {
   const capability = signal<Capability>('翻译');
@@ -84,65 +84,72 @@ export function ProvidersPage() {
           </Each>
         </TabsList>
       </Tabs>
-      <View
-        class="min-h-0 min-w-0 flex-1 gap-2"
-        classList={{ 'flex-row': !compact() }}
-        onLayout={({ bounds }) => compact.set(bounds.size.width < 440)}
-      >
-        <ProviderList
-          providers={visibleProviders}
-          capability={capability}
-          compact={compact}
-          query={query}
-          filter={filter}
-          selectedId={selectedId}
-          onSelect={select}
-          onAdd={() => select(randomUUID())}
-        />
-        <Scroll
-          scrollbar={false}
-          testID="provider-editor-scroll"
-          class="min-h-0 min-w-0 flex-1 p-1"
-          contentClass="grow"
-        >
-          <If when={!selectedId()}>
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon
-                    icon={capabilityIcons[capability()]}
-                    size={EMPTY_ICON}
-                    tint={colors.foreground}
+      <If
+        when={capability() === '朗读'}
+        else={
+          <View
+            class="min-h-0 min-w-0 flex-1 gap-2"
+            classList={{ 'flex-row': !compact() }}
+            onLayout={({ bounds }) => compact.set(bounds.size.width < 440)}
+          >
+            <ProviderList
+              providers={visibleProviders}
+              capability={capability}
+              compact={compact}
+              query={query}
+              filter={filter}
+              selectedId={selectedId}
+              onSelect={select}
+              onAdd={() => select(randomUUID())}
+            />
+            <Scroll
+              scrollbar={false}
+              testID="provider-editor-scroll"
+              class="min-h-0 min-w-0 flex-1 p-1"
+              contentClass="grow"
+            >
+              <If when={!selectedId()}>
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Icon
+                        icon={capability() === '翻译' ? Server : ScanText}
+                        size={EMPTY_ICON}
+                        tint={colors.foreground}
+                      />
+                    </EmptyMedia>
+                    <EmptyTitle>
+                      {capability() === '翻译'
+                        ? '选择或新增服务商'
+                        : `${capability()}服务尚未接入`}
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      {capability() === '翻译'
+                        ? '在这里配置接口地址、模型和 API Key。'
+                        : '切换到「翻译」可管理翻译服务商。'}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </If>
+              {/* 按 ID 挂载，切换时清理编辑状态，排序时保留草稿。 */}
+              <Each of={selectedId() ? [selectedId()] : []}>
+                {(id) => (
+                  <ProviderEditor
+                    profileId={id()}
+                    onCreated={() => {
+                      query.set('');
+                      filter.set('all');
+                    }}
+                    onDeleted={() => select(visibleProviders()[0]?.id ?? '')}
                   />
-                </EmptyMedia>
-                <EmptyTitle>
-                  {capability() === '翻译'
-                    ? '选择或新增服务商'
-                    : `${capability()}服务尚未接入`}
-                </EmptyTitle>
-                <EmptyDescription>
-                  {capability() === '翻译'
-                    ? '在这里配置接口地址、模型和 API Key。'
-                    : '切换到「翻译」可管理翻译服务商。'}
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </If>
-          {/* 按 ID 挂载，切换时清理编辑状态，排序时保留草稿。 */}
-          <Each of={selectedId() ? [selectedId()] : []}>
-            {(id) => (
-              <ProviderEditor
-                profileId={id()}
-                onCreated={() => {
-                  query.set('');
-                  filter.set('all');
-                }}
-                onDeleted={() => select(visibleProviders()[0]?.id ?? '')}
-              />
-            )}
-          </Each>
-        </Scroll>
-      </View>
+                )}
+              </Each>
+            </Scroll>
+          </View>
+        }
+      >
+        <SpeechProviders />
+      </If>
     </View>
   );
 }

@@ -80,6 +80,7 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('tab'); // 原文
   await key('a');
   expect(app.value(input)).toBe('a');
+  await key('tab'); // 朗读原文
   await key('tab'); // 复制原文
   await key('tab'); // 清空原文
   await key('space');
@@ -90,6 +91,7 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   expect(app.value(input)).toBe('b\nc');
   expect(app.requests()).toEqual([]);
 
+  await key('tab'); // 朗读原文
   await key('tab'); // 复制原文
   await key('tab'); // 清空原文
   await key('tab'); // 目标语言
@@ -98,13 +100,16 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('escape');
   await key('shift+tab'); // 清空原文
   await key('shift+tab'); // 复制原文
+  await key('shift+tab'); // 朗读原文
   await key('shift+tab'); // 原文
   await key('enter');
   await app.waitFor('id:translation-result-ready >> text:键盘译文');
   await app.waitUntil(() => app.enabled(input));
+  await key('tab'); // 朗读原文
   await key('tab'); // 复制原文
   await key('tab'); // 清空原文
   await key('tab'); // 目标语言
+  await key('tab'); // 原文朗读语言
   await key('tab'); // 展开或折叠译文
   const disclosure = 'label:键盘测试服务翻译内容';
   await key('space');
@@ -115,6 +120,54 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('tab'); // 复制译文
   await key('space');
   await app.waitUntil(() => app.clipboard() === '键盘译文');
+});
+
+test('切换朗读服务停止当前音频并更新浮窗原文和译文', async () => {
+  const app = await openWindows({
+    storage: providerStorageWithKeys(provider('ready', '测试服务商')),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: { 'content-type': 'text/event-stream' },
+        body: 'data: {"choices":[{"delta":{"content":"测试译文"}}]}\n\ndata: [DONE]\n\n',
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  const source = 'label:朗读原文';
+  const result = 'id:translation-result-ready >> label:朗读译文';
+  const select = 'id:speech-provider';
+
+  await app.host.send('open-translate');
+  await app.press('label:固定窗口');
+  await app.type(input, '测试原文');
+  await app.submit(input);
+  await app.waitUntil(() => app.enabled(result));
+  expect(app.enabled(source)).toBe(true);
+
+  for (const option of ['google', 'baidu', '系统']) {
+    await app.host.send('open-settings');
+    await app.press('id:settings-providers');
+    await app.press('label:朗读');
+    await app.waitUntil(() => app.enabled(select));
+    await app.press(select);
+    await app.press('text:' + option);
+    expect(app.window('translate').state()?.visible).toBe(true);
+    await app.host.send('open-translate');
+    expect(app.enabled(source)).toBe(true);
+    expect(app.enabled(result)).toBe(true);
+    expect(app.shows('id:source-speech-language')).toBe(option !== '系统');
+    if (option === 'google') {
+      await app.press(result);
+      await app.waitUntil(() =>
+        app.audio().some((call) => call.command === 'resume'),
+      );
+    }
+  }
+  expect(app.audio().map((call) => call.command)).toEqual([
+    'open',
+    'resume',
+    'close',
+  ]);
 });
 
 test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输入焦点', async () => {

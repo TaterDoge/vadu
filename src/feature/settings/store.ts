@@ -12,6 +12,11 @@ import {
   type ShortcutBinding,
 } from './shortcuts/config';
 import {
+  decodeSpeechProvider,
+  defaultSpeechProvider,
+  type SpeechProvider,
+} from './speech/config';
+import {
   hasFields,
   invalidConfig,
   isRecord,
@@ -23,6 +28,7 @@ const CONFIG_KEY = 'vadu.config';
 export type AppSettings = {
   appearance: AppearanceSettings;
   shortcuts: ShortcutBinding[];
+  speechProvider: SpeechProvider;
   profiles: ProviderProfile[];
 };
 
@@ -31,6 +37,7 @@ function decode(saved: string | null): AppSettings {
     return {
       appearance: { ...defaultAppearance },
       shortcuts: defaultShortcuts(),
+      speechProvider: defaultSpeechProvider,
       profiles: [],
     };
   }
@@ -40,15 +47,26 @@ function decode(saved: string | null): AppSettings {
   } catch {
     throw invalidConfig();
   }
-  if (
-    !hasFields(value, ['settings', 'profiles']) ||
-    !hasFields(value.settings, ['appearance', 'shortcuts'])
-  ) {
+  if (!hasFields(value, ['settings', 'profiles'])) throw invalidConfig();
+  const settings = value.settings;
+  const fields = ['appearance', 'shortcuts'];
+  let speechProvider = defaultSpeechProvider;
+  if (hasFields(settings, [...fields, 'speechProvider'])) {
+    speechProvider =
+      settings.speechProvider === 'off'
+        ? 'system'
+        : decodeSpeechProvider(settings.speechProvider);
+  } else if (hasFields(settings, [...fields, 'systemSpeechEnabled'])) {
+    if (typeof settings.systemSpeechEnabled !== 'boolean')
+      throw invalidConfig();
+    speechProvider = 'system';
+  } else if (!hasFields(settings, fields)) {
     throw invalidConfig();
   }
   return {
-    appearance: decodeAppearance(value.settings.appearance),
-    shortcuts: decodeShortcuts(value.settings.shortcuts),
+    appearance: decodeAppearance(settings.appearance),
+    shortcuts: decodeShortcuts(settings.shortcuts),
+    speechProvider,
     profiles: decodeProfiles(value.profiles),
   };
 }
@@ -57,11 +75,14 @@ const current = signal<AppSettings | null>(null);
 export const currentSettings = () => current();
 
 async function persist(settings: AppSettings) {
-  const { appearance, shortcuts, profiles } = settings;
+  const { appearance, shortcuts, speechProvider, profiles } = settings;
   try {
     await Storage.setItem(
       CONFIG_KEY,
-      JSON.stringify({ settings: { appearance, shortcuts }, profiles }),
+      JSON.stringify({
+        settings: { appearance, shortcuts, speechProvider },
+        profiles,
+      }),
     );
   } catch (error) {
     if (isRecord(error) && error.code === 'ERR_NSH_QUOTA_EXCEEDED') {

@@ -5,6 +5,8 @@ import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import { Icon } from '@/lib/ui/icons';
 import { alpha, colors } from '@/lib/ui/theme';
 
+import type { SpeechControls } from '../hooks/use-translation-speech';
+
 // Gallery 的默认悬停色与灰底面板同色。
 const toolHoverStyle = () => ({
   backgroundColor: alpha(colors.foreground, 0.05),
@@ -13,7 +15,7 @@ const toolHoverStyle = () => ({
 export function TranslateTextToolbar(props: {
   value: string;
   label: '原文' | '译文';
-  speech?: { playing: boolean; failed: boolean; toggle: () => void };
+  speech?: SpeechControls;
   clear?: { disabled: boolean; onPress: () => void };
 }) {
   const copyFailedFor = signal<string | null>(null);
@@ -27,7 +29,7 @@ export function TranslateTextToolbar(props: {
     copyFailedFor() === props.value
       ? '复制' + props.label + '失败'
       : props.speech?.failed
-        ? '朗读译文失败'
+        ? '朗读' + props.label + '失败'
         : '';
 
   async function copy() {

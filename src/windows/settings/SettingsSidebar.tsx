@@ -10,7 +10,8 @@ import { Logo } from '../../components/Logo';
 /** 展开时的宽度；折叠时只留图标一列。 */
 export const SETTINGS_SIDEBAR_BREAKPOINT = 768;
 const SETTINGS_SIDEBAR_WIDTH = 216;
-const SETTINGS_SIDEBAR_COLLAPSED_WIDTH = 64;
+// 内容卡片在折叠时紧贴侧栏，侧栏宽度需容纳 macOS 窗口按钮。
+const SETTINGS_SIDEBAR_COLLAPSED_WIDTH = 72;
 const SETTINGS_SIDEBAR_ROW_HEIGHT = 40;
 
 export type SettingsSidebarPage = {
@@ -31,23 +32,29 @@ export function SettingsSidebar(props: {
   onToggle: () => void;
 }) {
   const expanded = () => props.expanded();
+  const width = () =>
+    expanded() ? SETTINGS_SIDEBAR_WIDTH : SETTINGS_SIDEBAR_COLLAPSED_WIDTH;
   return (
     <View
       testID="settings-sidebar"
       desktop={{ windowDrag: true }}
-      style={{
-        width: expanded()
-          ? SETTINGS_SIDEBAR_WIDTH
-          : SETTINGS_SIDEBAR_COLLAPSED_WIDTH,
-        flexShrink: 0,
-      }}
+      style={{ width: width(), flexShrink: 0 }}
     >
-      <Scroll testID="settings-sidebar-scroll" class="min-h-0 flex-1">
+      <Scroll
+        testID="settings-sidebar-scroll"
+        class="min-h-0 flex-1"
+        // 首次折叠时才设置 contentStyle 会让 NSH 移动滚动区子视图，导致分类行被裁切。
+        contentStyle={{ width: width() }}
+      >
         <Logo expanded={expanded} />
         <View
           role="navigation"
           accessibilityLabel="设置分类"
-          class="gap-1 px-3"
+          class="gap-1"
+          style={{
+            paddingHorizontal: expanded() ? 12 : 0,
+            alignItems: expanded() ? 'stretch' : 'center',
+          }}
         >
           {props.pages.map((page) => {
             const active = () => props.activeId() === page.id;
@@ -61,7 +68,7 @@ export function SettingsSidebar(props: {
                   if (!active()) props.onSelect(page.id);
                 }}
                 style={{
-                  width: '100%',
+                  width: expanded() ? '100%' : SETTINGS_SIDEBAR_ROW_HEIGHT,
                   height: SETTINGS_SIDEBAR_ROW_HEIGHT,
                   justifyContent: expanded() ? 'flex-start' : 'center',
                   paddingHorizontal: expanded() ? 12 : 0,
@@ -84,12 +91,12 @@ export function SettingsSidebar(props: {
       </Scroll>
       <View
         class="p-3"
-        style={{ alignItems: expanded() ? 'flex-start' : 'center' }}
+        style={{ alignItems: expanded() ? 'flex-end' : 'center' }}
       >
         <IconButton
           accessibilityLabel={expanded() ? '折叠侧栏' : '展开侧栏'}
           icon={PanelLeft}
-          size="sm"
+          size="lg"
           onPress={props.onToggle}
         />
       </View>

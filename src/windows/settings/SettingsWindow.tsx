@@ -98,7 +98,7 @@ export function SettingsWindow() {
         onToggle={() => sidebarOpen.set(!sidebarOpen())}
       />
       <View
-        class="m-4 min-w-0 flex-1 overflow-hidden"
+        class="my-4 mr-4 min-w-0 flex-1 overflow-hidden"
         style={rounded(shape.container)}
       >
         <NavStack state={nav} testID="settings-router" class="min-w-0 flex-1">

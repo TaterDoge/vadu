@@ -17,6 +17,7 @@ test('侧栏显示品牌与五个分类，切换时不显示公共标题与说�
   expect(app.count('text:应用偏好设置尚未迁移。')).toBe(0);
   expect(app.count('text:设置项业务尚未迁移，暂不可编辑。')).toBe(0);
   const sidebar = app.layout('id:settings-sidebar-scroll')!;
+  const content = app.layout('id:settings-content')!;
   for (const [id, label] of [
     ['general', '通用'],
     ['providers', '服务商'],
@@ -30,7 +31,7 @@ test('侧栏显示品牌与五个分类，切换时不显示公共标题与说�
     const row = app.layout(`id:settings-${id}`)!;
     const leftInset = row.x - sidebar.x;
     expect(leftInset).toBeGreaterThan(0);
-    expect(sidebar.x + sidebar.width - (row.x + row.width)).toBe(leftInset);
+    expect(content.x - (row.x + row.width)).toBe(leftInset);
   }
 
   for (const [id, label] of [
@@ -125,21 +126,23 @@ test('快捷键分类挂载独立页面，切换后不残留内容', async () =>
   expect(app.count('id:settings-shortcuts-page')).toBe(1);
 });
 
-test('窄窗口侧栏只显示居中图标，底部按钮可展开和折叠', async () => {
+test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按钮均居中', async () => {
   const app = await open('./App.tsx', {
-    width: 560,
+    width: 960,
     height: 800,
     platform: 'macos',
   });
   await app.reopen();
-  const collapsedWidth = 64;
+  const collapsedWidth = 72;
   const expandedWidth = 216;
   const assertCollapsed = () => {
     const sidebar = app.layout('id:settings-sidebar')!;
+    const content = app.layout('id:settings-content')!;
     expect(sidebar.width).toBe(collapsedWidth);
+    expect(content.x).toBe(sidebar.x + sidebar.width);
     expect(app.count('text:vadu')).toBe(0);
     expect(app.count('text:管理面板')).toBe(0);
-    const center = sidebar.x + sidebar.width / 2;
+    const center = (sidebar.x + content.x) / 2;
     for (const [id, label] of [
       ['general', '通用'],
       ['providers', '服务商'],
@@ -155,18 +158,32 @@ test('窄窗口侧栏只显示居中图标，底部按钮可展开和折叠', as
       expect(row.width).toBe(row.height);
       expect(Math.abs(row.x + row.width / 2 - center)).toBeLessThanOrEqual(1);
     }
-    for (const selector of ['text:v', 'label:展开侧栏']) {
-      const item = app.layout(selector)!;
-      expect(item.clipped).toBe(false);
-      expect(Math.abs(item.x + item.width / 2 - center)).toBeLessThanOrEqual(1);
-    }
+    const logo = app.layout('text:v')!;
+    expect(logo.clipped).toBe(false);
+    expect(Math.abs(logo.x + logo.width / 2 - center)).toBeLessThanOrEqual(1);
+    const toggle = app.layout('label:展开侧栏')!;
+    expect(toggle.clipped).toBe(false);
+    expect(toggle.x + toggle.width / 2).toBe(center);
   };
+
+  expect(app.layout('id:settings-sidebar')!.width).toBe(expandedWidth);
+  await app.press('label:折叠侧栏');
+  assertCollapsed();
+  await app.press('label:展开侧栏');
 
   await app.setViewport(560, 800);
   await app.waitFor('label:展开侧栏');
   assertCollapsed();
   await app.press('label:展开侧栏');
-  expect(app.layout('id:settings-sidebar')!.width).toBe(expandedWidth);
+  const expandedSidebar = app.layout('id:settings-sidebar')!;
+  const expandedToggle = app.layout('label:折叠侧栏')!;
+  expect(expandedSidebar.width).toBe(expandedWidth);
+  expect(expandedToggle.x + expandedToggle.width).toBe(
+    expandedSidebar.x + expandedSidebar.width - 12,
+  );
+  expect(app.layout('id:settings-content')!.x).toBe(
+    expandedSidebar.x + expandedSidebar.width,
+  );
   expect(app.shows('text:vadu')).toBe(true);
   expect(app.shows('id:settings-general >> text:通用')).toBe(true);
   await app.setViewport(700, 800);

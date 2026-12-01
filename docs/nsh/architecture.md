@@ -18,7 +18,7 @@ NSH 自有窗口由同一个应用 engine 渲染，共享响应式状态与模�
 
 因此，两扇应用窗口可以共用视图状态，不需要互发窗口消息。普通配置统一由 TS 设置模块读取、校验和更新；UI 中的共享状态只是视图快照，不能绕过保存校验。
 
-`App.tsx` 根组件初始化托盘、主题与快捷键，并用显式 `<Window id="main">` 声明设置窗口；设置窗口 TSX 位于 `src/windows/settings/SettingsWindow.tsx` 和 `src/windows/translate/TranslateWindow.tsx`。设置窗口的侧栏由本地 `SettingsSidebar.tsx` 拼装，内容区使用 NavStack / NavPage。桌面侧栏宽度在展开的 216 点与折叠的 64 点之间切换，窗口跨越 768 点断点时自动更新状态，底部按钮可手动切换。五个一级分类用 `replace` 切换，选中态来自路由栈。折叠状态隐藏文字并居中图标，保留分类的可访问名称。侧栏内容独立滚动。
+`App.tsx` 根组件初始化托盘、主题与快捷键，并用显式 `<Window id="main">` 声明设置窗口；设置窗口 TSX 位于 `src/windows/settings/SettingsWindow.tsx` 和 `src/windows/translate/TranslateWindow.tsx`。设置窗口的侧栏由本地 `SettingsSidebar.tsx` 拼装，内容区使用 NavStack / NavPage。桌面侧栏宽度在展开的 216 点与折叠的 72 点之间切换，窗口跨越 768 点断点时自动更新状态。底部按钮可手动切换，侧栏展开时按钮靠右，折叠时按钮居中。内容卡片始终紧贴侧栏右缘。五个一级分类用 `replace` 切换，选中态来自路由栈。折叠状态隐藏文字并居中图标，保留分类的可访问名称。侧栏内容独立滚动。
 
 五个设置分类各自使用 `src/windows/settings/pages/<分类>/` 下的独立 Page 组件，路由配置通过 `render` 统一挂载当前页，不为快捷键页单独分支。`SettingsWindow.tsx` 负责侧栏、路由、滚动容器与内容区的可访问名称，不再渲染公共标题、分类说明或业务未迁移提示。快捷键页通过 NSH keymap 录入全局组合，通过 TS Settings 保存键位和开关或清空键位。局内键帽和开关只读。`src/feature/settings/shortcuts/runtime.ts` 集中声明已实现动作的 ID、作用域与执行函数，由 `setupShortcuts` 统一观察已保存组合：全局作用域使用 NSH GlobalShortcut，窗口作用域通过响应式 `Window.get` / `state` 仅在目标窗口可见且聚焦时使用 NSH keymap。翻译窗组件不再读取快捷键配置或维护绑定；录入期间两类动作均暂停，管理器随根组件卸载时统一清理，重挂时可重新绑定仍打开的翻译窗；外观页提供显示模式、强调色与 Nova / Lyra 风格切换；服务商页管理翻译 Profile 与本地存储中的 API Key，通过 TypeScript 请求模块查询模型。通用与备份恢复页为空容器。
 

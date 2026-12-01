@@ -10,28 +10,18 @@ import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
 import { createNavStack, NavPage, NavStack } from '@/components/ui/nav-stack';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarMenu,
-  SidebarMenuButton,
-  sidebarMenuButtonLook,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/toast';
-import { Icon } from '@/lib/ui/icons';
 import { rounded, shape } from '@/lib/ui/theme';
 
-import { Logo } from '../../components/Logo';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
 import { GeneralPage } from './pages/general/GeneralPage';
 import { ProvidersPage } from './pages/providers/ProvidersPage';
 import { ShortcutsPage } from './pages/shortcuts/ShortcutsPage';
+import {
+  SETTINGS_SIDEBAR_BREAKPOINT,
+  SettingsSidebar,
+} from './SettingsSidebar';
 
 const settingsPages = [
   {
@@ -68,70 +58,6 @@ const settingsPages = [
 
 type SettingsRoute = (typeof settingsPages)[number];
 
-const SETTINGS_SIDEBAR_BREAKPOINT = 768;
-const SETTINGS_SIDEBAR_WIDTH = 216;
-const SETTINGS_SIDEBAR_COLLAPSED_WIDTH = 64;
-const SETTINGS_SIDEBAR_COLLAPSED_ICON_SIZE = 20;
-
-function SidebarFooterActions() {
-  const sidebar = useSidebar();
-  return (
-    <SidebarFooter
-      style={{ alignItems: sidebar.open ? 'flex-start' : 'center' }}
-    >
-      <SidebarTrigger
-        accessibilityLabel={
-          sidebar.state === 'expanded' ? '折叠侧栏' : '展开侧栏'
-        }
-      />
-    </SidebarFooter>
-  );
-}
-
-function SettingsSidebarMenu(props: {
-  activeNav: () => SettingsRoute;
-  onSelect: (page: SettingsRoute) => void;
-}) {
-  const sidebar = useSidebar();
-  return (
-    <View role="navigation" accessibilityLabel="设置分类" class="px-3">
-      <SidebarMenu>
-        {settingsPages.map((page) => {
-          const active = () => props.activeNav().id === page.id;
-          const look = sidebarMenuButtonLook({ size: 'lg', active });
-          return (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                testID={`settings-${page.id}`}
-                role="link"
-                size="lg"
-                accessibilityLabel={page.label}
-                isActive={active()}
-                onPress={() => {
-                  if (!active()) props.onSelect(page);
-                }}
-              >
-                <Icon
-                  icon={page.icon}
-                  size={
-                    sidebar.state === 'expanded'
-                      ? look.glyph.size
-                      : SETTINGS_SIDEBAR_COLLAPSED_ICON_SIZE
-                  }
-                  tint={look.glyph.tint}
-                />
-                <If when={sidebar.state === 'expanded'}>
-                  <Text style={look.label}>{page.label}</Text>
-                </If>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          );
-        })}
-      </SidebarMenu>
-    </View>
-  );
-}
-
 export function SettingsWindow() {
   const nav = createNavStack<SettingsRoute>([settingsPages[0]]);
   const activeNav = () => nav.routes()[nav.routes().length - 1];
@@ -149,12 +75,11 @@ export function SettingsWindow() {
   });
 
   return (
-    <SidebarProvider
-      open={sidebarOpen()}
-      onOpenChange={({ open }) => sidebarOpen.set(open)}
+    <View
       testID="settings-center"
       role="region"
       accessibilityLabel="设置中心"
+      class="min-h-0 flex-1 flex-row bg-background"
       style={{
         paddingTop: 'env(safe-area-inset-top)',
         paddingRight: 'env(safe-area-inset-right)',
@@ -162,22 +87,16 @@ export function SettingsWindow() {
         paddingLeft: 'env(safe-area-inset-left)',
       }}
     >
-      <Sidebar
-        testID="settings-sidebar"
-        collapsible="icon"
-        width={SETTINGS_SIDEBAR_WIDTH}
-        collapsedWidth={SETTINGS_SIDEBAR_COLLAPSED_WIDTH}
-        desktop={{ windowDrag: true }}
-      >
-        <SidebarContent testID="settings-sidebar-scroll">
-          <Logo />
-          <SettingsSidebarMenu
-            activeNav={activeNav}
-            onSelect={(page) => nav.replace(page)}
-          />
-        </SidebarContent>
-        <SidebarFooterActions />
-      </Sidebar>
+      <SettingsSidebar
+        pages={settingsPages}
+        expanded={() => sidebarOpen()}
+        activeId={() => activeNav().id}
+        onSelect={(id) => {
+          const page = settingsPages.find((candidate) => candidate.id === id);
+          if (page) nav.replace(page);
+        }}
+        onToggle={() => sidebarOpen.set(!sidebarOpen())}
+      />
       <View
         class="m-4 min-w-0 flex-1 overflow-hidden"
         style={rounded(shape.container)}
@@ -208,6 +127,6 @@ export function SettingsWindow() {
         </NavStack>
       </View>
       <Toaster closeOnEscape={false} />
-    </SidebarProvider>
+    </View>
   );
 }

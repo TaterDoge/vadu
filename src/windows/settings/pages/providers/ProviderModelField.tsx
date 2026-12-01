@@ -16,14 +16,6 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import {
   Item,
@@ -33,6 +25,14 @@ import {
   ItemTitle,
 } from '@/components/ui/item';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Icon } from '@/lib/ui/icons';
 
 import {
@@ -228,15 +228,15 @@ export function createProviderModelField({
               <Icon icon={Layers} {...buttonGlyph('secondary')} />
               选择模型
             </Button>
-            <Drawer
+            <Sheet
               open={modelPickerOpen()}
               onOpenChange={({ open }) => changeModelPicker(open)}
             >
-              <DrawerContent side="right" accessibilityLabel="管理模型">
-                <DrawerHeader>
-                  <DrawerTitle>选择模型</DrawerTitle>
-                  <DrawerDescription>点击模型切换启用状态</DrawerDescription>
-                </DrawerHeader>
+              <SheetContent side="right" accessibilityLabel="管理模型">
+                <SheetHeader>
+                  <SheetTitle>选择模型</SheetTitle>
+                  <SheetDescription>点击模型切换启用状态</SheetDescription>
+                </SheetHeader>
                 <Command
                   class="min-h-0 flex-1"
                   accessibilityLabel="模型列表"
@@ -302,16 +302,16 @@ export function createProviderModelField({
                     添加模型
                   </Button>
                 </View>
-                <DrawerFooter>
+                <SheetFooter>
                   <Button
                     accessibilityLabel="完成选择"
                     onPress={() => changeModelPicker(false)}
                   >
                     {`完成(已选${draft().model.length}个)`}
                   </Button>
-                </DrawerFooter>
-              </DrawerContent>
-            </Drawer>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
           </View>
         </View>
         <Dialog

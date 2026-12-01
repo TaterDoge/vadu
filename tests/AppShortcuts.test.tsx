@@ -57,6 +57,7 @@ test('翻译窗口首次唤起即把键盘输入交给原文输入', async () =>
 
 test('浮窗可用 Tab 到达并激活主要控件', async () => {
   const app = await openWindows({
+    clock: {},
     storage: providerStorageWithKeys(provider('ready', '键盘测试服务')),
     network: {
       'POST https://example.com/v1/chat/completions': {
@@ -80,24 +81,29 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('tab'); // 原文
   await key('a');
   expect(app.value(input)).toBe('a');
-  await key('tab'); // 朗读原文
-  await key('tab'); // 复制原文
+  expect(app.enabled('label:朗读原文')).toBe(false);
+  await key('tab'); // 识别待完成，跳过朗读原文，到复制原文
   await key('tab'); // 清空原文
   await key('space');
   expect(app.value(input)).toBe('');
-  await key('b');
+  await app.type(input, 'The quick brown fox');
   await key('shift+enter');
-  await key('c');
-  expect(app.value(input)).toBe('b\nc');
+  await app.type(input, 'jumps over the lazy dog.');
+  expect(app.value(input)).toBe(
+    'The quick brown fox\njumps over the lazy dog.',
+  );
   expect(app.requests()).toEqual([]);
+  await app.waitFor('text:自动（英语）');
 
   await key('tab'); // 朗读原文
   await key('tab'); // 复制原文
   await key('tab'); // 清空原文
+  await key('tab'); // 源语言
   await key('tab'); // 目标语言
   await key('enter');
   await app.waitFor('text:繁體中文');
   await key('escape');
+  await key('shift+tab'); // 源语言
   await key('shift+tab'); // 清空原文
   await key('shift+tab'); // 复制原文
   await key('shift+tab'); // 朗读原文
@@ -108,8 +114,8 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('tab'); // 朗读原文
   await key('tab'); // 复制原文
   await key('tab'); // 清空原文
+  await key('tab'); // 源语言
   await key('tab'); // 目标语言
-  await key('tab'); // 原文朗读语言
   await key('tab'); // 展开或折叠译文
   const disclosure = 'label:键盘测试服务翻译内容';
   await key('space');
@@ -155,7 +161,6 @@ test('切换朗读服务停止当前音频并更新浮窗原文和译文', async
     await app.host.send('open-translate');
     expect(app.enabled(source)).toBe(true);
     expect(app.enabled(result)).toBe(true);
-    expect(app.shows('id:source-speech-language')).toBe(option !== '系统');
     if (option === 'google') {
       await app.press(result);
       await app.waitUntil(() =>

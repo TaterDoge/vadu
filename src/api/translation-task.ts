@@ -1,5 +1,5 @@
 import { SettingsError } from '../feature/settings';
-import { translationLanguages } from '../translation-languages';
+import { languages } from '../languages';
 import { ProviderRequestError } from './request';
 import { streamTranslation } from './translation';
 
@@ -8,6 +8,7 @@ type TranslateInput = {
   profileId: string;
   model: string;
   text: string;
+  source?: string;
   target: string;
 };
 
@@ -25,12 +26,22 @@ function start(
   input: TranslateInput,
   onEvent: (event: TranslateEvent) => void,
 ): ApiError | null {
-  const { requestId, profileId, model, text, target } = input;
-  const language = translationLanguages.find(({ value }) => value === target);
-  if (!language) {
+  const { requestId, profileId, model, text, source = 'auto', target } = input;
+  const targetLanguage = languages.find(({ value }) => value === target);
+  if (!targetLanguage) {
     return new ProviderRequestError(
       'UNSUPPORTED_LANGUAGE',
       '请选择支持的目标语言。',
+    );
+  }
+  const sourceLanguage =
+    source === 'auto'
+      ? 'auto'
+      : languages.find(({ value }) => value === source);
+  if (!sourceLanguage) {
+    return new ProviderRequestError(
+      'UNSUPPORTED_LANGUAGE',
+      '请选择支持的源语言。',
     );
   }
   if (!text.trim() || text.length > 100_000 || [...text].length > 50_000) {
@@ -60,7 +71,8 @@ function start(
         profileId,
         model,
         text,
-        language.promptName,
+        sourceLanguage === 'auto' ? 'auto' : sourceLanguage.value,
+        targetLanguage.value,
         controller.signal,
         (delta) => {
           translated += delta;

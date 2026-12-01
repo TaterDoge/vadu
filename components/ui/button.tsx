@@ -46,20 +46,36 @@ import { Spinner } from './spinner';
 
 /**
  * `nsh/base`'s Button in the look of `buttonLook`. Every base prop passes through; the style
- * props (`style`, `hoverStyle`, `activeStyle`, `focusVisibleStyle`, `disabledStyle`) go over the look's.
+ * props (`style`, `hoverStyle`, `activeStyle`, `focusVisibleStyle`, `disabledStyle`, `expandedStyle`) go over the look's.
  */
 export type ButtonProps = Omit<BaseButtonProps, 'children'> & {
-  /** Default `default`, the citrus fill: the main action. */
+  /** Default `default`, the citrus fill: the main action.
+   * @default "default"
+   */
   variant?: ButtonVariant;
-  /** Default `default`. */
+  /** Default `default`.
+   * @default "default"
+   */
   size?: ButtonSize;
   /**
    * The icon before the label (a lucide `IconNode`, such as `Plus`), sized and
    * tinted by the variant, the size and the state (`buttonGlyph`). The terminal draws none.
+   * @note (lucide)
    */
   icon?: IconNode;
-  /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed. */
+  /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed.
+   * @default false
+   */
   busy?: boolean;
+  /**
+   * The anchored popup this button opens is shown. On a quiet variant (`secondary`,
+   * `outline`, `ghost`) it keeps the hover fill until the popup closes (shadcn's
+   * `aria-expanded:`); other variants keep their rest look. Popover and Menu string
+   * triggers set this from their own state; a popup that puts `aria-expanded` on
+   * its trigger does so itself.
+   * @default false
+   */
+  expanded?: Live<boolean>;
   /**
    * Each string among the children is the label, in `buttonLabel`'s type (an icon before it
    * stays an icon); anything else is drawn as given. What the button draws is its name for
@@ -80,12 +96,15 @@ export function Button(props: ButtonProps) {
     'size',
     'icon',
     'busy',
+    'expanded',
     'children',
     'onPress',
     'onPressDown',
     'onPressUp',
   ]);
   const variant = () => props.variant ?? 'default';
+  const trigger = props.expanded != null;
+  const isOpen = () => trigger && Boolean(read(props.expanded));
   const pressing = signal(false);
   const options: ButtonLookOptions = {
     size: () => props.size,
@@ -93,6 +112,7 @@ export function Button(props: ButtonProps) {
     disabled: () => props.disabled,
     busy: () => props.busy,
     pressed: pressing,
+    expanded: () => isOpen(),
   };
   const look = buttonLook(variant, options);
   const glyph = buttonGlyph(variant, options);
@@ -142,19 +162,25 @@ export type IconButtonProps = Omit<
   BaseButtonProps,
   'children' | 'accessibilityLabel'
 > & {
-  /** Default `ghost`: bare until the pointer is over it; `secondary`: raised; `outline`: bare with a `border` edge; `destructive`: a dangerous action's. */
+  /** Default `ghost`: bare until the pointer is over it; `secondary`: raised; `outline`: bare with a `border` edge; `destructive`: a dangerous action's.
+   * @default "ghost"
+   */
   variant?: IconButtonVariant;
-  /** Default `default`: 28 points across with a pointer, 40 on a touch screen (`xs` 20, `sm` 24, `lg` 32 with a pointer). */
+  /** Default `default`: 28 points across with a pointer, 40 on a touch screen (`xs` 20, `sm` 24, `lg` 32 with a pointer).
+   * @default "default"
+   */
   size?: IconButtonSize;
   /**
    * What screen readers say. Required: an icon alone has no text to name it, so there is no
    * name to derive.
+   * @note (required: an icon names nothing)
    */
   accessibilityLabel: string;
   /**
    * The icon (a lucide node), in `iconButtonGlyph`'s size and tint: `button.selected.ink` while
    * selected, the danger tone as `destructive`. In the terminal, which draws no icons,
    * `accessibilityLabel` is its text.
+   * @note (lucide)
    */
   icon?: IconNode;
   /** Drawn after `icon`, as given: an icon of your own, a badge. */
@@ -211,20 +237,26 @@ export type RoundButtonProps = Omit<
   BaseButtonProps,
   'children' | 'accessibilityLabel'
 > & {
-  /** Default `default`, the citrus fill; `secondary` raised. */
+  /** Default `default`, the citrus fill; `secondary` raised.
+   * @default "default"
+   */
   variant?: RoundButtonVariant;
-  /** Default `default`: the diameter is a button's height at that size (28 with a pointer, 40 on a touch screen). */
+  /** Default `default`: the diameter is a button's height at that size (28 with a pointer, 40 on a touch screen).
+   * @default "default"
+   */
   size?: ButtonSize;
   /** The diameter in points, over the scale. */
   side?: number;
   /**
    * The icon (a lucide node), in `roundButtonGlyph`'s size and tint. In the terminal, which draws
    * no icons, `accessibilityLabel` is its text.
+   * @note (lucide)
    */
   icon?: IconNode;
   /**
    * What screen readers say. Required: an icon alone has no text to name it, so there is no
    * name to derive.
+   * @note (required: an icon names nothing)
    */
   accessibilityLabel: string;
   /** Drawn after `icon`, as given: a filled icon (`<Icon fill ... />`) or custom glyph. */
@@ -282,7 +314,9 @@ export type ActionProps = Omit<
   'children' | 'onPress' | 'onPressDown' | 'onPressUp'
 > & {
   children?: string | JSX.Element;
-  /** The button's variant, for a string child (default `secondary`). */
+  /** The button's variant, for a string child (default `secondary`).
+   * @default "secondary"
+   */
   variant?: ButtonVariant;
   disabled?: boolean;
   /** Runs when it is pressed; a disabled one does not. */
@@ -371,6 +405,8 @@ export interface ButtonLookOptions {
   busy?: Live<boolean | undefined>;
   /** Actively pressed down (managed by `Button` so pressed ink stays reactive). */
   pressed?: Live<boolean | undefined>;
+  /** The anchored popup this button opens is shown: a quiet variant takes its hover fill. */
+  expanded?: Live<boolean | undefined>;
   /** More style (a flex, a width, a margin), over the look's. */
   style?: Live<ViewStyle | undefined>;
 }
@@ -445,6 +481,7 @@ export function buttonLook(
   return {
     get style(): ViewStyle {
       const dims = dimensions(o);
+      const variant = v();
       return {
         height: dims.height,
         paddingHorizontal: terminal ? TERMINAL_COLUMN : dims.pad,
@@ -454,41 +491,27 @@ export function buttonLook(
         alignItems: 'center',
         justifyContent: 'center',
         gap: pointer ? 6 : 8,
-        ...restLook(v(), !!read(o?.selected), !!read(o?.disabled)),
+        ...restLook(variant, !!read(o?.selected), !!read(o?.disabled)),
+        ...(openFill(o, variant, idle()) ?? {}),
         ...transition,
         ...read(o?.style),
       };
     },
     get hoverStyle(): ViewStyle | undefined {
       if (idle() || read(o?.selected)) return undefined;
-      const variant = v();
-      if (feedback.hoverOverlay > 0) {
-        return feedback.hoverStyle(buttonInk(variant, !!read(o?.selected)));
-      }
-      if (filled(variant)) return { opacity: 0.94 };
-      if (variant === 'destructive')
-        return { backgroundColor: alpha(colors.destructive, 0.16) };
-      return variant === 'ghost' || variant === 'outline'
-        ? feedback.hoverStyle()
-        : secondaryHoverStyle();
+      return hoverFill(v());
     },
     get activeStyle(): ViewStyle | undefined {
       if (idle()) return undefined;
       const variant = v();
+      if (variant === 'outline') return outlinePress(0.97).activeStyle;
       return feedback.press(
         filled(variant)
           ? 'accent'
           : variant === 'destructive'
             ? 'destructive'
-            : variant === 'outline'
-              ? 'outline'
-              : 'surface',
-        {
-          scale: 0.97,
-          ...(variant === 'outline'
-            ? { outlineBorder: control('button').outlineEdge }
-            : {}),
-        },
+            : 'surface',
+        { scale: 0.97 },
       ).activeStyle;
     },
     get focusVisibleStyle(): ViewStyle {
@@ -579,11 +602,6 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
       const side = iconButtonDimensions(o).side;
       if (disabled && feedback.disabled.replaceFace) {
         const off = feedback.disabled;
-        const outlineStyle = (): ViewStyle => ({
-          borderColor: control('button').outlineEdge,
-          backgroundColor: ghostFill(),
-          boxShadow: 'none',
-        });
         return {
           width: terminal ? undefined : side,
           height: terminal ? undefined : side,
@@ -591,7 +609,7 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
           justifyContent: 'center',
           ...rounded(iconButtonCorner(o)),
           borderWidth: stroke.control,
-          ...(raised || selected
+          ...(raised || selected || (outline && control('button').outline.face)
             ? off.style
             : outline
               ? outlineStyle()
@@ -610,10 +628,9 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
         justifyContent: 'center',
         ...rounded(iconButtonCorner(o)),
         borderWidth: stroke.control,
-        borderColor:
-          outline && !selected ? control('button').outlineEdge : 'transparent',
-        backgroundColor: ghostFill(),
-        ...(outline && !selected ? { boxShadow: 'none' } : {}),
+        ...(outline && !selected
+          ? outlineStyle()
+          : { borderColor: 'transparent', backgroundColor: ghostFill() }),
         ...(raised && !selected ? secondaryStyle() : {}),
         ...(selected
           ? {
@@ -638,7 +655,7 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
       }
       return destructive
         ? { backgroundColor: tints.destructive }
-        : raised
+        : raised || (outline && control('button').outline.face)
           ? secondaryHoverStyle()
           : feedback.hoverStyle();
     },
@@ -666,11 +683,7 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
         ).activeStyle;
       }
       if (raised) return feedback.press('surface', { scale: 0.9 }).activeStyle;
-      if (outline)
-        return feedback.press('outline', {
-          scale: 0.9,
-          outlineBorder: control('button').outlineEdge,
-        }).activeStyle;
+      if (outline) return outlinePress(0.9).activeStyle;
       return {
         backgroundColor: alpha(colors.foreground, 0.1),
         transform: [{ scale: 0.9 }],
@@ -753,6 +766,23 @@ export function roundButtonGlyph(
  */
 const ghostFill = () => (terminal ? token('secondary') : 'transparent');
 
+/** An outline control at rest: its face (bare unless the theme gives it one) and its edge. */
+function outlineStyle(): ViewStyle {
+  const { face, edge } = control('button').outline;
+  return { backgroundColor: face ?? ghostFill(), ...edge, boxShadow: 'none' };
+}
+
+/** How a press on an outline control paints: as a raised control where it has a face, else over
+ * the bare ground with its edge kept. */
+function outlinePress(scale: number) {
+  return control('button').outline.face
+    ? feedback.press('surface', { scale })
+    : feedback.press('outline', {
+        scale,
+        outlineBorder: control('button').outlineEdge,
+      });
+}
+
 /** How far a selected filled control rests: the theme dims a press of its accent by
  * `finish.accent.pressedOpacity`, and a selected one holds the same dim in every theme (Material and WinUI
  * paint their press instead of dimming it, so the press opacity is not the selected one's). */
@@ -800,6 +830,36 @@ function secondaryHoverStyle(): ViewStyle {
   return feedback.hoverSurface();
 }
 
+/** The fill a pointer would add to a variant, with no colour of its own. */
+function hoverFill(variant: ButtonVariant): ViewStyle | undefined {
+  if (feedback.hoverOverlay > 0) {
+    return feedback.hoverStyle(buttonInk(variant, false));
+  }
+  if (filled(variant)) return { opacity: 0.94 };
+  if (variant === 'destructive')
+    return { backgroundColor: alpha(colors.destructive, 0.16) };
+  return variant === 'ghost' ||
+    (variant === 'outline' && !control('button').outline.face)
+    ? feedback.hoverStyle()
+    : secondaryHoverStyle();
+}
+
+/**
+ * The fill of an open trigger: shadcn styles only `outline`, `ghost` and `secondary` with
+ * `aria-expanded:`, so a filled or destructive button keeps its rest look.
+ */
+function openFill(
+  o: ButtonLookOptions | undefined,
+  variant: ButtonVariant,
+  idle: boolean,
+) {
+  if (idle || read(o?.selected) || !read(o?.expanded)) return undefined;
+  if (variant !== 'outline' && variant !== 'ghost' && variant !== 'secondary') {
+    return undefined;
+  }
+  return hoverFill(variant);
+}
+
 /** Opacity fade for disabled controls in themes without a dedicated disabled surface. */
 const disabledDimmed = (): ViewStyle =>
   feedback.disabled.replaceFace
@@ -821,13 +881,8 @@ function restLook(
         boxShadow: 'none',
       };
     }
-    if (variant === 'outline') {
-      return {
-        backgroundColor: ghostFill(),
-        borderColor: control('button').outlineEdge,
-        boxShadow: 'none',
-      };
-    }
+    if (variant === 'outline' && !control('button').outline.face)
+      return outlineStyle();
     return feedback.disabled.style;
   }
   if (filled(variant) && disabled) return secondaryStyle();
@@ -850,12 +905,7 @@ function restLook(
   if (selected) {
     return control('button').selected.style;
   }
-  if (variant === 'outline')
-    return {
-      backgroundColor: ghostFill(),
-      borderColor: control('button').outlineEdge,
-      boxShadow: 'none',
-    };
+  if (variant === 'outline') return outlineStyle();
   if (variant === 'ghost')
     return {
       backgroundColor: ghostFill(),

@@ -1,7 +1,7 @@
 // A text field: `Input`, wearing the shared field well (`fieldLook` and `fieldText` in
 // `lib/field-look`) as a private `inputLook`.
 
-import type { InputStyle, ViewStyle } from 'nsh';
+import type { InputRef, InputStyle, ViewStyle } from 'nsh';
 import { signal, split } from 'nsh';
 import {
   Input as BaseInput,
@@ -16,6 +16,8 @@ import {
   grownFieldHeight,
   type InputVariant,
 } from '../../lib/ui/field-look';
+import { joinFieldState, useFieldDescribedBy } from '../../lib/ui/field-state';
+import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import { createRejectShake } from '../../lib/ui/motion';
 import { joinClass, read } from '../../lib/ui/utils';
 
@@ -28,9 +30,15 @@ import { joinClass, read } from '../../lib/ui/utils';
  * (`grownFieldHeight`); without it, `fieldText` keeps only a least height and the app sets the rest.
  */
 export type InputProps = BaseInputProps & {
-  /** Default `default`: the field's fill and edge. `ghost`: nothing at rest, the focus ring kept. */
+  /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this input. */
+  id?: string;
+  /** Default `default`: the field's fill and edge. `ghost`: nothing at rest, the focus ring kept.
+   * @default "default"
+   */
   variant?: InputVariant;
-  /** Edged in the danger tone, its focus edge too. */
+  /** Edged in the danger tone, its focus edge too. A wrapping `Field` is invalid too.
+   * @default false
+   */
   invalid?: boolean;
   /**
    * Multiline only. `true` grows with the text up to five lines; a number is that cap. The height
@@ -48,6 +56,8 @@ export type InputProps = BaseInputProps & {
 /** A text field. The well and the text are `inputLook`. */
 export function Input(props: InputProps) {
   const [, rest] = split(props, [
+    'id',
+    'ref',
     'variant',
     'invalid',
     'class',
@@ -58,16 +68,31 @@ export function Input(props: InputProps) {
     'disabledStyle',
     'grow',
     'reject',
+    'accessibilityLabel',
+    'accessibilityDescribedBy',
     'onContentSizeChange',
     'onFocus',
     'onBlur',
   ]);
   const focused = signal(false);
+  const field = joinFieldState({
+    invalid: () => !!props.invalid,
+    disabled: () => !!props.disabled,
+  });
+  const fieldRef = signal<InputRef | undefined>(undefined);
+  const key = useLabelTarget(() => props.id, {
+    focus: () => {
+      if (!field.disabled()) fieldRef()?.focus();
+    },
+  });
+  // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
+  const name = useLabelName(key);
+  const describedBy = useFieldDescribedBy();
   const look = inputLook({
     variant: () => props.variant,
-    invalid: () => !!props.invalid,
+    invalid: field.invalid,
     readonly: () => !!props.readonly,
-    disabled: () => !!props.disabled,
+    disabled: field.disabled,
     focused: () => focused(),
     multiline: () => !!props.multiline,
   });
@@ -87,6 +112,13 @@ export function Input(props: InputProps) {
   return (
     <BaseInput
       {...rest}
+      ref={(input) => {
+        fieldRef.set(input);
+        if (typeof props.ref === 'function') props.ref(input);
+      }}
+      disabled={field.disabled()}
+      accessibilityLabel={props.accessibilityLabel ?? name()}
+      accessibilityDescribedBy={props.accessibilityDescribedBy ?? describedBy()}
       onFocus={() => {
         focused.set(true);
         props.onFocus?.();

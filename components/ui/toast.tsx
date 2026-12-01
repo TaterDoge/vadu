@@ -2,7 +2,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
-import { Overlay, platform, signal, split, Text, View } from 'nsh';
+import { announce, Overlay, platform, signal, split, Text, View } from 'nsh';
 import {
   Toast as BaseToast,
   type ToastEntry,
@@ -167,6 +167,9 @@ toast.loading = (title: string, options?: ToastOptions) =>
 toast.update = (id: string, change: ToastUpdate): boolean => {
   const record = records()[id];
   if (!record) return false;
+  // nsh/base reads a toast's label when it shows, once. An update that changes the text needs
+  // its own announcement; an unrelated change (a bar moving) must not repeat the old one.
+  const before = [record.title, record.description].filter(Boolean).join('. ');
   const next: ToastRecord = { ...record };
   if (change.title !== undefined) next.title = change.title;
   if ('description' in change) {
@@ -185,6 +188,8 @@ toast.update = (id: string, change: ToastUpdate): boolean => {
     else next.progress = change.progress;
   }
   remember(id, next);
+  const after = [next.title, next.description].filter(Boolean).join('. ');
+  if (after && after !== before) announce(after);
   if (change.duration !== undefined) {
     if (Number.isFinite(change.duration)) lingering.set(id, change.duration);
     else lingering.delete(id);
@@ -316,20 +321,9 @@ function toastActionLook() {
   return buttonLook('default', toastActionSize);
 }
 
-/** The label of a `toastActionLook` (`buttonLabel("default")`). */
+/** The label of a `toastActionLook`: the filled button's own label, its ink the primary's foreground. */
 function toastActionLabel(): TextStyle {
-  const label = buttonLabel('default', toastActionSize);
-  return {
-    get color() {
-      return control('button').selected.ink;
-    },
-    get fontSize() {
-      return label.fontSize;
-    },
-    get fontWeight() {
-      return label.fontWeight;
-    },
-  };
+  return buttonLabel('default', toastActionSize);
 }
 
 /** A toast's close button (its cross): a circle 24 points across (the theme's

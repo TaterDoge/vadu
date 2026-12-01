@@ -8,6 +8,7 @@ import type {
   Signal,
   TextStyle,
   ViewProps,
+  ViewRef,
   ViewStyle,
 } from 'nsh';
 import { context, signal, split, View } from 'nsh';
@@ -17,6 +18,8 @@ import {
 } from 'nsh/base';
 
 import { fieldLook, fieldSize, fieldText } from '../../lib/ui/field-look';
+import { joinFieldState, useFieldDescribedBy } from '../../lib/ui/field-state';
+import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import { colors, metrics, terminal } from '../../lib/ui/theme';
 import { AsText, joinClass, type Live, read } from '../../lib/ui/utils';
 import {
@@ -24,6 +27,7 @@ import {
   type ButtonProps,
   type ButtonSize,
   buttonSizes,
+  type ButtonVariant,
 } from './button';
 
 /**
@@ -43,7 +47,9 @@ export type InputGroupButtonSize = 'xs' | 'sm' | 'icon-xs' | 'icon-sm';
  * view prop passes through; `class`, `style` and `disabledStyle` go over the look's.
  */
 export type InputGroupProps = ViewProps & {
-  /** Edged in the danger tone, its focus edge too (a field the app rejects). */
+  /** Edged in the danger tone, its focus edge too (a field the app rejects). A wrapping `Field` is invalid too.
+   * @default false
+   */
   invalid?: boolean;
 };
 
@@ -69,7 +75,9 @@ export type InputGroupTextareaProps = Omit<BaseInputProps, 'multiline'>;
  * view prop passes through; `style` goes over the look's.
  */
 export type InputGroupAddonProps = ViewProps & {
-  /** Default `inline-start`. */
+  /** Default `inline-start`.
+   * @default "inline-start"
+   */
   align?: InputGroupAddonAlign;
 };
 
@@ -91,9 +99,15 @@ export type InputGroupTextProps = Omit<ViewProps, 'children'> & {
  * style props go over the look's. A string child is the label; an icon alone needs an
  * `accessibilityLabel`.
  */
-export type InputGroupButtonProps = Omit<ButtonProps, 'size'> & {
-  /** Default `xs`. */
+export type InputGroupButtonProps = Omit<ButtonProps, 'size' | 'variant'> & {
+  /** Default `xs`.
+   * @default "xs"
+   */
   size?: InputGroupButtonSize;
+  /** Default `ghost`: the button sits inside the field's frame.
+   * @default "ghost"
+   */
+  variant?: ButtonVariant;
 };
 
 /**
@@ -108,13 +122,23 @@ export function InputGroup(props: InputGroupProps) {
     'class',
     'classList',
     'style',
+    'hoverStyle',
+    'focusWithinStyle',
     'disabledStyle',
+    'onFocusIn',
+    'onFocusOut',
     'children',
   ]);
   const input = signal<InputRef | undefined>(undefined);
-  const look = inputGroupLook({
+  const hasKeys = signal(false);
+  const field = joinFieldState({
     invalid: () => !!props.invalid,
     disabled: () => !!props.disabled,
+  });
+  const look = inputGroupLook({
+    invalid: field.invalid,
+    disabled: field.disabled,
+    hasKeys: () => hasKeys(),
   });
   return (
     <InputGroupContext.Provider value={{ input }}>
@@ -122,10 +146,28 @@ export function InputGroup(props: InputGroupProps) {
           a line of its own, above or below the control's (`inputGroupLook`). */}
       <View
         role="group"
+        accessibilityState={{
+          invalid: field.invalid(),
+          disabled: field.disabled(),
+        }}
         {...rest}
+        disabled={field.disabled()}
+        onFocusIn={() => {
+          hasKeys.set(true);
+          props.onFocusIn?.();
+        }}
+        onFocusOut={() => {
+          hasKeys.set(false);
+          props.onFocusOut?.();
+        }}
         class={joinClass(look.class, props.class)}
         classList={props.classList}
         style={[look.style, props.style ?? null]}
+        hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
+        focusWithinStyle={[
+          look.focusWithinStyle,
+          props.focusWithinStyle ?? null,
+        ]}
         disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
       >
         {props.children}
@@ -134,15 +176,25 @@ export function InputGroup(props: InputGroupProps) {
   );
 }
 
-/** One line in a group. */
+/** One line in a group. A `FieldLabel`'s text names it, and its field's description or error describes it. */
 export function InputGroupInput(props: InputGroupInputProps) {
   const group = useInputGroup();
-  const [, rest] = split(props, ['class', 'classList', 'style', 'ref']);
+  const [, rest] = split(props, [
+    'class',
+    'classList',
+    'style',
+    'ref',
+    'accessibilityLabel',
+    'accessibilityDescribedBy',
+  ]);
   const look = inputGroupControlLook({ multiline: () => !!props.multiline });
+  const control = useGroupControl(props);
   return (
     <BaseInput
       {...rest}
       ref={(input) => hold(group, props.ref, input)}
+      accessibilityLabel={control.label()}
+      accessibilityDescribedBy={control.describedBy()}
       class={props.class}
       classList={props.classList}
       style={[look.style, props.style ?? null]}
@@ -153,18 +205,49 @@ export function InputGroupInput(props: InputGroupInputProps) {
 /** Several lines in a group (a composer, a note). */
 export function InputGroupTextarea(props: InputGroupTextareaProps) {
   const group = useInputGroup();
-  const [, rest] = split(props, ['class', 'classList', 'style', 'ref']);
+  const [, rest] = split(props, [
+    'class',
+    'classList',
+    'style',
+    'ref',
+    'accessibilityLabel',
+    'accessibilityDescribedBy',
+  ]);
   const look = inputGroupControlLook({ multiline: true });
+  const control = useGroupControl(props);
   return (
     <BaseInput
       {...rest}
       multiline
       ref={(input) => hold(group, props.ref, input)}
+      accessibilityLabel={control.label()}
+      accessibilityDescribedBy={control.describedBy()}
       class={props.class}
       classList={props.classList}
       style={[look.style, props.style ?? null]}
     />
   );
+}
+
+/** What a group's control takes from its field: its name and its description. */
+function useGroupControl(props: {
+  id?: string;
+  accessibilityLabel?: string | null;
+  accessibilityDescribedBy?: ViewRef | null;
+}) {
+  const group = useInputGroup();
+  const field = joinFieldState({});
+  const key = useLabelTarget(() => props.id, {
+    focus: () => {
+      if (!field.disabled()) group.input()?.focus();
+    },
+  });
+  const name = useLabelName(key);
+  const describedBy = useFieldDescribedBy();
+  return {
+    label: () => props.accessibilityLabel ?? name(),
+    describedBy: () => props.accessibilityDescribedBy ?? describedBy(),
+  };
 }
 
 /** What sits before or after the control, on its line or on one of its own. */
@@ -247,6 +330,8 @@ export interface InputGroupLookOptions {
   invalid?: Live<boolean | undefined>;
   /** Disabled: flat on the quieter edge, dimmed to half; what it holds is disabled with it. */
   disabled?: Live<boolean | undefined>;
+  /** A control in the group has the keys (the group's `onFocusIn` / `onFocusOut`): `fieldLook`'s `hasKeys`. */
+  hasKeys?: Live<boolean | undefined>;
   /** More style (a radius, a padding, a width), over the look's. */
   style?: Live<ViewStyle | undefined>;
 }
@@ -264,6 +349,7 @@ export function inputGroupLook(o?: InputGroupLookOptions) {
   const field = fieldLook({
     invalid: () => !!read(o?.invalid),
     disabled: () => !!read(o?.disabled),
+    hasKeys: () => !!read(o?.hasKeys),
   });
   return {
     get class(): string {

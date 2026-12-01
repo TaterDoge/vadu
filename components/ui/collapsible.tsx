@@ -60,6 +60,8 @@ export type CollapsibleTriggerProps = {
    * The chevron at its trailing edge: `along` (default) points along the row and turns down as it
    * opens, `down` points down and turns up like an accordion's, for a collapsible that reads as a
    * section of one.
+
+    * @default "along"
    */
   chevron?: 'along' | 'down';
   disabled?: boolean;
@@ -147,6 +149,8 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
         }}
       >
         {(() => {
+          // Read once, here where the row is drawn (`marker.tsx` reads in the same shape): a
+          // string is the row's label, anything else presses where it lies.
           const kids = props.children;
           if (kids == null) return null;
           return typeof kids === 'string' ? (
@@ -168,7 +172,7 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
 /** The collapsible region; the registered trigger is the base child. */
 export function CollapsibleContent(props: CollapsibleContentProps) {
   const ctx = useCollapsible();
-  const trigger = ctx.trigger.get() ?? <View />;
+  const trigger = ctx.trigger.get();
   const [, rest] = split(props, [
     'class',
     'classList',
@@ -192,7 +196,9 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
       style={[{ alignItems: 'stretch' }, props.style ?? null]}
       content={<View style={disclosurePanel(panel)}>{props.children}</View>}
     >
-      {props.renderHeader ? props.renderHeader(trigger) : trigger}
+      {props.renderHeader
+        ? props.renderHeader(trigger ?? <View />)
+        : (trigger ?? <View />)}
     </BaseCollapsible>
   );
 }

@@ -1,5 +1,4 @@
-// A sheet: the panel (`sheetPanel`, shared with `drawer`) and the parts that wear it. The grabber
-// is this file's own.
+// A sheet: the panel (`sheetPanel`) and the parts that wear it. The grabber is this file's own.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
@@ -18,6 +17,9 @@ import {
   Sheet as BaseSheet,
   type SheetProps as BaseSheetProps,
 } from 'nsh/base';
+
+/** A height the sheet rests at (`detents`, `detent`), from `nsh/base`. */
+export type { SheetDetent } from 'nsh/base';
 
 import { backdrop } from '../../lib/ui/popup';
 import { createOpenState, type OpenState } from '../../lib/ui/state';
@@ -62,10 +64,16 @@ export type SheetProps = {
  */
 export type SheetContentProps = Omit<
   BaseSheetProps,
-  'open' | 'onOpenChange' | 'onOpen' | 'onClose' | 'onCancel'
+  'open' | 'onOpenChange' | 'onOpen' | 'onClose' | 'onCancel' | 'closeOnSwipe'
 > & {
-  /** The edge it comes from (default `bottom`). */
+  /** The edge it comes from (default `bottom`).
+   * @default "bottom"
+   */
   side?: SheetSide;
+  /** A drag down closes it: on at the bottom edge, off at the others.
+   * @default side === "bottom"
+   */
+  closeOnSwipe?: boolean;
   children?: JSX.Element;
 };
 
@@ -96,12 +104,12 @@ export type SheetHeaderProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** The actions of a sheet, in a row 8 points apart. */
+/** The actions of a sheet, one under the other, each as wide as the panel, 8 points apart. */
 export type SheetFooterProps = {
   children?: JSX.Element;
-  /** Tailwind classes on the row. */
+  /** Tailwind classes on the column. */
   class?: string;
-  /** Tailwind classes toggled on the row. */
+  /** Tailwind classes toggled on the column. */
   classList?: Record<string, boolean | null | undefined>;
   style?: StyleProp<ViewStyle>;
 };
@@ -182,12 +190,14 @@ export function SheetClose(props: SheetCloseProps) {
 /**
  * The panel that slides in from `side`, over the theme's scrim. A bottom one shows the grabber
  * `nsh/base` gives it (`grabber`, default on), in the grabber's look; give `grabber={false}`
- * for a sheet the app drags by something of its own.
+ * for a sheet the app drags by something of its own. A bottom one also closes on a downward
+ * swipe (`closeOnSwipe`, default on); the other sides do not follow a drag.
  */
 export function SheetContent(props: SheetContentProps) {
   const ctx = useSheet();
   const [, rest] = split(props, [
     'side',
+    'closeOnSwipe',
     'children',
     'popupStyle',
     'backdropStyle',
@@ -198,6 +208,7 @@ export function SheetContent(props: SheetContentProps) {
     <BaseSheet
       {...rest}
       side={side()}
+      closeOnSwipe={props.closeOnSwipe ?? side() === 'bottom'}
       grabber={props.grabber ?? side() === 'bottom'}
       grabberAccessibilityLabel={props.grabberAccessibilityLabel ?? 'Sheet'}
       grabberStyle={[sheetGrabber(), props.grabberStyle ?? null]}
@@ -230,7 +241,7 @@ export function SheetHeader(props: SheetHeaderProps) {
   );
 }
 
-/** The actions of a sheet, in a row 8 points apart. */
+/** The actions of a sheet, one under the other, each as wide as the panel. */
 export function SheetFooter(props: SheetFooterProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
@@ -239,7 +250,7 @@ export function SheetFooter(props: SheetFooterProps) {
       class={joinClass(undefined, props.class)}
       classList={props.classList}
       style={[
-        { flexDirection: 'row', alignItems: 'center', gap: 8 },
+        { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
         props.style ?? null,
       ]}
     >
@@ -286,7 +297,7 @@ export function SheetDescription(props: SheetDescriptionProps) {
 }
 
 // Shared sheet primitives
-// `drawer` wears `sheetPanel`.
+// `sheetPanel` is the panel's look, for a panel drawn without `SheetContent` (the gallery's frames).
 
 /**
  * A sheet's panel (`nsh/base`'s `Sheet`'s `popupStyle`): the modal surface's

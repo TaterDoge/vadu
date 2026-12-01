@@ -534,7 +534,7 @@ export type IconProps = {
  * a check is a mark (`✓`); any other icon shows nothing there.
  */
 export function Icon(props: IconProps) {
-  const size = () => props.size ?? 20;
+  const size = props.size ?? 20;
   // The terminal draws no icons; a check is a mark there too (a chosen
   // option, the command in effect, a step done), so it keeps its glyph.
   if (terminal && props.icon === Check)
@@ -542,7 +542,7 @@ export function Icon(props: IconProps) {
   return (
     <Canvas
       class={directional.has(props.icon) ? 'rtl:-scale-x-100' : undefined}
-      style={{ pointerEvents: 'none', width: size(), height: size() }}
+      style={{ pointerEvents: 'none', width: size, height: size }}
       draw={(cx, { width }) => {
         cx.scale(width / ICON_BOX, width / ICON_BOX);
         cx.strokeStyle = props.tint;

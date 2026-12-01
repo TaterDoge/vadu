@@ -11,6 +11,7 @@ import {
 import {
   choiceCorner,
   choiceEdge,
+  choiceInvalidFocus,
   ChoiceLight,
   choiceLook,
   choiceScales,
@@ -18,7 +19,10 @@ import {
   type ChoiceSize,
   choiceWell,
 } from '../../lib/ui/choice';
+import { joinFieldState, useFieldDescribedBy } from '../../lib/ui/field-state';
+import { selectionHaptic } from '../../lib/ui/haptics';
 import { Check, Icon, type IconNode, Minus } from '../../lib/ui/icons';
+import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import { cssMotion } from '../../lib/ui/motion';
 import {
   colors,
@@ -38,9 +42,14 @@ import { AsText, joinClass, type Live, read } from '../../lib/ui/utils';
 /**
  * `nsh/base`'s Checkbox in the look of `checkboxLook`. Every base prop passes through; the
  * indicator props go over the look's. A string child is the label; anything else is drawn as given.
+ * A `FieldLabel` names its field's one control, and the field's description and error describe it.
  */
 export type CheckboxProps = Omit<BaseCheckboxProps, 'children'> & {
-  /** `sm` (0.8), `default` (1) or `lg` (1.25) times the page's control size. */
+  /** The id a `Label htmlFor` or a `FieldLabel` uses to activate this checkbox. */
+  id?: string;
+  /** `sm` (0.8), `default` (1) or `lg` (1.25) times the page's control size.
+   * @default "default"
+   */
   size?: ChoiceSize;
   /** A round box (a task's, as reminders draw it). */
   round?: boolean;
@@ -52,6 +61,7 @@ export type CheckboxProps = Omit<BaseCheckboxProps, 'children'> & {
 /** A checkbox. The row is the `group` the box sinks with while pressed. */
 export function Checkbox(props: CheckboxProps) {
   const [, rest] = split(props, [
+    'id',
     'size',
     'round',
     'children',
@@ -61,20 +71,48 @@ export function Checkbox(props: CheckboxProps) {
     'indicatorClass',
     'indicatorStyle',
     'indicator',
+    'onChange',
+    'accessibilityLabel',
+    'accessibilityDescribedBy',
   ]);
   const scale = choiceScales[props.size ?? 'default'];
+  const field = joinFieldState({
+    invalid: () => !!props.invalid,
+    disabled: () => !!props.disabled,
+  });
+  const change: NonNullable<CheckboxProps['onChange']> = (event) => {
+    if (!field.disabled()) selectionHaptic();
+    props.onChange?.(event);
+  };
+  const key = useLabelTarget(() => props.id, {
+    press: () => {
+      if (field.disabled()) return;
+      change({ checked: props.indeterminate ? true : !props.checked });
+    },
+  });
+  const name = useLabelName(key);
+  const describedBy = useFieldDescribedBy();
   const options: ChoiceOptions = {
     scale,
     round: props.round,
-    disabled: () => !!props.disabled,
+    disabled: field.disabled,
     lit: () => !!markOf(props),
+    invalid: field.invalid,
   };
   const look = checkboxLook(options);
   return (
     <BaseCheckbox
       {...rest}
+      onChange={change}
+      disabled={field.disabled()}
+      invalid={field.invalid()}
+      accessibilityLabel={props.accessibilityLabel ?? name()}
+      accessibilityDescribedBy={props.accessibilityDescribedBy ?? describedBy()}
       class={joinClass('group', props.class)}
-      focusVisibleStyle={[focusRing(), props.focusVisibleStyle ?? null]}
+      focusVisibleStyle={[
+        choiceInvalidFocus(field.invalid(), focusRing()),
+        props.focusVisibleStyle ?? null,
+      ]}
       disabledStyle={
         props.disabledStyle ?? { opacity: feedback.disabled.contentOpacity }
       }
@@ -185,6 +223,8 @@ interface ChoiceOptions {
   disabled?: Live<boolean>;
   /** True while checked or indeterminate, so the resting unchecked border does not bleed around `ChoiceLight`. */
   lit?: Live<boolean>;
+  /** Rejected by the app: the box takes the danger edge and focus ring. */
+  invalid?: Live<boolean>;
 }
 
 /** A box's or ring's size: `scale` times the page's; one row high in the
@@ -242,6 +282,7 @@ function checkboxLook(o?: ChoiceOptions): CheckboxLook {
         justifyContent: 'center',
         borderWidth: choiceEdge(look),
         ...choiceWell({ look, disabled: !!read(o?.disabled) }),
+        ...(read(o?.invalid) ? { borderColor: colors.destructive } : {}),
         ...(lit() && !read(o?.disabled) && look.checkedStyle !== null
           ? { borderColor: 'transparent' }
           : {}),

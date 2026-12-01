@@ -1,6 +1,7 @@
 // Resizable panels: `resizableHandleLook` and the group / panel that wear it.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
+import type { ViewStyle } from 'nsh';
 import { split } from 'nsh';
 import {
   ResizablePanel as BasePanel,
@@ -9,6 +10,7 @@ import {
   type ResizablePanelProps as BasePanelProps,
 } from 'nsh/base';
 
+import { colors, stroke } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
 
 /** Every prop of `nsh/base` ResizablePanelGroup, plus the handle's look. */
@@ -41,7 +43,10 @@ export function ResizablePanelGroup(props: ResizablePanelGroupProps) {
       class={props.class}
       style={props.style}
       handleClass={joinClass(look.handleClass, props.handleClass)}
-      handleStyle={props.handleStyle}
+      handleStyle={[
+        resizableHandleLook(axis).handleStyle,
+        props.handleStyle ?? null,
+      ]}
       handleThumbClass={joinClass(
         look.handleThumbClass,
         props.handleThumbClass,
@@ -57,7 +62,7 @@ export function ResizablePanel(props: ResizablePanelProps) {
   return <BasePanel {...rest} class={props.class} style={props.style} />;
 }
 
-// Shared resizable primitives. `dock-area` reads `handleThumb`; gallery reads `resizableHandleLook`.
+// Shared resizable primitives. `dock-area` reads `handleThumb` and `dividerLine`; gallery reads `resizableHandleLook`.
 
 /**
  * The thumb of a resize handle (`handleThumbClass`), as gpui-component
@@ -72,9 +77,21 @@ export const handleThumb =
  * thumb. */
 export function resizableHandleLook(axis: 'horizontal' | 'vertical') {
   return {
-    handleClass:
-      axis === 'horizontal' ? resizableHandle.across : resizableHandle.along,
+    handleClass: axis === 'horizontal' ? 'h-full' : 'w-full',
+    handleStyle: dividerLine(axis === 'horizontal' ? 'width' : 'height'),
     handleThumbClass: handleThumb,
+  };
+}
+
+/** A divider between panes, `Separator`'s line: `stroke.hairline` on the `thickness` axis in the
+ * theme's edge color (`colors.border`). `DockArea` reads it for its handles. */
+export function dividerLine(
+  thickness: 'width' | 'height' | 'flexBasis',
+): ViewStyle {
+  return {
+    [thickness]: stroke.hairline,
+    flexShrink: 0,
+    backgroundColor: colors.border,
   };
 }
 
@@ -82,11 +99,3 @@ export function resizableHandleLook(axis: 'horizontal' | 'vertical') {
 export const RESIZE_HANDLE_LABEL = 'Resize';
 
 // Private helpers & looks
-
-/** A resize handle's hairline, which stays as it is (its thumb shows where
- * to drag): `across` a row of panels, `along` a column. */
-const resizableHandle = {
-  across: 'h-full w-px bg-border',
-  along: 'h-px w-full bg-border',
-  thumb: handleThumb,
-};

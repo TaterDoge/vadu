@@ -157,6 +157,18 @@ export const baseSpec: ThemeSpec = {
       border: 'border',
       shadow: 'md',
     },
+    chrome: {
+      foreground: 'foreground',
+      shadow: null,
+      light: {
+        background: 'oklch(0.94619 0.00416 271.368)',
+        border: 'oklch(0.90146 0.00405 286.318)',
+      },
+      dark: {
+        background: 'oklch(0.18636 0.01318 264.182)',
+        border: 'oklch(0.27221 0.01194 264.355)',
+      },
+    },
     inset: {
       light: { background: 'oklch(0.96124 0.00414 271.369)' },
       dark: { background: 'oklch(0.23027 0.01247 264.293)' },
@@ -326,16 +338,18 @@ export const baseSpec: ThemeSpec = {
       corner: { sm: 'control', md: 'control', lg: 'control' },
       selected: { face: { surface: 'accent' }, ink: 'primary-foreground' },
       secondary: { face: { surface: 'raised' }, edge: 'border' },
-      outline: { edge: 'border' },
+      outline: { face: 'none', edge: 'border' },
       destructive: { edge: { color: 'destructive', alpha: 0.32 } },
       shade: 'raised',
     },
     badge: { corner: 'control' },
     field: {
+      trigger: 'field',
       ground: { light: 'card', dark: 'background' },
+      hover: { ground: 'none' },
       shade: 'inset',
       edge: { sides: true, color: 'input', bottom: 'input' },
-      focus: { line: false, width: 3, color: 'brand' },
+      focus: { line: false, width: 3, color: 'brand', ground: 'none' },
     },
     choice: {
       size: { pointer: 16, touch: 22 },
@@ -433,6 +447,7 @@ export const baseSpec: ThemeSpec = {
     list: {
       item: {
         highlight: { tint: 'brand' },
+        hover: 'accent',
         edge: { color: 'brand', alpha: 0.3 },
       },
     },

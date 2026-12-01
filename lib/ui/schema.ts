@@ -4,7 +4,7 @@
  * A theme is four orthogonal TypeScript layers derived from one `base` theme via `defineTheme()`:
  * 1. `tokens`   — the core CSS variables compiled into `theme.json`, including `font-sans` / `font-mono`
  * 2. `metrics`  — pointer/touch dimensions, icon sizes, strokes, and per-role font weight/tracking
- * 3. `surfaces` — 11 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
+ * 3. `surfaces` — 12 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
  * 4. `feedback` & `motion` — unified hover/press/focus/disabled feedback primitives and motion timings/presets
  * 5. `controls` — 13 sparse control recipes with numerical/degenerate defaults (no theme-ID branches)
  *
@@ -194,9 +194,10 @@ export interface SurfaceEffectSpec {
   readonly wgsl?: string;
 }
 
-/** The 11 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `knob` in controls). */
+/** The 12 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `knob` in controls). */
 export type SurfaceRole =
   | 'card'
+  | 'chrome'
   | 'raised'
   | 'inset'
   | 'channel'
@@ -423,17 +424,32 @@ export interface ControlsSpec {
       readonly lg: TieredOrFlat<SlotCorner>;
     };
     readonly selected: { readonly face: FaceExpr; readonly ink: ColorExpr };
+    /** A `{ surface }` edge takes that surface's whole stroke: `border`, `borderTop`, `borderBottom`. */
     readonly secondary: {
-      readonly face: FaceExpr;
+      readonly face: ModeOrFlat<FaceExpr>;
       readonly edge: FaceExpr | 'none';
     };
-    readonly outline: { readonly edge: FaceExpr };
+    /** `face: "none"` is bare until hovered; a face makes it a raised control in every state. */
+    readonly outline: {
+      readonly face: ModeOrFlat<FaceExpr | 'none'>;
+      readonly edge: FaceExpr;
+    };
     readonly destructive: { readonly edge: ColorExpr | 'none' };
     readonly shade: SurfaceRole | 'none';
   };
   readonly badge: { readonly corner: SlotCorner };
   readonly field: {
+    /**
+     * How a picker's trigger rests: `field` is the field's own well; `button` is the standard
+     * button's face and edge (`button.outline`), and a combobox shows the field's edge only
+     * while its input has the keys.
+     */
+    readonly trigger: 'field' | 'button';
+    /** The field's ground at rest. */
     readonly ground: ModeOrFlat<ColorExpr>;
+    /** The ground under the pointer; `"none"` keeps the resting one. */
+    readonly hover: { readonly ground: ModeOrFlat<ColorExpr | 'none'> };
+    /** The surface laid under a resting field; its fill covers `ground`. */
     readonly shade: SurfaceRole | 'none';
     readonly edge: {
       readonly sides: boolean;
@@ -444,6 +460,8 @@ export interface ControlsSpec {
       readonly line: boolean;
       readonly width: number;
       readonly color: 'brand' | 'ring';
+      /** The ground while the field has the keys; `"none"` keeps the resting one. */
+      readonly ground: ModeOrFlat<ColorExpr | 'none'>;
     };
   };
   readonly choice: {
@@ -459,7 +477,15 @@ export interface ControlsSpec {
     };
     readonly checked: { readonly face: FaceExpr | 'none' };
     readonly radioChecked: { readonly face: FaceExpr | 'none' };
+    /** The checked radio's dot at rest. Checkbox marks do not read it. */
     readonly mark: TieredOrFlat<number>;
+    /**
+     * The checked radio's dot under the pointer. Omitted, it stays `mark`, so a theme that
+     * never sets it draws today's one size.
+     */
+    readonly markHover?: TieredOrFlat<number>;
+    /** The checked radio's dot while pressed. Omitted, it stays `mark`. */
+    readonly markPressed?: TieredOrFlat<number>;
   };
   readonly switch: {
     readonly track: TieredOrFlat<readonly [number, number]>;
@@ -503,6 +529,16 @@ export interface ControlsSpec {
       readonly gradient?: ModeOrFlat<string | null>;
       readonly border: ModeOrFlat<ColorExpr | 'none'>;
       readonly shadow: ShadowExpr;
+      /**
+       * An accent dot drawn inside the outer disc. Omitted, the thumb stays one disc and `mark`
+       * (below) still draws WinUI's ring the way it does today.
+       */
+      readonly dot?: {
+        readonly size: TieredOrFlat<number>;
+        readonly hover?: TieredOrFlat<number>;
+        readonly pressed?: TieredOrFlat<number>;
+        readonly color: ModeOrFlat<ColorExpr>;
+      };
     };
     /** Retained numeric degenerate slot: WinUI ring inner dot diameter (`0` elsewhere). */
     readonly mark: TieredOrFlat<number>;
@@ -524,7 +560,10 @@ export interface ControlsSpec {
   };
   readonly list: {
     readonly item: {
-      readonly highlight: ColorExpr;
+      /** Focused or selected row. A pointer wash that differs lives on `hover`. */
+      readonly highlight: ModeOrFlat<ColorExpr>;
+      /** Pointer-over row. Defaults to `accent`; a theme may set another wash. */
+      readonly hover: ModeOrFlat<ColorExpr>;
       readonly edge: ColorExpr | 'none';
     };
   };
@@ -564,8 +603,17 @@ export interface ThemeSpec {
   readonly feedback: FeedbackSpec;
   readonly motion: MotionSpec;
   readonly controls: ControlsSpec;
+  /**
+   * The platforms (`platform.os`) where the system draws the controls it has one of (`nsh/mobile`'s
+   * `Switch`, `SegmentedControl`, `DateTimePicker`): a component with a system counterpart renders it
+   * there instead of its own look. Leave it out and every control is drawn by the library.
+   */
+  readonly systemControls?: readonly SystemControlsPlatform[];
   readonly meta?: ThemeMeta;
 }
+
+/** A platform whose system draws the controls (`ThemeSpec.systemControls`). */
+export type SystemControlsPlatform = 'ios' | 'android';
 
 /** Deep partial helper preserving atomic leaf unions/tuples while allowing sparse tiered/nested patches. */
 export type DeepPartial<T> = T extends readonly unknown[]
@@ -830,6 +878,10 @@ export function defineTheme(input: ThemeSpec | ThemePatch): AppTheme {
           feedback: deepMerge(base.feedback, input.feedback),
           motion: deepMerge(base.motion, input.motion),
           controls: deepMerge(base.controls, input.controls),
+          systemControls:
+            'systemControls' in input
+              ? input.systemControls
+              : base.systemControls,
           meta: input.meta,
         }
       : (input as ThemeSpec);

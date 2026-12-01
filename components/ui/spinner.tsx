@@ -13,7 +13,9 @@ export type SpinnerSize = 'sm' | 'default' | 'lg';
 /** A spinner's props. */
 export interface SpinnerProps {
   /** The theme's icon tier (default `default`): `sm` 12, `default` 16, `lg` 20 points with a
-   * pointer (16 / 20 / 24 on a touch screen). */
+   * pointer (16 / 20 / 24 on a touch screen).
+   * @default "default"
+   */
   size?: SpinnerSize;
   /** The ring's side in points, for a place that needs an exact size over the scale's. */
   side?: number;

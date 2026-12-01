@@ -31,15 +31,25 @@ export type TooltipProps = {
   /** Shown (controlled); leave it out and the root keeps the state (`defaultOpen`). */
   open?: boolean | null;
   defaultOpen?: boolean;
-  /** The side of the trigger it goes on (default `top`). */
+  /** The side of the trigger it goes on (default `top`).
+   * @default "top"
+   */
   placement?: BaseTooltipProps['placement'];
-  /** How it lines up with the trigger (default `center`). */
+  /** How it lines up with the trigger (default `center`).
+   * @default "center"
+   */
   align?: BaseTooltipProps['align'];
-  /** The gap between the trigger and the hint (default 4). */
+  /** The gap between the trigger and the hint (default 4).
+   * @default 4
+   */
   offset?: number;
-  /** The distance it keeps from the edges of the safe area (default 4). */
+  /** The distance it keeps from the edges of the safe area (default 4).
+   * @default 4
+   */
   margin?: number;
-  /** Milliseconds the pointer rests on the trigger before it shows (default 500). */
+  /** Milliseconds the pointer rests on the trigger before it shows (default 500).
+   * @default 500
+   */
   delay?: number;
   /** No tooltip: it neither shows nor asks to. */
   disabled?: boolean;
@@ -67,7 +77,9 @@ export type TooltipProps = {
 /** The host that shows the hint: a string is a `Button`'s label, anything else the element itself. */
 export type TooltipTriggerProps = {
   children?: string | JSX.Element;
-  /** The button's variant, for a string child (default `secondary`). */
+  /** The button's variant, for a string child (default `secondary`).
+   * @default "secondary"
+   */
   variant?: ButtonVariant;
   /** The button takes no press (a string child). */
   disabled?: boolean;
@@ -302,25 +314,24 @@ function AnchorBubble(props: {
   content: TooltipContentProps;
   ctx: TooltipContextValue;
 }) {
-  const { content, ctx } = props;
   return (
     <Bubble
-      {...content}
-      open={ctx.open()}
-      placement={content.placement ?? ctx.placement}
-      align={content.align ?? ctx.align}
-      offset={content.offset ?? ctx.offset}
-      margin={content.margin ?? ctx.margin}
-      delay={content.delay ?? ctx.delay}
-      disabled={content.disabled ?? ctx.disabled}
+      {...props.content}
+      open={props.ctx.open()}
+      placement={props.content.placement ?? props.ctx.placement}
+      align={props.content.align ?? props.ctx.align}
+      offset={props.content.offset ?? props.ctx.offset}
+      margin={props.content.margin ?? props.ctx.margin}
+      delay={props.content.delay ?? props.ctx.delay}
+      disabled={props.content.disabled ?? props.ctx.disabled}
       onOpenChange={(event) => {
-        ctx.setOpen(event.open, event.reason);
-        content.onOpenChange?.(event);
+        props.ctx.setOpen(event.open, event.reason);
+        props.content.onOpenChange?.(event);
       }}
-      onOpen={content.onOpen ?? ctx.onOpen}
-      onClose={content.onClose ?? ctx.onClose}
+      onOpen={props.content.onOpen ?? props.ctx.onOpen}
+      onClose={props.content.onClose ?? props.ctx.onClose}
     >
-      {content.children}
+      {props.content.children}
     </Bubble>
   );
 }

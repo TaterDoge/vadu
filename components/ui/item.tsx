@@ -40,15 +40,21 @@ export type ItemSeparatorProps = ViewProps;
 
 /** One row: what sits before its content, the content, and the controls after it. */
 export type ItemProps = ViewProps & {
-  /** Default `default`: no surface. `outline` edges the row, `muted` puts it on the muted fill. */
+  /** Default `default`: no surface. `outline` edges the row, `muted` puts it on the muted fill.
+   * @default "default"
+   */
   variant?: ItemVariant;
-  /** Default `default`, room for a title and a description; `sm` is one line tighter. */
+  /** Default `default`, room for a title and a description; `sm` is one line tighter.
+   * @default "default"
+   */
   size?: ItemSize;
 };
 
 /** What sits before an item's content: an avatar, an icon's tile, a clipping frame. */
 export type ItemMediaProps = ViewProps & {
-  /** Default `default` (the app's own content); `icon` is a square tile, `image` a square that clips. */
+  /** Default `default` (the app's own content); `icon` is a square tile, `image` a square that clips.
+   * @default "default"
+   */
   variant?: ItemMediaVariant;
 };
 

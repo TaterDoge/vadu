@@ -11,6 +11,9 @@ import {
   type TextViewRef,
 } from 'nsh/base';
 
+/** A node a document draws through `renderCustom`, from `nsh/base`. */
+export type { TextViewCustomNode } from 'nsh/base';
+
 import { mergeClasses } from '../../lib/ui/utils';
 
 /** Every prop of `nsh/base` TextView; parsing stays in base. */

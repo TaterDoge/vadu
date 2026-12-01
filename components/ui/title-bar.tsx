@@ -34,7 +34,9 @@ export type WindowControlsVariant = 'traffic-lights' | 'caption';
 
 /** A title bar's props: every `nsh/base` `TitleBar` prop passes through; `style` goes over the outer bar, and `contentStyle` styles the inner content row. */
 export type TitleBarProps = BaseTitleBarProps & {
-  /** Style applied to the inner content row (use this for horizontal padding so the outer bar keeps `nsh/base`'s automatic window-control inset). */
+  /** Style applied to the inner content row (use this for horizontal padding so the outer bar keeps `nsh/base`'s automatic window-control inset).
+   * @default undefined
+   */
   contentStyle?: StyleProp<ViewStyle>;
 };
 
@@ -67,7 +69,9 @@ export function TitleBar(props: TitleBarProps) {
 /** A window's controls' props: every `nsh` view prop passes through; `style` goes over the
  * look's. */
 export type WindowControlsProps = ViewProps & {
-  /** Default `traffic-lights`. */
+  /** Default `traffic-lights`.
+   * @default "traffic-lights"
+   */
   variant?: WindowControlsVariant;
 };
 

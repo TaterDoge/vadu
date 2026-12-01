@@ -29,6 +29,8 @@ import {
   surface,
   terminal,
 } from './theme';
+import type { Live } from './utils';
+import { read } from './utils';
 
 const pointer = platform.desktop;
 
@@ -38,6 +40,10 @@ export interface ListboxPopupOptions {
   minWidth?: number;
   /** The room around what the popup holds, in place of a list's (`listPadding`): a calendar's. */
   padding?: number;
+  /** Whether a highlighted row paints the theme's tint (the default). A touch list opened by a
+   * press has no pointer to move the highlight, so its initial one is left quiet until the user
+   * moves through it; the selected row's check still shows what is chosen. */
+  highlight?: Live<boolean>;
 }
 
 /** The room under a sheet's last row, on a touch screen (the window's bottom edge). */
@@ -79,17 +85,19 @@ export function listboxPopupStarting(): ViewStyle | undefined {
 
 /**
  * A row of the list, its look on the row (`itemClass`; its corners are
- * `listboxProps`'s `itemStyle`, concentric with the popup's): lit in the brand
- * tint while highlighted (`focus:`, the keys or the pointer on it) with a brand
- * edge, the fill and edge fading between rows as the highlight moves, dimmed
- * while disabled. Every state is the row's class (`group`), so the list draws a
+ * `listboxProps`'s `itemStyle`, concentric with the popup's): the theme's
+ * highlight tint while highlighted (`focus:`, the keys or the pointer on it),
+ * the fill and edge fading between rows as the highlight moves, dimmed while
+ * disabled. Every state is the row's class (`group`), so the list draws a
  * row's content once per item and the highlight moves without drawing.
  */
 const OPTION_BASE =
   'group border border-transparent transition-colors duration-100 motion-reduce:transition-none active:opacity-70 disabled:opacity-50';
 
-/** Default option row class (brand tint with brand edge); `listboxProps()` picks the theme's variant from `control("list").highlightClass()`, read where the list is drawn, which a class fixed at import cannot. */
-export const optionClass = `${OPTION_BASE} focus:border-brand/30 focus:bg-brand/15`;
+/** The base of an option row: its edge, transition and press/disabled states. The highlight is
+ * derived per theme by `listboxProps()`, read where the list is drawn; this class keeps the states
+ * a look needs when the app composes its own row class. */
+export const optionClass = OPTION_BASE;
 
 /**
  * What a select's or combobox's list takes besides its items (spread it):
@@ -110,7 +118,9 @@ export function listboxProps(o?: ListboxPopupOptions) {
       return backdrop();
     },
     get itemClass(): string {
-      return `${OPTION_BASE} ${control('list').highlightClass(true)}`;
+      return read(o?.highlight) === false
+        ? OPTION_BASE
+        : `${OPTION_BASE} ${control('list').highlightClass(true)}`;
     },
     get itemStyle(): ViewStyle {
       return rounded(itemRadius());

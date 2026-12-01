@@ -24,7 +24,9 @@ export type EmptyHeaderProps = ViewProps;
 
 /** The media's box. Besides `variant`, every `nsh` view prop passes through. */
 export type EmptyMediaProps = ViewProps & {
-  /** Default `default`: the app's own art. `icon` puts a square of the muted fill behind it. */
+  /** Default `default`: the app's own art. `icon` puts a square of the muted fill behind it.
+   * @default "default"
+   */
   variant?: EmptyMediaVariant;
 };
 

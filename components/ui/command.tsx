@@ -17,10 +17,18 @@ import {
   itemRadius,
   itemSpacing,
   listPadding,
+  popupSurface,
   rowVerticalPad,
 } from '../../lib/ui/popup';
 import { controlSize } from '../../lib/ui/surface';
-import { colors, control, font, rounded, terminal } from '../../lib/ui/theme';
+import {
+  colors,
+  control,
+  font,
+  rounded,
+  surface,
+  terminal,
+} from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
 import { Kbd } from './kbd';
 
@@ -275,7 +283,7 @@ export function Command(props: CommandProps) {
           props.empty
         )
       }
-      style={props.style}
+      style={over(commandClasses.rootStyle, props.style)}
     />
   );
 }
@@ -291,8 +299,30 @@ const desktop = platform.desktop;
  * its sides.
  */
 export const commandClasses = {
-  /** The palette's frame. */
-  root: 'overflow-hidden rounded-(--radius-lg) border border-border bg-card',
+  /**
+   * The palette's frame. An overlay that asks for in-app acrylic (WinUI) is that one layer:
+   * the overlay's fill, edge, corner and shadow, with no second opaque card. Every other
+   * theme keeps the card.
+   */
+  get root(): string {
+    return commandPaintsOverlay()
+      ? 'overflow-hidden'
+      : 'overflow-hidden rounded-(--radius-lg) border border-border bg-card';
+  },
+  /** The acrylic frame's paint, or nothing when the frame stays a card. */
+  get rootStyle(): ViewStyle {
+    return commandPaintsOverlay() ? commandOverlayStyle() : {};
+  },
+  /**
+   * The acrylic frame's window backdrop. `nsh/base` Command does not take `windows`, so a
+   * transparent palette window puts this on the view around the frame. The frame itself
+   * still paints the overlay.
+   */
+  get windows() {
+    return commandPaintsOverlay()
+      ? surface('overlay').platformProps.windows
+      : undefined;
+  },
   /**
    * The row of the search icon, the field and the spinner. A terminal's
    * field is a raised band: the band spans the row, as the rows' do, and
@@ -305,15 +335,26 @@ export const commandClasses = {
   group: 'pt-2.5 pb-1',
   /** Between two sections: its sides are the separator's margin. */
   separator: 'my-1 h-px bg-border',
-  /** A row: quiet until hovered, focused per `list.item.highlight`, dimmed while disabled; its
-   * corners are the item's radius. */
+  /** A row: quiet until hovered (`list.item.hover`), focused per `list.item.highlight`, dimmed
+   * while disabled; its corners are the item's radius. */
   get item(): string {
     return (
       'group transition-colors duration-100 motion-reduce:transition-none ' +
-      `hover:bg-accent ${control('list').highlightClass(false)} active:opacity-70 disabled:opacity-50`
+      `${control('list').hoverClass} ${control('list').highlightClass(false)} active:opacity-70 disabled:opacity-50`
     );
   },
 };
+
+/** True when the overlay surface is in-app acrylic: the only material that asks for a Windows backdrop. */
+function commandPaintsOverlay(): boolean {
+  return surface('overlay').platformProps.windows?.backdrop.material === 'blur';
+}
+
+/** The overlay's chrome without the popup's row padding. The list already pads itself. */
+function commandOverlayStyle(): ViewStyle {
+  const { padding: _padding, ...chrome } = popupSurface();
+  return chrome;
+}
 
 // Private helpers & looks
 

@@ -23,7 +23,9 @@ export type AlertVariant = 'default' | 'destructive';
  * and `style` go over the look's.
  */
 export type AlertProps = ViewProps & {
-  /** Default `default`: the card's surface. `destructive` puts the notice in the danger tone. */
+  /** Default `default`: the card's surface. `destructive` puts the notice in the danger tone.
+   * @default "default"
+   */
   variant?: AlertVariant;
 };
 

@@ -12,8 +12,10 @@ import {
   control,
   cornerCurve,
   feedback,
+  focusRing,
   font,
   metrics,
+  rounded,
   shape,
   stroke,
   surface,
@@ -41,6 +43,36 @@ export function fieldDrawn(field: FieldLook): FieldLook {
     bottomRadius: shape.control,
     sideColor: colors.input,
     bottomColor: colors.input,
+    hoverGround: null,
+    focusGround: null,
+  };
+}
+
+/** Whether a picker's trigger rests as a standard button (`field.trigger`); a terminal keeps its box. */
+export function triggerIsButton(): boolean {
+  return !terminal && control('field').trigger === 'button';
+}
+
+/**
+ * The standard button's resting box, for a trigger that rests as one: the outline button's face
+ * and edge (`button.outline`) and the control's corners. `off` is the theme's disabled box, where
+ * it states one: it takes the face's and the edge's place.
+ */
+export function buttonTriggerFace(off?: ViewStyle | null): ViewStyle {
+  const { face, edge } = control('button').outline;
+  return {
+    borderWidth: stroke.control,
+    ...rounded(shape.control),
+    ...(off ?? { backgroundColor: face ?? 'transparent', ...edge }),
+  };
+}
+
+/** One color on every side of a button trigger, over an edge whose top and bottom strokes differ. */
+export function buttonTriggerEdge(color: string): ViewStyle {
+  return {
+    borderColor: color,
+    borderTopColor: color,
+    borderBottomColor: color,
   };
 }
 
@@ -268,8 +300,13 @@ export interface FieldLookOptions {
   readonly?: Live<boolean>;
   /** Disabled: flat on the quieter edge, as read-only; `disabledStyle` dims it. */
   disabled?: Live<boolean>;
-  /** Focused: locks the focus edge/ring and suppresses hover edge overrides. */
+  /** Focused: locks the focus ground and edge/ring and suppresses the hover. */
   focused?: Live<boolean>;
+  /**
+   * A control inside the well has the keys: no hover where the theme states a hover ground, since
+   * nsh ranks a view's hover over its focus-within and the hover would cover the focused ground.
+   */
+  hasKeys?: Live<boolean>;
   /** Several lines: the content starts at the top, in a box at least one line tall. */
   multiline?: Live<boolean>;
   /** Layout over the look (a width, a height, a margin; on an input its text too), or a function reading it. */
@@ -505,25 +542,39 @@ function fieldEdge(o: FieldLookOptions | undefined): string {
 }
 
 /**
- * The inset shade without `border*Color` overrides so the frame's own rest, hover, focus, and
- * invalid edge colours stay in control.
+ * The surface a resting field lies in (`field.shade`): its fill, which covers `field.ground`, and
+ * its shade, without its border colours, so the field's own rest, hover, focus and invalid edges
+ * stay in control. Nothing where the theme states `"none"`: the field draws its own ground.
  */
-/** The inset surface's shade without its border colours, so field edge slots govern the rest border. */
 export function insetShade(): ViewStyle {
+  const { shade } = fieldRecipe();
+  if (shade === 'none') return {};
   const {
     borderColor: _bc,
     borderBottomColor: _bbc,
     ...rest
   } = {
-    ...surface('inset').style,
+    ...surface(shade).style,
   };
   return rest as ViewStyle;
 }
 
+/** The ground a field turns over to while it has the keys, where the theme states one. */
+export function fieldFocusFace(field: FieldLook): ViewStyle {
+  const { focusGround } = fieldDrawn(field);
+  return focusGround ? { backgroundColor: focusGround } : {};
+}
+
+/** A field with the keys: the theme's focus ground (a ghost field keeps none) and focus edge. */
 function fieldFocus(o: FieldLookOptions | undefined): ViewStyle {
+  const { invalid, ghost } = fieldFlags(o);
   const field = fieldDrawn(fieldRecipe());
-  const tone = fieldFocusTone(field, !!read(o?.invalid));
-  return terminal ? { borderColor: tone } : fieldFocusEdge(field, tone);
+  const tone = fieldFocusTone(field, invalid);
+  if (terminal) return { borderColor: tone };
+  return {
+    ...(ghost ? {} : fieldFocusFace(field)),
+    ...fieldFocusEdge(field, tone),
+  };
 }
 
 /**
@@ -565,19 +616,24 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
     ...(off ? feedback.disabled.style : face),
     ...restEdge,
     ...ringInit,
-    ...(focused ? fieldFocus(o) : {}),
-    transitionProperty: 'border-color, opacity',
-    transitionDuration: reduceMotion() ? 0 : 150,
-    // Recessed while editable; a read-only, disabled or ghost field lies flat.
+    // Recessed while editable; a read-only, disabled or ghost field lies flat. Under the focus,
+    // so a focus ground the theme states is not covered by the shade.
     ...(off || flat || ghost ? {} : insetShade()),
+    ...(focused ? fieldFocus(o) : {}),
+    transitionProperty:
+      field.hoverGround || field.focusGround
+        ? 'border-color, background-color, opacity'
+        : 'border-color, opacity',
+    transitionDuration: reduceMotion() ? 0 : 150,
   };
 }
 
 /**
  * The well around a field's input (and its prefix, suffix, icons): spread
  * it on the view holding them. Its states (`hoverStyle`, `focusWithinStyle`, `disabledStyle`):
- * a stronger edge under the pointer (none while invalid, read-only, disabled, focused, or split-edge),
- * the theme's focus edge/ring while a control in it has focus, and 50% (or `field.disabled.face`)
+ * under the pointer the theme's hover ground, where it states one, and a stronger edge (no edge
+ * while split-edge; neither while invalid, read-only, disabled, focused, or ghost); the theme's
+ * focus ground and edge/ring while a control in it has focus; and 50% (or `field.disabled.face`)
  * while disabled.
  */
 export function fieldLook(o?: FieldLookOptions) {
@@ -594,11 +650,16 @@ export function fieldLook(o?: FieldLookOptions) {
       };
     },
     get hoverStyle(): ViewStyle | undefined {
-      const { invalid, ghost, flat, focused } = fieldFlags(o);
-      if (focused || invalid || ghost || flat) return undefined;
-      return fieldHasUniformEdge(fieldRecipe())
+      const { invalid, ghost, disabled, flat, focused } = fieldFlags(o);
+      if (focused || invalid || ghost || disabled || flat) return undefined;
+      const field = fieldDrawn(fieldRecipe());
+      const { hoverGround } = field;
+      if (hoverGround && read(o?.hasKeys)) return undefined;
+      const edge = fieldHasUniformEdge(field)
         ? { borderColor: colors.faint }
         : undefined;
+      if (!hoverGround) return edge;
+      return { backgroundColor: hoverGround, ...edge };
     },
     get focusStyle(): ViewStyle {
       return fieldFocus(o);
@@ -723,32 +784,49 @@ export function timeFieldClass(): string {
 /**
  * A time field's props (`style`, `hoverStyle`, `focusWithinStyle`, `disabledStyle`, and `class` in a
  * terminal): aligns the well with `fieldLook()` so segments share the theme's field fill, corners,
- * edge widths, and smooth focus halo.
+ * edge widths, and smooth focus halo. Where the theme rests a picker as a standard button
+ * (`field.trigger`), the box wears that button's face, edge, hover and focus ring instead.
  */
 export function timeFieldLook(o?: {
+  invalid?: Live<boolean>;
   disabled?: Live<boolean>;
   style?: Live<ViewStyle>;
 }) {
+  const box = (): ViewStyle => ({
+    height: fieldSize.height,
+    paddingHorizontal: pointer ? 8 : 12,
+    ...read(o?.style),
+  });
+  const replaced = () => !!read(o?.disabled) && feedback.disabled.replaceFace;
   const well = fieldLook({
+    invalid: o?.invalid,
     disabled: o?.disabled,
-    style: () => ({
-      height: fieldSize.height,
-      paddingHorizontal: pointer ? 8 : 12,
-      ...read(o?.style),
-    }),
+    style: box,
   });
   return {
     get class(): string {
       return terminal ? timeFieldClass() : '';
     },
     get style(): ViewStyle {
-      return well.style;
+      if (!triggerIsButton()) return well.style;
+      return {
+        flexDirection: 'row',
+        alignItems: 'center',
+        ...buttonTriggerFace(replaced() ? feedback.disabled.style : null),
+        ...(read(o?.invalid) ? buttonTriggerEdge(colors.destructive) : {}),
+        transitionProperty: 'border-color, background-color, opacity',
+        transitionDuration: reduceMotion() ? 0 : 150,
+        ...box(),
+      };
     },
     get hoverStyle(): ViewStyle | undefined {
-      return well.hoverStyle;
+      if (!triggerIsButton()) return well.hoverStyle;
+      return read(o?.invalid) || read(o?.disabled)
+        ? undefined
+        : feedback.hoverSurface();
     },
     get focusWithinStyle(): ViewStyle {
-      return well.focusWithinStyle;
+      return triggerIsButton() ? focusRing() : well.focusWithinStyle;
     },
     get disabledStyle(): ViewStyle {
       return well.disabledStyle;

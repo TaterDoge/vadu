@@ -656,6 +656,14 @@ export const iconSize = {
 };
 
 /** Minimum touch/pointer hit target size at active tier. */
+/**
+ * The system draws the controls here: the active theme's `systemControls` names `platform.os`. A
+ * component with a counterpart in `nsh/mobile` renders it instead of its own look; read it where
+ * the control is drawn, so a theme switch swaps them.
+ */
+export const systemControls = (): boolean =>
+  activeSpec().systemControls?.some((os) => os === platform.os) ?? false;
+
 export const hitTarget = (): number => activeSpec().metrics.hit[tier];
 
 /**
@@ -1366,6 +1374,22 @@ function resolveFaceExpr(
   return { kind: 'color', style: { backgroundColor: color }, color };
 }
 
+/** An edge's stroke colors. A surface edge keeps its bevel: `borderTop` and `borderBottom` too. */
+function resolveEdge(expr: FaceExpr): ViewStyle | null {
+  if (typeof expr === 'object' && 'surface' in expr) {
+    const { borderColor, borderTopColor, borderBottomColor } = surface(
+      expr.surface,
+    ).style;
+    return {
+      borderColor: borderColor ?? colors.border,
+      ...(borderTopColor === undefined ? {} : { borderTopColor }),
+      ...(borderBottomColor === undefined ? {} : { borderBottomColor }),
+    };
+  }
+  const color = resolveColor(expr);
+  return color === null ? null : { borderColor: color };
+}
+
 function resolveBoxSize(
   raw: TieredOrFlat<SlotSize>,
   fallback?: readonly [number, number],
@@ -1378,10 +1402,20 @@ function resolveBoxSize(
   return typeof val === 'number' ? [val, val] : val;
 }
 
-const FOCUS_BG_MAP: Record<string, string> = {
-  brand: 'focus:bg-brand/15',
-  accent: 'focus:bg-accent',
-};
+/**
+ * A color expression as a Tailwind arbitrary color, so the class itself names the active
+ * palette's color. The resolver already applies the theme's tint alpha and aliases, and its
+ * result is read from the token table, so switching the palette re-tints every row that wears it.
+ * Underscores stand in for the spaces an arbitrary class cannot hold.
+ */
+function paintClass(
+  color: ModeOrFlat<ColorExpr>,
+  variant: 'bg' | 'border',
+  state: 'focus' | 'hover',
+): string {
+  const resolved = resolveColor(color) ?? colors.brand;
+  return `${state}:${variant}-[color:${resolved.replace(/\s+/g, '_')}]`;
+}
 
 /**
  * Strongly typed reactive reader for every control group in `controls` (`docs/theme.md`).
@@ -1409,19 +1443,13 @@ function control0<K extends keyof ThemeSpec['controls']>(
         b.shade === 'none'
           ? 'none'
           : (surface(b.shade).style.boxShadow ?? 'none');
-      const secFace = resolveFaceExpr(b.secondary.face);
+      const secFace = resolveFaceExpr(readMode(b.secondary.face));
       const secEdge =
-        b.secondary.edge === 'none'
-          ? null
-          : typeof b.secondary.edge === 'object' &&
-              'surface' in b.secondary.edge
-            ? (surface(b.secondary.edge.surface).style.borderColor ??
-              colors.border)
-            : resolveColor(b.secondary.edge);
-      const outEdge =
-        typeof b.outline.edge === 'object' && 'surface' in b.outline.edge
-          ? (surface(b.outline.edge.surface).style.borderColor ?? colors.border)
-          : (resolveColor(b.outline.edge) ?? colors.border);
+        b.secondary.edge === 'none' ? null : resolveEdge(b.secondary.edge);
+      const outFace = resolveFaceExpr(readMode(b.outline.face));
+      const outEdge = resolveEdge(b.outline.edge) ?? {
+        borderColor: colors.border,
+      };
       const selFace = resolveFaceExpr(b.selected.face);
       const desEdge =
         b.destructive.edge === 'none' ? null : resolveColor(b.destructive.edge);
@@ -1439,11 +1467,12 @@ function control0<K extends keyof ThemeSpec['controls']>(
         secondary: {
           style: {
             ...(secFace?.style ?? {}),
-            borderColor: secEdge ?? 'transparent',
+            ...(secEdge ?? { borderColor: 'transparent' }),
             boxShadow: shadeStyle,
           } satisfies ViewStyle,
         },
-        outlineEdge: outEdge,
+        outline: { face: outFace?.color ?? null, edge: outEdge },
+        outlineEdge: outEdge.borderColor as string,
         destructive: {
           edge: desEdge,
           style: {
@@ -1461,6 +1490,7 @@ function control0<K extends keyof ThemeSpec['controls']>(
       const f = c.field;
       const edges = f.edge.sides ? ('all' as const) : ('bottom' as const);
       return {
+        trigger: f.trigger,
         edges,
         width: stroke.control,
         radius: shape.control,
@@ -1478,10 +1508,9 @@ function control0<K extends keyof ThemeSpec['controls']>(
             ? `border-b-${f.edge.bottom}`
             : 'border-b-input',
         ground: resolveColor(f.ground) ?? colors.card,
-        shadeShadow:
-          f.shade === 'none'
-            ? 'none'
-            : (surface(f.shade).style.boxShadow ?? 'none'),
+        hoverGround: resolveColor(f.hover.ground),
+        focusGround: resolveColor(f.focus.ground),
+        shade: f.shade,
         focusLine: f.focus.line,
         focusWidth: f.focus.width,
         focusUsesRing: f.focus.color === 'ring',
@@ -1512,6 +1541,8 @@ function control0<K extends keyof ThemeSpec['controls']>(
         checkedStyle: checkedFace?.style ?? null,
         radioCheckedStyle: radioCheckedFace?.style ?? null,
         mark: readTiered(ch.mark),
+        markHover: readTiered(ch.markHover ?? ch.mark),
+        markPressed: readTiered(ch.markPressed ?? ch.mark),
       } as ResolvedControlMap[K];
     }
     case 'switch': {
@@ -1615,6 +1646,14 @@ function control0<K extends keyof ThemeSpec['controls']>(
         ),
         hasGrooveShade: sl.shade !== 'none',
         mark: readTiered(sl.mark),
+        dot: sl.knob.dot
+          ? {
+              size: readTiered(sl.knob.dot.size),
+              hover: readTiered(sl.knob.dot.hover ?? sl.knob.dot.size),
+              pressed: readTiered(sl.knob.dot.pressed ?? sl.knob.dot.size),
+              color: resolveColor(sl.knob.dot.color) ?? colors.primary,
+            }
+          : null,
       } as ResolvedControlMap[K];
     }
     case 'progress': {
@@ -1639,22 +1678,16 @@ function control0<K extends keyof ThemeSpec['controls']>(
     case 'popup':
       return { corner: resolveCorner(c.popup.corner) } as ResolvedControlMap[K];
     case 'list': {
-      const hl = c.list.item.highlight;
-      const key =
-        typeof hl === 'string'
-          ? hl
-          : typeof hl === 'object' && hl !== null && 'tint' in hl
-            ? hl.tint
-            : '';
-      const bgCls = FOCUS_BG_MAP[key];
-      if (!bgCls)
-        throw new Error(
-          `unsupported list.item.highlight: ${JSON.stringify(hl)}`,
-        );
-      const hasEdge = c.list.item.edge !== 'none';
+      const bgCls = paintClass(c.list.item.highlight, 'bg', 'focus');
+      const edge = c.list.item.edge;
+      const edgeCls =
+        edge === 'none' ? null : paintClass(edge, 'border', 'focus');
+      const hover = resolveColor(c.list.item.hover) ?? colors.accent;
       return {
         highlightClass: (withEdge = true) =>
-          withEdge && hasEdge ? `focus:border-brand/30 ${bgCls}` : bgCls,
+          (withEdge && edgeCls ? `${edgeCls} ` : '') + bgCls,
+        hoverClass: paintClass(c.list.item.hover, 'bg', 'hover'),
+        hover,
       } as ResolvedControlMap[K];
     }
     case 'tabs': {
@@ -1684,6 +1717,12 @@ export interface ResolvedControlMap {
     readonly shade: string;
     readonly selected: { readonly style: ViewStyle; readonly ink: string };
     readonly secondary: { readonly style: ViewStyle };
+    /** The outline button's own face (`null` bare) and its whole edge, bevel included. */
+    readonly outline: {
+      readonly face: string | null;
+      readonly edge: ViewStyle;
+    };
+    /** The outline edge's side color, for a rule or a frame drawn beside outline buttons. */
     readonly outlineEdge: string;
     readonly destructive: {
       readonly edge: string | null;
@@ -1693,6 +1732,7 @@ export interface ResolvedControlMap {
   };
   badge: { readonly corner: number };
   field: {
+    readonly trigger: 'field' | 'button';
     readonly edges: 'all' | 'bottom';
     readonly width: number;
     readonly radius: number;
@@ -1702,7 +1742,10 @@ export interface ResolvedControlMap {
     readonly bottomColor: string;
     readonly bottomClass: string;
     readonly ground: string;
-    readonly shadeShadow: string;
+    /** The ground under the pointer and with the keys; `null` keeps `ground`. */
+    readonly hoverGround: string | null;
+    readonly focusGround: string | null;
+    readonly shade: ThemeSpec['controls']['field']['shade'];
     readonly focusLine: boolean;
     readonly focusWidth: number;
     readonly focusUsesRing: boolean;
@@ -1719,6 +1762,10 @@ export interface ResolvedControlMap {
     readonly checkedStyle: ViewStyle | null;
     readonly radioCheckedStyle: ViewStyle | null;
     readonly mark: number;
+    /** The checked dot under the pointer. Equals `mark` when the theme sets no hover size. */
+    readonly markHover: number;
+    /** The checked dot while pressed. Equals `mark` when the theme sets no pressed size. */
+    readonly markPressed: number;
   };
   switch: {
     readonly width: number;
@@ -1755,6 +1802,16 @@ export interface ResolvedControlMap {
     readonly grooveShadow: string | undefined;
     readonly hasGrooveShade: boolean;
     readonly mark: number;
+    /**
+     * An accent dot inside the outer disc. `null` when the theme sets none, which leaves the
+     * thumb one disc (`mark` still draws the ring).
+     */
+    readonly dot: {
+      readonly size: number;
+      readonly hover: number;
+      readonly pressed: number;
+      readonly color: string;
+    } | null;
   };
   progress: {
     readonly height: number;
@@ -1763,7 +1820,13 @@ export interface ResolvedControlMap {
   };
   spinner: { readonly trackOpacity: number };
   popup: { readonly corner: number };
-  list: { readonly highlightClass: (withEdge?: boolean) => string };
+  list: {
+    readonly highlightClass: (withEdge?: boolean) => string;
+    /** Pointer-over wash (`list.item.hover`), defaulting to the accent token. */
+    readonly hoverClass: string;
+    /** The same wash as a color, for a row that paints it inline. */
+    readonly hover: string;
+  };
   tabs: {
     readonly face: string | null;
     readonly edge: string | null;

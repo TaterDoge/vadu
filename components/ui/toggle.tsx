@@ -11,6 +11,7 @@ import {
   type ToggleProps as BaseToggleProps,
 } from 'nsh/base';
 
+import { selectionHaptic } from '../../lib/ui/haptics';
 import { pressSink, pressTransition, touchSlop } from '../../lib/ui/motion';
 import { toolbarTrack } from '../../lib/ui/surface';
 import {
@@ -68,9 +69,13 @@ export interface ToggleDimensions {
  * props go over the look's. A string child is the label; anything else is drawn as given.
  */
 export type ToggleProps = Omit<BaseToggleProps, 'children'> & {
-  /** Default `default`: bare while off. `outline`: on a field's edge while off. */
+  /** Default `default`: bare while off. `outline`: on a field's edge while off.
+   * @default "default"
+   */
   variant?: ToggleVariant;
-  /** Default `default`. */
+  /** Default `default`.
+   * @default "default"
+   */
   size?: ToggleSize;
   /**
    * It carries a text label, beside its icon or alone: padded at its sides rather than a
@@ -91,7 +96,9 @@ export type ToggleProps = Omit<BaseToggleProps, 'children'> & {
 export type ToggleGroupProps = BaseToggleGroupProps & {
   /** A column of toggles (default a row). */
   vertical?: boolean;
-  /** Default true: the inset track. False inside a Toolbar that already has the track. */
+  /** Default true: the inset track. False inside a Toolbar that already has the track.
+   * @default "true"
+   */
   inset?: boolean;
 };
 
@@ -109,7 +116,12 @@ export function Toggle(props: ToggleProps) {
     'pressedStyle',
     'disabledStyle',
     'hitSlop',
+    'onChange',
   ]);
+  const change: NonNullable<ToggleProps['onChange']> = (event) => {
+    if (!props.disabled && props.pressed !== event.pressed) selectionHaptic();
+    props.onChange?.(event);
+  };
   // Read once, here where the toggle is made: a string child is the label, which makes the look a
   // text one (`options.text`), and the kind of the children never changes (a child that changes
   // arrives as a function, drawn as given below).
@@ -125,6 +137,7 @@ export function Toggle(props: ToggleProps) {
   return (
     <BaseToggle
       {...rest}
+      onChange={change}
       hitSlop={props.hitSlop ?? look.hitSlop}
       style={[look.style, props.style ?? null]}
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}

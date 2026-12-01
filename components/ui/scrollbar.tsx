@@ -8,6 +8,9 @@ import {
   type ScrollbarTheme,
 } from 'nsh/base';
 
+/** When the scrollbar shows (`mode`), from `nsh/base`. */
+export type { ScrollbarMode } from 'nsh/base';
+
 import { cssMotion } from '../../lib/ui/motion';
 import { feedback, motion } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';

@@ -7,6 +7,7 @@ import { platform, signal, split, Text } from 'nsh';
 import {
   NumberInput as BaseNumberInput,
   type NumberInputProps as BaseNumberInputProps,
+  type NumberInputRef,
 } from 'nsh/base';
 
 import {
@@ -17,6 +18,7 @@ import {
   fieldLook as fieldWellLook,
   fieldSize,
 } from '../../lib/ui/field-look';
+import { joinFieldState } from '../../lib/ui/field-state';
 import {
   ChevronDown,
   ChevronUp,
@@ -25,6 +27,7 @@ import {
   Minus,
   Plus,
 } from '../../lib/ui/icons';
+import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import { colors, control, terminal } from '../../lib/ui/theme';
 import { joinClass, type Live } from '../../lib/ui/utils';
 
@@ -33,14 +36,25 @@ import { joinClass, type Live } from '../../lib/ui/utils';
  * prop passes through; `class`, `inputStyle` and the step props go over the look's.
  */
 export type NumberInputProps = BaseNumberInputProps & {
-  /** Default `pair`: chevrons at the end. `split`: − before the field and + after it. */
+  /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this number field. */
+  id?: string;
+  /** Default `pair`: chevrons at the end. `split`: − before the field and + after it.
+   * @default "pair"
+   */
   steps?: 'split' | 'pair';
+  /** Edged in the danger tone, its focus edge too. A wrapping `Field` is invalid too.
+   * @default false
+   */
+  invalid?: boolean;
 };
 
 /** A number field with step buttons. */
 export function NumberInput(props: NumberInputProps) {
   const [, rest] = split(props, [
+    'id',
+    'ref',
     'steps',
+    'invalid',
     'class',
     'style',
     'hoverStyle',
@@ -55,10 +69,25 @@ export function NumberInput(props: NumberInputProps) {
     'incrementButtonClass',
     'decrementButton',
     'incrementButton',
+    'accessibilityLabel',
   ]);
   const focused = signal(false);
-  const look = numberInputLook({
+  const field = joinFieldState({
+    invalid: () => !!props.invalid,
     disabled: () => !!props.disabled,
+  });
+  const fieldRef = signal<NumberInputRef | undefined>(undefined);
+  const key = useLabelTarget(() => props.id, {
+    focus: () => {
+      if (!field.disabled()) fieldRef()?.focus();
+    },
+  });
+  // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
+  const name = useLabelName(key);
+  const invalid = field.invalid;
+  const look = numberInputLook({
+    invalid,
+    disabled: field.disabled,
     focused: () => focused(),
   });
   const kind = props.steps ?? 'pair';
@@ -74,6 +103,12 @@ export function NumberInput(props: NumberInputProps) {
   return (
     <BaseNumberInput
       {...rest}
+      ref={(number) => {
+        fieldRef.set(number);
+        if (typeof props.ref === 'function') props.ref(number);
+      }}
+      disabled={field.disabled()}
+      accessibilityLabel={props.accessibilityLabel ?? name()}
       onFocus={() => {
         focused.set(true);
         props.onFocus?.();
@@ -82,7 +117,10 @@ export function NumberInput(props: NumberInputProps) {
         focused.set(false);
         props.onBlur?.();
       }}
-      class={joinClass(look.class, props.class)}
+      class={joinClass(
+        joinClass(look.class, invalid() ? numberInputInvalidClass() : null),
+        props.class,
+      )}
       style={[look.style ?? null, props.style ?? null]}
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
       focusWithinStyle={[
@@ -126,7 +164,7 @@ const press = terminal
 export const numberInputClasses = {
   /** The well: its corners and edge are the theme's field, read where it is drawn. */
   get frame(): string {
-    if (terminal) return 'h-4 flex-row items-stretch pl-2 disabled:opacity-50';
+    if (terminal) return numberInputInvalidFrame(true);
     const field = fieldDrawn(control('field'));
     return [
       pointer ? 'h-8' : 'h-11',
@@ -139,6 +177,10 @@ export const numberInputClasses = {
         hoverVariant: 'enabled:hover',
       }),
     ].join(' ');
+  },
+  /** The well while a `Field` rejects its value: the danger edge and focus ring. */
+  get invalidFrame(): string {
+    return numberInputInvalidFrame(false);
   },
   press,
   stepBefore: (width: string) => `${width} ${press} border-r border-line`,
@@ -156,11 +198,13 @@ export const numberInputClasses = {
  * field fill, corners, edge widths, and smooth focus halo.
  */
 function numberInputLook(o?: {
+  invalid?: Live<boolean>;
   disabled?: Live<boolean>;
   focused?: Live<boolean>;
 }) {
   if (terminal) return terminalNumberLook();
   return fieldWellLook({
+    invalid: o?.invalid,
     disabled: o?.disabled,
     focused: o?.focused,
     style: () => ({
@@ -169,6 +213,20 @@ function numberInputLook(o?: {
       overflow: 'hidden',
     }),
   });
+}
+
+/** A number input's danger frame: its rest edge in the theme's destructive role, its focus ring destructive too. */
+function numberInputInvalidFrame(term: boolean): string {
+  return term
+    ? 'h-4 flex-row items-stretch pl-2 border-destructive disabled:opacity-50'
+    : edgeClass({ rest: 'border-destructive', invalid: true });
+}
+
+/** The danger frame appended to a number input's own classes (the terminal draws the whole frame). */
+function numberInputInvalidClass(): string {
+  return terminal
+    ? numberInputInvalidFrame(true)
+    : numberInputInvalidFrame(false);
 }
 
 /** A number input's field (`inputStyle`): the label size, tabular figures; at the end of a terminal's band, as a column of numbers reads. */

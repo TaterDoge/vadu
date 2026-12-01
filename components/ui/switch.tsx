@@ -7,7 +7,12 @@ import {
   Switch as BaseSwitch,
   type SwitchProps as BaseSwitchProps,
 } from 'nsh/base';
+import { Switch as SystemSwitch } from 'nsh/mobile';
 
+import { choiceInvalidFocus } from '../../lib/ui/choice';
+import { joinFieldState } from '../../lib/ui/field-state';
+import { selectionHaptic } from '../../lib/ui/haptics';
+import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import { cssMotion } from '../../lib/ui/motion';
 import {
   alpha,
@@ -18,6 +23,7 @@ import {
   motion,
   stroke,
   surface,
+  systemControls,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_ROW,
@@ -35,19 +41,30 @@ export type SwitchSize = 'sm' | 'default';
  * `trackStyle` and `thumbStyle` go over the look's. A string child is the label.
  */
 export type SwitchProps = Omit<BaseSwitchProps, 'children'> & {
-  /** Compact (`sm`) or standard (`default`) geometry across both pointer and touch tiers. */
+  /** The id a `Label htmlFor` or a `FieldLabel` uses to activate this switch. */
+  id?: string;
+  /** Compact (`sm`) or standard (`default`) geometry across both pointer and touch tiers.
+   * @default "default"
+   */
   size?: SwitchSize;
   /** A string is the label; anything else is drawn as given. */
   children?: string | JSX.Element;
+  /** Rejected by the app, or by a wrapping `Field`: the track's edge and focus ring take the danger tone.
+   * @default false
+   */
+  invalid?: boolean;
 };
 
 /**
  * A switch. Alone (no children) it takes `switchHitSlop`, so a finger gets 44 points; with
- * children it is a row with its label, and the row is the target.
+ * children it is a row with its label, and the row is the target. Where the theme has the system
+ * draw controls (`systemControls`), the track is the system's switch, alone or in the row.
  */
 export function Switch(props: SwitchProps) {
   const [, rest] = split(props, [
+    'id',
     'size',
+    'invalid',
     'children',
     'trackClass',
     'trackStyle',
@@ -56,33 +73,102 @@ export function Switch(props: SwitchProps) {
     'hitSlop',
     'focusVisibleStyle',
     'disabledStyle',
+    'onChange',
+    'accessibilityLabel',
   ]);
   const children = props.children;
   const alone = children == null;
   const size = () => props.size ?? 'default';
+  const field = joinFieldState({
+    invalid: () => !!props.invalid,
+    disabled: () => !!props.disabled,
+  });
+  const change: NonNullable<SwitchProps['onChange']> = (event) => {
+    if (!field.disabled() && props.checked !== event.checked) selectionHaptic();
+    props.onChange?.(event);
+  };
+  const key = useLabelTarget(() => props.id, {
+    press: () => {
+      if (field.disabled()) return;
+      change({ checked: !props.checked });
+    },
+  });
+  const name = useLabelName(key);
   const look = switchLook(() => props.checked ?? false, {
     size: () => props.size,
-    disabled: () => !!props.disabled,
+    disabled: field.disabled,
     disabledSurface: props.disabledStyle == null,
+    invalid: field.invalid,
   });
-  return (
+  // The system's switch where the theme has the system draw controls (`systemControls`), for
+  // what a `UISwitch` can show: the standard size, not rejected, with no part styled over the
+  // look. Anything else stays drawn.
+  const system = () =>
+    systemControls() &&
+    size() === 'default' &&
+    !field.invalid() &&
+    props.trackClass == null &&
+    props.trackStyle == null &&
+    props.thumbClass == null &&
+    props.thumbStyle == null;
+  const systemTrack = (label: string | null | undefined) => (
+    <SystemSwitch
+      checked={props.checked ?? false}
+      disabled={field.disabled()}
+      accessibilityLabel={label}
+      class={alone ? props.class : undefined}
+      style={alone ? props.style : undefined}
+      onChange={(event) => props.onChange?.(event)}
+    />
+  );
+  // A labelled switch on the system path keeps the row (its press, role and label) and puts the
+  // system's switch where the drawn track was; a flip on it reports once, as a row press does.
+  const row = (track: 'drawn' | 'system') => (
     <BaseSwitch
       {...rest}
+      onChange={change}
+      disabled={field.disabled()}
+      accessibilityLabel={props.accessibilityLabel ?? name()}
       hitSlop={props.hitSlop ?? (alone ? switchHitSlop(size()) : undefined)}
       focusVisibleStyle={[
-        alone ? switchFocusStyle(size()) : feedback.focusRing(),
+        choiceInvalidFocus(
+          field.invalid(),
+          alone ? switchFocusStyle(size()) : feedback.focusRing(),
+        ),
         props.focusVisibleStyle ?? null,
       ]}
       disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
-      trackClass={joinClass(look.trackClass, props.trackClass)}
-      trackStyle={[look.trackStyle, props.trackStyle ?? null]}
-      thumbClass={joinClass(look.thumbClass, props.thumbClass)}
-      thumbStyle={[look.thumbStyle, props.thumbStyle ?? null]}
+      trackClass={
+        track === 'system'
+          ? 'hidden'
+          : joinClass(look.trackClass, props.trackClass)
+      }
+      trackStyle={
+        track === 'system'
+          ? undefined
+          : [look.trackStyle, props.trackStyle ?? null]
+      }
+      thumbClass={
+        track === 'system'
+          ? 'hidden'
+          : joinClass(look.thumbClass, props.thumbClass)
+      }
+      thumbStyle={
+        track === 'system'
+          ? undefined
+          : [look.thumbStyle, props.thumbStyle ?? null]
+      }
     >
+      {track === 'system' ? systemTrack(null) : null}
       {alone ? null : (
         <AsText style={{ color: colors.foreground }}>{children}</AsText>
       )}
     </BaseSwitch>
+  );
+  return (
+    <If when={system()} else={row('drawn')}>
+      {alone ? systemTrack(props.accessibilityLabel ?? name()) : row('system')}
+    </If>
   );
 }
 
@@ -148,6 +234,8 @@ interface SwitchLookOptions {
    * whole row.
    */
   disabledSurface?: boolean;
+  /** Rejected by the app: the track's edge takes the danger tone. */
+  invalid?: Live<boolean>;
 }
 
 /** The props `switchLook` gives a `Switch`. */
@@ -293,6 +381,7 @@ function switchLook(
       const look = control('switch');
       const off = feedback.disabled;
       const offSurface = disabledSurface && isDisabled() && off.replaceFace;
+      const invalid = !!read(options.invalid) && !offSurface;
       const disabledEdge = off.style.borderColor;
       const disabledBorder = offSurface
         ? alpha(
@@ -315,9 +404,11 @@ function switchLook(
         borderWidth: offSurface ? g.border : checked ? g.onBorder : g.border,
         borderColor: offSurface
           ? disabledBorder
-          : checked
-            ? surface('fill').style.borderColor
-            : (look.edgeColor ?? 'transparent'),
+          : invalid
+            ? colors.destructive
+            : checked
+              ? surface('fill').style.borderColor
+              : (look.edgeColor ?? 'transparent'),
         boxShadow: offSurface
           ? 'none'
           : checked

@@ -18,12 +18,16 @@ export type SeparatorOrientation = 'horizontal' | 'vertical';
  * the look's.
  */
 export type SeparatorProps = Omit<ViewProps, 'children'> & {
-  /** Default `horizontal`: across the content. `vertical` runs down it, as tall as its row. */
+  /** Default `horizontal`: across the content. `vertical` runs down it, as tall as its row.
+   * @default "horizontal"
+   */
   orientation?: SeparatorOrientation;
   /**
    * Default `true`: a line drawn for the eye only, hidden from screen readers. `false` exposes it
    * so they can reach it — `nsh` has no `separator` role, so it is a `group` (a boundary between
    * groups of related content); give it an `accessibilityLabel` saying what it divides.
+
+    * @default "true"
    */
   decorative?: boolean;
 };

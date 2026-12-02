@@ -38,6 +38,8 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
   expect(app.enabled('label:源语言')).toBe(true);
+  expect(app.layout('id:translation-language')?.height).toBe(40);
+  expect(app.layout('id:translation-source-language')?.height).toBe(40);
   expect(app.enabled('label:固定窗口')).toBe(true);
   expect(app.enabled('label:打开设置')).toBe(true);
   expect(app.shows('label:翻译')).toBe(false);
@@ -177,6 +179,31 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
 
   await app.press(clear);
   expect(app.layout(input)?.height).toBe(80);
+});
+
+test('拉高翻译浮窗不会留下拦截点击的透明区域，仍可调整宽度', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    host: {},
+  });
+  const workspace = 'id:translation-workspace';
+  const window = app.window('translate');
+  await app.host.send('open-translate');
+  await app.waitFor(workspace);
+  const before = window.state()!.contentBounds;
+  expect(before.size.height).toBe(app.layout(workspace)!.height);
+
+  await app.host.send('resize-translate', { height: before.size.height + 150 });
+  expect(window.state()?.contentBounds).toEqual(before);
+
+  await app.host.send('resize-translate', {
+    width: 560,
+    height: before.size.height + 150,
+  });
+  expect(window.state()?.contentBounds.size.width).toBe(560);
+  expect(window.state()?.contentBounds.size.height).toBe(
+    app.layout(workspace)!.height,
+  );
 });
 
 test('每个已启用的服务商显示一张卡片，不可用的卡片说明原因且不发送请求', async () => {
@@ -797,21 +824,101 @@ test('语言列表可搜索，朗读服务没有该语言时禁用朗读', async
     storage: speechStorage('google'),
   });
   const input = 'id:translation-source-input';
+  const source = 'id:translation-source-language';
+  const target = 'id:translation-language';
+  const search = 'label:搜索语言';
 
-  await app.press('id:translation-language');
-  await app.type('id:translation-language-search', '阿塞拜疆');
-  await app.press('text:阿塞拜疆语');
+  await app.press(target);
+  await app.type(search, '阿塞拜疆');
+  await app.keyboard.press('enter');
+  expect(app.shows(`${target} >> text:阿塞拜疆语`)).toBe(true);
+  expect(app.shows(search)).toBe(false);
 
-  await app.press('id:translation-source-language');
-  await app.type('id:translation-source-language-search', '阿塞拜疆');
-  await app.press('text:阿塞拜疆语 >> nth=1');
+  await app.press(target);
+  await app.keyboard.press('enter');
+  expect(app.shows(`${target} >> text:阿塞拜疆语`)).toBe(true);
+
+  await app.press(source);
+  await app.type(search, '阿塞拜疆');
+  await app.press(`${source}-popover >> text:阿塞拜疆语`);
   await app.type(input, 'salam');
   expect(app.enabled('label:朗读原文')).toBe(false);
 
-  await app.press('id:translation-source-language');
-  await app.type('id:translation-source-language-search', '英语');
-  await app.press('text:英语');
+  await app.press(source);
+  await app.type(search, '英语');
+  await app.press(`${source}-popover >> text:英语`);
   expect(app.enabled('label:朗读原文')).toBe(true);
+});
+
+test('语言列表打开、切换和收起均不改变浮窗大小或位置', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    host: {},
+  });
+  await app.host.send('open-translate');
+  const trigger = 'id:translation-language';
+  const source = 'id:translation-source-language';
+  const popup = `${trigger}-popover`;
+  const search = 'label:搜索语言';
+  const window = app.window('translate');
+  await app.waitFor(trigger);
+  const bounds = window.state()!.bounds;
+
+  await app.press(trigger);
+  await app.waitFor(search);
+  expect(window.state()?.bounds).toEqual(bounds);
+  const button = app.layout(trigger)!;
+  const panel = app.layout(popup)!;
+  expect(panel.x).toBe(button.x);
+  expect(panel.width).toBe(button.width);
+  expect(panel.y + panel.height).toBeLessThan(button.y);
+  expect(app.layout(search)?.clipped).toBe(false);
+  await app.keyboard.press('x');
+  expect(app.value(search)).toBe('x');
+  await app.waitFor('text:没有匹配的语言');
+  expect(window.state()?.bounds).toEqual(bounds);
+  await app.clear(search);
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows(popup));
+  expect(window.state()?.bounds).toEqual(bounds);
+  expect(app.accessibility(trigger)).toMatchObject({
+    role: 'button',
+    expanded: false,
+    value: '简体中文',
+  });
+
+  await app.press(source);
+  expect(app.shows(`${source}-popover`)).toBe(true);
+  await app.press(trigger);
+  expect(app.shows(`${source}-popover`)).toBe(false);
+  expect(app.shows(popup)).toBe(true);
+  expect(window.state()?.bounds).toEqual(bounds);
+  await app.press('label:固定窗口');
+  await app.waitUntil(() => !app.shows(search));
+  expect(window.state()?.bounds).toEqual(bounds);
+});
+
+test('窗口空间不足时语言列表缩短，仍可滚动', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 236,
+  });
+  const trigger = 'id:translation-language';
+  const popup = `${trigger}-popover`;
+  await app.press(trigger);
+  const panel = app.layout(popup)!;
+  expect(panel.y + panel.height).toBeLessThan(app.layout(trigger)!.y);
+  expect(app.layout('label:搜索语言')?.clipped).toBe(false);
+  await app.scroll('label:目标语言列表', 96);
+  expect(app.layout(`${popup} >> text:阿布哈西亚语`)?.clipped).toBe(false);
+
+  await app.setViewport(560, 600);
+  const button = app.layout(trigger)!;
+  const resized = app.layout(popup)!;
+  expect(resized.y).toBeGreaterThan(button.y + button.height);
+  expect(resized.width).toBe(button.width);
+  expect(resized.height).toBeGreaterThan(panel.height);
+  expect(resized.height).toBeLessThanOrEqual(280);
 });
 
 test('有道朗读单词和长句，按 600 字符分段', async () => {

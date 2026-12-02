@@ -1,4 +1,4 @@
-import { ArrowUpToLine } from 'lucide';
+import { ArrowRight, ArrowUpToLine } from 'lucide';
 import {
   batch,
   cleanup,
@@ -17,7 +17,8 @@ import { currentWindow, Window } from 'nsh/desktop';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RoundButton } from '@/components/ui/button';
-import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import { Icon } from '@/lib/ui/icons';
+import { colors } from '@/lib/ui/theme';
 
 import {
   providerConnectionsSupported,
@@ -32,6 +33,7 @@ import {
   type LanguageCode,
   languages,
 } from '../../languages';
+import { LanguagePicker } from './components/LanguagePicker';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
 import {
@@ -51,12 +53,16 @@ const windowDefaultSize = { width: 480, height: 320 };
 const requestedText = signal<string | null>(null);
 const sourceSpeechId = Symbol('source-speech');
 
+type LanguageSide = 'source' | 'target';
+
 export function TranslateWindow() {
   let inputRef: InputRef | undefined;
+  let workspaceRef: ViewRef | undefined;
   const window = currentWindow();
   const source = signal('');
   const target = signal<LanguageCode>(languages[0].value);
   const sourceLanguage = signal<LanguageCode | 'auto'>('auto');
+  const languagePicker = signal<LanguageSide | null>(null);
   // undefined 表示尚未识别，null 表示已识别但没有可用语种。
   const detectedLanguage = signal<LanguageCode | null | undefined>(undefined);
   let detectionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -131,6 +137,11 @@ export function TranslateWindow() {
     );
   });
 
+  function setLanguagePicker(side: LanguageSide, open: boolean) {
+    if (open) languagePicker.set(side);
+    else if (languagePicker() === side) languagePicker.set(null);
+  }
+
   function cancel() {
     batch(() => {
       for (const session of sessions()) session.cancel();
@@ -139,6 +150,7 @@ export function TranslateWindow() {
 
   function stopActivity() {
     returningToTop = false;
+    languagePicker.set(null);
     submission.set(null);
     cancel();
     speech.stop();
@@ -181,6 +193,7 @@ export function TranslateWindow() {
   function translate(text: string) {
     const ready = available();
     if (configError() || !ready.length) return;
+    languagePicker.set(null);
     speech.stop();
     const selectedSource = sourceLanguage();
     const from =
@@ -234,14 +247,33 @@ export function TranslateWindow() {
     pinned.set(false);
   });
 
-  // 用外框坐标限制窗口位置，与 setBounds 使用同一坐标。
-  window.on('boundsChange', () => {
+  window.on('boundsChange', async () => {
+    // 内容高度不变时，NSH 的 sizeToContent 不会校正手动拉伸后的窗口。
+    const layout =
+      window.id === translateWindowId ? await workspaceRef?.measure() : null;
     const state = window.state();
-    if (!state?.display) return;
-    const { bounds, display } = state;
-    const { origin, size } = display.visibleBounds;
-    const y = Math.max(origin.y, origin.y + size.height - bounds.size.height);
-    if (bounds.origin.y > y) window.setBounds({ origin: { y } });
+    if (!state || state.mode !== 'normal' || state.minimized) return;
+    const { bounds, contentBounds, display } = state;
+    const contentHeight = contentBounds.size.height;
+    const extraHeight =
+      contentHeight -
+      (layout ? Math.ceil(layout.bounds.size.height) : contentHeight);
+    // 保留布局与原生窗口之间不到一个点的舍入差异。
+    const height =
+      Math.abs(extraHeight) > 1 ? bounds.size.height - extraHeight : undefined;
+    const area = display?.visibleBounds;
+    const y = area
+      ? Math.max(
+          area.origin.y,
+          area.origin.y + area.size.height - (height ?? bounds.size.height),
+        )
+      : bounds.origin.y;
+    if (height !== undefined || bounds.origin.y > y) {
+      window.setBounds({
+        size: height === undefined ? undefined : { height },
+        origin: bounds.origin.y > y ? { y } : undefined,
+      });
+    }
   });
 
   // 仅在贴底阅读时订阅译文增量，并在当轮布局完成后显示末尾。
@@ -257,19 +289,21 @@ export function TranslateWindow() {
       return;
     }
     returningToTop = false;
+    languagePicker.set(null);
     if (!pinned()) window.hide();
   });
 
   return (
     <View
+      ref={(node) => {
+        workspaceRef = node;
+      }}
       testID="translation-workspace"
       role="region"
       accessibilityLabel="翻译工作台"
       class="min-w-0 flex-1 overflow-hidden rounded-xl bg-background text-foreground"
       // 按当前窗口宽度测量内容，让译文在结果区内换行。
-      style={{
-        maxWidth: window.state()?.contentBounds.size.width,
-      }}
+      style={{ maxWidth: window.state()?.contentBounds.size.width }}
     >
       <TranslateTopBar />
       <Scroll
@@ -322,10 +356,13 @@ export function TranslateWindow() {
           }}
         />
         <View class="shrink-0 flex-row items-center gap-2">
-          <Select
+          <LanguagePicker
+            open={languagePicker() === 'source'}
+            onOpenChange={(open) => setLanguagePicker('source', open)}
+            items={sourceLanguageItems()}
             value={sourceLanguage()}
-            onChange={({ value }) => {
-              if (value === null || value === sourceLanguage()) return;
+            onChange={(value) => {
+              if (value === sourceLanguage()) return;
               if (value !== 'auto' && !isLanguage(value)) return;
               speech.stop(sourceSpeechId);
               batch(() => {
@@ -334,41 +371,22 @@ export function TranslateWindow() {
               });
             }}
             disabled={pending()}
-          >
-            <SelectTrigger
-              testID="translation-source-language"
-              accessibilityLabel="源语言"
-              style={{ width: 132, minWidth: 0, flexShrink: 0 }}
-            />
-            <SelectContent
-              items={sourceLanguageItems()}
-              cover={false}
-              searchable
-              searchPlaceholder="搜索语言"
-              searchTestID="translation-source-language-search"
-            />
-          </Select>
-          <Text class="text-xs text-muted-foreground">→</Text>
-          <Select
+            testID="translation-source-language"
+            accessibilityLabel="源语言"
+          />
+          <Icon icon={ArrowRight} size={14} tint={colors.mutedForeground} />
+          <LanguagePicker
+            open={languagePicker() === 'target'}
+            onOpenChange={(open) => setLanguagePicker('target', open)}
+            items={languages}
             value={target()}
-            onChange={({ value }) => {
-              if (value !== null && isLanguage(value)) target.set(value);
+            onChange={(value) => {
+              if (isLanguage(value)) target.set(value);
             }}
             disabled={pending()}
-          >
-            <SelectTrigger
-              testID="translation-language"
-              accessibilityLabel="目标语言"
-              style={{ width: 120, minWidth: 0, flexShrink: 0 }}
-            />
-            <SelectContent
-              items={languages}
-              cover={false}
-              searchable
-              searchPlaceholder="搜索语言"
-              searchTestID="translation-language-search"
-            />
-          </Select>
+            testID="translation-language"
+            accessibilityLabel="目标语言"
+          />
         </View>
         <View
           class="gap-2 pb-4"

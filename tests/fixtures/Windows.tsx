@@ -15,6 +15,9 @@ function Windows() {
   host.on('minimize-settings', () => Window.get('main')?.minimize());
   host.on('open-translate', openTranslateWindow);
   host.on('hide-translate', () => Window.get('translate')?.hide());
+  host.on<{ width?: number; height?: number }>('resize-translate', (size) =>
+    Window.get('translate')?.setBounds({ size }),
+  );
   return (
     <View class="flex-1">
       <SettingsWindow />

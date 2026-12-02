@@ -459,7 +459,9 @@ export function Picker(props: PickerProps) {
       // Select and DatePicker set the same `disabled` on the trigger they are given.
       disabled={props.disabled}
       testID={props.testID}
+      role="button"
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityValue={{ text: props.title }}
       ref={(view) => {
         if (typeof props.ref === 'function') props.ref(view);
       }}

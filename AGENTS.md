@@ -6,7 +6,7 @@ vadu 是用 NSH TSX 和 TypeScript 实现的桌面翻译应用。判断功能是
 
 界面使用 TSX，业务与存储使用 TypeScript，平台能力使用 NSH 提供的 API。
 
-在仓库根目录执行。`nsh --version` 可查 CLI 版本。Bun 安装 TSX 依赖并负责格式化，应用由 NSH 构建。
+在仓库根目录执行。`nsh --version` 可查 CLI 版本。Bun 安装 TSX 依赖并负责格式化，应用由 NSH 构建。`ext/vadu-language` 是语种识别的 Rust nshm，构建它需要 Rust 工具链。
 
 ```sh
 bun install                   # 首次构建前安装图标库和格式化依赖

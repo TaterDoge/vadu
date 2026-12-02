@@ -75,7 +75,7 @@ NSH 自有窗口由同一个应用 engine 渲染，共享响应式状态与模�
 | 唤起浮窗、编辑、复制、固定   | `openTranslateWindow` 复用固定窗口 ID。`TranslateInput` 持有输入引用，`TranslateTextToolbar` 复制当前原文或译文，图钉更新窗口层级                                                                            | 空输入禁用操作，复制失败显示提示，未固定失焦隐藏，关闭释放窗口状态                                                         | TranslateWindow、AppShortcuts、GlobalShortcuts     |
 | 提交翻译、收取增量、取消     | 浮窗按启用的 Profile 显示卡片，用卡片当前模型并行请求可用服务商。`translation-session.ts` 保存各卡活动 ID 与结果，`translation-task.ts` 按请求登记回调与中止控制器，`translation.ts` 从 `stream.ts` 读取 SSE | 拒绝受理直接返回错误。受理后每个请求各有一个终态。取消、隐藏、关闭或卸载先使本窗 ID 失效，再中止请求，保留已显示的部分译文 | TranslationTask、TranslateWindow、AppShortcuts     |
 
-快捷键页与服务商编辑器通过 shadcn-nsh 的 `toast` 更新各自的通知，卸载时按 ID 清除。设置窗口的 `Toaster` 统一呈现通知。`translation-languages.ts` 同时提供选择器标签和翻译指令的目标语言名，增删语言只需修改一处。
+快捷键页与服务商编辑器通过 shadcn-nsh 的 `toast` 更新各自的通知，卸载时按 ID 清除。设置窗口的 `Toaster` 统一呈现通知。`languages.ts` 是语言的唯一注册表：语言代码沿用 Google 翻译的 NMT 列表（188 项），同一项提供选择器标签、翻译指令名，以及 Google、百度、有道、Bing 和系统朗读的映射；朗读映射只登记实测可用的语言（Google 66、Bing 65、有道 36、百度 6），缺映射时浮窗禁用朗读。`language-detection.ts` 调用 `ext/vadu-language` 的 Rust nshm，使用 lingua [自动识别原文语种](./native-api.md#内置朗读)。新增自动识别语种时，需同时启用对应的 Cargo feature、添加 Rust 候选及代码映射，并确认该代码已登记。
 
 ## 4. 业务调用与平台 API
 

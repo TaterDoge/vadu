@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "vadu-language",
+      "version": "0.1.0",
+      "path": "ext/vadu-language",
+      "module": "vadu-language"
+    }
+  ]
+}

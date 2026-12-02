@@ -1,5 +1,6 @@
 import { expect, open, test } from 'nsh/test';
 
+import { Translation } from '../src/api/translation-task';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
 function openTasks() {
@@ -22,6 +23,21 @@ function events(app: Awaited<ReturnType<typeof openTasks>>): string[] {
   const text = app.texts().find((line) => line.startsWith('任务事件 '));
   return JSON.parse(text!.slice('任务事件 '.length));
 }
+
+test('拒绝未注册的源语言', () => {
+  const failure = Translation.start(
+    {
+      requestId: 'bad-source',
+      profileId: 'ready',
+      model: 'demo-model',
+      text: '示例',
+      source: 'xx-not-a-language',
+      target: 'en',
+    },
+    () => {},
+  );
+  expect(failure).toMatchObject({ code: 'UNSUPPORTED_LANGUAGE' });
+});
 
 test('重复 ID 拒绝受理，取消只结束对应请求一次，其他请求继续', async () => {
   const app = await openTasks();

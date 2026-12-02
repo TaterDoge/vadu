@@ -37,6 +37,7 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.shows('text:简体中文')).toBe(true);
   expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
+  expect(app.enabled('label:源语言')).toBe(true);
   expect(app.enabled('label:固定窗口')).toBe(true);
   expect(app.enabled('label:打开设置')).toBe(true);
   expect(app.shows('label:翻译')).toBe(false);
@@ -52,6 +53,69 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.requests()).toEqual([]);
   expect(app.storage()).toEqual(initialStorage);
+});
+
+test('源语言默认自动识别，可手动改选并写入翻译指令', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: providerStorageWithKeys(readyProfile),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+
+  await app.type(input, '你好');
+  await app.waitFor('text:自动（简体中文）');
+  await app.press('id:translation-source-language');
+  await app.press('text:英语');
+  expect(app.shows('text:英语')).toBe(true);
+
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+  const messages = JSON.parse(app.requests()[0].body!).messages;
+  expect(messages[0].content).toContain('from English to Simplified Chinese');
+  await app.waitFor(`${result} >> text:译文`);
+});
+
+test('延迟识别后会在提交时判断最新原文语种', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    clock: {},
+    storage: providerStorageWithKeys(readyProfile),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+
+  await app.type(input, '你好');
+  await app.waitFor('text:自动（简体中文）');
+  await app.clear(input);
+  await app.paste(input, {
+    text: 'Bonjour, je voudrais réserver une table pour deux personnes.',
+  });
+  expect(app.shows('text:自动检测')).toBe(true);
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1 && app.enabled(input));
+  expect(app.shows('text:自动（法语）')).toBe(true);
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'from French to Simplified Chinese',
+  );
+
+  await app.clear(input);
+  await app.paste(input, { text: 'Привет, как дела?' });
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 2);
+  expect(JSON.parse(app.requests()[1].body!).messages[0].content).toContain(
+    "Translate the user's text to Simplified Chinese.",
+  );
 });
 
 test('独立翻译窗长文本自动换行，随内容增高而保持宽度', async () => {
@@ -91,6 +155,7 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   expect(app.layout(input)?.height).toBe(256);
   expect(app.value(input)).toBe(paragraph);
   expect(app.layout('id:translation-language')?.clipped).toBe(false);
+  expect(app.layout('id:translation-source-language')?.clipped).toBe(false);
   expect(app.layout(result)?.clipped).toBe(false);
 
   await app.submit(input);
@@ -602,6 +667,7 @@ test('有原文时可朗读、完整复制并清空，空白时工具置灰禁�
   }
   const original = ' 第一行\n第二行 ';
   await app.type(input, '第一行\n第二行 ');
+  await app.waitFor('text:自动（简体中文）');
   for (const tool of tools) {
     expect(app.viewStyle(tool)?.opacity).toBe(1);
     expect(app.enabled(tool)).toBe(true);
@@ -691,10 +757,9 @@ for (const sample of [
           ];
         });
     const input = 'id:translation-source-input';
-    const source = '発音';
-    await app.press('id:source-speech-language');
-    await app.press('text:日语');
+    const source = '発音する';
     await app.type(input, source);
+    await app.waitFor('text:自动（日语）');
     expect(opened()).toEqual([]);
     await app.press('label:朗读原文');
     await app.waitFor('label:停止朗读原文');
@@ -726,6 +791,29 @@ for (const sample of [
   });
 }
 
+test('语言列表可搜索，朗读服务没有该语言时禁用朗读', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: speechStorage('google'),
+  });
+  const input = 'id:translation-source-input';
+
+  await app.press('id:translation-language');
+  await app.type('id:translation-language-search', '阿塞拜疆');
+  await app.press('text:阿塞拜疆语');
+
+  await app.press('id:translation-source-language');
+  await app.type('id:translation-source-language-search', '阿塞拜疆');
+  await app.press('text:阿塞拜疆语 >> nth=1');
+  await app.type(input, 'salam');
+  expect(app.enabled('label:朗读原文')).toBe(false);
+
+  await app.press('id:translation-source-language');
+  await app.type('id:translation-source-language-search', '英语');
+  await app.press('text:英语');
+  expect(app.enabled('label:朗读原文')).toBe(true);
+});
+
 test('有道朗读单词和长句，按 600 字符分段', async () => {
   const storage = speechStorage('youdao');
   const app = await open('./fixtures/Translate.tsx', { ...viewport, storage });
@@ -737,6 +825,8 @@ test('有道朗读单词和长句，按 600 字符分段', async () => {
       .filter((call) => call.command === 'open')
       .map((call) => new URL(call.src).searchParams.get('word'));
 
+  await app.press('id:translation-source-language');
+  await app.press('text:英语');
   await app.type(input, 'hello');
   await app.press(read);
   await app.waitUntil(() => opened().length === 1);
@@ -815,12 +905,30 @@ test('Bing 朗读按语种生成 SSML 并读取各段 MP3', async () => {
   expect(submitted[1]).toContain(second);
 });
 
+test('Bing 朗读使用注册表里的音色名', async () => {
+  const app = await open('./fixtures/BingSpeech.tsx', {
+    ...viewport,
+    host: { params: { text: 'สวัสดี', language: 'th' } },
+    network: {
+      [bingPage]: bingSession,
+      [bingAudio]: { headers: { 'content-type': 'audio/mpeg' }, body: 'ID3' },
+    },
+  });
+  await app.waitFor('text:3');
+  const form = new URLSearchParams(String(app.requests().at(-1)?.body));
+  const ssml = form.get('ssml') ?? '';
+  expect(ssml).toContain('xml:lang="th-TH"');
+  expect(ssml).toContain('name="th-TH-NiwatNeural"');
+});
+
 test('停止 Bing 朗读会中止会话请求，迟到响应不会发起合成', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     storage: speechStorage('bing'),
     network: { [bingPage]: { ...bingSession, delay: 200 } },
   });
+  await app.press('id:translation-source-language');
+  await app.press('text:英语');
   await app.type('id:translation-source-input', 'hello');
   await app.press('label:朗读原文');
   await app.waitUntil(() =>

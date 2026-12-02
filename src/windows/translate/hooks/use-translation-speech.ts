@@ -10,15 +10,12 @@ import {
   googleSpeechUrls,
   youdaoSpeechUrls,
 } from '../../../api/speech/urls';
-import { Settings, systemSpeechSupported } from '../../../feature/settings';
-
-const voices: Record<string, string> = {
-  'zh-Hans': 'Tingting',
-  'zh-Hant': 'Meijia',
-  en: 'Samantha',
-  ja: 'Kyoko',
-  ko: 'Yuna',
-};
+import {
+  Settings,
+  type SpeechProvider,
+  systemSpeechSupported,
+} from '../../../feature/settings';
+import { getLanguage, type LanguageCode } from '../../../languages';
 
 type SpeechId = string | symbol;
 type Playback = { id: SpeechId; cancel?: () => void };
@@ -99,7 +96,7 @@ export function useTranslationSpeech() {
     current: Playback,
     selected: keyof typeof onlineSources,
     text: string,
-    language: string,
+    language: LanguageCode,
   ) {
     const controller = new AbortController();
     current.cancel = () => controller.abort();
@@ -117,16 +114,23 @@ export function useTranslationSpeech() {
     }
   }
 
-  function available(language?: string) {
-    if (online()) return !!language;
-    return (
-      provider() === 'system' &&
-      systemSpeechSupported &&
-      (language === undefined || Object.hasOwn(voices, language))
-    );
+  // 注册表只登记已验证的映射，缺映射的服务对这门语言不可用。
+  function supports(service: SpeechProvider, language: LanguageCode) {
+    const speech = getLanguage(language).speech;
+    if (service === 'system') return systemSpeechSupported && !!speech.system;
+    return speech[service] !== undefined;
   }
 
-  function toggle(id: SpeechId, text: string, language?: string) {
+  function available(language?: LanguageCode) {
+    const selected = provider();
+    if (!selected) return false;
+    if (language === undefined) {
+      return selected === 'system' && systemSpeechSupported;
+    }
+    return supports(selected, language);
+  }
+
+  function toggle(id: SpeechId, text: string, language?: LanguageCode) {
     const selected = provider();
     if (!selected || !available(language) || !text.trim()) return;
     if (playing()?.id === id) {
@@ -142,7 +146,8 @@ export function useTranslationSpeech() {
     }
     try {
       // 文本只走标准输入，避免被解释为命令参数。
-      const args = language ? ['-v', voices[language], '-f', '-'] : ['-f', '-'];
+      const voice = language ? getLanguage(language).speech.system : undefined;
+      const args = voice ? ['-v', voice, '-f', '-'] : ['-f', '-'];
       const child = spawn('/usr/bin/say', args, { stdin: 'pipe' });
       current.cancel = () => child.kill();
       child.on('exit', ({ code }) => {
@@ -159,7 +164,7 @@ export function useTranslationSpeech() {
   function controls(
     id: SpeechId,
     text: string,
-    language?: string,
+    language?: LanguageCode,
   ): SpeechControls | undefined {
     if (!available(language)) return;
     return {

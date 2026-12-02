@@ -171,7 +171,11 @@ export function TranslateResult(props: {
           <TranslateTextToolbar
             value={session.result()}
             label="译文"
-            speech={speech.controls(id, session.result(), session.language())}
+            speech={speech.controls(
+              id,
+              session.result(),
+              session.language() ?? undefined,
+            )}
           />
         </CollapsibleContent>
       </Collapsible>

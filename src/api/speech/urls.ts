@@ -1,14 +1,11 @@
 import { createHash } from 'crypto';
 
+import { getLanguage, type LanguageCode } from '../../languages';
 import { speechChunks } from './chunks';
 
-export function* googleSpeechUrls(text: string, language: string) {
-  const locale =
-    language === 'zh-Hans'
-      ? 'zh-CN'
-      : language === 'zh-Hant'
-        ? 'zh-TW'
-        : language;
+export function* googleSpeechUrls(text: string, language: LanguageCode) {
+  const locale = getLanguage(language).speech.google;
+  if (!locale) throw new Error('Google 朗读不支持该语言。');
   // 给实测约 200 字符的接口上限留出余量。
   for (const chunk of speechChunks(text, 180)) {
     const url = new URL('https://translate.google.com/translate_tts');
@@ -20,16 +17,9 @@ export function* googleSpeechUrls(text: string, language: string) {
   }
 }
 
-const baiduLanguages: Record<string, string> = {
-  'zh-Hans': 'zh',
-  'zh-Hant': 'zh', // gettts 的 cht 返回 403，zh 可直接朗读繁体文本。
-  en: 'en',
-  ja: 'jp',
-  ko: 'kor',
-};
-
-export function* baiduSpeechUrls(text: string, language: string) {
-  const lan = baiduLanguages[language];
+export function* baiduSpeechUrls(text: string, language: LanguageCode) {
+  const lan = getLanguage(language).speech.baidu;
+  if (!lan) throw new Error('百度朗读不支持该语言。');
   // 为中文长文本的 URL 和上游长度限制留余量。
   for (const chunk of speechChunks(text, 400)) {
     const params = new URLSearchParams({
@@ -42,7 +32,7 @@ export function* baiduSpeechUrls(text: string, language: string) {
   }
 }
 
-export function* youdaoSpeechUrls(text: string, language: string) {
+export function* youdaoSpeechUrls(text: string, language: LanguageCode) {
   // 网页朗读接口按 600 字符截断，超出部分分段请求。
   for (const chunk of speechChunks(text, 600)) {
     yield youdaoSpeechUrl(chunk, language, Date.now());
@@ -54,10 +44,11 @@ const youdaoVoiceKey = 'U3uACNRWSDWdcsKm';
 
 export function youdaoSpeechUrl(
   text: string,
-  language: string,
+  language: LanguageCode,
   timestamp: number,
 ) {
-  const le = language === 'zh-Hans' || language === 'zh-Hant' ? 'zh' : language;
+  const le = getLanguage(language).speech.youdao;
+  if (!le) throw new Error('有道朗读不支持该语言。');
   const params: Record<string, string> = {
     appVersion: '1',
     client: 'web',

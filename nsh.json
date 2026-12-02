@@ -20,7 +20,9 @@
       "read": ["${dataDir}/speech"],
       "write": ["${dataDir}/speech"]
     },
-    "process": { "execute": ["/usr/bin/say"] },
+    "process": {
+      "execute": ["/usr/bin/say"]
+    },
     "windows": true,
     "application": true,
     "clipboard": true
@@ -39,6 +41,11 @@
   "resolve": {
     "alias": {
       "@": "./"
+    }
+  },
+  "dependencies": {
+    "vadu-language": {
+      "path": "ext/vadu-language"
     }
   }
 }

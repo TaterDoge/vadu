@@ -25,7 +25,13 @@ import {
   SettingsError,
 } from '../../feature/settings';
 import '../../feature/settings/appearance/theme';
-import { translationLanguages } from '../../translation-languages';
+import { detectLanguage } from '../../language-detection';
+import {
+  getLanguage,
+  isLanguage,
+  type LanguageCode,
+  languages,
+} from '../../languages';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
 import {
@@ -49,8 +55,25 @@ export function TranslateWindow() {
   let inputRef: InputRef | undefined;
   const window = currentWindow();
   const source = signal('');
-  const target = signal(translationLanguages[0].value);
-  const sourceSpeechLanguage = signal('en');
+  const target = signal<LanguageCode>(languages[0].value);
+  const sourceLanguage = signal<LanguageCode | 'auto'>('auto');
+  // undefined 表示尚未识别，null 表示已识别但没有可用语种。
+  const detectedLanguage = signal<LanguageCode | null | undefined>(undefined);
+  let detectionTimer: ReturnType<typeof setTimeout> | undefined;
+  const speechLanguage = () => {
+    const selected = sourceLanguage();
+    return selected === 'auto' ? (detectedLanguage() ?? undefined) : selected;
+  };
+  const sourceLanguageItems = computed(() => {
+    const detected = detectedLanguage();
+    return [
+      {
+        value: 'auto',
+        title: detected ? `自动（${getLanguage(detected).title}）` : '自动检测',
+      },
+      ...languages,
+    ];
+  });
   const sessions = signal<TranslationSession[]>([]);
   const settingsLoaded = signal(false);
   const configError = signal('');
@@ -121,10 +144,32 @@ export function TranslateWindow() {
     speech.stop();
   }
 
+  function detectSourceLanguage(text: string) {
+    clearTimeout(detectionTimer);
+    detectionTimer = undefined;
+    const cached = detectedLanguage();
+    if (cached !== undefined) return cached;
+    const detected = detectLanguage(text);
+    detectedLanguage.set(detected);
+    return detected;
+  }
+
+  function scheduleLanguageDetection(text: string) {
+    clearTimeout(detectionTimer);
+    detectedLanguage.set(undefined);
+    detectionTimer =
+      sourceLanguage() === 'auto' && text.trim()
+        ? setTimeout(() => detectSourceLanguage(text), 200)
+        : undefined;
+  }
+
   function updateSource(text: string) {
     if (text === source()) return;
     speech.stop(sourceSpeechId);
-    source.set(text);
+    batch(() => {
+      source.set(text);
+      scheduleLanguageDetection(text);
+    });
   }
 
   function clearResults() {
@@ -137,11 +182,16 @@ export function TranslateWindow() {
     const ready = available();
     if (configError() || !ready.length) return;
     speech.stop();
+    const selectedSource = sourceLanguage();
+    const from =
+      selectedSource === 'auto'
+        ? (detectSourceLanguage(text) ?? 'auto')
+        : selectedSource;
     const language = target();
     returningToTop = false;
     batch(() => {
       atBottom.set(true);
-      for (const session of ready) session.submit(language, text);
+      for (const session of ready) session.submit(from, language, text);
     });
   }
 
@@ -178,6 +228,7 @@ export function TranslateWindow() {
   window.on('close', stopActivity);
   cleanup(() => {
     mounted = false;
+    clearTimeout(detectionTimer);
     submission.set(null);
     cancel();
     pinned.set(false);
@@ -263,22 +314,45 @@ export function TranslateWindow() {
           value={source()}
           readonly={pending()}
           hasResults={hasResults()}
-          speech={speech.controls(
-            sourceSpeechId,
-            source(),
-            speech.online() ? sourceSpeechLanguage() : undefined,
-          )}
+          speech={speech.controls(sourceSpeechId, source(), speechLanguage())}
           onChange={updateSource}
           onClear={clearResults}
           onSubmit={(text) => {
             if (!pending() && text.trim()) submission.set(text);
           }}
         />
-        <View class="shrink-0 flex-row items-center justify-between gap-2">
+        <View class="shrink-0 flex-row items-center gap-2">
+          <Select
+            value={sourceLanguage()}
+            onChange={({ value }) => {
+              if (value === null || value === sourceLanguage()) return;
+              if (value !== 'auto' && !isLanguage(value)) return;
+              speech.stop(sourceSpeechId);
+              batch(() => {
+                sourceLanguage.set(value);
+                scheduleLanguageDetection(source());
+              });
+            }}
+            disabled={pending()}
+          >
+            <SelectTrigger
+              testID="translation-source-language"
+              accessibilityLabel="源语言"
+              style={{ width: 132, minWidth: 0, flexShrink: 0 }}
+            />
+            <SelectContent
+              items={sourceLanguageItems()}
+              cover={false}
+              searchable
+              searchPlaceholder="搜索语言"
+              searchTestID="translation-source-language-search"
+            />
+          </Select>
+          <Text class="text-xs text-muted-foreground">→</Text>
           <Select
             value={target()}
             onChange={({ value }) => {
-              if (value !== null) target.set(value);
+              if (value !== null && isLanguage(value)) target.set(value);
             }}
             disabled={pending()}
           >
@@ -287,29 +361,14 @@ export function TranslateWindow() {
               accessibilityLabel="目标语言"
               style={{ width: 120, minWidth: 0, flexShrink: 0 }}
             />
-            <SelectContent items={translationLanguages} cover={false} />
+            <SelectContent
+              items={languages}
+              cover={false}
+              searchable
+              searchPlaceholder="搜索语言"
+              searchTestID="translation-language-search"
+            />
           </Select>
-          <If when={speech.online()}>
-            <View class="flex-row items-center gap-2">
-              <Text class="text-xs text-muted-foreground">原文朗读语言</Text>
-              <Select
-                value={sourceSpeechLanguage()}
-                onChange={({ value }) => {
-                  if (value !== null && value !== sourceSpeechLanguage()) {
-                    speech.stop(sourceSpeechId);
-                    sourceSpeechLanguage.set(value);
-                  }
-                }}
-              >
-                <SelectTrigger
-                  testID="source-speech-language"
-                  accessibilityLabel="原文朗读语言"
-                  style={{ width: 120, minWidth: 0 }}
-                />
-                <SelectContent items={translationLanguages} cover={false} />
-              </Select>
-            </View>
-          </If>
         </View>
         <View
           class="gap-2 pb-4"

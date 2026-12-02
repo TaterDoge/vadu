@@ -1,14 +1,8 @@
+import { getLanguage, type LanguageCode } from '../../languages';
 import { speechChunks } from './chunks';
 
 const origin = 'https://www.bing.com';
 const translator = origin + '/translator';
-const voices: Record<string, [locale: string, voice: string]> = {
-  'zh-Hans': ['zh-CN', 'Xiaoxiao'],
-  'zh-Hant': ['zh-TW', 'HsiaoChen'],
-  en: ['en-US', 'Jenny'],
-  ja: ['ja-JP', 'Nanami'],
-  ko: ['ko-KR', 'SunHi'],
-};
 
 async function fetchBing(
   url: string,
@@ -80,10 +74,12 @@ async function fetchBing(
 
 export async function* bingSpeechChunks(
   text: string,
-  language: string,
+  language: LanguageCode,
   signal: AbortSignal,
 ) {
-  const [locale, voice] = voices[language];
+  const bing = getLanguage(language).speech.bing;
+  if (!bing) throw new Error('Bing 朗读不支持该语言。');
+  const { locale, voice } = bing;
   const page = new TextDecoder().decode(
     await fetchBing(translator, 'text/html', signal),
   );

@@ -5,6 +5,7 @@ import { batch, signal } from 'nsh';
 import { Translation } from '../../api/translation-task';
 import { providerConnectionsSupported } from '../../feature/settings';
 import type { ProviderProfile } from '../../feature/settings/providers/config';
+import type { LanguageCode } from '../../languages';
 
 export function createTranslationSession(initialProfile: ProviderProfile) {
   const profile = signal(initialProfile);
@@ -17,7 +18,7 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
       return '该 API 协议尚未接入。';
     return model() ? '' : '请在设置中为此服务商保存模型。';
   };
-  const language = signal('');
+  const language = signal<LanguageCode | null>(null);
   const requestId = signal<string | null>(null);
   const result = signal('');
   const error = signal('');
@@ -63,7 +64,11 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     });
   }
 
-  function submit(target: string, text: string) {
+  function submit(
+    source: LanguageCode | 'auto',
+    target: LanguageCode,
+    text: string,
+  ) {
     const chosen = model();
     if (!chosen || unavailable()) return;
     const id = randomUUID();
@@ -72,7 +77,14 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     requestId.set(id);
     try {
       const failure = Translation.start(
-        { requestId: id, profileId: profile().id, model: chosen, target, text },
+        {
+          requestId: id,
+          profileId: profile().id,
+          model: chosen,
+          source,
+          target,
+          text,
+        },
         (event) => {
           if (event.requestId !== requestId()) return;
           if (event.type === 'delta') {

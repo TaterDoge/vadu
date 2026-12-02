@@ -3,11 +3,11 @@
 
 import type { JSX, ViewStyle } from 'nsh';
 import { reduceMotion, split } from 'nsh';
+import { Switch as SystemSwitch } from 'nsh-system-controls';
 import {
   Switch as BaseSwitch,
   type SwitchProps as BaseSwitchProps,
 } from 'nsh/base';
-import { Switch as SystemSwitch } from 'nsh/mobile';
 
 import { choiceInvalidFocus } from '../../lib/ui/choice';
 import { joinFieldState } from '../../lib/ui/field-state';

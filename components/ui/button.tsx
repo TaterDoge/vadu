@@ -48,7 +48,7 @@ import { Spinner } from './spinner';
  * `nsh/base`'s Button in the look of `buttonLook`. Every base prop passes through; the style
  * props (`style`, `hoverStyle`, `activeStyle`, `focusVisibleStyle`, `disabledStyle`, `expandedStyle`) go over the look's.
  */
-export type ButtonProps = Omit<BaseButtonProps, 'children'> & {
+export type ButtonProps = Omit<BaseButtonProps, 'children' | 'expanded'> & {
   /** Default `default`, the citrus fill: the main action.
    * @default "default"
    */

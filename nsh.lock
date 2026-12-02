@@ -2,6 +2,14 @@
   "version": 2,
   "packages": [
     {
+      "name": "nsh-system-controls",
+      "version": "0.2.0",
+      "source": "crates.io",
+      "checksum": "sha256-0a7f5b2ee99e12ae4538a0515a480a1f5374fa1c2b2fea6cb356ef822268483f",
+      "dir": "nsh-system-controls/0.2.0",
+      "module": "nsh-system-controls"
+    },
+    {
       "name": "vadu-language",
       "version": "0.1.0",
       "path": "ext/vadu-language",

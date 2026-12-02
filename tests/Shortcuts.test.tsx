@@ -154,9 +154,9 @@ test('录制提示独立于设置项，再次点击键帽取消录入且保留�
   expect(app.shows(`id:shortcut-toggle-translate >> ${recordingTip}`)).toBe(
     false,
   );
-  await app.press(`${toggle} >> text:请按下快捷键…`);
+  await app.press(`${toggle} >> text:请按下快捷键`);
   expect(app.shows(recordingTip)).toBe(false);
-  expect(app.shows(`${toggle} >> text:请按下快捷键…`)).toBe(false);
+  expect(app.shows(`${toggle} >> text:请按下快捷键`)).toBe(false);
   expect(app.shows(emptyInput)).toBe(true);
   await app.keyboard.press('alt+k');
   expect(app.storage()).toEqual(saved);
@@ -175,7 +175,7 @@ test('点击全局开关退出录入，返回原键帽仍能重新录入', async
   await app.press(enabled);
   expect(app.shows(recordingTip)).toBe(false);
   await app.press(toggle);
-  expect(app.shows(`${toggle} >> text:请按下快捷键…`)).toBe(true);
+  expect(app.shows(`${toggle} >> text:请按下快捷键`)).toBe(true);
   expect(app.shows('id:shortcut-open-settings-input >> text:,')).toBe(true);
   await app.keyboard.press('alt+k');
   expect(app.shows(`${toggle} >> text:K`)).toBe(true);
@@ -285,7 +285,7 @@ test('关闭时可预设键位，开启遇冲突保持关闭，恢复默认只�
     ),
   ).toBe(true);
   expect(app.storage()).toEqual(saved);
-  expect(app.shows('id:shortcut-toggle-translate >> text:已关闭')).toBe(true);
+  expect(app.accessibility(enabled)?.checked).toBe('false');
   await app.press(reset);
   expect(app.shows(emptyInput)).toBe(true);
   expect(

@@ -297,7 +297,9 @@ test('已关闭的局内项保持只读，不拦截窗口隐藏或置顶', async
     },
   });
   await app.press('id:settings-shortcuts');
-  expect(app.shows('id:shortcut-open-settings >> text:未启用')).toBe(true);
+  expect(app.accessibility('id:shortcut-open-settings-enabled')?.checked).toBe(
+    'false',
+  );
   expect(app.enabled('id:shortcut-open-settings-enabled')).toBe(false);
   await app.window('main').pressClose();
   await app.host.send('open-translate');

@@ -338,8 +338,9 @@ export function ShortcutsPage() {
                     <If when={isRecording(shortcut().id)}>
                       <Alert testID={'shortcut-' + shortcut().id + '-tips'}>
                         <AlertDescription>
-                          需要包含 ⌘ / Ctrl / Alt
-                          等修饰键，主键可用字母、数字、方向键或标点键等；
+                          {
+                            '需要包含 ⌘ / Ctrl / Alt 等修饰键，主键可用字母、数字、方向键或标点键等；F1–F24 也可单独使用。'
+                          }
                         </AlertDescription>
                       </Alert>
                     </If>

@@ -444,6 +444,7 @@ export function openTranslateWindow() {
   }
   const window = Window.open(TranslateWindow, {
     id: translateWindowId,
+    title: 'vadu 翻译',
     frame: 'none',
     transparent: true,
     backdrop: 'none',

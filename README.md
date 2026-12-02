@@ -2,7 +2,7 @@
 
 ## NSH 重写中
 
-应用基于 NSH，界面使用 TSX，业务使用 TypeScript。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版已接入 OpenAI 兼容 Chat Completions，支持保存服务商、从接口获取模型、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR、TTS、第三方插件与备份恢复仍在迁移中。
+应用基于 NSH 0.8.0，界面使用 TSX，业务使用 TypeScript。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版已接入 OpenAI 兼容 Chat Completions，支持保存服务商、从接口获取模型、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR、TTS、第三方插件与备份恢复仍在迁移中。
 
 - 原 GitHub 仓库和提交历史继续保留，`main` 暂时保持 Electron 实现。
 - 重写前的 Electron 快照保存在 [`electron-final`](https://github.com/TaterDoge/vadu/tree/electron-final) Tag。
@@ -44,7 +44,7 @@ src/api/translation-task.ts              # 翻译事件、请求生命周期与�
 
 启动不显示设置窗口，只通过 NSH `Tray` 显示 `hugeicons:translate` 托盘图标（macOS 为菜单栏图标）。点击图标展开「打开设置 / 退出 Vadu」菜单；「打开设置」、macOS Dock 的 reopen 事件或翻译浮窗的「打开设置」会创建并聚焦设置窗口。关闭设置窗口只隐藏，不退出应用，重新打开保留当前分类与运行期外观。「退出 Vadu」使用原生 `quit` 角色结束应用。Dock 图标保持不变，未添加开机自启。
 
-NSH 0.7.2 的 window model v2 中 `nsh.json` 的 `window.defaultVisible` 不再生效，静默启动由 `App.tsx` 根组件自己实现：`<Window id="main" open={settingsOpen()} closeOnPress={false} onClosePress={hideSettings}>`，`settingsOpen` 初始为 `false`，首次打开前不挂载设置页内容。托盘、主题与快捷键都在根组件初始化，因此设置窗口未打开时全局快捷键也已可用；根组件同时设置 `Application.setQuitMode('explicit')` 并监听 `reopen`，避免没有窗口时退出。`tests/Tray.test.tsx` 覆盖启动无窗口、reopen 打开、重复关闭隐藏与分类保留；原生菜单栏图标和菜单行为仍需 macOS 实测，headless 不提供托盘菜单驱动。
+根组件 `App.tsx` 通过受控窗口实现静默启动。设置窗口声明为 `<Window id="main" open={settingsOpen()} closeOnPress={false} onClosePress={hideSettings}>`，`settingsOpen` 初始为 `false`，首次打开前不挂载设置页内容。托盘、主题与快捷键都在根组件初始化，因此设置窗口未打开时全局快捷键也已可用；根组件同时设置 `Application.setQuitMode('explicit')` 并监听 `reopen`，避免没有窗口时退出。`tests/Tray.test.tsx` 覆盖启动无窗口、reopen 打开、重复关闭隐藏与分类保留；原生菜单栏图标和菜单行为仍需 macOS 实测，headless 不提供托盘菜单驱动。
 
 ## 原生主题
 

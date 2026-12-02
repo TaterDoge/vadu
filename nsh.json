@@ -46,6 +46,7 @@
   "dependencies": {
     "vadu-language": {
       "path": "ext/vadu-language"
-    }
+    },
+    "nsh-system-controls": "0.2.0"
   }
 }

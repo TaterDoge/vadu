@@ -14,13 +14,13 @@ import {
   untracked,
   View,
 } from 'nsh';
+import { SegmentedControl as SystemSegmentedControl } from 'nsh-system-controls';
 import {
   Tab as BaseTab,
   type TabProps as BaseTabProps,
   Tabs as BaseTabs,
   type TabsProps as BaseTabsProps,
 } from 'nsh/base';
-import { SegmentedControl as SystemSegmentedControl } from 'nsh/mobile';
 
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconNode } from '../../lib/ui/icons';

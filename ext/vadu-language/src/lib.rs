@@ -6,6 +6,9 @@ use nsh_core::prelude::*;
 
 static LANGUAGES: &[Language] = &[Chinese, English, French, German, Japanese, Korean, Spanish];
 
+// 短词常只靠几个字母组合区分（"hello" 西语 0.49 / 英语 0.31），低于此值不当作可靠结果。
+const MIN_CONFIDENCE: f64 = 0.5;
+
 fn detector() -> &'static LanguageDetector {
     static DETECTOR: OnceLock<LanguageDetector> = OnceLock::new();
     DETECTOR.get_or_init(|| {
@@ -14,7 +17,15 @@ fn detector() -> &'static LanguageDetector {
 }
 
 fn detect_text(text: &str) -> Option<&'static str> {
-    match detector().detect_language_of(text)? {
+    let (language, confidence) = detector()
+        .compute_language_confidence_values(text)
+        .into_iter()
+        .next()?;
+    if confidence < MIN_CONFIDENCE {
+        // 短词无法可靠判定时，拉丁字母按英语处理：朗读依赖语种，不能返回空。
+        return text.chars().any(|c| c.is_ascii_alphabetic()).then_some("en");
+    }
+    match language {
         // lingua 暂不区分简繁，等上游支持后再拆成 zh-Hant。
         Language::Chinese => Some("zh-Hans"),
         Language::English => Some("en"),
@@ -79,6 +90,13 @@ mod tests {
 
     #[test]
     fn no_text_is_none() {
+        assert_eq!(detect_text("123 !!!"), None);
+    }
+
+    #[test]
+    fn low_confidence_latin_falls_back_to_english() {
+        // "hello" 的西语特征压过英语，置信度不足时按英语处理，保证朗读可用。
+        assert_eq!(detect_text("hello"), Some("en"));
         assert_eq!(detect_text("123 !!!"), None);
     }
 }

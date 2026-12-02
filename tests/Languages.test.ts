@@ -45,6 +45,8 @@ test('自动识别法语、德语和西班牙语', () => {
 test('没有可识别文字时返回 null', () => {
   expect(detectLanguage('')).toBe(null);
   expect(detectLanguage('12345 !!!')).toBe(null);
+  // 短词置信度不足，拉丁字母按英语兜底，保证朗读有语种可用。
+  expect(detectLanguage('hello')).toBe('en');
 });
 
 test('语言注册表覆盖翻译 API 的语言列表', () => {

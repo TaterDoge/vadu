@@ -1,0 +1,7 @@
+[package]
+name = "readmouse"
+version = "0.2.1"
+edition = "2018"
+authors = ["Klas Segeljakt <klasseg@kth.se>"]
+license = "MIT"
+description = "Read mouse state on macOS (Vadu null-event fix)"

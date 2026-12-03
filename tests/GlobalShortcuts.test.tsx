@@ -33,6 +33,61 @@ async function pressShortcut(app: App, keystroke = savedStroke) {
   await app.host.send('press-shortcut', keystroke);
 }
 
+test('鼠标模式缺权限时快捷键显示引导，暂用居中不改偏好、不请求系统授权', async () => {
+  const config = {
+    ...savedConfig,
+    settings: {
+      ...savedConfig.settings,
+      general: { translatePosition: 'pointer' },
+    },
+  };
+  const storage = { 'vadu.config': JSON.stringify(config) };
+  let prompts = 0;
+  const app = await openFixture({
+    storage,
+    modules: {
+      'vadu-pointer': {
+        'Pointer.position': null,
+        'Pointer.accessibilityGranted': false,
+        'Pointer.requestAccessibility': () => {
+          prompts++;
+          return false;
+        },
+      },
+    },
+  });
+  await app.press('id:settings-appearance');
+  await app.host.send('hide-settings');
+  await pressShortcut(app);
+  await app.waitFor('id:permission-guide');
+  expect(app.window('main').state()?.focused).toBe(true);
+  expect(app.window('translate').state()).toBeNull();
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => app.count('id:permission-guide') === 0);
+  expect(app.window('main').state()?.visible).toBe(false);
+  await pressShortcut(app);
+  await app.waitFor('id:permission-guide');
+  await pressShortcut(app);
+  expect(app.count('id:permission-guide')).toBe(1);
+  await app.press('id:center-this-time');
+  await app.waitFor('id:translation-workspace');
+  expect(app.window('main').state()?.visible).toBe(false);
+  expect(app.window('translate').state()?.bounds.origin.x).toBe(720);
+  expect(prompts).toBe(0);
+  expect(app.storage()).toEqual(storage);
+  await pressShortcut(app);
+  expect(app.count('id:permission-guide')).toBe(0);
+
+  await app.keyboard.press('cmd+w');
+  await pressShortcut(app);
+  await app.waitFor('id:permission-guide');
+  await app.press('id:cancel-permission-guide');
+  expect(app.count('id:permission-guide')).toBe(0);
+  expect(app.window('translate').state()?.visible).toBe(false);
+  expect(app.window('main').state()?.visible).toBe(false);
+  expect(prompts).toBe(0);
+});
+
 test('首次启动和切换空键位的开关都不注册系统热键', async () => {
   const app = await openFixture({ storage: {} });
   expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());

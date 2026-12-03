@@ -18,6 +18,9 @@ function Windows() {
   host.on<{ width?: number; height?: number }>('resize-translate', (size) =>
     Window.get('translate')?.setBounds({ size }),
   );
+  host.on<{ x: number; y: number }>('move-translate', ({ x, y }) =>
+    Window.get('translate')?.setBounds({ origin: { x, y } }),
+  );
   return (
     <View class="flex-1">
       <SettingsWindow />

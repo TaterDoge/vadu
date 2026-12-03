@@ -1,0 +1,3 @@
+[patch.crates-io]
+# NSH 的检查、测试和打包共用此补丁；不要只 patch nshm 自己的 Cargo.toml。
+readmouse = { path = "vendor/readmouse" }

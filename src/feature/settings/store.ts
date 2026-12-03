@@ -5,6 +5,11 @@ import {
   decodeAppearance,
   defaultAppearance,
 } from './appearance/config';
+import {
+  decodeGeneral,
+  defaultGeneral,
+  type GeneralSettings,
+} from './general/config';
 import { decodeProfiles, type ProviderProfile } from './providers/config';
 import {
   decodeShortcuts,
@@ -27,6 +32,7 @@ const CONFIG_KEY = 'vadu.config';
 
 export type AppSettings = {
   appearance: AppearanceSettings;
+  general: GeneralSettings;
   shortcuts: ShortcutBinding[];
   speechProvider: SpeechProvider;
   profiles: ProviderProfile[];
@@ -36,6 +42,7 @@ function decode(saved: string | null): AppSettings {
   if (saved === null) {
     return {
       appearance: { ...defaultAppearance },
+      general: { ...defaultGeneral },
       shortcuts: defaultShortcuts(),
       speechProvider: defaultSpeechProvider,
       profiles: [],
@@ -49,22 +56,39 @@ function decode(saved: string | null): AppSettings {
   }
   if (!hasFields(value, ['settings', 'profiles'])) throw invalidConfig();
   const settings = value.settings;
-  const fields = ['appearance', 'shortcuts'];
+  if (!isRecord(settings)) throw invalidConfig();
+  const known = [
+    'appearance',
+    'shortcuts',
+    'speechProvider',
+    'systemSpeechEnabled',
+    'general',
+  ];
+  if (
+    !Object.hasOwn(settings, 'appearance') ||
+    !Object.hasOwn(settings, 'shortcuts') ||
+    Object.keys(settings).some((key) => !known.includes(key)) ||
+    (Object.hasOwn(settings, 'speechProvider') &&
+      Object.hasOwn(settings, 'systemSpeechEnabled'))
+  ) {
+    throw invalidConfig();
+  }
   let speechProvider = defaultSpeechProvider;
-  if (hasFields(settings, [...fields, 'speechProvider'])) {
+  if (Object.hasOwn(settings, 'speechProvider')) {
     speechProvider =
       settings.speechProvider === 'off'
         ? 'system'
         : decodeSpeechProvider(settings.speechProvider);
-  } else if (hasFields(settings, [...fields, 'systemSpeechEnabled'])) {
+  } else if (Object.hasOwn(settings, 'systemSpeechEnabled')) {
     if (typeof settings.systemSpeechEnabled !== 'boolean')
       throw invalidConfig();
     speechProvider = 'system';
-  } else if (!hasFields(settings, fields)) {
-    throw invalidConfig();
   }
   return {
     appearance: decodeAppearance(settings.appearance),
+    general: Object.hasOwn(settings, 'general')
+      ? decodeGeneral(settings.general)
+      : { ...defaultGeneral },
     shortcuts: decodeShortcuts(settings.shortcuts),
     speechProvider,
     profiles: decodeProfiles(value.profiles),
@@ -75,12 +99,12 @@ const current = signal<AppSettings | null>(null);
 export const currentSettings = () => current();
 
 async function persist(settings: AppSettings) {
-  const { appearance, shortcuts, speechProvider, profiles } = settings;
+  const { appearance, general, shortcuts, speechProvider, profiles } = settings;
   try {
     await Storage.setItem(
       CONFIG_KEY,
       JSON.stringify({
-        settings: { appearance, shortcuts, speechProvider },
+        settings: { appearance, general, shortcuts, speechProvider },
         profiles,
       }),
     );

@@ -1,4 +1,5 @@
 import { setAppearance } from './appearance/commands';
+import { setGeneral } from './general/commands';
 import {
   orderProfiles,
   readProfile,
@@ -29,6 +30,7 @@ export const Settings = {
   read: readSettings,
   current: currentSettings,
   setAppearance,
+  setGeneral,
   setShortcut,
   resetShortcut,
   setShortcutEnabled,

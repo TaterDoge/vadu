@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   type InputRef,
+  type Point,
   Scroll,
   type ScrollRef,
   signal,
@@ -13,13 +14,14 @@ import {
   View,
   type ViewRef,
 } from 'nsh';
-import { currentWindow, Window } from 'nsh/desktop';
+import { currentWindow, displays, Window } from 'nsh/desktop';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RoundButton } from '@/components/ui/button';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
+import { pointerPosition } from '../../feature/permissions/accessibility';
 import {
   providerConnectionsSupported,
   Settings,
@@ -33,6 +35,11 @@ import {
   type LanguageCode,
   languages,
 } from '../../languages';
+import {
+  finishPermissionGuide,
+  openPermissionGuide,
+  permissionGuide,
+} from '../settings/open';
 import { LanguagePicker } from './components/LanguagePicker';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
@@ -42,6 +49,7 @@ import {
   TranslateTopBar,
 } from './components/TranslateTopBar';
 import { useTranslationSpeech } from './hooks/use-translation-speech';
+import { atPointer } from './position';
 import {
   createTranslationSession,
   type TranslationSession,
@@ -55,7 +63,11 @@ const sourceSpeechId = Symbol('source-speech');
 
 type LanguageSide = 'source' | 'target';
 
-export function TranslateWindow() {
+export function TranslateWindow(
+  props: { openingPosition?: Point | 'center' } = {},
+) {
+  let openingPosition = props.openingPosition;
+  const openingHeight = signal<number>();
   let inputRef: InputRef | undefined;
   let workspaceRef: ViewRef | undefined;
   const window = currentWindow();
@@ -225,7 +237,10 @@ export function TranslateWindow() {
   // 等浮窗显示且配置加载后再提交，隐藏时丢弃未处理的提交。
   effect(() => {
     const visible = window.state()?.visible === true;
-    if (!visible && wasVisible) untracked(stopActivity);
+    if (!visible && wasVisible) {
+      openingPosition = undefined;
+      untracked(stopActivity);
+    }
     wasVisible = visible;
     if (!visible || !settingsLoaded()) return;
 
@@ -236,6 +251,27 @@ export function TranslateWindow() {
       updateSource(text);
       translate(text);
     });
+  });
+
+  // sizeToContent 保留初始顶边；等首轮内容布局与原生外框同步后，只校正这一次。
+  effect(() => {
+    if (openingPosition === undefined || !settingsLoaded()) return;
+    const height = openingHeight();
+    const state = window.state();
+    if (
+      !height ||
+      !state?.visible ||
+      state.mode !== 'normal' ||
+      Math.abs(state.contentBounds.size.height - height) > 1
+    )
+      return;
+    const position = openingPosition;
+    openingPosition = undefined;
+    if (position === 'center') window.center();
+    else
+      window.setBounds({
+        origin: atPointer(position, state.bounds.size, displays()),
+      });
   });
 
   window.on('close', stopActivity);
@@ -297,6 +333,10 @@ export function TranslateWindow() {
     <View
       ref={(node) => {
         workspaceRef = node;
+      }}
+      onLayout={({ bounds }) => {
+        if (openingPosition !== undefined)
+          openingHeight.set(bounds.size.height);
       }}
       testID="translation-workspace"
       role="region"
@@ -436,31 +476,59 @@ export function TranslateWindow() {
   );
 }
 
-export function openTranslateWindow() {
-  const currentWindow = Window.get(translateWindowId);
-  if (currentWindow) {
-    currentWindow.focus();
+function launchTranslation(text?: string, centerThisTime = false) {
+  const existing = Window.get(translateWindowId);
+  const state = existing?.state();
+  const usePointer =
+    !state?.visible &&
+    !centerThisTime &&
+    Settings.current()?.general.translatePosition === 'pointer';
+  const point = usePointer ? pointerPosition() : null;
+  if (point === 'denied') {
+    openPermissionGuide((position) =>
+      launchTranslation(text, position === 'center'),
+    );
     return;
   }
-  const window = Window.open(TranslateWindow, {
-    id: translateWindowId,
-    title: 'vadu 翻译',
-    frame: 'none',
-    transparent: true,
-    backdrop: 'none',
-    workspaces: 'all',
-    defaultSize: windowDefaultSize,
-    minSize: windowMinSize,
-    sizeToContent: 'height',
-    defaultPosition: 'center',
-    shadow: true,
-  });
+  if (permissionGuide()) finishPermissionGuide();
+  if (existing && !state?.visible) {
+    if (point) {
+      existing.setBounds({
+        origin: atPointer(
+          point,
+          state?.bounds.size ?? windowDefaultSize,
+          displays(),
+        ),
+      });
+    } else existing.center();
+  }
+  const window =
+    existing ??
+    Window.open(() => <TranslateWindow openingPosition={point ?? 'center'} />, {
+      id: translateWindowId,
+      title: 'vadu 翻译',
+      frame: 'none',
+      transparent: true,
+      backdrop: 'none',
+      workspaces: 'all',
+      defaultSize: windowDefaultSize,
+      minSize: windowMinSize,
+      sizeToContent: 'height',
+      defaultPosition: point
+        ? atPointer(point, windowDefaultSize, displays())
+        : 'center',
+      shadow: true,
+    });
   window.focus();
+  if (text !== undefined) requestedText.set(text);
   return window;
 }
 
+export function openTranslateWindow() {
+  const guide = permissionGuide();
+  return guide ? guide.resume('pointer') : launchTranslation();
+}
+
 export function translateText(text: string) {
-  if (!text.trim()) return;
-  openTranslateWindow();
-  requestedText.set(text);
+  if (text.trim()) launchTranslation(text);
 }

@@ -7,6 +7,7 @@ import {
 import { provider } from './fixtures/provider-config';
 import {
   defaultAppearance,
+  defaultGeneral,
   defaultShortcuts as defaults,
   settingsDocument as config,
 } from './fixtures/settings-config';
@@ -137,6 +138,30 @@ const invalidDocuments = [
   {
     name: '未知设置字段',
     value: { ...config(), settings: { ...config().settings, extra: true } },
+  },
+  {
+    name: '通用设置缺少字段',
+    value: { ...config(), settings: { ...config().settings, general: {} } },
+  },
+  {
+    name: '通用设置含未知字段',
+    value: {
+      ...config(),
+      settings: {
+        ...config().settings,
+        general: { ...defaultGeneral, extra: true },
+      },
+    },
+  },
+  {
+    name: '通用设置位置无效',
+    value: {
+      ...config(),
+      settings: {
+        ...config().settings,
+        general: { translatePosition: 'corner' },
+      },
+    },
   },
   {
     name: '未知绑定字段',
@@ -281,6 +306,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
       settings: {
         ...settings,
         appearance: defaultAppearance,
+        general: defaultGeneral,
         speechProvider: 'youdao',
         profiles: [],
       },
@@ -312,6 +338,26 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
     }
   }
 }
+
+test('旧配置缺少通用设置时按居中读取，不覆盖原数据', async () => {
+  const storage = {
+    'vadu.config': JSON.stringify({
+      ...config(),
+      settings: {
+        appearance: defaultAppearance,
+        shortcuts: defaults,
+        speechProvider: 'youdao',
+      },
+    }),
+  };
+  const app = await open('fixtures/Settings.tsx', {
+    platform: 'macos',
+    storage,
+  });
+  await app.press('id:read');
+  expect(status(app).settings.general).toEqual(defaultGeneral);
+  expect(app.storage()).toEqual(storage);
+});
 
 test('局内快捷键在设置接口也拒绝改键、重置和开关', async () => {
   const storage = { 'vadu.config': JSON.stringify(config()) };
@@ -414,7 +460,12 @@ test('外观、快捷键、朗读服务与翻译服务商并发保存，各项�
   const appearance = { ...defaultAppearance, mode: 'dark', accent: 'blue' };
   const shortcuts = [{ ...defaults[0], enabled: false }, ...defaults.slice(1)];
   const profiles = [provider('one', '测试')];
-  const settings = { appearance, shortcuts, speechProvider: 'bing' };
+  const settings = {
+    appearance,
+    general: defaultGeneral,
+    shortcuts,
+    speechProvider: 'bing',
+  };
   expect(status(app).settings).toEqual({ ...settings, profiles });
   const storage = app.storage();
   expect(JSON.parse(storage['vadu.config'])).toEqual({ settings, profiles });
@@ -482,6 +533,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
     ],
     settings: {
       appearance: defaultAppearance,
+      general: defaultGeneral,
       shortcuts: [{ ...defaults[0], enabled: false }, ...defaults.slice(1)],
       speechProvider: 'youdao',
       profiles: [],

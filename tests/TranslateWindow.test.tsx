@@ -386,8 +386,10 @@ test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部�
   const backToTop = 'label:回到顶部';
   await app.host.send('open-translate');
   await app.waitFor(result + ' >> label:本轮服务翻译内容');
-  // 默认居中于 1920 × 1080 的虚拟屏幕。
-  expect(frame()?.origin.y).toBe(380);
+  // 使用内容实际高度，而不是 320 点的初始估值。
+  await app.waitUntil(
+    () => frame()?.origin.y === (1080 - frame()!.size.height) / 2,
+  );
   expect(app.shows(backToTop)).toBe(false);
   const top = app.layout(source)?.y;
 
@@ -848,6 +850,38 @@ test('语言列表可搜索，朗读服务没有该语言时禁用朗读', async
   await app.type(search, '英语');
   await app.press(`${source}-popover >> text:英语`);
   expect(app.enabled('label:朗读原文')).toBe(true);
+});
+
+test('翻译窗口隐藏后再次唤起回到屏幕居中，可见时重复唤起不移动', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    host: {},
+  });
+  const window = app.window('translate');
+  await app.host.send('open-translate');
+  await app.waitFor('id:translation-workspace');
+  await app.waitUntil(() => {
+    const frame = window.state()?.bounds;
+    return (
+      !!frame &&
+      frame.size.height < 320 &&
+      frame.origin.y === (1080 - frame.size.height) / 2
+    );
+  });
+  await app.host.send('move-translate', { x: 20, y: 20 });
+  await app.waitUntil(() => window.state()?.bounds.origin.x === 20);
+
+  await app.host.send('open-translate');
+  expect(window.state()?.bounds.origin).toEqual({ x: 20, y: 20 });
+
+  const size = window.state()!.bounds.size;
+  await app.host.send('hide-translate');
+  await app.host.send('open-translate');
+  await app.waitUntil(() => window.state()?.bounds.origin.x === 720);
+  expect(window.state()?.bounds.origin).toEqual({
+    x: (1920 - size.width) / 2,
+    y: (1080 - size.height) / 2,
+  });
 });
 
 test('语言列表打开、切换和收起均不改变浮窗大小或位置', async () => {

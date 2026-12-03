@@ -25,7 +25,10 @@
     },
     "windows": true,
     "application": true,
-    "clipboard": true
+    "clipboard": true,
+    "openUrl": {
+      "schemes": ["x-apple.systempreferences"]
+    }
   },
   "window": {
     "closeOnPress": false,
@@ -47,6 +50,9 @@
     "vadu-language": {
       "path": "ext/vadu-language"
     },
-    "nsh-system-controls": "0.2.0"
+    "nsh-system-controls": "0.2.0",
+    "vadu-pointer": {
+      "path": "ext/vadu-pointer"
+    }
   }
 }

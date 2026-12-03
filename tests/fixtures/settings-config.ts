@@ -4,6 +4,10 @@ export const defaultAppearance = {
   style: 'nova',
 };
 
+export const defaultGeneral = {
+  translatePosition: 'center',
+};
+
 export const defaultShortcuts = [
   { id: 'toggle-translate', keystroke: null, enabled: true },
   { id: 'open-settings', keystroke: 'mod+,', enabled: true },
@@ -15,6 +19,7 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
     settings: {
       shortcuts,
       appearance: defaultAppearance,
+      general: defaultGeneral,
       speechProvider: 'youdao',
     },
     profiles: [],

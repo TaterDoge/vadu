@@ -1,0 +1,117 @@
+import { expect, open, test } from 'nsh/test';
+
+import type { GeneralSettings } from '../src/feature/settings/general/config';
+import { provider, providerStorageWithKeys } from './fixtures/provider-config';
+
+const selection = {
+  id: 1,
+  text: 'Selected in another app',
+  pointer: { x: 95, y: 82 },
+  bounds: { x: 100, y: 85, width: 12, height: 22 },
+};
+const icon = 'id:selection-translate';
+const input = 'id:translation-source-input';
+
+async function openSelectionApp(settings: Partial<GeneralSettings> = {}) {
+  const storage = providerStorageWithKeys(provider('selection', '测试'));
+  const config = JSON.parse(storage['vadu.config']);
+  Object.assign(
+    config.settings.general,
+    { selectionTranslation: true },
+    settings,
+  );
+  storage['vadu.config'] = JSON.stringify(config);
+  return open('./fixtures/Selection.tsx', {
+    platform: 'macos',
+    clock: {},
+    host: {},
+    storage,
+  });
+}
+
+test('浮标定位在选区末尾且不抢焦点，悬停填入原文，Enter 提交翻译', async () => {
+  const app = await openSelectionApp();
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  const panel = app.window('selection-icon');
+  expect(panel.state()?.focused).toBe(false);
+  expect(panel.state()?.bounds.origin).toEqual({ x: 118, y: 80 });
+
+  await app.hover(icon);
+  await app.clock!.runFor(100);
+  expect(app.window('translate').state()).toBeNull();
+  await app.clock!.runFor(200);
+  await app.waitUntil(() => app.value(input) === selection.text);
+  expect(panel.state()?.visible).toBe(false);
+  expect(app.requests()).toEqual([]);
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+});
+
+test('悬停期间选区失效时不打开翻译窗口', async () => {
+  const app = await openSelectionApp();
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  await app.hover(icon);
+  await app.host.send('selection', null);
+  await app.clock!.runFor(300);
+  expect(app.window('selection-icon').state()?.visible).toBe(false);
+  expect(app.window('translate').state()).toBeNull();
+});
+
+test('悬停期间撤销权限时不打开翻译窗口', async () => {
+  const app = await openSelectionApp();
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  await app.hover(icon);
+  await app.host.send('revoke');
+  await app.clock!.runFor(300);
+  expect(app.window('translate').state()).toBeNull();
+  expect(app.window('selection-icon').state()?.visible).toBe(false);
+});
+
+test('语言排除与最小字符长度同时限制浮标', async () => {
+  const app = await openSelectionApp({
+    selectionExcludedLanguage: 'zh-Hans',
+    selectionMinLength: 4,
+  });
+  await app.host.send('selection', {
+    ...selection,
+    text: '你好，欢迎使用划词翻译。',
+  });
+  await app.clock!.runFor(200);
+  expect(app.shows(icon)).toBe(false);
+  await app.host.send('selection', { ...selection, id: 2, text: '  hi😀  ' });
+  await app.clock!.runFor(200);
+  expect(app.shows(icon)).toBe(false);
+  await app.host.send('selection', { ...selection, id: 3, text: '  hi😀!  ' });
+  await app.waitFor(icon);
+});
+
+test('仅点击模式要求主窗口隐藏，悬停保持浮标，点击提交翻译', async () => {
+  const app = await openSelectionApp({ selectionClickOnly: true });
+  await app.host.send('show-main');
+  await app.host.send('selection', selection);
+  await app.clock!.runFor(200);
+  expect(app.shows(icon)).toBe(false);
+  await app.host.send('hide-main');
+  await app.waitFor(icon);
+  await app.hover(icon);
+  await app.clock!.runFor(300);
+  expect(app.window('translate').state()).toBeNull();
+  await app.press(icon);
+  await app.waitUntil(() => app.requests().length === 1);
+  expect(app.value(input)).toBe(selection.text);
+  expect(app.window('selection-icon').state()?.visible).toBe(false);
+});
+
+test('关闭划词翻译后销毁浮标并取消悬停', async () => {
+  const app = await openSelectionApp();
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  await app.hover(icon);
+  await app.host.send('disable-selection');
+  await app.clock!.runFor(300);
+  expect(app.window('selection-icon').state()).toBeNull();
+  expect(app.window('translate').state()).toBeNull();
+});

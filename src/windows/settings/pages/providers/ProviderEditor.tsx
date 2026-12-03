@@ -1,13 +1,6 @@
 import { cleanup, computed, signal, Text, View } from 'nsh';
 
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -17,7 +10,7 @@ import { ProviderRequestError } from '../../../../api/request';
 import {
   providerConnectionsSupported,
   Settings,
-  SettingsError,
+  settingsErrorMessage,
 } from '../../../../feature/settings';
 import {
   apiKeyError,
@@ -28,6 +21,10 @@ import {
   type AdvancedFields,
   ProviderAdvancedFields,
 } from './ProviderAdvancedFields';
+import {
+  type ProviderConfirmation,
+  ProviderConfirmationDialog,
+} from './ProviderConfirmationDialog';
 import { ProviderKeyField } from './ProviderKeyField';
 import { createProviderModelField } from './ProviderModelField';
 import { hintClass, providerHeadingClass } from './providerStyles';
@@ -35,10 +32,7 @@ import { hintClass, providerHeadingClass } from './providerStyles';
 type ProviderFields = Omit<ProviderProfile, 'id' | keyof AdvancedFields> &
   AdvancedFields;
 type Draft = ProviderFields & { id?: string };
-type Confirmation = {
-  title: string;
-  description: string;
-  button: string;
+type Confirmation = ProviderConfirmation & {
   action: () => Promise<void>;
 };
 
@@ -100,10 +94,9 @@ export function ProviderEditor(props: {
   });
 
   function errorMessage(cause: unknown) {
-    return cause instanceof SettingsError ||
-      cause instanceof ProviderRequestError
+    return cause instanceof ProviderRequestError
       ? cause.message
-      : '操作失败，请重试。';
+      : settingsErrorMessage(cause, '操作失败，请重试。');
   }
 
   async function run(
@@ -217,7 +210,7 @@ export function ProviderEditor(props: {
     });
   }
 
-  function confirm() {
+  function runConfirmation() {
     const selected = confirmation();
     if (!selected) return;
     confirmation.set(null);
@@ -316,43 +309,11 @@ export function ProviderEditor(props: {
           </Button>
         </If>
       </View>
-      <Dialog
-        open={confirmation() !== null}
-        onOpenChange={({ open }) => {
-          if (!open) confirmation.set(null);
-        }}
-      >
-        <DialogContent
-          testID="provider-confirm-dialog"
-          role="alertdialog"
-          accessibilityLabel={confirmation()?.title ?? '确认操作'}
-          accessibilityDescription={confirmation()?.description}
-          closeOnBackdropPress={false}
-        >
-          <DialogTitle>{confirmation()?.title}</DialogTitle>
-          <DialogDescription>{confirmation()?.description}</DialogDescription>
-          <DialogFooter style={{ flexWrap: 'wrap' }}>
-            <Button
-              variant="secondary"
-              accessibilityLabel="取消"
-              onPress={() => confirmation.set(null)}
-            >
-              取消
-            </Button>
-            <Button
-              accessibilityLabel={confirmation()?.button ?? '确认'}
-              variant={
-                confirmation()?.button === '确认删除'
-                  ? 'destructive'
-                  : 'default'
-              }
-              onPress={confirm}
-            >
-              {confirmation()?.button}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ProviderConfirmationDialog
+        value={confirmation()}
+        onCancel={() => confirmation.set(null)}
+        onConfirm={runConfirmation}
+      />
     </View>
   );
 }

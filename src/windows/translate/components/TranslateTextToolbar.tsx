@@ -85,7 +85,7 @@ export function TranslateTextToolbar(props: {
       <If when={props.clear}>
         <IconButton
           size="sm"
-          accessibilityLabel="清空原文"
+          accessibilityLabel={`清空${props.label}`}
           hoverStyle={toolHoverStyle()}
           disabled={props.clear?.disabled}
           onPress={() => {

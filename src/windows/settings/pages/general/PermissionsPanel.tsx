@@ -7,17 +7,26 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import { openAccessibilitySettings } from '../../../../feature/permissions/accessibility';
 
-const statusLabels = {
-  checking: '正在检测',
-  granted: '已授权',
-  denied: '未授权',
-  requesting: '正在请求',
-  requested: '未授权',
-  checkFailed: '检测失败',
-  requestFailed: '请求失败',
+const statusMeta = {
+  checking: { label: '正在检测', hint: '' },
+  granted: { label: '已授权', hint: '' },
+  denied: { label: '未授权', hint: '' },
+  requesting: { label: '正在请求', hint: '' },
+  requested: {
+    label: '未授权',
+    hint: '已请求系统授权。若没有看到提示，请打开系统设置手动开启；授权后可能需要重启应用。',
+  },
+  checkFailed: {
+    label: '检测失败',
+    hint: '无法检测辅助功能权限，请重新检测。',
+  },
+  requestFailed: {
+    label: '请求失败',
+    hint: '无法请求辅助功能权限，请重试或打开系统设置。',
+  },
 } as const;
 
-type Status = keyof typeof statusLabels;
+type Status = keyof typeof statusMeta;
 
 /** 通用页和从翻译快捷键打开的引导使用同一份状态与操作。 */
 export function PermissionsPanel(props: {
@@ -45,9 +54,11 @@ export function PermissionsPanel(props: {
     if (current === revision) status.set(result);
   }
 
-  currentWindow().on('focusChange', ({ focused }) => {
-    if (focused) void update(false);
-  });
+  cleanup(
+    currentWindow().on('focusChange', ({ focused }) => {
+      if (focused) void update(false);
+    }),
+  );
   void update(false);
 
   async function openSystemSettings() {
@@ -61,21 +72,10 @@ export function PermissionsPanel(props: {
     if (current === revision) linkFailed.set(!opened);
   }
 
-  const hint = () => {
-    if (status() === 'granted') return '';
-    if (linkFailed())
-      return '无法打开系统设置，请手动前往“隐私与安全性 → 辅助功能”。';
-    switch (status()) {
-      case 'requested':
-        return '已请求系统授权。若没有看到提示，请打开系统设置手动开启；授权后可能需要重启应用。';
-      case 'checkFailed':
-        return '无法检测辅助功能权限，请重新检测。';
-      case 'requestFailed':
-        return '无法请求辅助功能权限，请重试或打开系统设置。';
-      default:
-        return '';
-    }
-  };
+  const hint = () =>
+    linkFailed()
+      ? '无法打开系统设置，请手动前往“隐私与安全性 → 辅助功能”。'
+      : statusMeta[status()].hint;
 
   return (
     <Card testID="settings-permissions-card">
@@ -85,13 +85,13 @@ export function PermissionsPanel(props: {
       <CardContent class="gap-3">
         <View class="flex-row items-center justify-between gap-3">
           <Text class="text-sm text-muted-foreground">
-            用于在鼠标位置打开翻译窗口
+            用于划词翻译和在鼠标位置打开翻译窗口
           </Text>
           <Text
             accessibilityLiveRegion="polite"
             class="text-sm text-foreground"
           >
-            {statusLabels[status()]}
+            {statusMeta[status()].label}
           </Text>
         </View>
         <If when={hint()}>

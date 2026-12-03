@@ -5,6 +5,7 @@ import { Settings } from './src/feature/settings';
 import { setupTheme } from './src/feature/settings/appearance/theme';
 import { setupShortcuts } from './src/feature/settings/shortcuts/runtime';
 import { setupTray } from './src/tray';
+import { setupSelectionTranslation } from './src/windows/selection/SelectionIcon';
 import {
   hideSettings,
   openSettings,
@@ -18,6 +19,7 @@ function App() {
   setupTray();
   setupTheme();
   setupShortcuts(Settings.read());
+  setupSelectionTranslation();
 
   return (
     <Window

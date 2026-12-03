@@ -14,6 +14,7 @@
 | 服务商请求（TS）  | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。均使用 NSH `fetch` |
 | Settings（TS）    | 已实现。校验和保存外观、通用、快捷键与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                               |
 | Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                |
+| Selection（nshm） | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                      |
 | Ocr / Tts         | 设计。返回一次文本或音频结果，支持取消                                                                                             |
 | Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                           |
 
@@ -23,7 +24,7 @@
 
 - `Settings.read(): Promise<AppSettings>`：等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
 - `Settings.setAppearance(patch: Partial<AppearanceSettings>): Promise<AppSettings>` 合并本次修改的显示模式、强调色或风格，校验后串行提交。
-- `Settings.setGeneral(patch: Partial<GeneralSettings>)` 合并并校验翻译窗口位置（`center` / `pointer`），通过同一队列保存。
+- `Settings.setGeneral(patch: Partial<GeneralSettings>)` 合并并校验翻译窗口位置与划词设置，通过同一队列保存。
 - `Settings.setShortcut(id: string, keystroke: string | null)` 校验并保存全局项的键位，`null` 表示未绑定。
 - `Settings.resetShortcut(id)` 清空全局键位，保留开关状态。
 - `Settings.setShortcutEnabled(id, enabled)` 保存全局项的开关，开启前检查冲突。这三个命令均返回 `Promise<AppSettings>`，修改局内项会以 `INVALID_CONFIG` 拒绝。
@@ -36,6 +37,8 @@
 可预期错误以 `SettingsError` 拒绝，带安全的 `code` / `message`；错误码包括 `INVALID_CONFIG`、`SHORTCUT_CONFLICT`、`STORAGE_FULL` 和 `PERMISSION_DENIED`。页面仍捕获意外 Promise 拒绝，只显示通用安全提示。
 
 `ext/vadu-pointer` 的 `Pointer.position()` 在 macOS 通过 `device_query` 读取屏幕坐标点。未授权、坐标不可用或平台不支持时返回 `null`。项目的 Cargo 补丁在 `readmouse` 创建系统事件失败时返回专用坐标标记，`vadu-pointer` 将其转换为 `null`。`Pointer.accessibilityGranted()` 只检测辅助功能权限，`Pointer.requestAccessibility()` 由用户点击授权时调用。
+
+`ext/vadu-pointer` 的 `Selection` 用 macOS 只读鼠标事件监听触发后台 AX 查询。`start()` 检查已有授权并启动监听。`current()` 返回有效选区的缓存，`take(id)` 复核授权、来源和选区 ID 后取得并清除缓存，`stop()` 停止监听并清除缓存。鼠标拖选或多击后的有效文本最多 12,000 个 UTF‑16 单元，缓存最多保留 5 秒。外部点击、滚动或前台来源变化会使缓存失效。末字符范围不可用时使用鼠标松开位置。原文只在内存保留，读取选区时不会操作剪贴板。
 
 确认缺权限时，鼠标模式唤起翻译窗会显示权限引导。已授权但坐标不可用时居中。引导和通用页在设置窗重新聚焦时刷新权限，并区分未授权、检测失败和请求失败。`nsh.json` 的 `openUrl` 仅允许 `x-apple.systempreferences`，用于打开对应系统设置。
 
@@ -144,6 +147,7 @@
 - 受理后超时 / 崩溃一定结束；任务表、回调与上游连接无泄漏。
 - 结构化错误码和安全提示正确到达 UI，未知异常显示通用提示。
 - 测试鼠标模式缺权限时显示引导、暂用居中后保留偏好，以及坐标不可用时的居中降级。另验证授权后左上角与指针对齐、首次定位与恢复一致、重新聚焦后刷新权限。
+- 划词配置和浮标使用测试选区验证。macOS 原生宿主已验证浮标定位和悬停。跨应用烟测用独立的 `NSTextView` 验证了双击时读取原文和字符范围。不同应用的 AX 兼容性与真实多屏定位仍需验证。
 - OCR / TTS 的取消、二进制边界和资源释放，不仅验证 happy path。
 
 应用检查使用 `nsh check` 与 `nsh test`；涉及插件加载、网络或动态执行的能力，还必须验证发布构建，不能仅凭开发模式通过。

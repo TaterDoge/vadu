@@ -163,6 +163,24 @@ const invalidDocuments = [
       },
     },
   },
+  ...(
+    [
+      ['划词开关不是布尔值', { selectionTranslation: 'true' }],
+      ['最小字符长度不是整数', { selectionMinLength: 1.5 }],
+      ['最小字符长度越界', { selectionMinLength: 51 }],
+      ['排除语言无法识别', { selectionExcludedLanguage: 'zh-Hant' }],
+      ['仅点击开关不是布尔值', { selectionClickOnly: 1 }],
+    ] as const
+  ).map(([name, fields]) => ({
+    name,
+    value: {
+      ...config(),
+      settings: {
+        ...config().settings,
+        general: { ...defaultGeneral, ...fields },
+      },
+    },
+  })),
   {
     name: '未知绑定字段',
     value: config([{ ...defaults[0], extra: true }, ...defaults.slice(1)]),

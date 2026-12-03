@@ -50,6 +50,15 @@ async function openProviders(options: OpenOptions = {}) {
   return app;
 }
 
+test('配置损坏时提示且不进入编辑，保留原文档', async () => {
+  const storage = { 'vadu.config': '{' };
+  const app = await openProviders({ storage });
+  await app.waitFor('text:配置格式损坏或不受支持，原配置已保留，未覆盖。');
+  expect(app.shows('label:新增翻译服务商')).toBe(false);
+  expect(app.shows('id:provider-name')).toBe(false);
+  expect(app.storage()).toEqual(storage);
+});
+
 test('服务商可选择、筛选与切换翻译、识别、朗读分类', async () => {
   const app = await openProviders();
   const searchBar = 'label:服务商搜索与筛选';
@@ -775,7 +784,9 @@ test('未启用模型时也能检测选中的单个模型', async () => {
       [`${baseUrl}/models`]: {
         body: { data: [{ id: 'model-a' }, { id: 'model-b' }] },
       },
-      [`POST ${baseUrl}/chat/completions`]: { body: { choices: [{}] } },
+      [`POST ${baseUrl}/chat/completions`]: {
+        body: { choices: [{ message: { content: 'OK' } }] },
+      },
     },
   });
   await app.press(modelCheck);
@@ -789,6 +800,28 @@ test('未启用模型时也能检测选中的单个模型', async () => {
   expect(JSON.parse(app.requests()[1].body!).model).toBe('model-b');
   await app.keyboard.press('escape');
   expect(app.shows(checkDialog)).toBe(false);
+  expect(app.storage()).toEqual(storage);
+});
+
+test('模型检测拒绝缺少正文的响应', async () => {
+  const storage = providerStorageWithKeys(provider('1', 'test'));
+  const baseUrl = 'https://example.com/v1';
+  const app = await openProviders({
+    storage,
+    network: {
+      [`${baseUrl}/models`]: {
+        body: { data: [{ id: 'demo-model' }] },
+      },
+      [`POST ${baseUrl}/chat/completions`]: { body: { choices: [{}] } },
+    },
+  });
+  await app.press(modelCheck);
+  await app.waitUntil(() => app.enabled(startCheck));
+  await app.press(startCheck);
+  await app.waitFor(
+    `${checkDialog} >> text:服务商返回的响应格式无效或不完整。`,
+  );
+  expect(app.enabled(startCheck)).toBe(true);
   expect(app.storage()).toEqual(storage);
 });
 
@@ -854,7 +887,7 @@ test('取消弹窗或隐藏设置窗口中止模型检测，恢复后可立即�
       'POST https://example.com/v1/chat/completions': () =>
         ++attempts < 3
           ? { delay: 2000, status: 503 }
-          : { body: { choices: [{}] } },
+          : { body: { choices: [{ message: { content: 'OK' } }] } },
     },
   });
   await app.press(category);

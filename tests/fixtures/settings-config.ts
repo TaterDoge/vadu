@@ -6,6 +6,10 @@ export const defaultAppearance = {
 
 export const defaultGeneral = {
   translatePosition: 'center',
+  selectionTranslation: false,
+  selectionExcludedLanguage: 'zh-Hans',
+  selectionMinLength: 0,
+  selectionClickOnly: false,
 };
 
 export const defaultShortcuts = [

@@ -1,23 +1,67 @@
-import { hasFields, invalidConfig } from '../validation';
+import { detectableLanguages } from '../../../language-detection';
+import { isLanguage, type LanguageCode } from '../../../languages';
+import { decodeOption, invalidConfig, isRecord } from '../validation';
 
 export const translatePositions = [
   { value: 'center', label: '屏幕居中' },
   { value: 'pointer', label: '鼠标位置' },
 ] as const;
 
+export const maxSelectionMinLength = 50;
+
 export type GeneralSettings = {
   translatePosition: (typeof translatePositions)[number]['value'];
+  selectionTranslation: boolean;
+  selectionExcludedLanguage: LanguageCode | null;
+  selectionMinLength: number;
+  selectionClickOnly: boolean;
 };
 
 export const defaultGeneral: GeneralSettings = {
   translatePosition: 'center',
+  selectionTranslation: false,
+  selectionExcludedLanguage: 'zh-Hans',
+  selectionMinLength: 0,
+  selectionClickOnly: false,
 };
 
 export function decodeGeneral(value: unknown): GeneralSettings {
-  if (!hasFields(value, ['translatePosition'])) throw invalidConfig();
-  const option = translatePositions.find(
-    (item) => item.value === value.translatePosition,
-  );
-  if (!option) throw invalidConfig('通用配置含有不支持的选项，原配置已保留。');
-  return { translatePosition: option.value };
+  if (
+    !isRecord(value) ||
+    !Object.hasOwn(value, 'translatePosition') ||
+    Object.keys(value).some((key) => !Object.hasOwn(defaultGeneral, key))
+  ) {
+    throw invalidConfig();
+  }
+  const {
+    selectionTranslation,
+    selectionExcludedLanguage,
+    selectionMinLength,
+    selectionClickOnly,
+  } = { ...defaultGeneral, ...value };
+  if (
+    typeof selectionTranslation !== 'boolean' ||
+    typeof selectionClickOnly !== 'boolean' ||
+    (selectionExcludedLanguage !== null &&
+      (typeof selectionExcludedLanguage !== 'string' ||
+        !isLanguage(selectionExcludedLanguage) ||
+        !detectableLanguages.includes(selectionExcludedLanguage))) ||
+    typeof selectionMinLength !== 'number' ||
+    !Number.isInteger(selectionMinLength) ||
+    selectionMinLength < 0 ||
+    selectionMinLength > maxSelectionMinLength
+  ) {
+    throw invalidConfig();
+  }
+  return {
+    selectionTranslation,
+    selectionExcludedLanguage,
+    selectionMinLength,
+    selectionClickOnly,
+    translatePosition: decodeOption(
+      value.translatePosition,
+      translatePositions,
+      '通用配置含有不支持的选项，原配置已保留。',
+    ),
+  };
 }

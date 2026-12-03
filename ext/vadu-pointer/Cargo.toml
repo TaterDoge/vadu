@@ -11,3 +11,17 @@ nsh-core = "0.8"
 device_query = "=4.0.1"
 readmouse = "=0.2.1"
 macos-accessibility-client = "0.0.1"
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "NSRunningApplication",
+  "NSWorkspace",
+  "libc",
+] }
+objc2-application-services = { version = "0.3", default-features = false, features = ["HIServices", "AXError", "AXUIElement", "AXValue", "libc"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString", "CFRunLoop", "CFMachPort"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+  "CGEvent",
+  "CGEventTypes",
+] }
+unicode-segmentation = "1"

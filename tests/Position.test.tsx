@@ -1,11 +1,11 @@
 import { expect, open, test } from 'nsh/test';
 
-import { atPointer } from '../src/windows/translate/position';
+import { atPointer, atSelection } from '../src/windows/translate/position';
 import { settingsDocument } from './fixtures/settings-config';
 
 test('指针在下沿附近时按实际大小首次定位，隐藏恢复一致，可见时不跟随布局重置', async () => {
   const config = settingsDocument();
-  config.settings.general = { translatePosition: 'pointer' };
+  config.settings.general.translatePosition = 'pointer';
   const at = { x: 640, y: 800 };
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
@@ -38,7 +38,7 @@ test('指针在下沿附近时按实际大小首次定位，隐藏恢复一致�
 
 test('已有辅助功能权限但读不到坐标时，首次打开按实际大小居中', async () => {
   const config = settingsDocument();
-  config.settings.general = { translatePosition: 'pointer' };
+  config.settings.general.translatePosition = 'pointer';
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
     host: {},
@@ -85,6 +85,22 @@ const right = {
     size: { width: 1280, height: 984 },
   },
 };
+
+test('浮标靠近边缘时留在末字符所在屏，缺少范围时在鼠标松开处翻转', () => {
+  const size = { width: 32, height: 32 };
+  expect(
+    atSelection(
+      { x: 1901, y: 60, width: 14, height: 20 },
+      { x: 1922, y: 70 },
+      size,
+      [main, right],
+    ),
+  ).toEqual({ x: 1863, y: 54 });
+  expect(atSelection(null, { x: 3190, y: 980 }, size, [main, right])).toEqual({
+    x: 3152,
+    y: 942,
+  });
+});
 
 test('鼠标位置靠近边缘时收进所在屏幕，跨屏时跟随指针', () => {
   expect(

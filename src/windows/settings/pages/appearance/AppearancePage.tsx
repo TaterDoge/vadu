@@ -1,6 +1,6 @@
-import { cleanup, signal, Text, token, View } from 'nsh';
+import { Text, token, View } from 'nsh';
 
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { buttonLabel, buttonLook } from '@/components/ui/button';
 import {
   Card,
@@ -12,7 +12,7 @@ import {
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Radio, RadioGroup } from '@/components/ui/radio-group';
 
-import { Settings, SettingsError } from '../../../../feature/settings';
+import { Settings } from '../../../../feature/settings';
 import {
   accents,
   appearances,
@@ -20,34 +20,14 @@ import {
   themeStyles,
 } from '../../../../feature/settings/appearance/config';
 import { themePreferences } from '../../../../feature/settings/appearance/theme';
+import { useSettingsPage } from '../../hooks/use-settings-page';
 
 export function AppearancePage() {
-  const ready = signal(false);
-  const error = signal('');
-  let mounted = true;
-  cleanup(() => {
-    mounted = false;
-  });
+  const { ready, error, load, run } = useSettingsPage();
+  load(Settings.read);
 
-  function report(cause: unknown) {
-    if (mounted)
-      error.set(
-        cause instanceof SettingsError
-          ? cause.message
-          : '无法访问配置，请稍后重试。',
-      );
-  }
-
-  void Settings.read().then(() => {
-    if (mounted) ready.set(true);
-  }, report);
-  async function save(patch: Partial<AppearanceSettings>) {
-    try {
-      await Settings.setAppearance(patch);
-      if (mounted) error.set('');
-    } catch (cause) {
-      report(cause);
-    }
+  function save(patch: Partial<AppearanceSettings>) {
+    void run(() => Settings.setAppearance(patch));
   }
 
   return (
@@ -57,7 +37,7 @@ export function AppearancePage() {
       </Text>
       <If when={error()}>
         <Alert variant="destructive">
-          <AlertTitle>{error()}</AlertTitle>
+          <AlertDescription>{error()}</AlertDescription>
         </Alert>
       </If>
       <View role="group" accessibilityLabel="显示模式" class="gap-3">

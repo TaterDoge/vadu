@@ -50,7 +50,8 @@ function ShortcutsFixture() {
   }
 
   GlobalShortcut.register = (keystroke, onPress) => {
-    registrations.push({ keystroke, onPress, active: true });
+    const registration = { keystroke, onPress, active: false };
+    registrations.push(registration);
     record(`register:${keystroke}`);
     if (registrations.length === 1) {
       switch (host.params.registration) {
@@ -62,10 +63,15 @@ function ShortcutsFixture() {
           throw new Error('registration failed');
         case 'delayed':
           return new Promise((resolve) => {
-            resolveFirst = resolve;
+            resolveFirst = (registered) => {
+              registration.active = registered;
+              record(`resolve:${keystroke}:${registered}`);
+              resolve(registered);
+            };
           });
       }
     }
+    registration.active = true;
     return Promise.resolve(true);
   };
   GlobalShortcut.unregister = (keystroke) => {

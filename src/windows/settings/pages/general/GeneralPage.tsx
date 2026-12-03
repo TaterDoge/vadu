@@ -1,53 +1,34 @@
-import { cleanup, signal, Text, View } from 'nsh';
+import { Text, View } from 'nsh';
 
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Radio, RadioGroup } from '@/components/ui/radio-group';
 
 import { accessibilitySupported } from '../../../../feature/permissions/accessibility';
-import { Settings, SettingsError } from '../../../../feature/settings';
+import { Settings } from '../../../../feature/settings';
 import {
   defaultGeneral,
   type GeneralSettings,
   translatePositions,
 } from '../../../../feature/settings/general/config';
+import { useSettingsPage } from '../../hooks/use-settings-page';
 import { permissionGuide } from '../../open';
 import { PermissionsPanel } from './PermissionsPanel';
+import { SelectionSettings } from './SelectionSettings';
 
 export function GeneralPage() {
-  const ready = signal(false);
-  const error = signal('');
-  let mounted = true;
+  const { ready, error, load, run } = useSettingsPage();
   const preferences = () => Settings.current()?.general ?? defaultGeneral;
-  cleanup(() => {
-    mounted = false;
-  });
+  load(Settings.read);
 
-  function report(cause: unknown) {
-    if (mounted)
-      error.set(
-        cause instanceof SettingsError
-          ? cause.message
-          : '无法访问配置，请稍后重试。',
-      );
-  }
-  void Settings.read().then(() => {
-    if (mounted) ready.set(true);
-  }, report);
-
-  async function save(translatePosition: GeneralSettings['translatePosition']) {
-    try {
-      await Settings.setGeneral({ translatePosition });
-      if (mounted) error.set('');
-    } catch (cause) {
-      report(cause);
-    }
+  function save(translatePosition: GeneralSettings['translatePosition']) {
+    void run(() => Settings.setGeneral({ translatePosition }));
   }
 
   return (
     <View testID="settings-general-page" class="gap-6">
       <If when={error()}>
         <Alert variant="destructive">
-          <AlertTitle>{error()}</AlertTitle>
+          <AlertDescription>{error()}</AlertDescription>
         </Alert>
       </If>
       <View role="group" accessibilityLabel="翻译窗口位置" class="gap-3">
@@ -89,6 +70,13 @@ export function GeneralPage() {
           </Text>
         </If>
       </View>
+      <If when={accessibilitySupported}>
+        <SelectionSettings
+          settings={preferences()}
+          ready={ready()}
+          save={(patch) => run(() => Settings.setGeneral(patch))}
+        />
+      </If>
       <If when={accessibilitySupported && !permissionGuide()}>
         <View role="group" accessibilityLabel="权限" class="gap-3">
           <Text

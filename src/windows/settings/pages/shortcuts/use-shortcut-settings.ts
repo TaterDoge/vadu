@@ -1,0 +1,170 @@
+import { cleanup, effect, keymap, lifecycle, signal, type ViewRef } from 'nsh';
+
+import { toast } from '@/components/ui/toast';
+
+import {
+  type AppSettings,
+  captureShortcutKeys,
+  Settings,
+  settingsErrorMessage,
+} from '../../../../feature/settings';
+import { shortcutRecording } from '../../../../feature/settings/shortcuts/runtime';
+
+export function useShortcutSettings() {
+  const settings = signal<AppSettings | null>(null);
+  const recording = signal<string | null>(null);
+  const pending = signal(false);
+  const toastId = 'shortcut-toast';
+  let persistentToast = false;
+  let cancelledByBlur: string | null = null;
+  let recordingField: ViewRef | undefined;
+  let disposed = false;
+  const captureKeys = captureShortcutKeys();
+
+  function showToast(text: string, persistent = false) {
+    persistentToast = persistent;
+    toast(text, { id: toastId, duration: persistent ? Infinity : 3000 });
+  }
+
+  function dismissPersistent() {
+    if (!persistentToast) return;
+    persistentToast = false;
+    toast.dismiss(toastId);
+  }
+
+  cleanup(() => {
+    disposed = true;
+    shortcutRecording.set(false);
+    toast.dismiss(toastId);
+  });
+
+  async function apply(
+    action: () => Promise<AppSettings>,
+    reportError: (text: string) => void = (text) => showToast(text, true),
+  ) {
+    if (pending() || disposed) return false;
+    pending.set(true);
+    try {
+      const next = await action();
+      if (disposed) return false;
+      settings.set(next);
+      return true;
+    } catch (cause) {
+      if (!disposed) {
+        reportError(settingsErrorMessage(cause, '无法访问配置，请稍后重试。'));
+      }
+      return false;
+    } finally {
+      if (!disposed) pending.set(false);
+    }
+  }
+
+  void apply(Settings.read);
+
+  function bindingFor(id: string) {
+    return settings()?.shortcuts.find((item) => item.id === id);
+  }
+
+  function clearBlurCancellation() {
+    cancelledByBlur = null;
+  }
+
+  function cancel(releaseFocus = true) {
+    const field = recordingField;
+    clearBlurCancellation();
+    recording.set(null);
+    shortcutRecording.set(false);
+    recordingField = undefined;
+    // 先结束录入再失焦，避免 blur 取消逻辑吞掉下一次点击。
+    if (releaseFocus) field?.blur();
+    dismissPersistent();
+  }
+
+  function toggleRecording(id: string, field: ViewRef | undefined) {
+    if (pending()) {
+      clearBlurCancellation();
+      return;
+    }
+    const shouldCancel = recording() === id || cancelledByBlur === id;
+    cancel();
+    if (shouldCancel) return;
+    recordingField = field;
+    field?.focus();
+    shortcutRecording.set(true);
+    recording.set(id);
+  }
+
+  function handleRecordingBlur(id: string) {
+    if (recording() !== id) return;
+    cancel(false);
+    // macOS 先失焦再派发点击，避免同次点击重新开始录制。
+    cancelledByBlur = id;
+  }
+
+  async function save(id: string, keystroke: string) {
+    if (await apply(() => Settings.setShortcut(id, keystroke))) {
+      if (recording() === id) cancel();
+    }
+  }
+
+  async function resetShortcut(id: string) {
+    dismissPersistent();
+    if (await apply(() => Settings.resetShortcut(id), showToast)) {
+      cancel();
+      showToast('快捷键已恢复默认。');
+    }
+  }
+
+  effect(() => {
+    const id = recording();
+    if (!id) return;
+
+    const stopCapture = keymap.bind(
+      Object.fromEntries(
+        captureKeys.map((key) => [
+          key,
+          () => {
+            void save(id, key);
+          },
+        ]),
+      ),
+      { when: 'always' },
+    );
+    const stopEscape = keymap.bind('escape', () => cancel(), {
+      when: 'always',
+    });
+    const stopTab = keymap.bind(
+      { tab: () => cancel(false), 'shift+tab': () => cancel(false) },
+      { when: 'always', passThrough: true },
+    );
+    return () => {
+      stopCapture();
+      stopEscape();
+      stopTab();
+    };
+  });
+
+  effect(() => {
+    if (lifecycle() !== 'active') {
+      clearBlurCancellation();
+      if (recording()) cancel();
+    }
+  });
+
+  function toggleEnabled(id: string, enabled: boolean) {
+    cancel();
+    void apply(() => Settings.setShortcutEnabled(id, enabled), showToast);
+  }
+
+  return {
+    settings,
+    recording,
+    pending,
+    bindingFor,
+    toggleRecording,
+    handleRecordingBlur,
+    clearBlurCancellation,
+    resetShortcut,
+    toggleEnabled,
+  };
+}

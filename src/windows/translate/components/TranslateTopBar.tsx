@@ -8,7 +8,7 @@ import { openSettings } from '../../settings/open';
 
 export const toolbarHeight = 28;
 
-// 固定状态跨窗口重开保留，由窗口自身决定层级与失焦隐藏。
+// 固定状态由当前翻译窗持有，关闭时重置。
 export const pinned = signal(false);
 
 export function toggleTranslatePin() {

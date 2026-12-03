@@ -1,21 +1,13 @@
-import { randomUUID } from 'crypto';
-import { mkdir, unlink, writeFile } from 'fs/promises';
-import process, { spawn } from 'process';
+import { computed, effect, signal, untracked } from 'nsh';
 
-import { AudioPlayer, computed, effect, signal, untracked } from 'nsh';
-
-import { bingSpeechChunks } from '../../../api/speech/bing';
-import {
-  baiduSpeechUrls,
-  googleSpeechUrls,
-  youdaoSpeechUrls,
-} from '../../../api/speech/urls';
 import {
   Settings,
   type SpeechProvider,
   systemSpeechSupported,
 } from '../../../feature/settings';
 import { getLanguage, type LanguageCode } from '../../../languages';
+import { type OnlineSpeechProvider, playOnlineSpeech } from './online-speech';
+import { startSystemSpeech } from './system-speech';
 
 type SpeechId = string | symbol;
 type Playback = { id: SpeechId; cancel?: () => void };
@@ -26,54 +18,8 @@ export type SpeechControls = {
   toggle: () => void;
 };
 
-const onlineSources = {
-  google: googleSpeechUrls,
-  youdao: youdaoSpeechUrls,
-  bing: bingSpeechChunks,
-  baidu: baiduSpeechUrls,
-};
-
-async function playAudio(src: string, signal: AbortSignal) {
-  signal.throwIfAborted();
-  const player = new AudioPlayer(src);
-  let abort: (() => void) | undefined;
-  try {
-    await new Promise<void>((resolve, reject) => {
-      abort = () => reject(signal.reason);
-      signal.addEventListener('abort', abort, { once: true });
-      player.on('end', resolve);
-      player.on('error', reject);
-      void player.play().catch(reject);
-    });
-  } finally {
-    if (abort) signal.removeEventListener('abort', abort);
-    player.dispose();
-  }
-}
-
-async function playChunk(source: string | Uint8Array, signal: AbortSignal) {
-  if (typeof source === 'string') {
-    await playAudio(source, signal);
-    return;
-  }
-  signal.throwIfAborted();
-  if (!process.dataDir) throw new Error('无法访问朗读临时目录。');
-  const dir = process.dataDir + '/speech';
-  await mkdir(dir, { recursive: true });
-  signal.throwIfAborted();
-  const file = dir + '/' + randomUUID() + '.mp3';
-  // Bing 返回 MP3 字节，原生 AudioPlayer 通过临时文件播放。
-  try {
-    await writeFile(file, source);
-    await playAudio(file, signal);
-  } finally {
-    await unlink(file).catch(() => {});
-  }
-}
-
 export function useTranslationSpeech() {
   const provider = computed(() => Settings.current()?.speechProvider);
-  const online = () => provider() !== undefined && provider() !== 'system';
   const playing = signal<Playback | null>(null);
   const failed = signal<SpeechId | null>(null);
 
@@ -94,20 +40,14 @@ export function useTranslationSpeech() {
 
   async function playOnline(
     current: Playback,
-    selected: keyof typeof onlineSources,
+    selected: OnlineSpeechProvider,
     text: string,
     language: LanguageCode,
   ) {
     const controller = new AbortController();
     current.cancel = () => controller.abort();
     try {
-      for await (const source of onlineSources[selected](
-        text,
-        language,
-        controller.signal,
-      )) {
-        await playChunk(source, controller.signal);
-      }
+      await playOnlineSpeech(selected, text, language, controller.signal);
       finish(current, false);
     } catch {
       finish(current, true);
@@ -145,17 +85,10 @@ export function useTranslationSpeech() {
       return;
     }
     try {
-      // 文本只走标准输入，避免被解释为命令参数。
-      const voice = language ? getLanguage(language).speech.system : undefined;
-      const args = voice ? ['-v', voice, '-f', '-'] : ['-f', '-'];
-      const child = spawn('/usr/bin/say', args, { stdin: 'pipe' });
-      current.cancel = () => child.kill();
-      child.on('exit', ({ code }) => {
+      current.cancel = startSystemSpeech(text, language, (error) => {
         current.cancel = undefined;
-        finish(current, code !== 0);
+        finish(current, error);
       });
-      child.write(text);
-      child.end();
     } catch {
       finish(current, true);
     }
@@ -178,7 +111,7 @@ export function useTranslationSpeech() {
     provider();
     return () => untracked(stop);
   });
-  return { controls, online, stop };
+  return { controls, stop };
 }
 
 export type TranslationSpeech = ReturnType<typeof useTranslationSpeech>;

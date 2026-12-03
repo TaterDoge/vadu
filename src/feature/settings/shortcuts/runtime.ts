@@ -97,23 +97,27 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
       }
 
       let active = true;
+      let registered = false;
       translateShortcutStatus.set('正在注册…');
       cleanup(() => {
         active = false;
-        GlobalShortcut.unregister(shortcut);
+        if (registered) GlobalShortcut.unregister(shortcut);
       });
       void (async () => {
         try {
-          const registered = await GlobalShortcut.register(shortcut, () => {
+          registered = await GlobalShortcut.register(shortcut, () => {
             if (active) action.run();
           });
-          if (active) {
-            translateShortcutStatus.set(
-              registered
-                ? '已启用'
-                : '注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。',
-            );
+          // 注册可能晚于清理完成；迟到成功后必须补一次注销。
+          if (!active) {
+            if (registered) GlobalShortcut.unregister(shortcut);
+            return;
           }
+          translateShortcutStatus.set(
+            registered
+              ? '已启用'
+              : '注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。',
+          );
         } catch {
           if (active) {
             translateShortcutStatus.set('注册失败，请重新录入快捷键后重试。');

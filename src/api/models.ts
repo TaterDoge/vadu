@@ -76,4 +76,13 @@ export async function checkModel(
   if (!isRecord(body) || !Array.isArray(body.choices) || !body.choices.length) {
     throw invalidResponse();
   }
+  const choice: unknown = body.choices[0];
+  if (
+    !isRecord(choice) ||
+    !isRecord(choice.message) ||
+    typeof choice.message.content !== 'string' ||
+    !choice.message.content.trim()
+  ) {
+    throw invalidResponse();
+  }
 }

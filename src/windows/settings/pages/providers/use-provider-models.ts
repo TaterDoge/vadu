@@ -1,0 +1,204 @@
+import { cleanup, computed, effect, signal } from 'nsh';
+import { currentWindow } from 'nsh/desktop';
+
+import {
+  checkModel,
+  listModels,
+  listModelsDraft,
+} from '../../../../api/models';
+import { providerConnectionsSupported } from '../../../../feature/settings';
+import {
+  isValidModelId,
+  type ProviderProfile,
+} from '../../../../feature/settings/providers/config';
+
+type ModelDraft = Pick<ProviderProfile, 'model' | 'protocol' | 'baseUrl'>;
+
+export type ModelControllerOptions = {
+  draft: () => ModelDraft;
+  connection: () => ProviderProfile | null;
+  draftKey: () => string | null;
+  busy: () => boolean;
+  run: (
+    action: () => Promise<void>,
+    onError?: (message: string) => void,
+  ) => Promise<void>;
+  showToast: (message: string) => void;
+  confirmAddress: (address: string, action: () => Promise<void>) => void;
+  changeModel: (model: string[]) => void;
+};
+
+export function useProviderModels(options: ModelControllerOptions) {
+  const models = signal<string[]>([]);
+  const modelPickerOpen = signal(false);
+  const manualModel = signal('');
+  const modelCheckOpen = signal(false);
+  const checkSelection = signal<string | null>(null);
+  const checking = signal(false);
+  const checkStatus = signal('');
+  const availableModels = computed(() => [
+    ...new Set([...models(), ...options.draft().model]),
+  ]);
+  const checkModelId = computed(
+    () => checkSelection() ?? options.draft().model[0] ?? models()[0] ?? null,
+  );
+  const canAddModel = () =>
+    !options.busy() &&
+    isValidModelId(manualModel().trim()) &&
+    !options.draft().model.includes(manualModel().trim());
+  const canFetchModels = computed(
+    () =>
+      providerConnectionsSupported &&
+      options.draft().protocol === 'chat-completions' &&
+      !!options.draft().baseUrl.trim() &&
+      (!!options.connection() || !!options.draftKey()?.trim()),
+  );
+  const canCheckModels = () =>
+    options.connection()?.protocol === 'chat-completions';
+
+  const window = currentWindow();
+  let networkRequest: AbortController | undefined;
+  const abort = () => networkRequest?.abort();
+  effect(() => {
+    if (window.state()?.visible === false) {
+      abort();
+      modelCheckOpen.set(false);
+    }
+  });
+  cleanup(window.on('close', abort));
+  cleanup(abort);
+
+  function resetModels() {
+    modelCheckOpen.set(false);
+    modelPickerOpen.set(false);
+    manualModel.set('');
+    models.set([]);
+  }
+
+  function withNetworkRequest(action: (signal: AbortSignal) => Promise<void>) {
+    return async () => {
+      const controller = new AbortController();
+      networkRequest = controller;
+      try {
+        await action(controller.signal);
+      } catch (cause) {
+        if (!controller.signal.aborted) throw cause;
+      } finally {
+        networkRequest = undefined;
+      }
+    };
+  }
+
+  function changeModelPicker(open: boolean) {
+    modelPickerOpen.set(open);
+    if (!open) {
+      manualModel.set('');
+      abort();
+    } else if (canFetchModels() && models().length === 0) {
+      fetchModels();
+    }
+  }
+
+  // forCheck 表示检测弹窗在拉列表：只用已保存的连接与密钥，失败写进弹窗状态，成功不弹 toast。
+  function fetchModels(
+    fetchOptions: {
+      forCheck?: boolean;
+      onError?: (message: string) => void;
+    } = {},
+  ) {
+    if (options.busy() || !canFetchModels()) return;
+    const profile = options.connection();
+    const key = fetchOptions.forCheck ? '' : (options.draftKey()?.trim() ?? '');
+    const address = options.draft().baseUrl.trim();
+    const action = withNetworkRequest(async (signal) => {
+      const found =
+        profile && !key
+          ? await listModels(profile.id, signal)
+          : await listModelsDraft(address, key, signal);
+      if (signal.aborted) return;
+      models.set(found);
+      if (!fetchOptions.forCheck) {
+        options.showToast(
+          found.length
+            ? `已获取 ${found.length} 个模型。`
+            : '模型列表为空，可以手动输入模型 ID。',
+        );
+      }
+    });
+    if (profile) {
+      void options.run(action, fetchOptions.onError ?? options.showToast);
+    } else {
+      options.confirmAddress(address, action);
+    }
+  }
+
+  function addModel() {
+    if (!canAddModel()) return;
+    options.changeModel([...options.draft().model, manualModel().trim()]);
+    manualModel.set('');
+  }
+
+  function openModelCheck() {
+    if (options.busy() || !canCheckModels()) return;
+    checkSelection.set(null);
+    checkStatus.set('');
+    modelCheckOpen.set(true);
+    if (models().length === 0) {
+      fetchModels({ forCheck: true, onError: checkStatus.set });
+    }
+  }
+
+  function closeModelCheck() {
+    modelCheckOpen.set(false);
+    abort();
+  }
+
+  function testModel() {
+    const profile = options.connection();
+    const model = checkModelId();
+    if (
+      options.busy() ||
+      profile?.protocol !== 'chat-completions' ||
+      model === null
+    ) {
+      return;
+    }
+    void options.run(
+      withNetworkRequest(async (signal) => {
+        checking.set(true);
+        try {
+          checkStatus.set(`正在检测：${model}`);
+          await checkModel(profile.id, model, signal);
+          if (!signal.aborted) checkStatus.set(`模型 ${model} 可以正常对话。`);
+        } finally {
+          checking.set(false);
+        }
+      }),
+      checkStatus.set,
+    );
+  }
+
+  return {
+    models,
+    modelPickerOpen,
+    manualModel,
+    modelCheckOpen,
+    checkSelection,
+    checking,
+    checkStatus,
+    availableModels,
+    checkModelId,
+    canAddModel,
+    canFetchModels,
+    canCheckModels,
+    resetModels,
+    changeModelPicker,
+    fetchModels,
+    addModel,
+    openModelCheck,
+    closeModelCheck,
+    testModel,
+  };
+}
+
+export type ProviderModels = ReturnType<typeof useProviderModels>;

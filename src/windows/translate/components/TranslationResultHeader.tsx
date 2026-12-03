@@ -1,0 +1,81 @@
+import { Server } from 'lucide';
+import type { JSX } from 'nsh';
+import { Text, View } from 'nsh';
+
+import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import { Icon } from '@/lib/ui/icons';
+import { colors } from '@/lib/ui/theme';
+
+import type { TranslationSession } from '../translation-session';
+
+export function TranslationResultHeader(props: {
+  profile: TranslationSession['profile'];
+  session: TranslationSession;
+  pending: boolean;
+  trigger: JSX.Element;
+}) {
+  const canSelectModel = () =>
+    props.profile().model.length > 1 && !props.session.unavailable();
+
+  return (
+    <View class="min-w-0 flex-row items-center gap-2 bg-muted px-2 py-1">
+      <View class="min-w-0 flex-1 flex-row items-center gap-2">
+        <View class="h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
+          <Icon icon={Server} size={14} tint={colors.primaryForeground} />
+        </View>
+        <View class="min-w-0 shrink" style={{ maxWidth: '50%' }}>
+          <Text
+            class="text-sm font-semibold text-foreground"
+            style={{ numberOfLines: 1, textOverflow: 'ellipsis' }}
+          >
+            {props.profile().name}
+          </Text>
+        </View>
+        <If
+          when={canSelectModel()}
+          else={<SelectedModelLabel session={props.session} />}
+        >
+          <Select
+            value={props.session.model() ?? null}
+            onChange={({ value }) => props.session.selectModel(value)}
+            disabled={props.pending}
+          >
+            <SelectTrigger
+              testID={`translation-model-${props.profile().id}`}
+              accessibilityLabel={props.profile().name + '模型'}
+              style={{
+                minWidth: 0,
+                flex: 1,
+                height: 26,
+                backgroundColor: colors.background,
+              }}
+            />
+            <SelectContent
+              items={props.profile().model.map((value) => ({
+                value,
+                title: value,
+              }))}
+              cover={false}
+            />
+          </Select>
+        </If>
+      </View>
+      {props.trigger}
+    </View>
+  );
+}
+
+function SelectedModelLabel(props: { session: TranslationSession }) {
+  return (
+    <If when={props.session.model()}>
+      <View class="min-w-0 shrink rounded bg-background px-1.5 py-0.5">
+        <Text
+          class="text-xs text-muted-foreground"
+          style={{ numberOfLines: 1, textOverflow: 'ellipsis' }}
+        >
+          {props.session.model()}
+        </Text>
+      </View>
+    </If>
+  );
+}

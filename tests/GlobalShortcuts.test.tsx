@@ -388,6 +388,14 @@ for (const registered of [true, false]) {
     await app.keyboard.press('alt+k');
     await app.host.send('resolve-first', registered);
     expect(app.shows('text:快捷键状态 已启用')).toBe(true);
+    expect(events(app)).toEqual([
+      `register:${savedStroke}`,
+      'register:alt+k',
+      `resolve:${savedStroke}:${registered}`,
+      ...(registered ? [`unregister:${savedStroke}`] : []),
+    ]);
+    await app.host.send('press-shortcut', savedStroke);
+    expect(app.window('translate').state()).toBeNull();
     await app.host.send('press-stale-shortcut');
     expect(app.window('translate').state()).toBeNull();
     await pressShortcut(app, 'alt+k');

@@ -21,7 +21,7 @@ import { Icon } from '@/lib/ui/icons';
 import {
   providerConnectionsSupported,
   Settings,
-  SettingsError,
+  settingsErrorMessage,
 } from '../../../../feature/settings';
 import {
   apiKeyError,
@@ -64,11 +64,7 @@ export function ProviderKeyField(props: {
       })
       .catch((cause) => {
         if (current)
-          keyStatus.set(
-            cause instanceof SettingsError
-              ? cause.message
-              : '无法读取本地存储。',
-          );
+          keyStatus.set(settingsErrorMessage(cause, '无法读取本地存储。'));
       });
     cleanup(() => {
       current = false;

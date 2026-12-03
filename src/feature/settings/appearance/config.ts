@@ -1,4 +1,4 @@
-import { hasFields, invalidConfig } from '../validation';
+import { decodeOption, hasFields, invalidConfig } from '../validation';
 
 export const appearances = [
   { value: 'system', label: '跟随系统' },
@@ -36,20 +36,23 @@ export const defaultAppearance: AppearanceSettings = {
   style: 'nova',
 };
 
-function choice<T extends string>(
-  value: unknown,
-  options: readonly { value: T }[],
-): T {
-  const option = options.find((item) => item.value === value);
-  if (!option) throw invalidConfig('外观配置含有不支持的选项，原配置已保留。');
-  return option.value;
-}
-
 export function decodeAppearance(value: unknown): AppearanceSettings {
   if (!hasFields(value, ['mode', 'accent', 'style'])) throw invalidConfig();
   return {
-    mode: choice(value.mode, appearances),
-    accent: choice(value.accent, accents),
-    style: choice(value.style, themeStyles),
+    mode: decodeOption(
+      value.mode,
+      appearances,
+      '外观配置含有不支持的选项，原配置已保留。',
+    ),
+    accent: decodeOption(
+      value.accent,
+      accents,
+      '外观配置含有不支持的选项，原配置已保留。',
+    ),
+    style: decodeOption(
+      value.style,
+      themeStyles,
+      '外观配置含有不支持的选项，原配置已保留。',
+    ),
   };
 }

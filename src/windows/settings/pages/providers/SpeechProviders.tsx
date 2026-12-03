@@ -16,7 +16,7 @@ import { colors } from '@/lib/ui/theme';
 
 import {
   Settings,
-  SettingsError,
+  settingsErrorMessage,
   type SpeechProvider,
   systemSpeechSupported,
 } from '../../../../feature/settings';
@@ -48,13 +48,8 @@ export function SpeechProviders() {
     try {
       await action();
     } catch (cause) {
-      if (mounted) {
-        error.set(
-          cause instanceof SettingsError
-            ? cause.message
-            : '无法访问配置，请稍后重试。',
-        );
-      }
+      if (mounted)
+        error.set(settingsErrorMessage(cause, '无法访问配置，请稍后重试。'));
     } finally {
       if (mounted) pending.set(false);
     }

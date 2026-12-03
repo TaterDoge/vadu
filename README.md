@@ -37,12 +37,12 @@ src/api/models.ts                        # 模型列表与健康检测
 src/api/translation.ts                   # 翻译请求与 Chat Completions 解析
 src/api/translation-task.ts              # 翻译事件、请求生命周期与取消
 ext/vadu-language/                       # 原文语种识别 nshm
-ext/vadu-pointer/                        # macOS 鼠标位置与辅助功能权限 nshm
+ext/vadu-pointer/                        # macOS 鼠标位置、划词选区和辅助功能权限 nshm
 ```
 
-设置侧栏使用 shadcn-nsh 的固定 Sidebar，内容由 NavStack / NavPage 承载。通用、服务商、外观、快捷键、备份恢复五个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。唤起时缺少辅助功能权限会打开权限引导，可完成授权后继续，或仅本次居中。通用页也可检测权限、请求授权和打开系统设置。
+设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、服务商、外观、快捷键、备份恢复五个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。唤起时缺少辅助功能权限会打开权限引导，可完成授权后继续，或仅本次居中。通用页也可检测权限、请求授权和打开系统设置。
 
-组件源码由 CLI 写入项目，registry 固定在 v0.12.3。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.12.3 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
+组件源码由 CLI 写入项目，registry 固定在 v0.14.0。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.14.0 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
 
 ## 菜单栏托盘
 
@@ -54,7 +54,7 @@ ext/vadu-pointer/                        # macOS 鼠标位置与辅助功能权�
 
 设置 → 外观可选择浅色、深色或跟随系统，支持默认色、蓝色、翠绿、琥珀、玫红、紫色六种强调色，以及 Nova / Lyra 两种风格。默认跟随系统、使用预设的黄绿色和 Nova。切换即时作用于设置与翻译窗口，启动时从 `vadu.config` 恢复已保存的选择。
 
-- NSH Gallery 预设来自 shadcn-nsh v0.12.3 的 `init --theme nsh-gallery`。`lib/ui/preset.ts` 导出 Theme v5 预设，`theme.json` 提供构建时配色与应用自定义 token。外观设置通过 `defineTheme` 和 `selectTheme` 应用强调色和字体，通过 `setColorScheme` 应用显示模式。琥珀色使用深色前景。
+- NSH Gallery 预设来自 shadcn-nsh v0.14.0 的 `init --theme nsh-gallery`。`lib/ui/preset.ts` 导出 Theme v5 预设，`theme.json` 提供构建时配色与应用自定义 token。外观设置通过 `defineTheme` 和 `selectTheme` 应用强调色和字体，通过 `setColorScheme` 应用显示模式。琥珀色使用深色前景。
 - Nova 使用 Geist Mono，Lyra 使用 JetBrains Mono。两种字体随应用打包，来源与 OFL 许可证见 `assets/fonts/`。键帽修饰键符号使用 Lucida Grande。
 - 组件采用 Gallery 的圆角、渐变和阴影，按钮的键盘焦点沿用 Gallery 预设，使用 `ring` 色边框和 3 点半透明光环。普通输入框的焦点边框使用当前强调色。滚动条沿用 NSH 原生实现，窗口拖拽使用 `desktop.windowDrag`。
 
@@ -74,6 +74,12 @@ ext/vadu-pointer/                        # macOS 鼠标位置与辅助功能权�
 使用在线朗读时，点击扬声器才将当前文本发给所选服务。原文语种默认自动识别，也可在浮窗选择；译文按提交翻译时的目标语言朗读。音频随播随取，Bing 的临时音频在片段播完或停止时清理。
 
 模型列表、健康检测和 SSE 翻译使用 NSH `fetch`，代理与连接由平台网络栈管理。网络行为与取消语义见[平台 API](./docs/nsh/native-api.md)。
+
+## macOS 划词翻译
+
+在**设置 → 通用 → 划词翻译**开启「划词后显示翻译图标」，并在同页授予辅助功能权限。拖选或双击选中文字后，图标出现在选区末尾。排除语言默认是简体中文，也可选择「不过滤」。最小字符长度默认是 0，可在 0–50 之间调整。
+
+悬停图标会打开翻译窗口并填入原文，按 Enter 才提交。点击图标会直接把原文提交给已启用的翻译服务商。开启「仅点击图标触发」后，设置窗口隐藏时才显示图标，悬停不会打开翻译窗口。
 
 ## 快捷键与配置存储
 

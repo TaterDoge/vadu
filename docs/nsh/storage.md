@@ -30,7 +30,13 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 {
   "settings": {
     "appearance": { "mode": "system", "accent": "neutral", "style": "nova" },
-    "general": { "translatePosition": "center" },
+    "general": {
+      "translatePosition": "center",
+      "selectionTranslation": false,
+      "selectionExcludedLanguage": "zh-Hans",
+      "selectionMinLength": 0,
+      "selectionClickOnly": false
+    },
     "speechProvider": "youdao",
     "shortcuts": [
       { "id": "toggle-translate", "keystroke": null, "enabled": true },
@@ -44,7 +50,8 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 
 - 动作 ID 稳定，组合键存 NSH 语法，不存 `⌘` 等显示文本。`mod` 在 Apple 平台代表 Command，其余平台代表 Ctrl；保存时规范化修饰键顺序。
 - 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括三项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段，`mode`、`accent`、`style` 只接受应用提供的选项。
-- `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`general` 出现时必须只含该字段。`pointer` 只在 macOS 生效。缺权限时在引导选择「暂用居中」只影响本次唤起，持久化偏好继续为 `pointer`。
+- `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`pointer` 只在 macOS 生效。缺权限时选择「暂用居中」只影响本次唤起。
+- `general` 出现时必须包含 `translatePosition`，旧配置缺少划词字段时使用上面的默认值。`selectionTranslation` 和 `selectionClickOnly` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。遇到未知字段或非法值保留原配置。
 - 快捷键列表必须恰好包含这三个动作。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。旧列表的三项均只有 `id` 和字符串 `keystroke` 时，按已开启读取，保留原键位，下次保存时补上 `enabled`。混合新旧字段按坏配置处理。
 - `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`。首次创建配置或缺少语音设置时使用 `youdao`。读取旧值 `off` 或旧版布尔字段 `systemSpeechEnabled` 时改用 `system`，下次保存时写回。值不合法时保留原文档。
 - `profiles` 按列表顺序存放用户配置，每项记录唯一 ID、API 协议与规范化 Base URL。`temperature` 保存为 0 到 1 之间的 JSON 数字，含两端，默认 `0.3`。读取旧配置时将合法的十进制温度字符串转为数字，下次保存配置时写回。未知或非法字段、重复服务商 ID 均拒绝。

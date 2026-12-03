@@ -1,5 +1,8 @@
 use nsh_core::prelude::*;
 
+mod selection;
+use selection::Selection;
+
 /// 屏幕坐标中的鼠标位置，单位为点。
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct PointerPosition {
@@ -64,4 +67,5 @@ impl Pointer {
 #[native_module("vadu-pointer")]
 fn native(registry: &mut Registry) {
     registry.module::<Pointer>();
+    registry.module::<Selection>();
 }

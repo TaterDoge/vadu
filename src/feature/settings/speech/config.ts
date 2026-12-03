@@ -1,20 +1,21 @@
 import { platform } from 'nsh';
 
-import { invalidConfig } from '../validation';
+import { decodeOption } from '../validation';
 
 export const systemSpeechSupported = platform.os === 'macos';
-export type SpeechProvider = 'system' | 'google' | 'youdao' | 'bing' | 'baidu';
+export const speechProviders = [
+  'system',
+  'google',
+  'youdao',
+  'bing',
+  'baidu',
+] as const;
+export type SpeechProvider = (typeof speechProviders)[number];
 export const defaultSpeechProvider: SpeechProvider = 'youdao';
 
 export function decodeSpeechProvider(value: unknown): SpeechProvider {
-  if (
-    value === 'system' ||
-    value === 'google' ||
-    value === 'youdao' ||
-    value === 'bing' ||
-    value === 'baidu'
-  ) {
-    return value;
-  }
-  throw invalidConfig();
+  return decodeOption(
+    value,
+    speechProviders.map((value) => ({ value })),
+  );
 }

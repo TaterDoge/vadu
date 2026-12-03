@@ -24,7 +24,7 @@ export {
 } from './shortcuts/config';
 export { type SpeechProvider, systemSpeechSupported } from './speech/config';
 export type { AppSettings } from './store';
-export { SettingsError } from './validation';
+export { SettingsError, settingsErrorMessage } from './validation';
 
 export const Settings = {
   read: readSettings,

@@ -34,6 +34,8 @@ macOS 鼠标模式缺少辅助功能权限时，`openPermissionGuide()` 聚焦�
 
 全局快捷键调用 `openTranslateWindow()`，使用固定 ID `translate` 创建或聚焦独立翻译窗口。原文输入框用 Enter 发起翻译，用 Shift+Enter 换行。应用内可调用 `translateText(text)` 唤起浮窗，待配置加载后填入原文并翻译。程序提交会替换进行中的翻译。窗口类型与层级约束见[窗口与导航范围](../nsh-migration.md#2-窗口与导航范围)，不把翻译窗聚焦等同于激活整个应用。未固定的浮窗失焦时调用 `hide()` 并保留输入。固定后使用 `aboveDock` 层级，失焦时保持可见。根组件挂载时，仅为开启且有键位的全局项注册快捷键。隐藏或未打开设置窗口时都保持注册，关闭开关或清空键位时释放组合，录入时暂停，根组件卸载时注销并忽略过期回调。窗口切换与注册生命周期已有 headless 测试。macOS 原生测试宿主已用本地服务确认浮窗隐藏和关闭时断开上游连接。跨应用热键与其他桌面后端的原生行为仍需验证。
 
+根组件启动 macOS 划词翻译监听，由配置开关与辅助功能权限控制。`src/windows/selection/SelectionIcon.tsx` 根据排除语言和最小字符长度筛选选区，在选区末尾显示独立的非激活浮标窗口。悬停打开同一翻译窗口并填入原文，点击提交。开启仅点击模式后，设置主窗口隐藏时才显示浮标。
+
 ## 3. 职责与调用方向
 
 模型查询和健康检测由 `src/api/models.ts` 发起，流式翻译由 `src/api/translation.ts` 发起。它们共用 `chat-completions.ts` 中的 Profile 和凭据读取逻辑，并用 `request.ts` 或 `stream.ts` 读取 JSON 或 SSE。底层统一限制重定向、期限和响应体积。`src/api/translation-task.ts` 按 `requestId` 分发事件并处理取消。下图描述后续的独立 JS 插件路径。

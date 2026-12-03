@@ -32,30 +32,35 @@ const settingsPages = [
     label: '通用',
     icon: SettingsIcon,
     render: () => <GeneralPage />,
+    scroll: true,
   },
   {
     id: 'providers',
     label: '服务商',
     icon: Server,
     render: () => <ProvidersPage />,
+    scroll: false,
   },
   {
     id: 'appearance',
     label: '外观',
     icon: Palette,
     render: () => <AppearancePage />,
+    scroll: true,
   },
   {
     id: 'shortcuts',
     label: '快捷键',
     icon: Keyboard,
     render: () => <ShortcutsPage />,
+    scroll: true,
   },
   {
     id: 'backup',
     label: '备份恢复',
     icon: History,
     render: () => <BackupPage />,
+    scroll: true,
   },
 ] as const;
 
@@ -114,16 +119,7 @@ export function SettingsWindow() {
                 class="min-h-0 flex-1"
                 style={{ paddingVertical: 0 }}
               >
-                <If
-                  when={page.id === 'providers'}
-                  else={
-                    <Scroll class="min-h-0 flex-1">
-                      <View class="p-6">{page.render()}</View>
-                    </Scroll>
-                  }
-                >
-                  {page.render()}
-                </If>
+                <SettingsPageContent page={page} />
               </Card>
             </NavPage>
           )}
@@ -147,5 +143,15 @@ export function SettingsWindow() {
       </If>
       <Toaster closeOnEscape={false} />
     </View>
+  );
+}
+
+function SettingsPageContent(props: { page: SettingsRoute }) {
+  return props.page.scroll ? (
+    <Scroll class="min-h-0 flex-1">
+      <View class="p-6">{props.page.render()}</View>
+    </Scroll>
+  ) : (
+    props.page.render()
   );
 }

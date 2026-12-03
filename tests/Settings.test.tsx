@@ -170,6 +170,7 @@ const invalidDocuments = [
       ['最小字符长度越界', { selectionMinLength: 51 }],
       ['排除语言无法识别', { selectionExcludedLanguage: 'zh-Hant' }],
       ['仅点击开关不是布尔值', { selectionClickOnly: 1 }],
+      ['快捷键带入开关不是布尔值', { selectionShortcutPrefill: 'true' }],
     ] as const
   ).map(([name, fields]) => ({
     name,

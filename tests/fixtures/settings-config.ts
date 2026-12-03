@@ -10,6 +10,7 @@ export const defaultGeneral = {
   selectionExcludedLanguage: 'zh-Hans',
   selectionMinLength: 0,
   selectionClickOnly: false,
+  selectionShortcutPrefill: true,
 };
 
 export const defaultShortcuts = [

@@ -3,7 +3,7 @@ import { cleanup, computed, effect, type Point, untracked } from 'nsh';
 import { displays, Window, type WindowRef } from 'nsh/desktop';
 import { Selection, type TextSelection } from 'vadu-pointer';
 
-import { RoundButton } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/button';
 
 import { accessibilitySupported } from '../../feature/permissions/accessibility';
 import { Settings } from '../../feature/settings';
@@ -20,7 +20,11 @@ const size = { width: 32, height: 32 };
 export function setupSelectionTranslation(source = Selection) {
   if (!accessibilitySupported) return;
   const preferences = () => Settings.current()?.general ?? defaultGeneral;
-  const enabled = computed(() => preferences().selectionTranslation);
+  const enabled = computed(
+    () =>
+      preferences().selectionTranslation ||
+      preferences().selectionShortcutPrefill,
+  );
 
   effect(() => {
     if (!enabled()) return;
@@ -59,17 +63,16 @@ export function setupSelectionTranslation(source = Selection) {
       return matches;
     }
 
-    function openFor(id: number, submit: boolean) {
+    function openFor(id: number) {
       if (displayed?.id !== id) return;
       const settings = preferences();
-      if (!canShow(settings) || (!submit && settings.selectionClickOnly))
-        return;
+      if (!canShow(settings)) return;
       const anchor = displayed.origin;
       const selected = source.take(id);
       consumedId = id;
       hide();
       if (selected && matches(selected, settings)) {
-        openTranslationForSelection(selected.text, anchor, submit);
+        openTranslationForSelection(selected.text, anchor);
       }
     }
 
@@ -89,8 +92,9 @@ export function setupSelectionTranslation(source = Selection) {
       }
       panel = Window.open(
         () => (
-          <RoundButton
-            side={size.width}
+          <IconButton
+            size="sm"
+            variant="secondary"
             icon={Languages}
             accessibilityLabel="翻译所选文字"
             testID="selection-translate"
@@ -98,12 +102,12 @@ export function setupSelectionTranslation(source = Selection) {
               const id = displayed?.id;
               clearTimeout(hover);
               if (id !== undefined && !preferences().selectionClickOnly) {
-                hover = setTimeout(() => openFor(id, false), 180);
+                hover = setTimeout(() => openFor(id), 180);
               }
             }}
             onMouseLeave={() => clearTimeout(hover)}
             onPress={() => {
-              if (displayed) openFor(displayed.id, true);
+              if (displayed) openFor(displayed.id);
             }}
           />
         ),

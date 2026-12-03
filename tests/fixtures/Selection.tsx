@@ -4,6 +4,7 @@ import type { TextSelection } from 'vadu-pointer';
 
 import { Settings } from '../../src/feature/settings';
 import { setupSelectionTranslation } from '../../src/windows/selection/SelectionIcon';
+import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
 
 function SelectionFixture() {
   let last: TextSelection | null = null;
@@ -20,10 +21,14 @@ function SelectionFixture() {
     }),
   );
   cleanup(host.on('show-main', () => mainOpen.set(true)));
+  cleanup(host.on('open-translate', openTranslateWindow));
   cleanup(host.on('hide-main', () => Window.get('main')?.hide()));
   cleanup(
     host.on('disable-selection', () => {
-      void Settings.setGeneral({ selectionTranslation: false });
+      void Settings.setGeneral({
+        selectionTranslation: false,
+        selectionShortcutPrefill: false,
+      });
     }),
   );
   setupSelectionTranslation({

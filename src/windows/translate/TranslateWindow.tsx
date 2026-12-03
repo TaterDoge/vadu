@@ -433,5 +433,10 @@ export function translateText(text: string) {
 }
 
 export function openTranslationForSelection(text: string, anchor: Point) {
-  if (text.trim()) launchTranslation(text, anchor);
+  if (!text.trim()) return;
+  // 浮标锚点只决定指针模式的位置，居中模式仍按设置居中。
+  const position =
+    Settings.current()?.general.translatePosition ??
+    defaultGeneral.translatePosition;
+  launchTranslation(text, position === 'pointer' ? anchor : 'center');
 }

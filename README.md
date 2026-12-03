@@ -42,7 +42,7 @@ ext/vadu-pointer/                        # macOS 鼠标位置、划词选区和�
 
 设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、服务商、外观、快捷键、备份恢复五个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗；开启「快捷键唤起时带入划词内容」后会把当前选区填入原文并翻译。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。唤起时缺少辅助功能权限会打开权限引导，可完成授权后继续，或仅本次居中。通用页也可检测权限、请求授权和打开系统设置。
 
-组件源码由 CLI 写入项目，registry 固定在 v0.14.0。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.14.0 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
+组件源码由 CLI 写入项目，registry 固定在 v0.15.0。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.15.0 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
 
 ## 菜单栏托盘
 
@@ -54,7 +54,7 @@ ext/vadu-pointer/                        # macOS 鼠标位置、划词选区和�
 
 设置 → 外观可选择浅色、深色或跟随系统，支持默认色、蓝色、翠绿、琥珀、玫红、紫色六种强调色，以及 Nova / Lyra 两种风格。默认跟随系统、使用预设的黄绿色和 Nova。切换即时作用于设置与翻译窗口，启动时从 `vadu.config` 恢复已保存的选择。
 
-- NSH Gallery 预设来自 shadcn-nsh v0.14.0 的 `init --theme nsh-gallery`。`lib/ui/preset.ts` 导出 Theme v5 预设，`theme.json` 提供构建时配色与应用自定义 token。外观设置通过 `defineTheme` 和 `selectTheme` 应用强调色和字体，通过 `setColorScheme` 应用显示模式。琥珀色使用深色前景。
+- NSH Gallery 预设来自 shadcn-nsh v0.15.0 的 `init --theme nsh-gallery`。`lib/ui/preset.ts` 导出 Theme v5 预设，`theme.json` 提供构建时配色与应用自定义 token。外观设置通过 `defineTheme` 和 `selectTheme` 应用强调色和字体，通过 `setColorScheme` 应用显示模式。琥珀色使用深色前景。
 - Nova 使用 Geist Mono，Lyra 使用 JetBrains Mono。两种字体随应用打包，来源与 OFL 许可证见 `assets/fonts/`。键帽修饰键符号使用 Lucida Grande。
 - 组件采用 Gallery 的圆角、渐变和阴影，按钮的键盘焦点沿用 Gallery 预设，使用 `ring` 色边框和 3 点半透明光环。普通输入框的焦点边框使用当前强调色。滚动条沿用 NSH 原生实现，窗口拖拽使用 `desktop.windowDrag`。
 

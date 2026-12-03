@@ -38,8 +38,8 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
   expect(app.enabled('label:源语言')).toBe(true);
-  expect(app.layout('id:translation-language')?.height).toBe(32);
-  expect(app.layout('id:translation-source-language')?.height).toBe(32);
+  expect(app.layout('id:translation-language')?.height).toBe(28);
+  expect(app.layout('id:translation-source-language')?.height).toBe(28);
   expect(app.enabled('label:固定窗口')).toBe(true);
   expect(app.enabled('label:打开设置')).toBe(true);
   expect(app.shows('label:翻译')).toBe(false);
@@ -154,7 +154,7 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   await app.paste(input, { text: paragraph });
   await app.waitUntil(() => height() > initialHeight);
   const sourceHeight = height();
-  expect(app.layout(input)?.height).toBe(256);
+  expect(app.layout(input)?.height).toBe(224);
   expect(app.value(input)).toBe(paragraph);
   expect(app.layout('id:translation-language')?.clipped).toBe(false);
   expect(app.layout('id:translation-source-language')?.clipped).toBe(false);

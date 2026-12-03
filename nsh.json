@@ -50,7 +50,6 @@
     "vadu-language": {
       "path": "ext/vadu-language"
     },
-    "nsh-system-controls": "0.2.0",
     "vadu-pointer": {
       "path": "ext/vadu-pointer"
     }

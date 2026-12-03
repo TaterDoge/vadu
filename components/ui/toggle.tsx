@@ -1,5 +1,6 @@
-// A toggle: the look (`toggleLook` and its companions), the `Toggle` that wears it, and
-// `ToggleGroup`, a row or column of them on the inset track (`toolbarTrack` in `lib/surface.tsx`).
+// A toggle: the `Toggle` and its private look (`toggleLook`, `toggleSizes`), the label and glyph
+// helpers it shares with apps (`toggleLabel`, `toggleGlyph`), and `ToggleGroup`, a row or column of
+// them on the inset track (`toolbarTrack` in `lib/surface.tsx`).
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
@@ -11,8 +12,17 @@ import {
   type ToggleProps as BaseToggleProps,
 } from 'nsh/base';
 
+import { disabledFade } from '../../lib/ui/feedback';
+import { joinFieldState } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
-import { pressSink, pressTransition, touchSlop } from '../../lib/ui/motion';
+import { pressSink, pressTransition } from '../../lib/ui/motion';
+import {
+  pressStretch,
+  PressStretchContent,
+  pressStretchControl,
+  pressStretchOwnsPress,
+  withoutPressTransform,
+} from '../../lib/ui/press-stretch';
 import { toolbarTrack } from '../../lib/ui/surface';
 import {
   buttonCorner,
@@ -94,10 +104,12 @@ export type ToggleProps = Omit<BaseToggleProps, 'children'> & {
  * `inset={false}` inside a `Toolbar` that already has the track.
  */
 export type ToggleGroupProps = BaseToggleGroupProps & {
-  /** A column of toggles (default a row). */
-  vertical?: boolean;
+  /** The direction the toggles run.
+   * @default "horizontal"
+   */
+  orientation?: 'horizontal' | 'vertical';
   /** Default true: the inset track. False inside a Toolbar that already has the track.
-   * @default "true"
+   * @default true
    */
   inset?: boolean;
 };
@@ -117,6 +129,8 @@ export function Toggle(props: ToggleProps) {
     'disabledStyle',
     'hitSlop',
     'onChange',
+    'onPressDown',
+    'onPressUp',
   ]);
   const change: NonNullable<ToggleProps['onChange']> = (event) => {
     if (!props.disabled && props.pressed !== event.pressed) selectionHaptic();
@@ -134,26 +148,23 @@ export function Toggle(props: ToggleProps) {
     disabled: () => props.disabled,
   };
   const look = toggleLook(options);
+  const stretch = pressStretch({ compact: true });
+  const content =
+    typeof kids === 'string' ? (
+      <Text style={toggleLabel(() => props.pressed, options)}>{kids}</Text>
+    ) : (
+      kids
+    );
   return (
     <BaseToggle
       {...rest}
+      {...pressStretchControl(stretch, props, look)}
       onChange={change}
-      hitSlop={props.hitSlop ?? look.hitSlop}
-      style={[look.style, props.style ?? null]}
-      hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
-      activeStyle={[look.activeStyle ?? null, props.activeStyle ?? null]}
-      focusVisibleStyle={[
-        look.focusVisibleStyle,
-        props.focusVisibleStyle ?? null,
-      ]}
       pressedStyle={[look.pressedStyle, props.pressedStyle ?? null]}
-      disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
     >
-      {typeof kids === 'string' ? (
-        <Text style={toggleLabel(() => props.pressed, options)}>{kids}</Text>
-      ) : (
-        kids
-      )}
+      <PressStretchContent stretch={stretch} layout={TOGGLE_CONTENT}>
+        {content}
+      </PressStretchContent>
     </BaseToggle>
   );
 }
@@ -165,30 +176,43 @@ export function Toggle(props: ToggleProps) {
  * theme).
  */
 export function ToggleGroup(props: ToggleGroupProps) {
-  const [, rest] = split(props, ['style', 'vertical', 'inset']);
+  const [, rest] = split(props, ['disabled', 'style', 'orientation', 'inset']);
+  const vertical = () => props.orientation === 'vertical';
+  // A wrapping field's `disabled` disables the group, and every toggle in it.
+  const field = joinFieldState({ disabled: () => !!props.disabled });
   return (
     <BaseToggleGroup
       {...rest}
+      disabled={field.disabled()}
       style={[
         props.inset === false
-          ? groupChrome(props.vertical)
-          : toolbarTrack({ vertical: props.vertical }),
+          ? groupChrome(vertical())
+          : toolbarTrack({ vertical: vertical() }),
         props.style ?? null,
       ]}
     />
   );
 }
 
-// Shared toggle primitives. `toolbar`, showcase and the reference pages spread these.
-
 /** The tier the theme measures at: a pointer's compact padding, a touch screen's roomier one. */
 const pointer = platform.desktop;
+
+/** The row a toggle's icon and label sit in: the look's own layout, and the stretch's counter-scale's. */
+const TOGGLE_CONTENT: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 6,
+};
 
 /**
  * A toggle's sides, icon and label sizes and paddings, by size: compact with a pointer, roomier on
  * a touch screen. The side is the theme's `size.height`, the icon its `icon.size` and the label a
  * type role, all read where they are used so they follow `selectTheme`; the padding is the
  * toggle's own (no scale has a step for it).
+ *
+ * Exported for a container that measures its tools itself (`Toolbar` budgets its folding by the
+ * default side); a demo reads the theme's roles instead, so it follows `selectTheme`.
  */
 export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
   sm: {
@@ -230,21 +254,18 @@ export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
 };
 
 /**
- * A toggle's props (spread them: `<Toggle pressed={..} {...toggleLook()}>`,
- * or on a toolbar's `Button` or trigger with `on`): its style and its
- * states. A square the theme's middle height across (`sm` and `lg` its
- * steps under and over), padded at its sides when it carries
- * text, its corners a quarter of its side; a hit slop makes a touch target
- * 44 points. Off, a default toggle is bare and an `outline` sits on a
- * field's edge; on (`pressedStyle`), it takes the chosen ground
+ * A toggle's props: its style and its states. A square the theme's middle height across (`sm` and
+ * `lg` its steps under and over), padded at its sides when it carries text, its corners a quarter
+ * of its side; a hit slop makes a touch target 44 points. Off, a default toggle is bare and an
+ * `outline` sits on a field's edge; on (`pressedStyle`), it takes the chosen ground
  * (`control("button").selected.style`, the accent unless a theme says otherwise) and its ink
  * (`control("button").selected.ink`), a fill that stands off its surface in both appearances,
- * further than the hover's whisper of the text color. Pressed it sinks to 92% (none with reduced motion). Keyboard
- * focus: `feedback.focusRing(1)`. Disabled: dimmed, no hover or press. Pair it with
- * `toggleLabel` for a label and `toggleGlyph` for an icon: muted while
- * off, the text's color while on.
+ * further than the hover's whisper of the text color. Pressed it sinks by `press.compactScale` (none with reduced
+ * motion). Keyboard focus: `feedback.focusRing({ offset: 1 })`. Disabled: dimmed, no hover or press. Pair it
+ * with `toggleLabel` for a label and `toggleGlyph` for an icon: muted while off, the text's color
+ * while on.
  */
-export function toggleLook(o?: ToggleLookOptions) {
+function toggleLook(o?: ToggleLookOptions) {
   const outline = o?.variant === 'outline';
   return {
     get style(): ViewStyle {
@@ -260,10 +281,7 @@ export function toggleLook(o?: ToggleLookOptions) {
         height: terminal ? undefined : dims.side,
         flexShrink: terminal ? 0 : undefined,
         paddingHorizontal: o?.text ? dims.pad : 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
+        ...TOGGLE_CONTENT,
         ...rounded(buttonCorner(read(o?.size) ?? 'default')),
         borderWidth: stroke.control,
         ...(outline
@@ -291,7 +309,7 @@ export function toggleLook(o?: ToggleLookOptions) {
                   boxShadow: 'none',
                 }
           : {}),
-        ...transition,
+        ...transition(),
         ...read(o?.style),
       };
     },
@@ -309,24 +327,23 @@ export function toggleLook(o?: ToggleLookOptions) {
     },
     get activeStyle(): ViewStyle | undefined {
       if (read(o?.disabled)) return undefined;
-      if (feedback.pressOverlay > 0) {
-        return feedback.press(read(o?.on) ? 'accent' : 'surface', {
-          scale: 0.92,
-          ink: read(o?.on) ? 'primary-foreground' : 'foreground',
-        }).activeStyle;
-      }
-      return sink(0.92);
+      const pressed =
+        feedback.pressOverlay > 0
+          ? feedback.press(read(o?.on) ? 'accent' : 'surface', {
+              compact: true,
+              ink: read(o?.on) ? 'primary-foreground' : 'foreground',
+            }).activeStyle
+          : pressSink({ compact: true }).activeStyle;
+      return pressStretchOwnsPress() ? withoutPressTransform(pressed) : pressed;
     },
     get focusVisibleStyle(): ViewStyle {
-      return feedback.focusRing(1);
+      return feedback.focusRing({ offset: 1 });
     },
     get disabledStyle(): ViewStyle {
-      return feedback.disabled.replaceFace
-        ? {}
-        : { opacity: feedback.disabled.contentOpacity };
+      return disabledFade();
     },
     get hitSlop(): number | undefined {
-      return touchSlop(dimensions(o).side);
+      return feedback.touchSlop(dimensions(o).side);
     },
   };
 }
@@ -371,15 +388,11 @@ function onFill(): ViewStyle {
   return { borderColor: 'transparent', ...control('button').selected.style };
 }
 
-/** How far a press sinks a toggle (`activeStyle`): none with reduced motion. */
-const sink = (scale: number): ViewStyle => pressSink(scale).activeStyle;
-
 /** The properties a toggle's states change, eased as a button's press
  * (`pressTransition`): the sink (Design Guides, "Motion"), the on fill
  * fading in and out, the hover's. */
-const transition = pressTransition(
-  'background-color, border-color, box-shadow, opacity',
-);
+const transition = () =>
+  pressTransition('background-color, border-color, box-shadow, opacity');
 
 const dimensions = (o?: ToggleLookOptions) =>
   toggleSizes[read(o?.size) ?? 'default'];
@@ -396,9 +409,9 @@ const ink = (
 };
 
 /** Tools in a row (or column), matching `toolbarTrack`'s gap when not inset. */
-function groupChrome(vertical?: boolean): ViewStyle {
+function groupChrome(column?: boolean): ViewStyle {
   return {
-    flexDirection: vertical ? 'column' : 'row',
+    flexDirection: column ? 'column' : 'row',
     alignItems: 'center',
     gap: 2,
   };

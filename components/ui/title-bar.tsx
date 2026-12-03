@@ -2,7 +2,7 @@
 // title bar is hidden, the window buttons of a frameless window, and the edges that resize it.
 
 import type { StyleProp, ViewProps, ViewStyle } from 'nsh';
-import { signal, split, View } from 'nsh';
+import { reduceMotion, signal, split, View } from 'nsh';
 import {
   TitleBar as BaseTitleBar,
   type TitleBarProps as BaseTitleBarProps,
@@ -16,7 +16,15 @@ import {
 } from 'nsh/desktop';
 
 import { Icon, Plus, X } from '../../lib/ui/icons';
-import { alpha, colors, stroke, surface, tints } from '../../lib/ui/theme';
+import { cssMotion } from '../../lib/ui/motion';
+import {
+  alpha,
+  colors,
+  motion,
+  stroke,
+  surface,
+  tints,
+} from '../../lib/ui/theme';
 import { type Live, read } from '../../lib/ui/utils';
 
 /** How tall a title bar is when the window reports no height of its own. */
@@ -56,7 +64,7 @@ export function TitleBar(props: TitleBarProps) {
   // No window, no bar: this is chrome for a window the app draws itself.
   if (!isAvailable) return null;
   const [, rest] = split(props, ['style', 'contentStyle', 'children']);
-  const look = titleBarLook();
+  const look = titleBarLook;
   return (
     <BaseTitleBar {...rest} style={[look.root(), props.style ?? null]}>
       <View style={[look.content(), props.contentStyle ?? null]}>
@@ -95,7 +103,7 @@ export function WindowControls(props: WindowControlsProps) {
     return (
       <View
         {...rest}
-        style={[titleBarLook().controls('caption'), props.style ?? null]}
+        style={[titleBarLook.controls('caption'), props.style ?? null]}
       >
         <Cell control="minimize" />
         <Cell control="maximize" />
@@ -107,7 +115,7 @@ export function WindowControls(props: WindowControlsProps) {
       {...rest}
       onMouseEnter={() => over.set(true)}
       onMouseLeave={() => over.set(false)}
-      style={[titleBarLook().controls('traffic-lights'), props.style ?? null]}
+      style={[titleBarLook.controls('traffic-lights'), props.style ?? null]}
     >
       <Light control="close" shown={over} />
       <Light control="minimize" shown={over} />
@@ -128,7 +136,7 @@ export function WindowResizeEdges() {
         {(edge) => (
           <View
             desktop={{ windowResize: edge() }}
-            style={titleBarLook().resize(edge())}
+            style={titleBarLook.resize(edge())}
           />
         )}
       </Each>
@@ -248,62 +256,62 @@ function activeWindow(): WindowRef | null {
  * `barPad` (12 points) around its children while `BaseTitleBar` pads the outer bar clear of the
  * system's window controls.
  */
-function titleBarLook(): TitleBarLook {
-  return {
-    root: (): ViewStyle => ({
-      minHeight: TITLE_BAR_HEIGHT,
-      flexShrink: 0,
-      alignItems: 'stretch',
-      backgroundColor: surface('inset').style.backgroundColor,
-      borderBottomWidth: stroke.hairline,
-      borderBottomColor: colors.line,
-    }),
-    content: (): ViewStyle => ({
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: barPad,
-    }),
-    controls: (variant: WindowControlsVariant): ViewStyle =>
-      variant === 'caption'
-        ? { flexDirection: 'row', alignSelf: 'stretch' }
-        : { flexDirection: 'row', alignItems: 'center', gap: lightGap },
-    light: (control: WindowControl, active: boolean): ViewStyle => ({
-      width: TRAFFIC_LIGHT,
-      height: TRAFFIC_LIGHT,
-      borderRadius: TRAFFIC_LIGHT / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: active
-        ? lightTone[control]
-        : alpha(colors.foreground, 0.14),
-      borderWidth: stroke.hairline,
-      borderColor: lightEdge,
-      transitionProperty: 'colors',
-      transitionDuration: 120,
-    }),
-    glyph: (shown: boolean): ViewStyle => ({
-      alignItems: 'center',
-      justifyContent: 'center',
-      opacity: shown ? 1 : 0,
-      transitionProperty: 'opacity',
-      transitionDuration: 120,
-    }),
-    cell: (): ViewStyle => ({
-      width: CAPTION_BUTTON,
-      alignSelf: 'stretch',
-      alignItems: 'center',
-      justifyContent: 'center',
-      transitionProperty: 'background-color',
-      transitionDuration: 120,
-    }),
-    resize: (edge: ResizeEdge): ViewStyle => ({
-      position: 'absolute',
-      ...resizeBoxes[edge],
-    }),
-  };
-}
+const titleBarLook: TitleBarLook = {
+  root: (): ViewStyle => ({
+    minHeight: TITLE_BAR_HEIGHT,
+    flexShrink: 0,
+    alignItems: 'stretch',
+    backgroundColor: surface('inset').style.backgroundColor,
+    borderBottomWidth: stroke.hairline,
+    borderBottomColor: colors.line,
+  }),
+  content: (): ViewStyle => ({
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: barPad,
+  }),
+  controls: (variant: WindowControlsVariant): ViewStyle =>
+    variant === 'caption'
+      ? { flexDirection: 'row', alignSelf: 'stretch' }
+      : { flexDirection: 'row', alignItems: 'center', gap: lightGap },
+  light: (control: WindowControl, active: boolean): ViewStyle => ({
+    width: TRAFFIC_LIGHT,
+    height: TRAFFIC_LIGHT,
+    borderRadius: TRAFFIC_LIGHT / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: active
+      ? lightTone[control]
+      : alpha(colors.foreground, 0.14),
+    borderWidth: stroke.hairline,
+    borderColor: lightEdge,
+    transitionProperty: reduceMotion()
+      ? 'none'
+      : 'background-color, border-color',
+    ...cssMotion(motion.state),
+  }),
+  glyph: (shown: boolean): ViewStyle => ({
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: shown ? 1 : 0,
+    transitionProperty: reduceMotion() ? 'none' : 'opacity',
+    ...cssMotion(motion.state),
+  }),
+  cell: (): ViewStyle => ({
+    width: CAPTION_BUTTON,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transitionProperty: reduceMotion() ? 'none' : 'background-color',
+    ...cssMotion(motion.state),
+  }),
+  resize: (edge: ResizeEdge): ViewStyle => ({
+    position: 'absolute',
+    ...resizeBoxes[edge],
+  }),
+};
 
 /** The eight edges and corners, in the order they are drawn. */
 const edges: ResizeEdge[] = [
@@ -320,7 +328,7 @@ const edges: ResizeEdge[] = [
 /** A traffic light: its disc, the window's own button, and the glyph shown while the pointer is
  * over the lights. */
 function Light(props: { control: WindowControl; shown: Live<boolean> }) {
-  const look = titleBarLook();
+  const look = titleBarLook;
   const win = activeWindow();
   return (
     <View
@@ -340,7 +348,7 @@ function Light(props: { control: WindowControl; shown: Live<boolean> }) {
 
 /** A caption button: its cell, the window's own button, and its glyph in the bar's ink. */
 function Cell(props: { control: WindowControl }) {
-  const look = titleBarLook();
+  const look = titleBarLook;
   return (
     <View
       desktop={{ windowControl: props.control }}

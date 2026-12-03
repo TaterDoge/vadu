@@ -27,7 +27,7 @@ export type SeparatorProps = Omit<ViewProps, 'children'> & {
    * so they can reach it — `nsh` has no `separator` role, so it is a `group` (a boundary between
    * groups of related content); give it an `accessibilityLabel` saying what it divides.
 
-    * @default "true"
+    * @default true
    */
   decorative?: boolean;
 };
@@ -47,13 +47,14 @@ export function Separator(props: SeparatorProps) {
     'classList',
     'style',
   ]);
-  const decorative = props.decorative !== false;
   return (
     <View
-      role={decorative ? undefined : 'group'}
-      accessible={decorative ? undefined : true}
-      accessibilityElementsHidden={decorative}
-      importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
+      role={props.decorative === false ? 'group' : undefined}
+      accessible={props.decorative === false ? true : undefined}
+      accessibilityElementsHidden={props.decorative !== false}
+      importantForAccessibility={
+        props.decorative !== false ? 'no-hide-descendants' : 'auto'
+      }
       {...rest}
       class={props.class}
       classList={props.classList}

@@ -2,8 +2,9 @@
 // wear it below. `nsh/base`'s `Dialog` is the box; what this file adds is its card.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, Signal, StyleProp, TextStyle, ViewStyle } from 'nsh';
+import type { JSX, Signal, TextProps, ViewProps, ViewStyle } from 'nsh';
 import {
+  cleanup,
   context,
   platform,
   safeArea,
@@ -15,15 +16,13 @@ import {
 } from 'nsh';
 import {
   Dialog as BaseDialog,
-  type DialogChangeReason,
   type DialogProps as BaseDialogProps,
 } from 'nsh/base';
 
-import { backdrop } from '../../lib/ui/popup';
+import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
 import { createOpenState, type OpenState } from '../../lib/ui/state';
 import {
   colors,
-  font,
   rounded,
   shape,
   stroke,
@@ -32,7 +31,12 @@ import {
   terminal,
 } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
-import { Action, type ButtonVariant } from './button';
+import { Action, type ButtonProps } from './button';
+
+/** Why a dialog's open state changed (`onOpenChange`'s `reason`): `nsh/base`'s reasons, under this part's name. */
+export type DialogOpenChangeReason = Parameters<
+  NonNullable<BaseDialogProps['onOpenChange']>
+>[0]['reason'];
 
 /** The root: it owns whether the dialog is open, and nothing of how it looks. */
 export type DialogProps = {
@@ -40,7 +44,10 @@ export type DialogProps = {
   open?: boolean | null;
   defaultOpen?: boolean;
   children?: JSX.Element;
-  onOpenChange?: (event: { open: boolean; reason: DialogChangeReason }) => void;
+  onOpenChange?: (event: {
+    open: boolean;
+    reason: DialogOpenChangeReason;
+  }) => void;
   onOpen?: () => void;
   onClose?: () => void;
   onCancel?: () => void;
@@ -70,37 +77,35 @@ export type DialogContentProps = Omit<
   scroll?: boolean;
 };
 
-/** What opens the dialog: a string is a `Button`'s label, anything else a pressable of its own. */
-export type DialogTriggerProps = {
+/**
+ * What opens the dialog: a string is a `Button`'s label, anything else a pressable of its own.
+ * An element child keeps its own look and takes its own press, so the button props (`variant`,
+ * `size`, `icon`, `busy`, `disabled`, `expanded`) do not reach it; `class`, `classList`, `style`,
+ * `testID` and the accessibility props land on whichever node the child is.
+ */
+export type DialogTriggerProps = Omit<ButtonProps, 'children'> & {
   children?: string | JSX.Element;
-  /** The button's variant, for a string child (default `secondary`).
-   * @default "secondary"
-   */
-  variant?: ButtonVariant;
-  disabled?: boolean;
-  style?: StyleProp<ViewStyle>;
 };
 
 /** What closes the dialog: as `DialogTrigger`; `onPress` runs before it closes. */
 export type DialogCloseProps = DialogTriggerProps & {
+  /** Runs before the dialog closes. */
   onPress?: () => void;
 };
 
-/** A text part of the card (`DialogTitle`, `DialogDescription`). */
-export type DialogTextProps = {
+/** A text part of the card (`DialogTitle`, `DialogDescription`). An element child is drawn as given, so the text props do not reach it. */
+export type DialogTextProps = Omit<TextProps, 'children'> & {
   children?: string | JSX.Element;
-  style?: StyleProp<TextStyle>;
 };
 
 /** The row of actions at the card's end. */
-export type DialogFooterProps = {
+export type DialogFooterProps = Omit<ViewProps, 'children'> & {
   children?: JSX.Element;
-  style?: StyleProp<ViewStyle>;
 };
 
 /** The root of a dialog's parts. */
 export function Dialog(props: DialogProps) {
-  const state = createOpenState<DialogChangeReason>(props);
+  const state = createOpenState<DialogOpenChangeReason>(props);
   const footer = signal<JSX.Element | null>(null);
   return (
     <DialogContext.Provider
@@ -124,10 +129,18 @@ export function Dialog(props: DialogProps) {
   );
 }
 
-/** Opens the dialog. */
+/** Opens the dialog, after its own `onPress`. */
 export function DialogTrigger(props: DialogTriggerProps) {
   const ctx = useDialog();
-  return <Action {...props} onPress={() => ctx.setOpen(true)} />;
+  return (
+    <Action
+      {...props}
+      onPress={() => {
+        props.onPress?.();
+        ctx.setOpen(true);
+      }}
+    />
+  );
 }
 
 /** Closes the dialog, after its own `onPress`. */
@@ -197,8 +210,14 @@ export function DialogContent(props: DialogContentProps) {
 
 /** The card's title; a string child takes `dialogTitle`'s type, anything else is drawn as given. */
 export function DialogTitle(props: DialogTextProps) {
+  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
-    <AsText style={[dialogTitle(), props.style ?? null]}>
+    <AsText
+      {...rest}
+      class={props.class}
+      classList={props.classList}
+      style={[dialogTitle(), props.style ?? null]}
+    >
       {props.children}
     </AsText>
   );
@@ -206,8 +225,14 @@ export function DialogTitle(props: DialogTextProps) {
 
 /** The text under the title; a string child takes `dialogText`'s type, anything else as given. */
 export function DialogDescription(props: DialogTextProps) {
+  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
-    <AsText style={[dialogText(), props.style ?? null]}>
+    <AsText
+      {...rest}
+      class={props.class}
+      classList={props.classList}
+      style={[dialogText(), props.style ?? null]}
+    >
       {props.children}
     </AsText>
   );
@@ -219,12 +244,18 @@ export function DialogDescription(props: DialogTextProps) {
  * share the width: give each `style={{ flex: 1 }}`.
  *
  * It registers with `DialogContent`, which draws it under the scrolling body, so the actions
- * stay where they are while the body scrolls.
+ * stay where they are while the body scrolls. One that goes away — a footer shown while a form is
+ * being filled, an `If` around it — takes its slot with it: the card draws no footer after it.
  */
 export function DialogFooter(props: DialogFooterProps) {
   const ctx = useDialog();
+  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  cleanup(() => ctx.setFooter(null));
   ctx.setFooter(
     <View
+      {...rest}
+      class={props.class}
+      classList={props.classList}
       style={[
         {
           flexDirection: 'row',
@@ -271,25 +302,6 @@ export function dialogPage(): ViewStyle {
   };
 }
 
-/** A card dialog's title (`dialogCard`): 17 points semibold with a pointer, 20 on a touch screen. */
-export function dialogTitle(): TextStyle {
-  return {
-    // No type role has this size: a card dialog's title is 17 / 20.
-    fontSize: pointer ? 17 : 20,
-    fontWeight: font.weight('title'),
-    color: colors.foreground,
-  };
-}
-
-/** A card dialog's text under its title: 13 points with a pointer, 15 on a touch screen, muted. */
-export function dialogText(): TextStyle {
-  return {
-    fontSize: font.size('body'),
-    lineHeight: font.lineHeight('body'),
-    color: colors.mutedForeground,
-  };
-}
-
 // Private helpers
 
 const pointer = platform.desktop;
@@ -317,8 +329,6 @@ function dialogCard(width?: number): ViewStyle {
   if (modal.backdropFilter !== undefined)
     glass.backdropFilter = modal.backdropFilter;
   if (modal.glassEffect !== undefined) glass.glassEffect = modal.glassEffect;
-  if (modal.glassTintColor !== undefined)
-    glass.glassTintColor = modal.glassTintColor;
   return {
     ...(width === undefined
       ? {}

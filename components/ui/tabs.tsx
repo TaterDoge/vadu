@@ -1,20 +1,9 @@
-// Tabs: the looks (`tabsLook`, `underlineTabsLook`, `TabTitle`) and the parts that wear them.
+// Tabs: a pill track or underlined strip of tabs, its traveling indicator, panels and the
+// `TabTitle` a tab's label is drawn with.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
-import {
-  cleanup,
-  computed,
-  context,
-  effect,
-  platform,
-  signal,
-  split,
-  Text,
-  untracked,
-  View,
-} from 'nsh';
-import { SegmentedControl as SystemSegmentedControl } from 'nsh-system-controls';
+import type { JSX, StyleProp, ViewStyle } from 'nsh';
+import { computed, context, platform, signal, split, Text, View } from 'nsh';
 import {
   Tab as BaseTab,
   type TabProps as BaseTabProps,
@@ -22,9 +11,10 @@ import {
   type TabsProps as BaseTabsProps,
 } from 'nsh/base';
 
+import { disabledStyle } from '../../lib/ui/feedback';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconNode } from '../../lib/ui/icons';
-import { controlSize } from '../../lib/ui/surface';
+import { controlSize } from '../../lib/ui/sizes';
 import {
   CAPSULE_RADIUS,
   colors,
@@ -38,7 +28,7 @@ import {
   shape,
   stroke,
   surface,
-  systemControls,
+  surfaceShadow,
   terminal,
 } from '../../lib/ui/theme';
 import { joinClass, type Live, read } from '../../lib/ui/utils';
@@ -54,9 +44,15 @@ export type TabsSize = 'sm' | 'default';
  * has no value-holding root — the list is {@link TabsList}.
  */
 export type TabsProps = {
+  /** The selected tab (controlled). Leave it out and the root keeps the state. */
   value?: string;
+  /** The tab selected at first, while `value` is not set. */
   defaultValue?: string;
-  onValueChange?: (value: string) => void;
+  /** The user selected a tab: its `value`. The root sets it when `value` is not set. */
+  onChange?: (event: { value: string }) => void;
+  /** The direction the list runs: `horizontal` or `vertical`.
+   * @default "horizontal"
+   */
   orientation?: 'horizontal' | 'vertical';
   children?: JSX.Element;
   /** Tailwind classes on the root, after its direction. */
@@ -82,7 +78,7 @@ export type TabsListProps = BaseTabsProps & {
 /** A tab in the list. String children become the label. */
 export type TabsTriggerProps = Omit<BaseTabProps, 'selected' | 'children'> & {
   value: string;
-  /** A count drawn in a capsule after the label (a Tabs system control is not used). */
+  /** A count drawn in a capsule after the label. */
   count?: number;
   children?: string | JSX.Element;
 };
@@ -103,7 +99,7 @@ export function Tabs(props: TabsProps) {
   const [, rest] = split(props, [
     'value',
     'defaultValue',
-    'onValueChange',
+    'onChange',
     'orientation',
     'children',
     'class',
@@ -119,9 +115,9 @@ export function Tabs(props: TabsProps) {
       value={{
         value,
         orientation,
-        onValueChange: (next) => {
+        change: (next) => {
           if (props.value == null) uncontrolled.set(next);
-          props.onValueChange?.(next);
+          props.onChange?.({ value: next });
         },
       }}
     >
@@ -162,58 +158,48 @@ export function TabsList(props: TabsListProps) {
   // An underlined strip has one size.
   const size = (): TabsSize =>
     variant() === 'line' ? 'default' : (props.size ?? 'default');
-  const look = computed(() => listLook(variant(), size(), () => !!props.fill));
-  // A plain default strip can be a system segmented control on a platform the theme hands to the
-  // system. The items register through the registry; a line strip or a small strip never gets one.
-  const system = createSystemSegmented(
-    () =>
-      ctx != null &&
-      variant() === 'default' &&
-      size() === 'default' &&
-      props.accessibilityLabel == null &&
-      !hasLookOverride(props),
+  const orientation = (): 'horizontal' | 'vertical' =>
+    ctx?.orientation() ?? 'horizontal';
+  const look = computed(() =>
+    listLook(variant(), size(), () => !!props.fill, orientation),
   );
-  const hidden = (): ViewStyle | null =>
-    system.system() ? { display: 'none' } : null;
 
   const list = (
-    <SystemSegmentedContext.Provider value={system}>
-      <ListVariantContext.Provider value={variant()}>
-        <SizeContext.Provider value={size}>
-          <>
-            <SystemSegmentedView
-              list={system}
-              value={() => ctx?.value() ?? ''}
-              onChange={(next) => ctx?.onValueChange(next)}
-              classList={props.classList}
-              testID={props.testID}
-            />
-            {/* The tabs stay mounted while the system control shows, so their registration does
-                not change when the two drawings swap. */}
-            <BaseTabs
-              {...rest}
-              class={props.class}
-              classList={props.classList}
-              indicatorStyle={[
-                look().indicatorStyle,
-                props.indicatorStyle ?? null,
-              ]}
-              style={[look().style, props.style ?? null, hidden()]}
-            >
-              {props.children}
-            </BaseTabs>
-          </>
-        </SizeContext.Provider>
-      </ListVariantContext.Provider>
-    </SystemSegmentedContext.Provider>
+    <ListVariantContext.Provider value={variant}>
+      <SizeContext.Provider value={size}>
+        <FillContext.Provider value={() => !!props.fill}>
+          <BaseTabs
+            {...rest}
+            orientation={props.orientation ?? orientation()}
+            testID={props.testID}
+            class={props.class}
+            classList={props.classList}
+            indicatorStyle={[
+              look().indicatorStyle,
+              props.indicatorStyle ?? null,
+            ]}
+            style={[look().style, props.style ?? null]}
+          >
+            {props.children}
+          </BaseTabs>
+        </FillContext.Provider>
+      </SizeContext.Provider>
+    </ListVariantContext.Provider>
   );
 
-  if (variant() !== 'line') return list;
+  // The rule is drawn beside the list only while the variant is `line`, and which variant that
+  // is stays a question of the moment: `If` asks it again when the list's variant changes, so a
+  // list that switches to `line` after mount gets its rule, and one that switches away loses it.
   return (
-    <View style={{ alignSelf: 'stretch' }}>
-      <View testID="tabs-rule" style={underlineTabsLook().rule} />
-      {list}
-    </View>
+    <If when={variant() === 'line'} else={list}>
+      <View style={{ alignSelf: 'stretch' }}>
+        <View
+          testID="tabs-rule"
+          style={underlineTabsLook({ orientation }).rule}
+        />
+        {list}
+      </View>
+    </If>
   );
 }
 
@@ -222,9 +208,8 @@ export function TabsTrigger(props: TabsTriggerProps) {
   const ctx = useTabs();
   const variant = ListVariantContext();
   const size = SizeContext();
-  const system = SystemSegmentedContext();
-  // One read, here in the component body: the label is both the system segment's title and the
-  // drawn tab's child.
+  const fill = FillContext();
+  // One read, here in the component body: the label is the drawn tab's child.
   const kids = props.children;
   const [, rest] = split(props, [
     'value',
@@ -240,7 +225,9 @@ export function TabsTrigger(props: TabsTriggerProps) {
     'selectedStyle',
     'onPress',
   ]);
-  const look = computed(() => listLook(variant, size(), () => false));
+  const orientation = (): 'horizontal' | 'vertical' =>
+    ctx?.orientation() ?? 'horizontal';
+  const look = computed(() => listLook(variant(), size(), fill, orientation));
   const selected = () => (ctx ? ctx.value() === props.value : false);
   const tab = computed(() =>
     look().tab({
@@ -249,29 +236,14 @@ export function TabsTrigger(props: TabsTriggerProps) {
     }),
   );
 
-  // A plain string child is the only label the system control can draw: no count, icon,
-  // accessibilityLabel or look override travels to it.
-  registerSystemSegment(system, {
-    value: () => props.value,
-    title: () => (typeof kids === 'string' ? kids : ''),
-    disabled: () => !!props.disabled,
-    fits: () =>
-      typeof kids === 'string' &&
-      props.count === undefined &&
-      props.accessibilityLabel == null &&
-      !hasLookOverride(props),
-    onPress: () => props.onPress?.(),
-  });
-
   const drawn = (
     <BaseTab
       {...rest}
       selected={selected()}
       onPress={() => {
-        // A press on the already selected tab is not a change: only the drawn path ticks,
-        // the system control keeps its own feedback.
+        // A press on the already selected tab is not a change: it does not tick.
         if (!props.disabled && !selected()) selectionHaptic();
-        ctx?.onValueChange(props.value);
+        ctx?.change(props.value);
         props.onPress?.();
       }}
       class={props.class}
@@ -294,8 +266,7 @@ export function TabsTrigger(props: TabsTriggerProps) {
     </BaseTab>
   );
 
-  // The drawn tab and the system segment are one child rendered once: only one is visible.
-  return system ? <If when={!system.system()}>{drawn}</If> : drawn;
+  return drawn;
 }
 
 /** Content for one value. Hidden, not unmounted, while another value is selected. */
@@ -356,7 +327,7 @@ export function TabTitle(props: {
   // An underlined strip's label takes the accent, a filled one the page's ink.
   const listVariant = ListVariantContext();
   const chosenInk = () =>
-    listVariant === 'line' || props.underline
+    listVariant() === 'line' || props.underline
       ? colors.brand
       : colors.foreground;
   const away = on.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
@@ -439,17 +410,16 @@ export function TabTitle(props: {
   );
 }
 
-// Shared tabs primitives
-// Gallery reads `tabsLook` and `underlineTabsLook`; `radio-group` wears `tabsLook`.
+// Private looks
 
-/** The state of one tab or segment, read where the look is applied. */
-export interface TabState {
+/** The state of one tab, read where the look is applied. */
+interface TabState {
   selected: Live<boolean | undefined>;
   disabled?: Live<boolean | undefined>;
 }
 
-/** The props a tab's or segment's look gives it (a `Tab`, a `Radio`). */
-export interface TabLook {
+/** The props a tab's look gives it. */
+interface TabLook {
   readonly style: ViewStyle;
   readonly hoverStyle: ViewStyle | undefined;
   readonly activeStyle?: ViewStyle;
@@ -458,7 +428,7 @@ export interface TabLook {
 }
 
 /** Options of `tabsLook`. */
-export interface TabsLookOptions {
+interface TabsLookOptions {
   /**
    * `default`: `controlSize.tabs` (the theme's tallest control); `sm`: `controlHeight.sm`.
    * Read where it is drawn.
@@ -466,6 +436,9 @@ export interface TabsLookOptions {
   size?: Live<TabsSize>;
   /** Span the strip, the tabs sharing its width (always on a touch screen). */
   fill?: Live<boolean>;
+  /** The direction the tabs run: a row (`horizontal`, the default) or a column (`vertical`),
+   * where the plate spans the selected tab's width. Read where it is drawn. */
+  orientation?: Live<'horizontal' | 'vertical'>;
 }
 
 /**
@@ -473,13 +446,14 @@ export interface TabsLookOptions {
  * that plate — the pointer's hover lands exactly where the mark does. A `default` track is
  * `controlSize.tabs` high, its corners concentric with the mark; `sm` is `controlHeight.sm` high
  * with a smaller label. The track is as wide as its tabs with a pointer (`fill` spans the row, as
- * a touch screen always does). `tab(state)`: a tab's props (hover on the others, the focus ring,
- * dimmed while disabled). Pair each tab with a `TabTitle`. `thumbStyle` draws the plate on a
- * `Radio` itself; `label` is the text for a segment that draws its own (a `Radio`).
+ * a touch screen always does). A `vertical` strip lays the tabs in a column and the plate across
+ * the selected tab. `tab(state)`: a tab's props (hover on the others, the focus ring, dimmed while
+ * disabled). Pair each tab with a `TabTitle`.
  */
-export function tabsLook(o?: TabsLookOptions) {
+function tabsLook(o?: TabsLookOptions) {
   const small = () => read(o?.size) === 'sm';
   const spread = () => !pointer || !!read(o?.fill);
+  const vertical = () => read(o?.orientation) === 'vertical';
   // The track's padding, and the room the plate keeps inside it: the same step, so a tab's own
   // box is the plate's box — the one the pointer's hover paints.
   const inset = () => (small() ? 2 : 3);
@@ -505,9 +479,11 @@ export function tabsLook(o?: TabsLookOptions) {
   return {
     get style(): ViewStyle {
       const track = control('tabs');
+      const column = vertical();
       return {
-        height: height(),
-        flexDirection: 'row',
+        // A column is as tall as its tabs; a row is one control high.
+        ...(column ? {} : { height: height() }),
+        flexDirection: column ? 'column' : 'row',
         alignSelf: spread() ? 'stretch' : 'flex-start',
         gap: 2,
         padding: inset(),
@@ -515,34 +491,41 @@ export function tabsLook(o?: TabsLookOptions) {
         borderWidth: track.edge === null ? 0 : stroke.control,
         borderColor: track.edge ?? 'transparent',
         backgroundColor: track.face ?? 'transparent',
-        boxShadow: surface('inset').style.boxShadow,
+        boxShadow: surfaceShadow('inset'),
       };
     },
     get indicatorStyle(): ViewStyle {
+      // Across the list the plate fills the track: the top and bottom in a row, the start and end
+      // in a column, a step in either way.
       return {
-        top: inset(),
-        bottom: inset(),
+        ...(vertical()
+          ? { start: inset(), end: inset() }
+          : { top: inset(), bottom: inset() }),
         ...thumb(),
       };
-    },
-    /** The selected segment drawn on itself (a `Radio`'s `checkedStyle`). */
-    get thumbStyle(): ViewStyle {
-      return thumb();
     },
     tab(state: TabState): TabLook {
       return {
         get style(): ViewStyle {
           return {
-            ...(spread()
-              ? { flex: 1, paddingHorizontal: 7 }
-              : { flexShrink: 0, paddingHorizontal: 8 }),
             ...corners(inset()),
             borderWidth: plateBorderWidth(),
             borderColor: 'transparent',
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: vertical() ? 'flex-start' : 'center',
             gap: 5,
+            // A column's tabs keep the control's height and span its width; a row's share its width.
+            ...(vertical()
+              ? {
+                  alignSelf: 'stretch',
+                  flexShrink: 0,
+                  height: height(),
+                  paddingHorizontal: 8,
+                }
+              : spread()
+                ? { flex: 1, paddingHorizontal: 7 }
+                : { flexShrink: 0, paddingHorizontal: 8 }),
           };
         },
         get hoverStyle() {
@@ -552,17 +535,8 @@ export function tabsLook(o?: TabsLookOptions) {
           return feedback.focusRing();
         },
         get disabledStyle(): ViewStyle {
-          return { opacity: feedback.disabled.contentOpacity };
+          return disabledStyle();
         },
-      };
-    },
-    label(selected: Live<boolean | undefined>): TextStyle {
-      return {
-        numberOfLines: 1,
-        // No type role has this size: a segment's 12, 13 or 14 follow the control's size.
-        fontSize: pointer ? 12 : small() ? 13 : 14,
-        fontWeight: font.weight('label'),
-        color: read(selected) ? colors.foreground : colors.mutedForeground,
       };
     },
   };
@@ -573,33 +547,61 @@ export function tabsLook(o?: TabsLookOptions) {
  * (`controlSize.tabs` high), a 2-point accent line (`indicatorStyle`) at the
  * strip's bottom that travels and stretches to the selected tab, over a
  * hairline (`rule`, a view under the strip: outside a scroll view holding
- * it, so its clipping never cuts the line). `tab(state)`: a tab's props
- * (hover on the others, a press that dims, the focus ring, dimmed while
+ * it, so its clipping never cuts the line). A `vertical` strip stacks its
+ * tabs and puts the line and the hairline at the start. `tab(state)`: a tab's
+ * props (hover on the others, a press that dims, the focus ring, dimmed while
  * disabled).
  */
-export function underlineTabsLook() {
+function underlineTabsLook(o?: {
+  orientation?: Live<'horizontal' | 'vertical'>;
+}) {
+  const vertical = () => read(o?.orientation) === 'vertical';
   return {
     get style(): ViewStyle {
-      return { flexDirection: 'row', gap: 2, paddingTop: 3 };
+      return vertical()
+        ? {
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 2,
+            paddingStart: 3,
+          }
+        : { flexDirection: 'row', gap: 2, paddingTop: 3 };
     },
     get indicatorStyle(): ViewStyle {
-      return {
-        bottom: 0,
-        height: TAB_LINE,
-        borderRadius: TAB_LINE / 2,
-        backgroundColor: colors.brand,
-      };
+      return vertical()
+        ? {
+            start: 0,
+            width: TAB_LINE,
+            borderRadius: TAB_LINE / 2,
+            backgroundColor: colors.brand,
+          }
+        : {
+            bottom: 0,
+            height: TAB_LINE,
+            borderRadius: TAB_LINE / 2,
+            backgroundColor: colors.brand,
+          };
     },
     get rule(): ViewStyle {
-      return {
-        pointerEvents: 'none',
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        height: stroke.hairline,
-        backgroundColor: colors.line,
-      };
+      return vertical()
+        ? {
+            pointerEvents: 'none',
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            start: 0,
+            width: stroke.hairline,
+            backgroundColor: colors.line,
+          }
+        : {
+            pointerEvents: 'none',
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: stroke.hairline,
+            backgroundColor: colors.line,
+          };
     },
     tab(state: TabState): TabLook {
       return {
@@ -607,7 +609,8 @@ export function underlineTabsLook() {
           return {
             height: controlSize.tabs,
             paddingHorizontal: TAB_PAD,
-            marginBottom: 4,
+            // The hairline sits past the tab: below it in a row, at its start in a column.
+            ...(vertical() ? { marginStart: 4 } : { marginBottom: 4 }),
             ...rounded(shape.control),
             borderWidth: stroke.control,
             borderColor: 'transparent',
@@ -624,14 +627,14 @@ export function underlineTabsLook() {
           return feedback.focusRing();
         },
         get disabledStyle(): ViewStyle {
-          return { opacity: feedback.disabled.contentOpacity };
+          return disabledStyle();
         },
       };
     },
   };
 }
 
-// Private helpers & looks
+// Private helpers
 
 const pointer = platform.desktop;
 
@@ -644,181 +647,31 @@ const hoverOf = (state: TabState) =>
 /** The pad at an underlined tab's sides. */
 const TAB_PAD = 8;
 
-/** The line an underlined strip draws: 2 points, the accent, over the whole tab. */
+/** The line an underlined strip draws: 2 points, the accent, along the whole tab. */
 const TAB_LINE = 2;
 
 function listLook(
   variant: TabsListVariant,
   size: TabsSize,
-  fill?: Live<boolean>,
+  fill: Live<boolean> | undefined,
+  orientation: Live<'horizontal' | 'vertical'>,
 ) {
-  return variant === 'line' ? underlineTabsLook() : tabsLook({ size, fill });
+  return variant === 'line'
+    ? underlineTabsLook({ orientation })
+    : tabsLook({ size, fill, orientation });
 }
 
 type TabsContextValue = {
   value: () => string;
-  onValueChange: (value: string) => void;
+  change: (value: string) => void;
   orientation: () => 'horizontal' | 'vertical';
 };
 
 const TabsContext = context<TabsContextValue | null>(null);
-const ListVariantContext = context<TabsListVariant>('default');
+const ListVariantContext = context<() => TabsListVariant>(() => 'default');
 const SizeContext = context<() => TabsSize>(() => 'default');
+const FillContext = context<() => boolean>(() => false);
 
 function useTabs() {
   return TabsContext();
-}
-
-// The segment registry of one list. It lives here rather than in `lib/`: `Tabs` is its only user.
-
-/** One segment as the system control needs it, read where the item is drawn. */
-type SystemSegment = {
-  value: () => string;
-  title: () => string;
-  disabled: () => boolean;
-  fits: () => boolean;
-  onPress?: () => void;
-};
-
-/** A list's registered segments and the system control they may become. */
-type SystemSegmented = {
-  /** Whether the platform draws the control. Read where the list and its items render. */
-  system: () => boolean;
-  /** Register a segment; a value keeps the rank it first had. */
-  register: (segment: SystemSegment) => number;
-  /** Drop a segment that has gone away. */
-  unregister: (id: number) => void;
-  items: () => { title: string; disabled: boolean }[];
-  selectedIndex: (value: string) => number;
-  /** The chosen segment's value and press callback; a disabled segment reports nothing. */
-  choose: (
-    index: number,
-  ) => { value: string; onPress?: () => void } | undefined;
-};
-
-/**
- * A list's segment registry and the decision to hand drawing to the system. `eligible` states the
- * list's own limits (the size and variant, labels and look overrides); the platform check and the
- * items' `fits` checks are shared here. The decision waits for a commit, after every item has
- * registered.
- */
-function createSystemSegmented(eligible: () => boolean): SystemSegmented {
-  const registered: (SystemSegment & { id: number; rank: number })[] = [];
-  const ranks = new Map<string, number>();
-  const counters = { id: 0, rank: 0 };
-  const revision = signal(0);
-  const ready = signal(false);
-
-  const register = (segment: SystemSegment) =>
-    untracked(() => {
-      const value = segment.value();
-      const existing = ranks.get(value);
-      const rank = existing ?? counters.rank;
-      const id = ++counters.id;
-      if (existing === undefined) counters.rank += 1;
-      ranks.set(value, rank);
-      registered.push({ ...segment, id, rank });
-      revision.update((n) => n + 1);
-      return id;
-    });
-  const unregister = (id: number) =>
-    untracked(() => {
-      const at = registered.findIndex((slot) => slot.id === id);
-      if (at === -1) return;
-      registered.splice(at, 1);
-      revision.update((n) => n + 1);
-    });
-  const segments = () => [...registered].sort((a, b) => a.rank - b.rank);
-
-  effect(() => {
-    revision();
-    const next =
-      systemControls() &&
-      eligible() &&
-      registered.every((segment) => segment.fits());
-    if (ready() !== next) ready.set(next);
-  });
-
-  return {
-    system: () => ready(),
-    register,
-    unregister,
-    items: () => {
-      revision();
-      return segments().map((segment) => ({
-        title: segment.title(),
-        disabled: segment.disabled(),
-      }));
-    },
-    selectedIndex: (value) => {
-      revision();
-      const slots = segments();
-      const index = slots.findIndex((slot) => slot.value() === value);
-      return index === -1 ? slots.length : index;
-    },
-    choose: (index) => {
-      const segment = segments()[index];
-      if (!segment || segment.disabled()) return undefined;
-      return { value: segment.value(), onPress: segment.onPress };
-    },
-  };
-}
-
-/** Register a part as a system segment and drop it when the part goes away. */
-function registerSystemSegment(
-  list: SystemSegmented | null,
-  segment: SystemSegment,
-): void {
-  if (!list) return;
-  const id = list.register(segment);
-  cleanup(() => list.unregister(id));
-}
-
-const SystemSegmentedContext = context<SystemSegmented | null>(null);
-
-/** The system's control when the list decided to use it, over the drawn list it replaces. */
-function SystemSegmentedView(props: {
-  list: SystemSegmented;
-  value: () => string;
-  onChange: (value: string) => void;
-  classList?: Record<string, boolean | null | undefined>;
-  testID?: string;
-}): JSX.Element {
-  return (
-    <If when={props.list.system()}>
-      <SystemSegmentedControl
-        items={props.list.items()}
-        selectedIndex={props.list.selectedIndex(props.value())}
-        classList={props.classList}
-        testID={props.testID}
-        style={{ alignSelf: 'stretch' }}
-        onChange={({ index }) => {
-          const chosen = props.list.choose(index);
-          if (!chosen) return;
-          props.onChange(chosen.value);
-          chosen.onPress?.();
-        }}
-      />
-    </If>
-  );
-}
-
-/** A prop the system control cannot take: a look override, a platform look or an extra state. */
-function hasLookOverride(props: object): boolean {
-  const values = props as Record<string, unknown>;
-  return Object.keys(values).some((key) => {
-    const value = values[key];
-    return (
-      value != null &&
-      (key === 'class' ||
-        key.endsWith('Class') ||
-        key === 'classList' ||
-        key === 'style' ||
-        key.endsWith('Style') ||
-        key === 'ios' ||
-        key === 'android' ||
-        key === 'windows' ||
-        key === 'web')
-    );
-  });
 }

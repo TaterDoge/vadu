@@ -8,7 +8,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { TextView, textViewCaretClass } from '@/components/ui/text-view';
+import { TextView, TextViewCaret } from '@/components/ui/text-view';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
@@ -106,10 +106,7 @@ export function TranslateResult(props: {
                 options={{ streaming: session.pending() }}
                 streamingCaret={
                   session.pending() ? (
-                    <View
-                      testID={`translation-result-caret-${id}`}
-                      class={textViewCaretClass}
-                    />
+                    <TextViewCaret testID={`translation-result-caret-${id}`} />
                   ) : undefined
                 }
               />

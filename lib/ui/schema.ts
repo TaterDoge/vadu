@@ -1,17 +1,18 @@
 /**
  * Theme v5 schema and sparse inheritance builder (`docs/theme.md`).
  *
- * A theme is four orthogonal TypeScript layers derived from one `base` theme via `defineTheme()`:
+ * A theme is five orthogonal TypeScript layers derived from one `base` theme via `defineTheme()`:
  * 1. `tokens`   — the core CSS variables compiled into `theme.json`, including `font-sans` / `font-mono`
  * 2. `metrics`  — pointer/touch dimensions, icon sizes, strokes, and per-role font weight/tracking
- * 3. `surfaces` — 12 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
+ * 3. `surfaces` — 11 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
  * 4. `feedback` & `motion` — unified hover/press/focus/disabled feedback primitives and motion timings/presets
- * 5. `controls` — 13 sparse control recipes with numerical/degenerate defaults (no theme-ID branches)
+ * 5. `controls` — 14 sparse control recipes with numerical/degenerate defaults (no theme-ID branches)
  *
  * L1 `ThemeParadigm` (`paradigm.ts`) is an authoring shorthand. `defineTheme` expands it into these
  * L2 fields and does not store `paradigm` on the resolved `ThemeSpec`.
  */
 
+import { mergeSpec } from './merge-spec';
 import {
   expandParadigm,
   type ParadigmPatch,
@@ -105,8 +106,21 @@ export type ColorExpr =
   | { readonly color: AnyColorKey; readonly alpha: number }
   | { readonly tint: 'brand' | ToneColorKey; readonly alpha?: number };
 
-/** Reference to a surface or color face in a control slot. */
+/**
+ * Reference to a surface or color face in a control slot. `{ surface }` takes that surface layer's
+ * fill, so a groove that is a theme's inset well is written `{ surface: "inset" }`.
+ */
 export type FaceExpr = ColorExpr | { readonly surface: SurfaceRole };
+
+/**
+ * One edge on a control slot: a stroke `width` points wide in `color`, or no edge when `color` is
+ * `"none"`. A zero `width` draws no stroke either; a switch uses that per state (off has a rim, on
+ * does not in the overlay themes).
+ */
+export interface EdgeSpec {
+  readonly color: ModeOrFlat<ColorExpr | 'none'>;
+  readonly width: TieredOrFlat<number>;
+}
 
 /** Elevation shadow scale per appearance. */
 export interface ElevationScale {
@@ -163,20 +177,44 @@ export type MacOsBackdropSpec =
       readonly state?: MacOsBackdropState;
     };
 
-/** Parameterized optical backdrop/specular material configuration for a surface layer. */
-export interface MaterialSpec {
-  readonly kind: 'glass' | 'acrylic' | 'blur';
+/** What every material spec states about the blur it falls back to, whatever its kind. */
+interface MaterialSpecBase {
+  /** Backdrop blur in points. Defaults to the kind's recipe. */
   readonly blur?: number;
+  /** Backdrop saturation multiplier (`1.8` is `saturate(180%)`). */
   readonly saturate?: number;
+  /** Least opacity of the layer's own fill. Defaults to the kind's recipe. */
   readonly minOpacity?: number;
+  /** Specular hairline color (`inset 0 1px 0`). */
   readonly specular?: ColorExpr | null;
-  /** Liquid Glass style. Falls back to the kind's recipe when omitted. */
-  readonly glass?: 'regular' | 'clear';
-  /** iOS system material of the layer's blur (`ios={{ backdropMaterial }}`). */
-  readonly ios?: IosBackdropMaterial;
-  /** macOS visual-effect backdrop (`macos={{ backdrop }}`). */
-  readonly macos?: MacOsBackdropSpec;
 }
+
+/**
+ * Parameterized optical backdrop/specular material configuration for a surface layer, by kind: what
+ * each kind can state is what the platform reads for it, so a spec cannot carry a field its NSH
+ * material never draws.
+ *
+ * - `glass` is Liquid Glass: the `glass` style, and an AppKit backdrop that covers it.
+ * - `blur` is NSH's own `backdropFilter`: the iOS backdrop material, and an AppKit backdrop.
+ * - `acrylic` is Windows 11 Acrylic: the window's own backdrop, so it states neither the iOS
+ *   material nor a glass style — neither is read on the platform that draws it.
+ */
+export type MaterialSpec =
+  | (MaterialSpecBase & {
+      readonly kind: 'glass';
+      /** Liquid Glass style. Falls back to the kind's recipe when omitted. */
+      readonly glass?: 'regular' | 'clear';
+      /** macOS visual-effect backdrop (`macos={{ backdrop }}`), drawn over the glass. */
+      readonly macos?: MacOsBackdropSpec;
+    })
+  | (MaterialSpecBase & {
+      readonly kind: 'blur';
+      /** iOS system material of the blur (`ios={{ backdropMaterial }}`). */
+      readonly ios?: IosBackdropMaterial;
+      /** macOS visual-effect backdrop (`macos={{ backdrop }}`). */
+      readonly macos?: MacOsBackdropSpec;
+    })
+  | (MaterialSpecBase & { readonly kind: 'acrylic' });
 
 /** Material request on a surface layer: built-in platform preset name or parameterized spec. */
 export type SurfaceMaterial = FinishMaterial | MaterialSpec;
@@ -185,22 +223,58 @@ export type SurfaceMaterial = FinishMaterial | MaterialSpec;
 export type SurfaceEffectKind =
   'liquid-glass' | 'acrylic-noise' | 'specular-rim' | 'paper-grain';
 
+/** What a surface shader reads: its children (`content`), what is behind the view (`backdrop`), or nothing (`none`, drawn under the children). */
+export type SurfaceSample = 'content' | 'backdrop' | 'none';
+
+/** How a glass bevel eases its bend from the rim to the flat of the glass. */
+export type SurfaceBendProfile = 'convex' | 'linear';
+
+/** The lit rim of a glass surface: its width in points and how strongly it catches the light. */
+export interface SurfaceRimSpec {
+  /** Width of the lit band along the rim, in points. */
+  readonly width?: number;
+  /** Peak opacity of the rim light in each appearance, from 0 to 1. */
+  readonly shine?: Appearance<number>;
+}
+
+/**
+ * The physical optics of a `liquid-glass` effect, in points and fractions of the bend. Every field
+ * defaults to the built-in shader's value, so a theme that omits `optics` keeps that look.
+ */
+export interface SurfaceOpticsSpec {
+  /** Width of the bevel that bends the backdrop, in points. */
+  readonly bevel?: number;
+  /** How far the bevel pulls what is behind it, in points. */
+  readonly bend?: number;
+  /** How the bend eases off across the bevel. */
+  readonly profile?: SurfaceBendProfile;
+  /** How far red bends past blue, as a fraction of `bend`. */
+  readonly dispersion?: number;
+  /** The lit rim. */
+  readonly rim?: SurfaceRimSpec;
+}
+
 /** Optional GPU surface shader effect with automatic fallback when shaders are unavailable. */
 export interface SurfaceEffectSpec {
   readonly kind: SurfaceEffectKind;
   /** Effect strength in (0, 1]; defaults per kind. */
   readonly intensity?: number;
+  /** Physical optics of a built-in `liquid-glass` effect; defaults to the built-in shader's values. Ignored when `wgsl` is set. */
+  readonly optics?: SurfaceOpticsSpec;
   /** Optional custom WGSL `fn shade(uv: vec2f) -> vec4f` source overriding the built-in shader. */
   readonly wgsl?: string;
+  /** What a custom `wgsl` reads; defaults to the kind's built-in shader. */
+  readonly sample?: SurfaceSample;
+  /** How far, in points, a custom `wgsl` shader may sample outside the view; only applies when `wgsl` is set, defaulting to `0`. */
+  readonly maxSampleOffset?: number;
 }
 
-/** The 12 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `knob` in controls). */
+/** The 11 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `knob` in controls). */
 export type SurfaceRole =
   | 'card'
   | 'chrome'
   | 'raised'
   | 'inset'
-  | 'channel'
   | 'plate'
   | 'overlay'
   | 'modal'
@@ -214,6 +288,7 @@ export interface SurfaceLayer {
   readonly foreground?: ColorExpr;
   readonly gradient?: string | null;
   readonly border?: ColorExpr | null;
+  /** A top or bottom stroke apart from `border`, as that side's border color. */
   readonly borderTop?: ColorExpr | null;
   readonly borderBottom?: ColorExpr | null;
   readonly shadow?: ShadowExpr;
@@ -297,7 +372,15 @@ export interface MetricsSpec {
   readonly icon: Tiered<Steps>;
   readonly density: Tiered<{ readonly pad: number; readonly gap: number }>;
   readonly control: Tiered<{ readonly padding: number; readonly gap: number }>;
-  readonly item: Tiered<{ readonly inset: number; readonly pad: number }>;
+  readonly item: Tiered<{
+    /** The row's fill inset from the list's edge. */
+    readonly inset: number;
+    /** The row's fill inset to its text. */
+    readonly pad: number;
+    /** The list's room above its first row and below its last: a full-bleed list's 8 (Material),
+     * every other theme's `inset`. */
+    readonly bleed: number;
+  }>;
   readonly hit: Tiered<number>;
   readonly stroke: { readonly hairline: number; readonly control: number };
   readonly typography: Record<TypeRole, TypographyMetric>;
@@ -311,14 +394,33 @@ export interface FeedbackSpec {
     readonly fill: ModeOrFlat<ColorExpr>;
     /** Raised control hover surface overrides. */
     readonly surface: SurfaceSpec;
+    /** A filled control's face opacity under the pointer (`1` keeps it). */
+    readonly faceOpacity: number;
+    /** The wash a bare destructive control takes under the pointer, in `destructive`. */
+    readonly destructiveTint: number;
+    /** How far a control grows under the pointer (`1` keeps it still). */
+    readonly grow: number;
   };
   readonly press: {
     /** Transform scale when pressed (`1` disables press sink). */
     readonly scale: number;
+    /** The scale a compact control (an icon button, a choice box) sinks to; `scale` of `1` keeps it still too. */
+    readonly compactScale: number;
     /** Vertical press travel in points (`0` by default; extensible). */
     readonly translateY: number;
+    /**
+     * Extra scale along a mouse drag at full reach, as a fraction (`0` keeps the shape; `0.12` is
+     * 12% longer). Touch, keyboard and screen-reader presses take the sink only.
+     */
+    readonly stretch: number;
+    /** How far the control may travel toward a mouse pointer, in points (`0` pins it). */
+    readonly follow: number;
     /** Pressed state-layer ink wash opacity. */
     readonly overlay: number;
+    /** The ink a press lays on a control that paints no surface of its own, at this opacity. */
+    readonly tint: number;
+    /** The wash a destructive control takes while pressed, in `destructive`. */
+    readonly destructiveTint: number;
     /** Secondary/raised control pressed surface. */
     readonly surface: SurfaceSpec;
     /** Filled accent button/control press behavior. */
@@ -327,6 +429,13 @@ export interface FeedbackSpec {
       readonly background?: ModeOrFlat<ColorExpr> | null;
       readonly foreground?: ModeOrFlat<ColorExpr> | null;
     };
+  };
+  /** A selected control's face, and the wash a selected destructive one takes. */
+  readonly selected: {
+    /** A selected filled control's face opacity. */
+    readonly faceOpacity: number;
+    /** The wash a selected destructive control takes, in `destructive`. */
+    readonly destructiveTint: number;
   };
   readonly focus: {
     readonly style: 'halo' | 'outline' | 'double';
@@ -337,6 +446,11 @@ export interface FeedbackSpec {
   };
   readonly disabled: {
     readonly contentOpacity: number;
+    /**
+     * A disabled row that is itself a trigger (a submenu's) dims this far: deeper than
+     * `contentOpacity`, since the row takes no presses at all.
+     */
+    readonly triggerOpacity: number;
     /** When true, disabled surfaces swap to `disabled.surface` rather than dimming resting surface. */
     readonly replaceFace: boolean;
     readonly surface: SurfaceSpec;
@@ -344,6 +458,8 @@ export interface FeedbackSpec {
   readonly passive: {
     readonly restOpacity: number;
     readonly pressedOpacity: number;
+    /** A read-only value's ink, over the page's text colour. */
+    readonly valueOpacity: number;
   };
 }
 
@@ -437,7 +553,18 @@ export interface ControlsSpec {
     readonly destructive: { readonly edge: ColorExpr | 'none' };
     readonly shade: SurfaceRole | 'none';
   };
-  readonly badge: { readonly corner: SlotCorner };
+  readonly badge: {
+    readonly corner: SlotCorner;
+    /**
+     * A badge inside a field (a combobox's chosen values): its corner, its ground (`"none"` is
+     * bare) and its edge (`"none"` draws none).
+     */
+    readonly field: {
+      readonly corner: SlotCorner;
+      readonly ground: ModeOrFlat<ColorExpr | 'none'>;
+      readonly edge: ColorExpr | 'none';
+    };
+  };
   readonly field: {
     /**
      * How a picker's trigger rests: `field` is the field's own well; `button` is the standard
@@ -449,12 +576,12 @@ export interface ControlsSpec {
     readonly ground: ModeOrFlat<ColorExpr>;
     /** The ground under the pointer; `"none"` keeps the resting one. */
     readonly hover: { readonly ground: ModeOrFlat<ColorExpr | 'none'> };
-    /** The surface laid under a resting field; its fill covers `ground`. */
+    /** The surface whose shadow a resting field takes; its fill is `ground`, never the surface's. */
     readonly shade: SurfaceRole | 'none';
-    readonly edge: {
+    /** Width is `metrics.stroke.control`; the sides and the bottom line state their colours. */
+    readonly edge: Omit<EdgeSpec, 'width'> & {
       readonly sides: boolean;
-      readonly color: ColorExpr;
-      readonly bottom: ColorExpr;
+      readonly bottom: ModeOrFlat<ColorExpr | 'none'>;
     };
     readonly focus: {
       readonly line: boolean;
@@ -468,36 +595,55 @@ export interface ControlsSpec {
     readonly size: TieredOrFlat<number>;
     readonly box: TieredOrFlat<number>;
     readonly corner: TieredOrFlat<SlotCorner>;
-    readonly face: ModeOrFlat<ColorExpr | 'none'>;
+    /** A choice that is a cell of a grid (a calendar's day): its corner, at most half the cell, so `"full"` is a disc. */
+    readonly cell: SlotCorner;
+    /** The empty box's fill; a theme whose boxes rest in its well writes `{ surface: "inset" }`. */
+    readonly face: ModeOrFlat<FaceExpr | 'none'>;
     readonly shade: SurfaceRole | 'none';
-    readonly edge: {
-      readonly width: number;
-      readonly color: ModeOrFlat<ColorExpr | 'none'>;
-      readonly disabled: ModeOrFlat<ColorExpr | 'none'>;
+    readonly edge: EdgeSpec & {
+      /** A disabled box's edge; omitted, it is the enabled one. `"none"` draws none. */
+      readonly disabled?: ModeOrFlat<ColorExpr | 'none'>;
     };
     readonly checked: { readonly face: FaceExpr | 'none' };
     readonly radioChecked: { readonly face: FaceExpr | 'none' };
-    /** The checked radio's dot at rest. Checkbox marks do not read it. */
-    readonly mark: TieredOrFlat<number>;
+  };
+  /**
+   * The ring a checked radio, a progress step and a slider thumb leave between their container and
+   * one shared dot, at rest, under the pointer and while pressed. Each host draws the dot as
+   * `container - 2 * inset`: a radio and a progress step from `choice.size`, a slider from
+   * `slider.knob.size`. Shared by the controls that draw it, like `rail` is shared by slider and
+   * progress.
+   */
+  readonly indicator: {
+    /** The ring at rest, in points. */
+    readonly inset: TieredOrFlat<number>;
+    /** The ring under the pointer; omitted, it is `inset`. */
+    readonly hover?: TieredOrFlat<number>;
+    /** The ring while pressed; omitted, it is `inset`. */
+    readonly pressed?: TieredOrFlat<number>;
     /**
-     * The checked radio's dot under the pointer. Omitted, it stays `mark`, so a theme that
-     * never sets it draws today's one size.
+     * A stroke inside the dot, in one color all round (WinUI's glyph elevation border). Omitted or
+     * `"none"`, the dot has no stroke.
      */
-    readonly markHover?: TieredOrFlat<number>;
-    /** The checked radio's dot while pressed. Omitted, it stays `mark`. */
-    readonly markPressed?: TieredOrFlat<number>;
+    readonly edge?: EdgeSpec;
+    /**
+     * The slider thumb's inner dot; omitted, the thumb stays one disc. The radio's dot takes the
+     * plate's ink instead.
+     */
+    readonly color?: ModeOrFlat<ColorExpr>;
   };
   readonly switch: {
     readonly track: TieredOrFlat<readonly [number, number]>;
-    readonly trackOffFace: ModeOrFlat<ColorExpr>;
+    /** The track's off fill; a theme whose off track is its well writes `{ surface: "inset" }`. */
+    readonly trackOffFace: ModeOrFlat<FaceExpr>;
     readonly small: {
       readonly track: TieredOrFlat<readonly [number, number]>;
       readonly knob: TieredOrFlat<SlotSize>;
     };
-    readonly edge: {
+    /** One colour for both states; each state its own width. */
+    readonly edge: Omit<EdgeSpec, 'width'> & {
       readonly off: TieredOrFlat<number>;
       readonly on: TieredOrFlat<number>;
-      readonly color: ColorExpr | 'none';
     };
     readonly knob: {
       readonly size: TieredOrFlat<SlotSize>;
@@ -513,15 +659,17 @@ export interface ControlsSpec {
       readonly checkedGradient?: ModeOrFlat<string | null>;
     };
   };
+  readonly rail: {
+    /** The groove's unfilled fill; `{ surface: "inset" }` is a theme's inset well. */
+    readonly face: ModeOrFlat<FaceExpr>;
+    /** The surface whose shadow the groove rests in; `"none"` draws none. */
+    readonly shade: SurfaceRole | 'none';
+    readonly edge: EdgeSpec;
+  };
   readonly slider: {
+    /** The groove's thickness. */
     readonly rail: TieredOrFlat<number>;
     readonly band: TieredOrFlat<number>;
-    readonly face: ModeOrFlat<ColorExpr>;
-    readonly shade: SurfaceRole | 'none';
-    readonly edge: {
-      readonly color: ColorExpr | 'none';
-      readonly width: number;
-    };
     readonly knob: {
       readonly size: TieredOrFlat<SlotSize>;
       readonly pressed: TieredOrFlat<SlotSize>;
@@ -529,28 +677,10 @@ export interface ControlsSpec {
       readonly gradient?: ModeOrFlat<string | null>;
       readonly border: ModeOrFlat<ColorExpr | 'none'>;
       readonly shadow: ShadowExpr;
-      /**
-       * An accent dot drawn inside the outer disc. Omitted, the thumb stays one disc and `mark`
-       * (below) still draws WinUI's ring the way it does today.
-       */
-      readonly dot?: {
-        readonly size: TieredOrFlat<number>;
-        readonly hover?: TieredOrFlat<number>;
-        readonly pressed?: TieredOrFlat<number>;
-        readonly color: ModeOrFlat<ColorExpr>;
-      };
     };
-    /** Retained numeric degenerate slot: WinUI ring inner dot diameter (`0` elsewhere). */
-    readonly mark: TieredOrFlat<number>;
   };
   readonly progress: {
     readonly height: number;
-    readonly face: ModeOrFlat<ColorExpr>;
-    readonly shade: SurfaceRole | 'none';
-    readonly edge: {
-      readonly color: ColorExpr | 'none';
-      readonly width: number;
-    };
   };
   readonly spinner: {
     readonly trackOpacity: number;
@@ -569,12 +699,12 @@ export interface ControlsSpec {
   };
   readonly tabs: {
     readonly track: {
-      readonly face: ModeOrFlat<ColorExpr | 'none'>;
+      /** The track's fill; a theme whose track is its well writes `{ surface: "inset" }`. */
+      readonly face: ModeOrFlat<FaceExpr | 'none'>;
       readonly edge: ColorExpr | 'none';
       readonly corner: SlotCorner;
     };
   };
-  readonly menubar: { readonly bar: 'card' | 'none' };
   readonly well: { readonly edge: ColorExpr | 'none' };
 }
 
@@ -603,17 +733,8 @@ export interface ThemeSpec {
   readonly feedback: FeedbackSpec;
   readonly motion: MotionSpec;
   readonly controls: ControlsSpec;
-  /**
-   * The platforms (`platform.os`) where the system draws the controls it has one of (`nsh/mobile`'s
-   * `Switch`, `SegmentedControl`, `DateTimePicker`): a component with a system counterpart renders it
-   * there instead of its own look. Leave it out and every control is drawn by the library.
-   */
-  readonly systemControls?: readonly SystemControlsPlatform[];
   readonly meta?: ThemeMeta;
 }
-
-/** A platform whose system draws the controls (`ThemeSpec.systemControls`). */
-export type SystemControlsPlatform = 'ios' | 'android';
 
 /** Deep partial helper preserving atomic leaf unions/tuples while allowing sparse tiered/nested patches. */
 export type DeepPartial<T> = T extends readonly unknown[]
@@ -666,50 +787,6 @@ export interface AppTheme {
   readonly theme: NshThemeFile;
   /** Resolved semantic spec (`tokens` + `metrics` + `surfaces` + `feedback` + `motion` + `controls`). */
   readonly spec: ThemeSpec;
-}
-
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** Material and surface-effect specs replace as a whole so a patch cannot leave a half-merged kind. */
-const isMaterialOrEffect = (v: Record<string, unknown>): boolean =>
-  'kind' in v &&
-  typeof v.kind === 'string' &&
-  (v.kind === 'glass' ||
-    v.kind === 'acrylic' ||
-    v.kind === 'blur' ||
-    v.kind === 'liquid-glass' ||
-    v.kind === 'acrylic-noise' ||
-    v.kind === 'specular-rim' ||
-    v.kind === 'paper-grain');
-
-const isAtomicObject = (v: Record<string, unknown>): boolean =>
-  isMaterialOrEffect(v) ||
-  ('color' in v &&
-    typeof v.color === 'string' &&
-    'alpha' in v &&
-    Object.keys(v).every((k) => k === 'color' || k === 'alpha')) ||
-  ('tint' in v && typeof v.tint === 'string') ||
-  ('surface' in v &&
-    typeof v.surface === 'string' &&
-    Object.keys(v).length === 1) ||
-  ('duration' in v && typeof v.duration === 'number' && 'easing' in v) ||
-  ('stiffness' in v && typeof v.stiffness === 'number' && 'damping' in v);
-
-function deepMerge<T>(base: T, patch: unknown): T {
-  if (patch === undefined) return base;
-  if (patch === null || typeof patch !== 'object' || Array.isArray(patch))
-    return patch as T;
-  if (!isPlainObject(base) || !isPlainObject(patch)) return patch as T;
-  if (isAtomicObject(patch) || isAtomicObject(base)) return patch as T;
-  // `knob.{background,border,checkedBackground,checkedBorder,gradient,checkedGradient}` and `choice.*`:
-  // if either side is non-record and we handled primitives above, both are `{light, dark}` or plain records.
-  const out: Record<string, unknown> = { ...base };
-  for (const [k, v] of Object.entries(patch)) {
-    if (v === undefined) continue;
-    out[k] = k in base ? deepMerge(base[k], v) : v;
-  }
-  return out as T;
 }
 
 const APPEARANCE_KEYS: readonly (keyof CorePalette)[] = [
@@ -826,20 +903,26 @@ function withParadigm(base: ThemeSpec, patch: ParadigmPatch): ThemeSpec {
   return {
     ...base,
     tokens: mergeTokens(base.tokens, patch.tokens),
-    metrics: deepMerge(base.metrics, patch.metrics),
-    elevation: deepMerge(base.elevation, patch.elevation),
-    surfaces: deepMerge(base.surfaces, patch.surfaces),
-    feedback: deepMerge(base.feedback, patch.feedback),
-    motion: deepMerge(base.motion, patch.motion),
-    controls: deepMerge(base.controls, patch.controls),
+    metrics: mergeSpec(base.metrics, patch.metrics),
+    elevation: mergeSpec(base.elevation, patch.elevation),
+    surfaces: mergeSpec(base.surfaces, patch.surfaces),
+    feedback: mergeSpec(base.feedback, patch.feedback),
+    motion: mergeSpec(base.motion, patch.motion),
+    controls: mergeSpec(base.controls, patch.controls),
   };
 }
 
+/**
+ * Merge a sparse token patch onto its parent. A patch that states a palette (`light` or `dark`)
+ * replaces the parent's derived colours with its own: `brand`, `tints` and `chart` are not
+ * inherited then, because they are computed for the new palette and have to be stated with it.
+ * A patch that states no palette keeps the parent's `brand`, `tints` and `chart`.
+ */
 function mergeTokens(
   base: TokensSpec,
   patch: ThemePatch['tokens'],
 ): TokensSpec {
-  const merged = deepMerge(base, patch);
+  const merged = mergeSpec(base, patch);
   if (!patch?.light && !patch?.dark) return merged;
   return {
     ...merged,
@@ -853,6 +936,9 @@ function mergeTokens(
     chart: patch.chart as TokensSpec['chart'],
   };
 }
+
+/** Source patch of each theme built with `extends`, for tooling (`themePatch`). */
+const patches = new WeakMap<AppTheme, ThemePatch>();
 
 /**
  * Create a complete `ThemeSpec` and runtime `AppTheme` from either a full `ThemeSpec` or a sparse
@@ -872,23 +958,35 @@ export function defineTheme(input: ThemeSpec | ThemePatch): AppTheme {
           id: input.id,
           label: input.label,
           tokens: mergeTokens(base.tokens, input.tokens),
-          metrics: deepMerge(base.metrics, input.metrics),
-          elevation: deepMerge(base.elevation, input.elevation),
-          surfaces: deepMerge(base.surfaces, input.surfaces),
-          feedback: deepMerge(base.feedback, input.feedback),
-          motion: deepMerge(base.motion, input.motion),
-          controls: deepMerge(base.controls, input.controls),
-          systemControls:
-            'systemControls' in input
-              ? input.systemControls
-              : base.systemControls,
+          metrics: mergeSpec(base.metrics, input.metrics),
+          elevation: mergeSpec(base.elevation, input.elevation),
+          surfaces: mergeSpec(base.surfaces, input.surfaces),
+          feedback: mergeSpec(base.feedback, input.feedback),
+          motion: mergeSpec(base.motion, input.motion),
+          controls: mergeSpec(base.controls, input.controls),
           meta: input.meta,
         }
       : (input as ThemeSpec);
-  return {
+  const theme: AppTheme = {
     id: spec.id,
     label: spec.label,
     theme: compileNshTheme(spec),
     spec,
   };
+  if ('extends' in input) patches.set(theme, input);
+  return theme;
+}
+
+/** The sparse patch a theme was built from, or `undefined` for a full spec (`nsh-gallery`). */
+export function themePatch(theme: AppTheme): ThemePatch | undefined {
+  return patches.get(theme);
+}
+
+/** What a theme's patch overrides: its parent spec after any paradigm expansion. */
+export function inheritedSpec(theme: AppTheme): ThemeSpec | undefined {
+  const patch = patches.get(theme);
+  if (patch === undefined) return undefined;
+  return patch.paradigm
+    ? withParadigm(patch.extends, expandParadigm(patch.paradigm))
+    : patch.extends;
 }

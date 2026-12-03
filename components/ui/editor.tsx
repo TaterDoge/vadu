@@ -15,7 +15,7 @@ import {
   fieldCorners,
   fieldEdgeWidths,
   fieldRestEdge,
-} from '../../lib/ui/field-look';
+} from '../../lib/ui/field-edge';
 import {
   ArrowDown,
   ArrowUp,
@@ -25,7 +25,13 @@ import {
   X,
 } from '../../lib/ui/icons';
 import { popupSurface } from '../../lib/ui/popup';
-import { colors, control, font, surface } from '../../lib/ui/theme';
+import {
+  colors,
+  control,
+  font,
+  surface,
+  surfaceShadow,
+} from '../../lib/ui/theme';
 import { mergeClasses } from '../../lib/ui/utils';
 import { buttonGlyph } from './button';
 import {
@@ -188,7 +194,10 @@ export function EditorFindBar(props: EditorFindBarProps) {
   const glyph = buttonGlyph('ghost', { size: 'sm' });
   return (
     <View
-      {...surface('overlay').platformProps}
+      ios={surface('overlay').platformProps.ios}
+      macos={surface('overlay').platformProps.macos}
+      windows={surface('overlay').platformProps.windows}
+      android={surface('overlay').platformProps.android}
       {...rest}
       class={props.class}
       classList={props.classList}
@@ -371,8 +380,7 @@ function editorFrame(): ViewStyle {
   return {
     ...(field.ground ? { backgroundColor: field.ground } : {}),
     ...fieldEdgeWidths(field),
-    ...fieldRestEdge(field),
+    ...fieldRestEdge(field, surfaceShadow('inset')),
     ...fieldCorners(field),
-    boxShadow: surface('inset').style.boxShadow,
   };
 }

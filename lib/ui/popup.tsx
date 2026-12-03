@@ -2,29 +2,45 @@
 // list, and the mark of a checkable menu item and the scrim behind what is modal.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, MotionSpec, StyleProp, ViewStyle } from 'nsh';
-import {
-  createMotion,
-  reduceMotion,
-  Shader,
-  ShaderEffect,
-  shadersAvailable,
-  View,
-} from 'nsh';
+import type { JSX, MotionSpec, StyleProp, TextStyle, ViewStyle } from 'nsh';
+import { createMotion, platform, reduceMotion, View } from 'nsh';
 
 import { CheckMark } from './icons';
+import { motionClass } from './motion';
+import { SurfaceFrame } from './surface';
 import {
   colors,
   control,
+  font,
   metrics,
   motion,
   rounded,
   stroke,
   surface,
+  surfaceBody,
   surfaceBorderWidth,
   terminal,
   TERMINAL_COLUMN,
 } from './theme';
+
+/** A card dialog's title: the gallery's 17 points with a pointer, 20 on a touch screen, in the title role. */
+export function dialogTitle(): TextStyle {
+  return {
+    // density: the gallery's card title, 17 with a pointer and 20 on touch; no type role has either.
+    fontSize: platform.desktop ? 17 : 20,
+    fontWeight: font.weight('title'),
+    color: colors.foreground,
+  };
+}
+
+/** A card dialog's text under its title: the body role in the muted colour. */
+export function dialogText(): TextStyle {
+  return {
+    fontSize: font.size('body'),
+    lineHeight: font.lineHeight('body'),
+    color: colors.mutedForeground,
+  };
+}
 
 /**
  * The scrim behind what is modal (a sheet, a dialog, a menu's sheet on a
@@ -44,15 +60,26 @@ const ENTER_DISTANCE = 4;
 /** The dot of a choice in a menu, and the corners that make it round: 6 points across. */
 const DOT = 6;
 
+/** Options of `popupSurface`. */
+export interface PopupSurfaceOptions {
+  /**
+   * Draw the overlay's elevation: its shadow and Android elevation. Default `true`; `false` for a
+   * palette laid inline on a page, whose shadow belongs to the container that floats it.
+   */
+  readonly elevation?: boolean;
+}
+
 /**
  * The surface every anchored popup shares (menus, popovers, a select's
  * list): the floating tier, one edge, a soft shadow, the theme's `popup.corner`
  * (its `radius` unless it says otherwise) and 4 points around its rows (Design
  * Guides, "Surfaces and elevation"). A terminal shows it by its line alone: a
- * box there is its line or its fill.
+ * box there is its line or its fill. `{ elevation: false }` leaves the shadow
+ * and Android elevation to the container that floats it.
  */
-export function popupSurface(): ViewStyle {
-  const overlay = surface('overlay');
+export function popupSurface(o?: PopupSurfaceOptions): ViewStyle {
+  const overlay =
+    o?.elevation === false ? surfaceBody('overlay') : surface('overlay');
   return (
     // A terminal draws a popup as its line alone, over no fill of its own.
     terminal
@@ -73,12 +100,39 @@ export function popupSurface(): ViewStyle {
   );
 }
 
+/** Options of `popoverSurface`. */
+export interface PopoverSurfaceOptions {
+  /** Its width; unset, as wide as its content. */
+  width?: number;
+  /** A small note (a line or two): 12 points of padding, its rows 4 apart. */
+  compact?: boolean;
+}
+
+/**
+ * A popover's surface (`PopoverContent`'s panel, in press and hover modes, and a color picker's):
+ * the popup surface every menu shares (`popupSurface`: `surface("overlay")`'s fill, edge and soft
+ * shadow, 10-point corners), 14 points of padding with a pointer and 16 on a touch screen, its
+ * rows 12 apart; `compact` narrows it to 12 and 4.
+ */
+export function popoverSurface(o?: PopoverSurfaceOptions): ViewStyle {
+  const room: ViewStyle = terminal
+    ? // The terminal's padding and gap are one character column (`metrics.control`).
+      { padding: TERMINAL_COLUMN, gap: TERMINAL_COLUMN }
+    : o?.compact
+      ? { padding: 12, gap: 4 }
+      : // density: a popover's 14-point padding with a pointer, 16 on touch, over the gallery's 12-point rows.
+        { padding: platform.desktop ? 14 : 16, gap: 12 };
+  return { ...popupSurface(), ...room, width: o?.width };
+}
+
 /**
  * The spacing of a list's rows in a popup or a palette, from the theme in use
  * (`dimension.size.item`): `inset` from the container's edge to a row's fill,
- * `pad` from the fill's edge to its text. A terminal's rows span the frame,
- * their text one Cell in. A trigger whose chosen row lies over it (a select's)
- * sets its text `inset + pad` in, so title lies on title.
+ * `pad` from the fill's edge to its text, `bleed` above the first row and below
+ * the last (a theme whose rows span the frame keeps 8 there so they clear its
+ * corners). A terminal's rows span the frame, their text one Cell in. A trigger
+ * whose chosen row lies over it (a select's) sets its text `inset + pad` in, so
+ * title lies on title.
  */
 export const itemSpacing = {
   get inset(): number {
@@ -87,11 +141,10 @@ export const itemSpacing = {
   get pad(): number {
     return terminal ? TERMINAL_COLUMN : metrics.item.pad;
   },
+  get bleed(): number {
+    return terminal ? 0 : metrics.item.bleed;
+  },
 };
-
-/** The room above and below a full-bleed list's rows (inset 0), so the first and last clear the
- * container's corners: Material 3's `DropdownMenuVerticalPadding`. */
-const BLEED_VERTICAL = 8;
 
 /** The least room a popup keeps around its rows: 4 points, which is also the least room a row
  * keeps above and below its own content (`rowVerticalPad`). */
@@ -108,13 +161,12 @@ export function rowVerticalPad(): number {
   return Math.max(itemSpacing.inset, POPUP_PAD);
 }
 
-/** A list's container padding around its rows: `inset` on every side, or `BLEED_VERTICAL`
- * above and below a full-bleed list. */
+/** A list's container padding around its rows: `inset` at the sides, `bleed` above and below,
+ * which a theme whose rows span the frame keeps at 8. */
 export function listPadding(): ViewStyle {
-  const { inset } = itemSpacing;
   return {
-    paddingHorizontal: inset,
-    paddingVertical: inset === 0 && !terminal ? BLEED_VERTICAL : inset,
+    paddingHorizontal: itemSpacing.inset,
+    paddingVertical: itemSpacing.bleed,
   };
 }
 
@@ -201,77 +253,19 @@ export function PopIn(props: {
     <>
       {() => {
         const overlay = surface('overlay');
-        const style = [
-          props.style ?? null,
-          { transformOrigin: origins[props.side ?? 'bottom'], ...m.style },
-        ];
-        if (overlay.effect && shadersAvailable() && !terminal) {
-          if (overlay.effect.source.includes('sample_content')) {
-            return (
-              <ShaderEffect
-                source={overlay.effect.source}
-                uniforms={overlay.effect.uniforms}
-                maxSampleOffset={overlay.effect.maxSampleOffset}
-                {...overlay.platformProps}
-                testID={props.testID}
-                class={props.class}
-                classList={props.classList}
-                style={style}
-              >
-                {kids}
-              </ShaderEffect>
-            );
-          }
-          if (overlay.effect.source.includes('sample_backdrop')) {
-            return (
-              <View
-                {...overlay.platformProps}
-                testID={props.testID}
-                class={props.class}
-                classList={props.classList}
-                style={style}
-              >
-                <ShaderEffect
-                  source={overlay.effect.source}
-                  uniforms={overlay.effect.uniforms}
-                  maxSampleOffset={overlay.effect.maxSampleOffset}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    pointerEvents: 'none',
-                  }}
-                />
-                {kids}
-              </View>
-            );
-          }
-          return (
-            <Shader
-              source={overlay.effect.source}
-              uniforms={overlay.effect.uniforms}
-              {...overlay.platformProps}
-              testID={props.testID}
-              class={props.class}
-              classList={props.classList}
-              style={style}
-            >
-              {kids}
-            </Shader>
-          );
-        }
         return (
-          <View
-            {...overlay.platformProps}
+          <SurfaceFrame
+            look={overlay}
             testID={props.testID}
             class={props.class}
             classList={props.classList}
-            style={style}
+            style={[
+              props.style ?? null,
+              { transformOrigin: origins[props.side ?? 'bottom'], ...m.style },
+            ]}
           >
             {kids}
-          </View>
+          </SurfaceFrame>
         );
       }}
     </>
@@ -281,6 +275,15 @@ export function PopIn(props: {
 /** The indicator part a `MenuMark` goes in: a `group` whose `group-checked:` classes the mark's
  * follow (give the item `indicatorClass={menuIndicator}`). */
 export const menuIndicator = 'group';
+
+/**
+ * A mark's classes: it fades and grows in from 75 % as the item around it is checked and goes the
+ * same way, over the theme's `motion.state` (at once with reduced motion); its `group-checked:`
+ * classes follow the indicator part around it (`menuIndicator`).
+ */
+export function menuMarkClass(): string {
+  return `scale-75 items-center justify-center opacity-0 ${motionClass('all')} group-checked:scale-100 group-checked:opacity-100`;
+}
 
 /**
  * The mark of a checkable menu item, its `indicator`: a check (a setting)
@@ -300,10 +303,7 @@ export function MenuMark(props: {
 }) {
   const size = () => props.size ?? 16;
   return (
-    <View
-      class="scale-75 items-center justify-center opacity-0 transition duration-150 ease-out group-checked:scale-100 group-checked:opacity-100 motion-reduce:transition-none"
-      style={{ width: size(), height: size() }}
-    >
+    <View class={menuMarkClass()} style={{ width: size(), height: size() }}>
       {props.kind === 'dot' ? (
         <View
           style={{

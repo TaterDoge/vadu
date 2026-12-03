@@ -534,28 +534,36 @@ export type IconProps = {
  * a check is a mark (`✓`); any other icon shows nothing there.
  */
 export function Icon(props: IconProps) {
-  const size = props.size ?? 20;
   // The terminal draws no icons; a check is a mark there too (a chosen
   // option, the command in effect, a step done), so it keeps its glyph.
-  if (terminal && props.icon === Check)
-    return <Text style={{ color: props.tint }}>✓</Text>;
   return (
-    <Canvas
-      class={directional.has(props.icon) ? 'rtl:-scale-x-100' : undefined}
-      style={{ pointerEvents: 'none', width: size, height: size }}
-      draw={(cx, { width }) => {
-        cx.scale(width / ICON_BOX, width / ICON_BOX);
-        cx.strokeStyle = props.tint;
-        cx.fillStyle = props.tint;
-        cx.lineWidth = props.weight ?? ICON_WEIGHT;
-        cx.lineCap = 'round';
-        cx.lineJoin = 'round';
-        drawIcon(props.icon, cx as IconCanvas<Path2D>, {
-          fill: props.fill,
-          path: pathOf,
-        });
-      }}
-    />
+    <If
+      when={terminal && props.icon === Check}
+      else={
+        <Canvas
+          class={directional.has(props.icon) ? 'rtl:-scale-x-100' : undefined}
+          style={{
+            pointerEvents: 'none',
+            width: props.size ?? 20,
+            height: props.size ?? 20,
+          }}
+          draw={(cx, { width }) => {
+            cx.scale(width / ICON_BOX, width / ICON_BOX);
+            cx.strokeStyle = props.tint;
+            cx.fillStyle = props.tint;
+            cx.lineWidth = props.weight ?? ICON_WEIGHT;
+            cx.lineCap = 'round';
+            cx.lineJoin = 'round';
+            drawIcon(props.icon, cx as IconCanvas<Path2D>, {
+              fill: props.fill,
+              path: pathOf,
+            });
+          }}
+        />
+      }
+    >
+      <Text style={{ color: props.tint }}>✓</Text>
+    </If>
   );
 }
 
@@ -589,7 +597,6 @@ export function CheckMark(props: {
   tint: string;
   weight?: number;
 }) {
-  const size = props.size ?? 20;
   return (
     <Image
       src={iconImage(Check, {
@@ -598,8 +605,8 @@ export function CheckMark(props: {
       })}
       style={{
         pointerEvents: 'none',
-        width: size,
-        height: size,
+        width: props.size ?? 20,
+        height: props.size ?? 20,
         tintColor: props.tint,
       }}
     />

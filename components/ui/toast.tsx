@@ -20,13 +20,13 @@ import {
   TriangleAlert,
   X,
 } from '../../lib/ui/icons';
-import { pressSink, pressTransition } from '../../lib/ui/motion';
+import { motionClass, pressTransition } from '../../lib/ui/motion';
 import {
-  alpha,
   colors,
   control,
   feedback,
   font,
+  motion,
   rounded,
   shape,
   surface,
@@ -34,12 +34,7 @@ import {
   terminal,
 } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
-import {
-  Button,
-  buttonLabel,
-  buttonLook,
-  type ButtonLookOptions,
-} from './button';
+import { Button } from './button';
 import { Spinner } from './spinner';
 
 /**
@@ -58,8 +53,8 @@ export type ToastProps = Omit<BaseToastProps, 'children'> & {
 /** What a toast is about. Sonner's names: `success`, `error`, `warning`, `info`, `loading`. */
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
-/** A button on a toast. `label` is what `onDismiss` hears when this button closes it. */
-export interface ToastAction {
+/** The action a toast offers (`ToastOptions.action`). `label` is what `onDismiss` hears when it closes the toast. */
+export interface ToastActionOptions {
   label: string;
   onClick?: () => void;
 }
@@ -75,7 +70,7 @@ export interface ToastOptions {
   /** Milliseconds it stays. Omitted is 4000, sonner's default. `Infinity` stays until dismissed. */
   duration?: number;
   type?: ToastType;
-  action?: ToastAction;
+  action?: ToastActionOptions;
   /** `true` is a close button labelled "Close"; a string is that button's accessible label. */
   closeButton?: boolean | string;
   /** A bar under the text, 0 to 1. `null` clears it. */
@@ -89,7 +84,7 @@ export type ToastUpdate = {
   title?: string;
   description?: string | null;
   type?: ToastType;
-  action?: ToastAction | null;
+  action?: ToastActionOptions | null;
   closeButton?: boolean | string;
   progress?: number | null;
   duration?: number;
@@ -114,7 +109,6 @@ export function Toast(props: ToastProps) {
   ]);
   return (
     <BaseToast
-      {...surface('inverse').platformProps}
       {...rest}
       class={joinClass(undefined, props.class)}
       classList={props.classList}
@@ -129,6 +123,34 @@ export function Toast(props: ToastProps) {
         </View>
       )}
     </BaseToast>
+  );
+}
+
+/** What `ToastAction` takes: the words on the button, and what pressing it does. */
+export type ToastActionProps = {
+  /** The words on the button; a toast's dismissal reason when that button closes it. */
+  label: string;
+  /** Runs when it is pressed. */
+  onPress: () => void;
+  /** Its test id. */
+  testID?: string;
+};
+
+/**
+ * The action button of a toast (an Undo, a Retry): the theme's primary `Button`, sized by the
+ * toast — 28 points tall with a pointer, 36 on a touch screen, its hit slop making 44.
+ */
+export function ToastAction(props: ToastActionProps) {
+  return (
+    <Button
+      variant="default"
+      size={pointer ? 'default' : 'sm'}
+      style={pointer ? toastActionInset : undefined}
+      onPress={props.onPress}
+      testID={props.testID}
+    >
+      {props.label}
+    </Button>
   );
 }
 
@@ -263,14 +285,14 @@ export function Toaster(props: { closeOnEscape?: boolean }) {
 const pointer = platform.desktop;
 
 /**
- * A toast (`nsh/base`'s `Toast`'s `style`): a row 12 points apart on the inverse surface
- * (`surface("inverse")`), the theme's `popup.corner`, edge width following the surface's border (zero
- * where transparent), 12 by 14 points of padding. Its title takes `toastTitle`,
+ * A toast (`nsh/base`'s `Toast`'s `style`): a row 12 points apart on the overlay surface
+ * (`surface("overlay")`, a popover's, as sonner draws it), the theme's `popup.corner`, edge
+ * width following the surface's border (zero where transparent), 12 by 14 points of padding. Its title takes `toastTitle`,
  * its description `toastText`.
  */
 function toastLook(): ViewStyle {
-  const inverse = surface('inverse').style;
-  const edge = inverse.borderColor;
+  const face = surface('overlay').style;
+  const edge = face.borderColor;
   return {
     flexDirection: 'row',
     alignItems: 'center',
@@ -281,7 +303,7 @@ function toastLook(): ViewStyle {
     borderWidth: surfaceBorderWidth(
       typeof edge === 'string' ? edge : undefined,
     ),
-    ...inverse,
+    ...face,
   };
 }
 
@@ -291,44 +313,30 @@ function toastTitle(): TextStyle {
   return {
     fontSize: 14,
     fontWeight: font.weight('title'),
-    color: surface('inverse').ink,
+    color: surface('overlay').ink,
   };
 }
 
-/** A toast's description: 13 points in the inverse surface's ink, its figures tabular. */
+/** A toast's description: 13 points in the overlay surface's ink, its figures tabular. */
 function toastText(): TextStyle {
   // No type role has this size: a toast's description is 13 in both tiers.
   return {
     fontSize: 13,
-    color: surface('inverse').ink,
+    color: surface('overlay').ink,
     fontVariant: ['tabular-nums'],
   };
 }
 
 /**
- * The size of a toast's action: 28 points tall with a pointer, 10 points of padding at its sides;
- * `small` on a touch screen (36, a hit slop making 44), so the toast stays a compact row.
+ * The size of a toast's action: 28 points tall with a pointer, 10 points of padding at its sides
+ * (the default button has 12); `small` on a touch screen (36, a hit slop making 44), so the toast
+ * stays a compact row.
  */
-const toastActionSize: ButtonLookOptions = pointer
-  ? { style: { paddingHorizontal: 10 } }
-  : { size: 'sm' };
-
-/**
- * A toast's action (an Undo, a Retry), spread on a `Button` or a pressable view: the theme's
- * primary button, its fill and ink from `control("button")`. Its label takes `toastActionLabel`.
- */
-function toastActionLook() {
-  return buttonLook('default', toastActionSize);
-}
-
-/** The label of a `toastActionLook`: the filled button's own label, its ink the primary's foreground. */
-function toastActionLabel(): TextStyle {
-  return buttonLabel('default', toastActionSize);
-}
+const toastActionInset: ViewStyle = { paddingHorizontal: 10 };
 
 /** A toast's close button (its cross): a circle 24 points across (the theme's
  * `radius-lg` corners, half its side in the NSH Gallery theme), bare until the
- * pointer is over it, sinking to 90% while pressed (none with reduced
+ * pointer is over it, sinking by `press.compactScale` while pressed (none with reduced
  * motion); keyboard focus `feedback.focusRing()`. */
 function toastCloseLook() {
   return {
@@ -344,12 +352,8 @@ function toastCloseLook() {
       return feedback.hoverStyle('foreground');
     },
     get activeStyle(): ViewStyle {
-      return {
-        ...(feedback.pressOverlay > 0
-          ? feedback.press('surface', { ink: 'foreground' }).activeStyle
-          : { backgroundColor: alpha(surface('inverse').ink, 0.1) }),
-        ...pressSink(0.9).activeStyle,
-      };
+      return feedback.press('ghost', { compact: true, ink: 'foreground' })
+        .activeStyle;
     },
     get focusVisibleStyle(): ViewStyle {
       return feedback.focusRing();
@@ -365,7 +369,7 @@ interface ToastRecord {
   title: string;
   description?: string;
   type?: ToastType;
-  action?: ToastAction;
+  action?: ToastActionOptions;
   closeButton?: boolean | string;
   progress?: number;
   onDismiss?: (reason: string | null) => void;
@@ -492,10 +496,27 @@ function closeLabel(value: boolean | string | undefined): string | undefined {
 
 /** The mark of a type: a spinner while loading, a lucide glyph otherwise. */
 function KindMark(props: { type: ToastType }) {
-  if (props.type === 'loading')
-    return <Spinner side={18} tint={surface('inverse').ink} />;
-  const spec = kinds[props.type];
-  return <Icon icon={spec.icon} size={18} tint={spec.tint()} />;
+  const spec = () => (props.type === 'loading' ? undefined : kinds[props.type]);
+  return (
+    <If
+      when={props.type === 'loading'}
+      else={
+        <If when={spec()}>
+          {(entry) => (
+            <View testID={`toast-mark-${props.type}`} style={{ flexShrink: 0 }}>
+              <Icon icon={entry().icon} size={18} tint={entry().tint()} />
+            </View>
+          )}
+        </If>
+      }
+    >
+      <Spinner
+        testID="toast-spinner"
+        diameter={18}
+        tint={surface('overlay').ink}
+      />
+    </If>
+  );
 }
 
 /** One toast in the stack. */
@@ -513,7 +534,7 @@ function ToastItem(props: { entry: ToastEntry }) {
         .filter(Boolean)
         .join('. ')}
       onDismissRequest={() => toast.dismiss(props.entry.id)}
-      class="transition-all duration-200 ease-out"
+      class={motionClass('all', motion.fast)}
       startingClass="opacity-0 translate-y-4"
       endingClass="opacity-0 scale-95"
       swipingClass="transition-none"
@@ -533,7 +554,7 @@ function ToastItem(props: { entry: ToastEntry }) {
               marginTop: 6,
               borderRadius: 2,
               overflow: 'hidden',
-              backgroundColor: control('progress').grooveColor,
+              backgroundColor: control('rail').face,
             }}
           >
             <View
@@ -554,13 +575,10 @@ function ToastItem(props: { entry: ToastEntry }) {
         </If>
       </View>
       <If when={action()}>
-        <Button
-          {...toastActionLook()}
+        <ToastAction
+          label={action()!.label}
           onPress={() => choose(props.entry.id, action()!.label)}
-          accessibilityLabel={action()!.label}
-        >
-          <Text style={toastActionLabel()}>{action()!.label}</Text>
-        </Button>
+        />
       </If>
       <If when={close()}>
         <View
@@ -569,7 +587,7 @@ function ToastItem(props: { entry: ToastEntry }) {
           onPress={() => toast.dismiss(props.entry.id)}
           {...toastCloseLook()}
         >
-          <Icon icon={X} size={14} tint={surface('inverse').ink} />
+          <Icon icon={X} size={14} tint={surface('overlay').ink} />
         </View>
       </If>
     </Toast>

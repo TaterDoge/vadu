@@ -4,6 +4,7 @@
  * Pure TypeScript. This module does not import `nsh`, so build scripts and unit tests can load it.
  * Durations, hit targets, and material opacity stay inside `scripts/theme/invariants.ts`.
  */
+import { mergeSpec } from './merge-spec';
 import type {
   EasingName,
   ElevationScale,
@@ -55,36 +56,6 @@ export type ParadigmPatch = Omit<
   ThemePatch,
   'id' | 'label' | 'extends' | 'paradigm' | 'meta'
 >;
-
-type Plain = Record<string, unknown>;
-
-const isPlain = (value: unknown): value is Plain =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Color, tint, material, effect, timing, and spring objects replace as a whole. */
-const isAtomic = (value: Plain): boolean =>
-  ('kind' in value && typeof value.kind === 'string') ||
-  ('color' in value && 'alpha' in value) ||
-  ('tint' in value && typeof value.tint === 'string') ||
-  ('duration' in value && 'easing' in value) ||
-  ('stiffness' in value && 'damping' in value);
-
-function merge<T>(base: T, patch: unknown): T {
-  if (patch === undefined) return base;
-  if (patch === null || typeof patch !== 'object' || Array.isArray(patch))
-    return patch as T;
-  if (!isPlain(base) || !isPlain(patch)) return patch as T;
-  if (isAtomic(patch) || isAtomic(base)) return patch as T;
-  const out: Plain = { ...base };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) continue;
-    out[key] = key in base ? merge(base[key], value) : value;
-  }
-  return out as T;
-}
-
-const mergePatch = (base: ParadigmPatch, patch: ParadigmPatch): ParadigmPatch =>
-  merge(base, patch);
 
 const timing = (duration: number, easing: EasingName): TimingSpec => ({
   duration,
@@ -290,7 +261,7 @@ function radii(
 function corners(corner: SlotCorner): NonNullable<ParadigmPatch['controls']> {
   return {
     button: { corner: { sm: corner, md: corner, lg: corner } },
-    badge: { corner },
+    badge: { corner, field: { corner } },
     tabs: { track: { corner } },
   };
 }
@@ -330,7 +301,6 @@ function shapePatch(shape: ParadigmShape): ParadigmPatch {
   return {
     controls: {
       ...corners('full'),
-      badge: { corner: 'full' },
       tabs: { track: { corner: 'full' } },
     },
   };
@@ -470,8 +440,16 @@ interface DensityRow {
     readonly touch: { readonly padding: number; readonly gap: number };
   };
   readonly item: {
-    readonly pointer: { readonly inset: number; readonly pad: number };
-    readonly touch: { readonly inset: number; readonly pad: number };
+    readonly pointer: {
+      readonly inset: number;
+      readonly pad: number;
+      readonly bleed: number;
+    };
+    readonly touch: {
+      readonly inset: number;
+      readonly pad: number;
+      readonly bleed: number;
+    };
   };
   readonly hit: { readonly pointer: number; readonly touch: number };
 }
@@ -495,8 +473,8 @@ const DENSITY: Record<ParadigmDensity, DensityRow> = {
       touch: { padding: 8, gap: 8 },
     },
     item: {
-      pointer: { inset: 0, pad: 4 },
-      touch: { inset: 8, pad: 8 },
+      pointer: { inset: 0, pad: 4, bleed: 8 },
+      touch: { inset: 8, pad: 8, bleed: 8 },
     },
     hit: { pointer: 0, touch: 44 },
   },
@@ -518,8 +496,8 @@ const DENSITY: Record<ParadigmDensity, DensityRow> = {
       touch: { padding: 8, gap: 8 },
     },
     item: {
-      pointer: { inset: 4, pad: 8 },
-      touch: { inset: 8, pad: 8 },
+      pointer: { inset: 4, pad: 8, bleed: 4 },
+      touch: { inset: 8, pad: 8, bleed: 8 },
     },
     hit: { pointer: 0, touch: 44 },
   },
@@ -541,8 +519,8 @@ const DENSITY: Record<ParadigmDensity, DensityRow> = {
       touch: { padding: 16, gap: 12 },
     },
     item: {
-      pointer: { inset: 8, pad: 12 },
-      touch: { inset: 8, pad: 16 },
+      pointer: { inset: 8, pad: 12, bleed: 8 },
+      touch: { inset: 8, pad: 16, bleed: 8 },
     },
     hit: { pointer: 0, touch: 48 },
   },
@@ -564,5 +542,8 @@ export function expandParadigm(paradigm: ThemeParadigm): ParadigmPatch {
   if (paradigm.motion) parts.push(motionPatch(paradigm.motion));
   if (paradigm.feedback) parts.push(feedbackPatch(paradigm.feedback));
   if (paradigm.density) parts.push(densityPatch(paradigm.density));
-  return parts.reduce(mergePatch, {});
+  return parts.reduce<ParadigmPatch>(
+    (base, patch) => mergeSpec(base, patch),
+    {},
+  );
 }

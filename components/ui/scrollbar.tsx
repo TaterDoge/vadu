@@ -20,9 +20,10 @@ export type ScrollbarProps = BaseScrollbarProps;
 
 /** The bar itself: `Scrollbar` adds the static `setTheme` to it. */
 function Bar(props: ScrollbarProps) {
-  const axis = props.axis ?? 'vertical';
-  const part =
-    (axis === 'horizontal'
+  // The theme's bar for this axis, read where it is painted: `selectTheme` and a switch of
+  // appearance redraw the classes and the thumb's timing.
+  const part = () =>
+    ((props.axis ?? 'vertical') === 'horizontal'
       ? scrollbarTheme.horizontal
       : scrollbarTheme.vertical) ?? {};
   const [, rest] = split(props, [
@@ -36,12 +37,12 @@ function Bar(props: ScrollbarProps) {
   return (
     <BaseScrollbar
       {...rest}
-      axis={axis}
+      axis={props.axis}
       mode={props.mode ?? scrollbarTheme.mode}
       motion={props.motion ?? scrollbarTheme.motion}
-      class={joinClass(part.class ?? '', props.class)}
-      thumbClass={joinClass(part.thumbClass ?? '', props.thumbClass)}
-      thumbStyle={[part.thumbStyle ?? null, props.thumbStyle ?? null]}
+      class={joinClass(part().class ?? '', props.class)}
+      thumbClass={joinClass(part().thumbClass ?? '', props.thumbClass)}
+      thumbStyle={[part().thumbStyle ?? null, props.thumbStyle ?? null]}
     />
   );
 }

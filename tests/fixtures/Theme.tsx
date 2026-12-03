@@ -2,7 +2,7 @@ import { colorScheme, mount, Text, token, View } from 'nsh';
 import { Window } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
-import { currentTheme, focusRing, press, surface } from '@/lib/ui/theme';
+import { currentTheme, feedback, press, surface } from '@/lib/ui/theme';
 
 import { themePreferences } from '../../src/feature/settings/appearance/theme';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
@@ -40,7 +40,7 @@ function ThemeFixture() {
             accentSurface: surface('accent').style.backgroundColor,
             border: token('border'),
             ring: token('ring'),
-            focus: focusRing(),
+            focus: feedback.focusRing(),
             neutral: token('accent-neutral'),
             blue: token('accent-blue'),
             emerald: token('accent-emerald'),

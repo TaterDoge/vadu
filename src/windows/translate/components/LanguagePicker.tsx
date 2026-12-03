@@ -55,7 +55,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
             disabled={props.disabled}
             accessibilityLabel={props.accessibilityLabel}
             testID={props.testID}
-            style={{ height: 40, minWidth: 0 }}
+            style={{ minWidth: 0 }}
           />
         </PopoverTrigger>
         <PopoverContent

@@ -38,8 +38,8 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
   expect(app.enabled('label:源语言')).toBe(true);
-  expect(app.layout('id:translation-language')?.height).toBe(40);
-  expect(app.layout('id:translation-source-language')?.height).toBe(40);
+  expect(app.layout('id:translation-language')?.height).toBe(32);
+  expect(app.layout('id:translation-source-language')?.height).toBe(32);
   expect(app.enabled('label:固定窗口')).toBe(true);
   expect(app.enabled('label:打开设置')).toBe(true);
   expect(app.shows('label:翻译')).toBe(false);

@@ -24,6 +24,8 @@ src/windows/settings/pages/              # 分类页、服务商配置、外观�
 src/feature/settings/index.ts            # 窗口与翻译业务调用的 Settings 入口
 src/feature/settings/store.ts            # 整包读写、串行更新与响应式快照
 src/feature/settings/appearance/         # 显示模式、强调色、风格的校验、保存与应用
+src/feature/settings/general/            # 翻译窗口位置等通用设置
+src/feature/permissions/                 # macOS 辅助功能权限状态与系统设置入口
 src/feature/settings/shortcuts/          # 默认组合、冲突校验、保存重置与全局 / 局内绑定
 src/feature/settings/providers/          # Profile 结构、校验、保存排序与地址绑定的密钥
 src/tray.ts                              # 原生托盘菜单
@@ -34,9 +36,11 @@ src/api/stream.ts                        # SSE 事件读取
 src/api/models.ts                        # 模型列表与健康检测
 src/api/translation.ts                   # 翻译请求与 Chat Completions 解析
 src/api/translation-task.ts              # 翻译事件、请求生命周期与取消
+ext/vadu-language/                       # 原文语种识别 nshm
+ext/vadu-pointer/                        # macOS 鼠标位置与辅助功能权限 nshm
 ```
 
-设置侧栏使用 shadcn-nsh 的固定 Sidebar，内容由 NavStack / NavPage 承载。通用、服务商、外观、快捷键、备份恢复五个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。
+设置侧栏使用 shadcn-nsh 的固定 Sidebar，内容由 NavStack / NavPage 承载。通用、服务商、外观、快捷键、备份恢复五个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。唤起时缺少辅助功能权限会打开权限引导，可完成授权后继续，或仅本次居中。通用页也可检测权限、请求授权和打开系统设置。
 
 组件源码由 CLI 写入项目，registry 固定在 v0.12.3。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.12.3 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
 

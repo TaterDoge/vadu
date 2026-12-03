@@ -12,7 +12,8 @@
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Translation（TS） | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                       |
 | 服务商请求（TS）  | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。均使用 NSH `fetch` |
-| Settings（TS）    | 已实现。校验和保存外观、快捷键与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                                     |
+| Settings（TS）    | 已实现。校验和保存外观、通用、快捷键与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                               |
+| Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                |
 | Ocr / Tts         | 设计。返回一次文本或音频结果，支持取消                                                                                             |
 | Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                           |
 
@@ -22,6 +23,7 @@
 
 - `Settings.read(): Promise<AppSettings>`：等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
 - `Settings.setAppearance(patch: Partial<AppearanceSettings>): Promise<AppSettings>` 合并本次修改的显示模式、强调色或风格，校验后串行提交。
+- `Settings.setGeneral(patch: Partial<GeneralSettings>)` 合并并校验翻译窗口位置（`center` / `pointer`），通过同一队列保存。
 - `Settings.setShortcut(id: string, keystroke: string | null)` 校验并保存全局项的键位，`null` 表示未绑定。
 - `Settings.resetShortcut(id)` 清空全局键位，保留开关状态。
 - `Settings.setShortcutEnabled(id, enabled)` 保存全局项的开关，开启前检查冲突。这三个命令均返回 `Promise<AppSettings>`，修改局内项会以 `INVALID_CONFIG` 拒绝。
@@ -32,6 +34,10 @@
 - `captureShortcutKeys(): string[]`：生成录入临时组合表，排除 NSH 已知保留键及取消 / 移焦键。
 
 可预期错误以 `SettingsError` 拒绝，带安全的 `code` / `message`；错误码包括 `INVALID_CONFIG`、`SHORTCUT_CONFLICT`、`STORAGE_FULL` 和 `PERMISSION_DENIED`。页面仍捕获意外 Promise 拒绝，只显示通用安全提示。
+
+`ext/vadu-pointer` 的 `Pointer.position()` 在 macOS 通过 `device_query` 读取屏幕坐标点。未授权、坐标不可用或平台不支持时返回 `null`。项目的 Cargo 补丁在 `readmouse` 创建系统事件失败时返回专用坐标标记，`vadu-pointer` 将其转换为 `null`。`Pointer.accessibilityGranted()` 只检测辅助功能权限，`Pointer.requestAccessibility()` 由用户点击授权时调用。
+
+确认缺权限时，鼠标模式唤起翻译窗会显示权限引导。已授权但坐标不可用时居中。引导和通用页在设置窗重新聚焦时刷新权限，并区分未授权、检测失败和请求失败。`nsh.json` 的 `openUrl` 仅允许 `x-apple.systempreferences`，用于打开对应系统设置。
 
 `nsh.Storage` 提供持久化，`nsh.keymap` 提供语法解析、平台标签及窗口内临时录入。`nsh/desktop.GlobalShortcut.register(shortcut, onPress): Promise<boolean>` 用于真正的系统全局注册；它不是配置存储或录入 API。`src/feature/settings/shortcuts/runtime.ts` 仅在全局项开启且有键位时注册翻译浮窗动作。系统返回 `false` 或拒绝 Promise 时展示失败，不把保存成功当作注册成功。录入期间暂停，关闭开关、换绑、清空键位和根组件卸载时通过 `unregister` 清理。同一模块通过 `nsh.keymap.bind` 绑定打开设置和固定窗口两个局内动作，仅可见且聚焦时启用，失焦、隐藏与关闭时清理；组合来自已校验的 `Settings.current()`，不使用 GlobalShortcut 注册。图钉和局内快捷键共用置顶动作，通过 `WindowRef.set({ level })` 切换窗口层级。存储格式、队列边界、后台写盘限制与后续备份设计见[配置存储](./storage.md)。
 
@@ -137,6 +143,7 @@
 - 受理前取消、流中取消、取消与完成竞速、插件忽略取消、关窗与卸载清理。
 - 受理后超时 / 崩溃一定结束；任务表、回调与上游连接无泄漏。
 - 结构化错误码和安全提示正确到达 UI，未知异常显示通用提示。
+- 测试鼠标模式缺权限时显示引导、暂用居中后保留偏好，以及坐标不可用时的居中降级。另验证授权后左上角与指针对齐、首次定位与恢复一致、重新聚焦后刷新权限。
 - OCR / TTS 的取消、二进制边界和资源释放，不仅验证 happy path。
 
 应用检查使用 `nsh check` 与 `nsh test`；涉及插件加载、网络或动态执行的能力，还必须验证发布构建，不能仅凭开发模式通过。

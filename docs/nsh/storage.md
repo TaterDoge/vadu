@@ -1,11 +1,11 @@
 # NSH 配置存储与备份恢复
 
-> 当前保存外观、快捷键、朗读服务与翻译服务商配置。API Key 保存在 NSH Storage 的独立键中（明文）。整包导出与恢复仍为设计。
+> 当前保存外观、通用、快捷键、朗读服务与翻译服务商配置。API Key 保存在 NSH Storage 的独立键中（明文）。整包导出与恢复仍为设计。
 
 ## 1. 一条写入路径
 
 ```text
-外观 / 快捷键 / 服务商页提交修改意图
+外观 / 通用 / 快捷键 / 服务商页提交修改意图
     → src/feature/settings/index.ts 的 Settings
     → 对应模块的命令通过 feature/settings/store.ts 读取最新文档、校验并修改单项
     → NSH Storage["vadu.config"]（完整 JSON）
@@ -14,7 +14,7 @@
 
 选 NSH 自带存储，不引入数据库、前端 localStorage 封装、通用 KV API 或新的文件线程。所有普通配置共用一个业务文档。后续备份复用该文档，不需要分别收集各页面的 signal。
 
-- **按业务模块管理规则**。`src/feature/settings/` 下的 `appearance/`、`shortcuts/`、`speech/`、`providers/` 各自提供配置类型、严格校验与修改命令。`store.ts` 负责模块组合、读写队列和快照。`index.ts` 对外提供统一的 Settings 入口。
+- **按业务模块管理规则**。`src/feature/settings/` 下的 `appearance/`、`general/`、`shortcuts/`、`speech/`、`providers/` 各自提供配置类型、严格校验与修改命令。`store.ts` 负责模块组合、读写队列和快照。`index.ts` 对外提供统一的 Settings 入口。
 - **UI 只提交意图**：如修改某个快捷键，不把旧的整包配置传回保存。每次操作读取最新值后更新单项。
 - **整段读改写串行**：Storage 只保证单次调用有序，设置模块用 Promise 队列协调同一应用 engine 内的更新，避免两个异步读改写丢失修改；失败不阻塞后续操作。读取等待此前排队的写入。此队列不提供跨进程事务，不自动广播其他页面的视图快照。
 - **一包提交**：校验和编码全部成功后，只调用一次 `Storage.setItem`；业务校验失败或存储配额不足，不修改原值。成功读取或保存后更新 `Settings.current()` 响应式快照，供主题、快捷键与翻译窗口观察；失败不发布新值。
@@ -30,6 +30,7 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 {
   "settings": {
     "appearance": { "mode": "system", "accent": "neutral", "style": "nova" },
+    "general": { "translatePosition": "center" },
     "speechProvider": "youdao",
     "shortcuts": [
       { "id": "toggle-translate", "keystroke": null, "enabled": true },
@@ -43,6 +44,7 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 
 - 动作 ID 稳定，组合键存 NSH 语法，不存 `⌘` 等显示文本。`mod` 在 Apple 平台代表 Command，其余平台代表 Ctrl；保存时规范化修饰键顺序。
 - 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括三项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段，`mode`、`accent`、`style` 只接受应用提供的选项。
+- `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`general` 出现时必须只含该字段。`pointer` 只在 macOS 生效。缺权限时在引导选择「暂用居中」只影响本次唤起，持久化偏好继续为 `pointer`。
 - 快捷键列表必须恰好包含这三个动作。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。旧列表的三项均只有 `id` 和字符串 `keystroke` 时，按已开启读取，保留原键位，下次保存时补上 `enabled`。混合新旧字段按坏配置处理。
 - `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`。首次创建配置或缺少语音设置时使用 `youdao`。读取旧值 `off` 或旧版布尔字段 `systemSpeechEnabled` 时改用 `system`，下次保存时写回。值不合法时保留原文档。
 - `profiles` 按列表顺序存放用户配置，每项记录唯一 ID、API 协议与规范化 Base URL。`temperature` 保存为 0 到 1 之间的 JSON 数字，含两端，默认 `0.3`。读取旧配置时将合法的十进制温度字符串转为数字，下次保存配置时写回。未知或非法字段、重复服务商 ID 均拒绝。

@@ -20,13 +20,17 @@ NSH 自有窗口由同一个应用 engine 渲染，共享响应式状态与模�
 
 `App.tsx` 根组件初始化托盘、主题与快捷键，并用显式 `<Window id="main">` 声明设置窗口；设置窗口 TSX 位于 `src/windows/settings/SettingsWindow.tsx` 和 `src/windows/translate/TranslateWindow.tsx`。设置窗口的侧栏由本地 `SettingsSidebar.tsx` 拼装，内容区使用 NavStack / NavPage。桌面侧栏宽度在展开的 216 点与折叠的 72 点之间切换，窗口跨越 768 点断点时自动更新状态。底部按钮可手动切换，侧栏展开时按钮靠右，折叠时按钮居中。内容卡片始终紧贴侧栏右缘。五个一级分类用 `replace` 切换，选中态来自路由栈。折叠状态隐藏文字并居中图标，保留分类的可访问名称。侧栏内容独立滚动。
 
-五个设置分类各自使用 `src/windows/settings/pages/<分类>/` 下的独立 Page 组件，路由配置通过 `render` 统一挂载当前页，不为快捷键页单独分支。`SettingsWindow.tsx` 负责侧栏、路由、滚动容器与内容区的可访问名称，不再渲染公共标题、分类说明或业务未迁移提示。快捷键页通过 NSH keymap 录入全局组合，通过 TS Settings 保存键位和开关或清空键位。局内键帽和开关只读。`src/feature/settings/shortcuts/runtime.ts` 集中声明已实现动作的 ID、作用域与执行函数，由 `setupShortcuts` 统一观察已保存组合：全局作用域使用 NSH GlobalShortcut，窗口作用域通过响应式 `Window.get` / `state` 仅在目标窗口可见且聚焦时使用 NSH keymap。翻译窗组件不再读取快捷键配置或维护绑定；录入期间两类动作均暂停，管理器随根组件卸载时统一清理，重挂时可重新绑定仍打开的翻译窗；外观页提供显示模式、强调色与 Nova / Lyra 风格切换；服务商页管理翻译 Profile 与本地存储中的 API Key，通过 TypeScript 请求模块查询模型。通用与备份恢复页为空容器。
+五个设置分类各自使用 `src/windows/settings/pages/<分类>/` 下的独立 Page 组件，路由配置通过 `render` 统一挂载当前页，不为快捷键页单独分支。`SettingsWindow.tsx` 负责侧栏、路由、滚动容器与内容区的可访问名称，不再渲染公共标题、分类说明或业务未迁移提示。快捷键页通过 NSH keymap 录入全局组合，通过 TS Settings 保存键位和开关或清空键位。局内键帽和开关只读。`src/feature/settings/shortcuts/runtime.ts` 集中声明已实现动作的 ID、作用域与执行函数，由 `setupShortcuts` 统一观察已保存组合：全局作用域使用 NSH GlobalShortcut，窗口作用域通过响应式 `Window.get` / `state` 仅在目标窗口可见且聚焦时使用 NSH keymap。翻译窗组件不再读取快捷键配置或维护绑定；录入期间两类动作均暂停，管理器随根组件卸载时统一清理，重挂时可重新绑定仍打开的翻译窗；外观页提供显示模式、强调色与 Nova / Lyra 风格切换；服务商页管理翻译 Profile 与本地存储中的 API Key，通过 TypeScript 请求模块查询模型。通用页提供翻译窗口位置与 macOS 辅助功能权限入口；备份恢复页为空容器。
 
 两窗口共享 shadcn-nsh v0.14.0 的 NSH Gallery 主题。`lib/ui/preset.ts` 导出 Theme v5 预设，`theme.json` 提供构建时配色和应用自定义 token。`src/feature/settings/appearance/theme.ts` 读取 `settings.appearance`，用 `defineTheme` 和 `selectTheme` 应用强调色和字体，用 `setColorScheme` 应用显示模式。组件尺寸和交互样式由预设定义。按钮的键盘焦点沿用预设的 `focusRing()` 样式。设置页输入框使用当前强调色绘制焦点边框。翻译浮窗的原文编辑区与下方工具栏共用 1pt 外边框。面板内有焦点时外边框使用 `border` 色，其余时间透明。文本光标提示编辑位置，工具按钮保留独立的键盘焦点轮廓。输入、弹层、通知和图标使用 registry 组件或其样式工具。registry 组件的本地改动集中在 `accordion`（`disclosure-chevron` 与 `paddingBottom`）、`collapsible`（`renderHeader`）、`kbd`（字号与键字体）、`select`（触发器读列表选项、`Picker` 单独用作触发器时提供按钮语义和当前值）和 `toast`（顶部定位、`closeOnEscape`、`testID`）；另外 `joinFieldState` 的 `invalid` / `disabled` 改为读函数，上游 0.14.0 直接求值会让计算值不再跟随状态。重装组件后需按此清单重贴。
 
 翻译浮窗顶部用 `View` 排布两个 `IconButton`，左右对齐原文面板边缘，通过 `desktop.windowDrag` 支持拖动窗口。设置窗口的拖拽区域覆盖可滚动的侧栏，横向 `TitleBar` 无法覆盖这块区域，`SettingsSidebar` 因此透传 `desktop.windowDrag`。快捷键录入使用 `Kbd`，外层 NSH `View` 在失焦时取消录入。服务商列表每行只有一个 Tab 焦点，`buttonLook` 的焦点环包住拖拽手柄、名称和状态。手柄通过原生 responder 拖拽排序，整行提供上移 / 下移辅助操作。列表与详情的滚动区各为焦点环预留 4 点。翻译浮窗除顶栏外的整块内容（原文区、目标语言、服务商卡片）放在同一个原生 `Scroll` 内，其上限取所在屏幕可用高度减去顶栏；窗口在 `boundsChange` 后按工作区的布局高度校正原生窗口，保留手动调整的宽度，不留下拦截点击的透明区域。若窗口底部超出屏幕可用区域，再按校正后的外框高度上移。每张卡片用可选文本呈现流式译文，与原文区共用文本工具栏。托盘使用 `nsh/desktop` 的 `Tray` 和原生图像。
 
 源语言和目标语言共用 `LanguagePicker`，以 `Popover` 承载可搜索、可滚动的 `Command` 列表。弹层与按钮同宽，最多 280 点高，优先向下展开。macOS 上，Popover 在窗口内绘制。空间不足时弹层翻向或缩短可滚动列表，保持浮窗的尺寸和位置。
+
+通用页将翻译浮窗位置保存到 `settings.general.translatePosition`。首次打开在内容布局与原生外框同步后按实际尺寸定位一次。隐藏后恢复复用当前尺寸，可见时重复唤起只聚焦。`pointer` 在唤起时通过 `ext/vadu-pointer` 读取 macOS 指针坐标，按所在屏幕可用区域放置浮窗。坐标不可用或当前平台不支持时采用居中。
+
+macOS 鼠标模式缺少辅助功能权限时，`openPermissionGuide()` 聚焦设置窗并打开权限引导，保留当前分类。通用页与引导共用 `PermissionsPanel`。用户可授权后继续、暂用居中或取消。权限状态在设置窗重新聚焦时刷新，系统提示由用户主动请求。后续 OCR 权限在同一入口扩展。
 
 全局快捷键调用 `openTranslateWindow()`，使用固定 ID `translate` 创建或聚焦独立翻译窗口。原文输入框用 Enter 发起翻译，用 Shift+Enter 换行。应用内可调用 `translateText(text)` 唤起浮窗，待配置加载后填入原文并翻译。程序提交会替换进行中的翻译。窗口类型与层级约束见[窗口与导航范围](../nsh-migration.md#2-窗口与导航范围)，不把翻译窗聚焦等同于激活整个应用。未固定的浮窗失焦时调用 `hide()` 并保留输入。固定后使用 `aboveDock` 层级，失焦时保持可见。根组件挂载时，仅为开启且有键位的全局项注册快捷键。隐藏或未打开设置窗口时都保持注册，关闭开关或清空键位时释放组合，录入时暂停，根组件卸载时注销并忽略过期回调。窗口切换与注册生命周期已有 headless 测试。macOS 原生测试宿主已用本地服务确认浮窗隐藏和关闭时断开上游连接。跨应用热键与其他桌面后端的原生行为仍需验证。
 
@@ -128,7 +132,7 @@ NSH 发布模式禁用 UI 中的 `eval` / `new Function` 等动态执行。不�
 | 能力声明可限制 NSH 提供的服务     | 每插件权限、URL 与重定向校验                                                       |
 | NSH 使用 QuickJS 与有限标准模块   | 独立插件 VM、模块加载、资源配额与 npm 包兼容                                       |
 
-当前 `nsh.json` 没有声明 capabilities，不能称应用已处于最小权限沙箱。实现时应按实际使用收紧；应用级声明不能替代每插件、每 Profile 的授权。
+`nsh.json` 已声明 network、audio、fs、process、windows、application、clipboard 和 openUrl；`openUrl` 仅允许 `x-apple.systempreferences`，用于权限引导。应用级声明不能替代每插件、每 Profile 的授权。
 
 ### 原生验收步骤
 

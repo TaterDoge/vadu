@@ -55,6 +55,31 @@ test('浮标定位在选区末尾且不抢焦点，悬停直接提交翻译', as
   expect(panel.state()?.visible).toBe(false);
 });
 
+test('浮标唤起翻译时按设置的居中模式定位', async () => {
+  const app = await openSelectionApp({ translatePosition: 'center' });
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  await app.press(icon);
+  const window = app.window('translate');
+  await app.waitUntil(() => window.state()?.visible === true);
+  const frame = window.state()!.bounds;
+  expect(frame.origin.x).toBe((1920 - frame.size.width) / 2);
+  // 结果渲染后窗口会向下增高，只校验窗口中心仍贴近屏幕中心。
+  expect(Math.abs(frame.origin.y + frame.size.height / 2 - 540)).toBeLessThan(
+    100,
+  );
+});
+
+test('浮标唤起翻译时按设置的鼠标模式定位在选区', async () => {
+  const app = await openSelectionApp({ translatePosition: 'pointer' });
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  await app.press(icon);
+  const window = app.window('translate');
+  await app.waitUntil(() => window.state()?.visible === true);
+  expect(window.state()?.bounds.origin).toEqual({ x: 118, y: 80 });
+});
+
 test('悬停期间选区失效时不打开翻译窗口', async () => {
   const app = await openSelectionApp();
   await app.host.send('selection', selection);

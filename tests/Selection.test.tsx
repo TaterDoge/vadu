@@ -21,15 +21,24 @@ async function openSelectionApp(settings: Partial<GeneralSettings> = {}) {
     settings,
   );
   storage['vadu.config'] = JSON.stringify(config);
+  // 快捷键读取原生选区缓存；浮标用例走 fixtures 注入的替身。
   return open('./fixtures/Selection.tsx', {
     platform: 'macos',
     clock: {},
     host: {},
     storage,
+    modules: {
+      'vadu-pointer': {
+        'Selection.start': true,
+        'Selection.stop': null,
+        'Selection.current': selection,
+        'Selection.take': null,
+      },
+    },
   });
 }
 
-test('浮标定位在选区末尾且不抢焦点，悬停填入原文，Enter 提交翻译', async () => {
+test('浮标定位在选区末尾且不抢焦点，悬停直接提交翻译', async () => {
   const app = await openSelectionApp();
   await app.host.send('selection', selection);
   await app.waitFor(icon);
@@ -42,10 +51,8 @@ test('浮标定位在选区末尾且不抢焦点，悬停填入原文，Enter �
   expect(app.window('translate').state()).toBeNull();
   await app.clock!.runFor(200);
   await app.waitUntil(() => app.value(input) === selection.text);
-  expect(panel.state()?.visible).toBe(false);
-  expect(app.requests()).toEqual([]);
-  await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
+  expect(panel.state()?.visible).toBe(false);
 });
 
 test('悬停期间选区失效时不打开翻译窗口', async () => {
@@ -114,4 +121,21 @@ test('关闭划词翻译后销毁浮标并取消悬停', async () => {
   await app.clock!.runFor(300);
   expect(app.window('selection-icon').state()).toBeNull();
   expect(app.window('translate').state()).toBeNull();
+});
+
+test('快捷键唤起带入划词内容并触发翻译', async () => {
+  const app = await openSelectionApp({ selectionTranslation: false });
+  await app.host.send('selection', selection);
+  await app.host.send('open-translate');
+  await app.waitUntil(() => app.value(input) === selection.text);
+  await app.waitUntil(() => app.requests().length === 1);
+});
+
+test('关闭快捷键带入后不填充划词内容', async () => {
+  const app = await openSelectionApp({ selectionShortcutPrefill: false });
+  await app.host.send('selection', selection);
+  await app.host.send('open-translate');
+  await app.waitFor(input);
+  expect(app.value(input)).toBe('');
+  expect(app.requests().length).toBe(0);
 });

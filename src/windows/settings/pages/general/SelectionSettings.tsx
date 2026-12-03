@@ -1,8 +1,9 @@
 import { signal, Text, View } from 'nsh';
-import { Slider } from 'nsh/base';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 
 import {
@@ -47,19 +48,21 @@ export function SelectionSettings(props: {
       </Text>
       <Card>
         <CardContent class="gap-2">
-          <Switch
-            testID="selection-translation"
-            size="sm"
-            accessibilityLabel="划词后显示翻译图标"
-            checked={props.settings.selectionTranslation}
-            disabled={!props.ready}
-            onChange={({ checked }) =>
-              void props.save({ selectionTranslation: checked })
-            }
-          >
-            划词后显示翻译图标
-          </Switch>
-          <View class="flex-row flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+          <View class="flex-row items-center justify-between">
+            <Text class="text-sm text-foreground">划词后显示翻译图标</Text>
+            <Switch
+              testID="selection-translation"
+              size="sm"
+              accessibilityLabel="划词后显示翻译图标"
+              checked={props.settings.selectionTranslation}
+              disabled={!props.ready}
+              onChange={({ checked }) =>
+                void props.save({ selectionTranslation: checked })
+              }
+            />
+          </View>
+          <Separator />
+          <View class="flex-row items-center justify-between">
             <Text class="text-sm text-foreground">排除语言</Text>
             <Select
               value={props.settings.selectionExcludedLanguage ?? noFilter}
@@ -84,7 +87,8 @@ export function SelectionSettings(props: {
               <SelectContent items={languageOptions} cover={false} />
             </Select>
           </View>
-          <View class="flex-row flex-wrap items-center gap-3 border-t border-border pt-2">
+          <Separator />
+          <View class="flex-row items-center justify-between">
             <Text class="text-sm text-foreground">最小字符长度</Text>
             <Slider
               testID="selection-min-length"
@@ -94,21 +98,17 @@ export function SelectionSettings(props: {
               max={maxSelectionMinLength}
               step={1}
               disabled={disabled()}
-              class="min-w-24 flex-1 disabled:opacity-50"
-              trackClass="h-8 cursor-pointer justify-center px-2"
-              indicatorClass="h-1.5 rounded-full bg-muted"
-              rangeClass="rounded-full bg-primary"
-              thumbClass="size-4 rounded-full border border-ring bg-background focus-visible:outline-3 focus-visible:outline-ring/50"
+              showValue
+              class="w-70"
               onChange={({ value }) => {
                 if (typeof value === 'number') draftLength.set(value);
               }}
               onChangeEnd={({ value }) => void saveLength(value)}
             />
-            <Text class="min-w-6 text-right text-sm text-muted-foreground">
-              {length()}
-            </Text>
           </View>
-          <View class="gap-1 border-t border-border pt-2">
+          <Separator />
+          <View class="flex-row items-center justify-between">
+            <Text class="text-sm text-foreground">仅点击图标触发</Text>
             <Switch
               testID="selection-click-only"
               size="sm"
@@ -118,12 +118,23 @@ export function SelectionSettings(props: {
               onChange={({ checked }) =>
                 void props.save({ selectionClickOnly: checked })
               }
-            >
-              仅点击图标触发
-            </Switch>
-            <Text class="text-xs leading-5 text-muted-foreground">
-              需辅助功能权限。悬停可填入原文，点击会提交翻译。仅点击模式下，设置窗口隐藏后才会显示图标。
+            />
+          </View>
+          <Separator />
+          <View class="flex-row items-center justify-between">
+            <Text class="text-sm text-foreground">
+              快捷键唤起时带入划词内容
             </Text>
+            <Switch
+              testID="selection-shortcut-prefill"
+              size="sm"
+              accessibilityLabel="快捷键唤起时带入划词内容"
+              checked={props.settings.selectionShortcutPrefill}
+              disabled={!props.ready}
+              onChange={({ checked }) =>
+                void props.save({ selectionShortcutPrefill: checked })
+              }
+            />
           </View>
         </CardContent>
       </Card>

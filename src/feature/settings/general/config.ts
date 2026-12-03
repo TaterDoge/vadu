@@ -15,6 +15,7 @@ export type GeneralSettings = {
   selectionExcludedLanguage: LanguageCode | null;
   selectionMinLength: number;
   selectionClickOnly: boolean;
+  selectionShortcutPrefill: boolean;
 };
 
 export const defaultGeneral: GeneralSettings = {
@@ -23,6 +24,7 @@ export const defaultGeneral: GeneralSettings = {
   selectionExcludedLanguage: 'zh-Hans',
   selectionMinLength: 0,
   selectionClickOnly: false,
+  selectionShortcutPrefill: true,
 };
 
 export function decodeGeneral(value: unknown): GeneralSettings {
@@ -38,10 +40,12 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionExcludedLanguage,
     selectionMinLength,
     selectionClickOnly,
+    selectionShortcutPrefill,
   } = { ...defaultGeneral, ...value };
   if (
     typeof selectionTranslation !== 'boolean' ||
     typeof selectionClickOnly !== 'boolean' ||
+    typeof selectionShortcutPrefill !== 'boolean' ||
     (selectionExcludedLanguage !== null &&
       (typeof selectionExcludedLanguage !== 'string' ||
         !isLanguage(selectionExcludedLanguage) ||
@@ -58,6 +62,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionExcludedLanguage,
     selectionMinLength,
     selectionClickOnly,
+    selectionShortcutPrefill,
     translatePosition: decodeOption(
       value.translatePosition,
       translatePositions,

@@ -29,6 +29,7 @@ test('通用页读取旧配置并保存划词开关、排除语言、最小长�
     JSON.parse(app.storage()['vadu.config']).settings.general;
   const excluded = 'id:selection-excluded-language';
   const clickOnly = 'id:selection-click-only';
+  const shortcutPrefill = 'id:selection-shortcut-prefill';
   await app.reopen();
   expect(app.enabled(excluded)).toBe(false);
   expect(app.enabled(clickOnly)).toBe(false);
@@ -40,6 +41,7 @@ test('通用页读取旧配置并保存划词开关、排除语言、最小长�
     selectionExcludedLanguage: 'zh-Hans',
     selectionMinLength: 0,
     selectionClickOnly: false,
+    selectionShortcutPrefill: true,
   });
   await app.press(excluded);
   await app.press('text:日语');
@@ -49,10 +51,13 @@ test('通用页读取旧配置并保存划词开关、排除语言、最小长�
   const length = general().selectionMinLength;
   await app.press(clickOnly);
   await app.waitUntil(() => general().selectionClickOnly);
+  await app.press(shortcutPrefill);
+  await app.waitUntil(() => general().selectionShortcutPrefill === false);
   expect(general()).toMatchObject({
     translatePosition: 'pointer',
     selectionExcludedLanguage: 'ja',
     selectionMinLength: length,
+    selectionShortcutPrefill: false,
   });
 });
 

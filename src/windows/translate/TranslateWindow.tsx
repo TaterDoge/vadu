@@ -13,6 +13,7 @@ import {
   type ViewRef,
 } from 'nsh';
 import { currentWindow, displays, Window } from 'nsh/desktop';
+import { Selection } from 'vadu-pointer';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RoundButton } from '@/components/ui/button';
@@ -26,6 +27,7 @@ import {
   settingsErrorMessage,
 } from '../../feature/settings';
 import '../../feature/settings/appearance/theme';
+import { defaultGeneral } from '../../feature/settings/general/config';
 import { isLanguage, type LanguageCode, languages } from '../../languages';
 import {
   finishPermissionGuide,
@@ -49,8 +51,7 @@ import { atPointer } from './position';
 const translateWindowId = 'translate';
 const windowMinSize = { width: 480, height: 0 };
 const windowDefaultSize = { width: 480, height: 320 };
-type TranslationRequest = { text: string; submit: boolean };
-const requestedText = signal<TranslationRequest | null>(null);
+const requestedText = signal<string | null>(null);
 const sourceSpeechId = Symbol('source-speech');
 
 type LanguageSide = 'source' | 'target';
@@ -82,7 +83,7 @@ export function TranslateWindow(
   const submission =
     window.id === translateWindowId
       ? requestedText
-      : signal<TranslationRequest | null>(null);
+      : signal<string | null>(null);
   let mounted = true;
   let wasVisible = false;
 
@@ -152,13 +153,12 @@ export function TranslateWindow(
     wasVisible = visible;
     if (!visible || !settingsLoaded()) return;
 
-    const request = submission();
-    if (!request) return;
+    const text = submission();
+    if (text === null) return;
     untracked(() => {
       submission.set(null);
-      updateSource(request.text);
-      if (request.submit) translate(request.text);
-      else translation.clear();
+      updateSource(text);
+      translate(text);
     });
   });
 
@@ -292,8 +292,7 @@ export function TranslateWindow(
           onChange={updateSource}
           onClear={clearResults}
           onSubmit={(text) => {
-            if (!pending() && text.trim())
-              submission.set({ text, submit: true });
+            if (!pending() && text.trim()) submission.set(text);
           }}
         />
         <View class="shrink-0 flex-row items-center gap-2">
@@ -363,10 +362,7 @@ export function TranslateWindow(
   );
 }
 
-function launchTranslation(
-  request?: TranslationRequest,
-  placement?: Point | 'center',
-) {
+function launchTranslation(text?: string, placement?: Point | 'center') {
   const existing = Window.get(translateWindowId);
   const state = existing?.state();
   const usePointer =
@@ -378,7 +374,7 @@ function launchTranslation(
       : (placement ?? (usePointer ? pointerPosition() : null));
   if (point === 'denied') {
     openPermissionGuide((position) =>
-      launchTranslation(request, position === 'center' ? 'center' : undefined),
+      launchTranslation(text, position === 'center' ? 'center' : undefined),
     );
     return;
   }
@@ -412,23 +408,30 @@ function launchTranslation(
       shadow: true,
     });
   window.focus();
-  if (request) requestedText.set(request);
+  if (text !== undefined) requestedText.set(text);
   return window;
 }
 
 export function openTranslateWindow() {
   const guide = permissionGuide();
-  return guide ? guide.resume('pointer') : launchTranslation();
+  if (guide) return guide.resume('pointer');
+  return launchTranslation(shortcutSelectionText());
+}
+
+// 快捷键唤起时取走当前选区，避免隐藏后再次唤起覆盖新草稿。
+function shortcutSelectionText() {
+  const settings = Settings.current()?.general ?? defaultGeneral;
+  if (!settings.selectionShortcutPrefill) return;
+  const selection = Selection.current();
+  if (!selection?.text.trim()) return;
+  Selection.take(selection.id);
+  return selection.text;
 }
 
 export function translateText(text: string) {
-  if (text.trim()) launchTranslation({ text, submit: true });
+  if (text.trim()) launchTranslation(text);
 }
 
-export function openTranslationForSelection(
-  text: string,
-  anchor: Point,
-  submit: boolean,
-) {
-  if (text.trim()) launchTranslation({ text, submit }, anchor);
+export function openTranslationForSelection(text: string, anchor: Point) {
+  if (text.trim()) launchTranslation(text, anchor);
 }

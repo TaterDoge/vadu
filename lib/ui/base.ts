@@ -111,8 +111,8 @@ export const baseSpec: ThemeSpec = {
       touch: { padding: 8, gap: 8 },
     },
     item: {
-      pointer: { inset: 4, pad: 8 },
-      touch: { inset: 8, pad: 8 },
+      pointer: { inset: 4, pad: 8, bleed: 4 },
+      touch: { inset: 8, pad: 8, bleed: 8 },
     },
     hit: { pointer: 0, touch: 44 },
     stroke: { hairline: 1, control: 1 },
@@ -176,27 +176,12 @@ export const baseSpec: ThemeSpec = {
       border: 'border',
       shadow: 'inset',
     },
-    channel: {
-      foreground: 'foreground',
-      border: 'border',
-      shadow: 'inset',
-      light: { background: 'oklch(0.96124 0.00414 271.369)' },
-      dark: { background: 'oklch(0.23027 0.01247 264.293)' },
-    },
     raised: {
       background: 'surface',
       foreground: 'foreground',
       shadow: ['edgeSurface', 'sm'],
-      light: {
-        border: 'border',
-        borderTop: 'border',
-        borderBottom: 'border',
-      },
-      dark: {
-        border: 'oklch(0 0 0 / 0.5)',
-        borderTop: 'oklch(0 0 0 / 0.5)',
-        borderBottom: 'oklch(0 0 0 / 0.5)',
-      },
+      light: { border: 'border' },
+      dark: { border: 'oklch(0 0 0 / 0.5)' },
     },
     plate: {
       foreground: 'foreground',
@@ -240,14 +225,8 @@ export const baseSpec: ThemeSpec = {
       background: 'primary',
       foreground: 'primary-foreground',
       shadow: 'edgeAccent',
-      light: {
-        border: 'color-mix(in srgb, {primary} 78%, oklch(0 0 0))',
-        borderBottom: 'color-mix(in srgb, {primary} 78%, oklch(0 0 0))',
-      },
-      dark: {
-        border: 'color-mix(in srgb, {primary} 45%, oklch(0 0 0))',
-        borderBottom: 'color-mix(in srgb, {primary} 45%, oklch(0 0 0))',
-      },
+      light: { border: 'color-mix(in srgb, {primary} 78%, oklch(0 0 0))' },
+      dark: { border: 'color-mix(in srgb, {primary} 45%, oklch(0 0 0))' },
     },
     fill: {
       foreground: 'primary-foreground',
@@ -270,27 +249,25 @@ export const baseSpec: ThemeSpec = {
     hover: {
       overlay: 0,
       fill: { color: 'foreground', alpha: 0.05 },
+      faceOpacity: 0.94,
+      destructiveTint: 0.16,
+      grow: 1.1,
       surface: {
         foreground: 'foreground',
         shadow: ['edgeSurface', 'sm'],
-        light: {
-          background: 'popover',
-          border: 'border',
-          borderTop: 'border',
-          borderBottom: 'border',
-        },
-        dark: {
-          background: 'input',
-          border: 'oklch(0 0 0 / 0.5)',
-          borderTop: 'oklch(0 0 0 / 0.5)',
-          borderBottom: 'oklch(0 0 0 / 0.5)',
-        },
+        light: { background: 'popover', border: 'border' },
+        dark: { background: 'input', border: 'oklch(0 0 0 / 0.5)' },
       },
     },
     press: {
       scale: 0.97,
+      compactScale: 0.9,
       translateY: 0,
+      stretch: 0,
+      follow: 0,
       overlay: 0,
+      tint: 0.1,
+      destructiveTint: 0.22,
       surface: {
         foreground: 'foreground',
         shadow: 'inset',
@@ -298,6 +275,10 @@ export const baseSpec: ThemeSpec = {
         dark: { background: 'line', border: 'oklch(0 0 0 / 0.5)' },
       },
       accent: { opacity: 0.88 },
+    },
+    selected: {
+      faceOpacity: 0.88,
+      destructiveTint: 0.2,
     },
     focus: {
       style: 'halo',
@@ -307,6 +288,7 @@ export const baseSpec: ThemeSpec = {
     },
     disabled: {
       contentOpacity: 0.5,
+      triggerOpacity: 0.35,
       replaceFace: false,
       surface: {
         background: 'surface',
@@ -319,6 +301,7 @@ export const baseSpec: ThemeSpec = {
     passive: {
       restOpacity: 0.5,
       pressedOpacity: 0.7,
+      valueOpacity: 0.6,
     },
   },
   motion: {
@@ -342,7 +325,10 @@ export const baseSpec: ThemeSpec = {
       destructive: { edge: { color: 'destructive', alpha: 0.32 } },
       shade: 'raised',
     },
-    badge: { corner: 'control' },
+    badge: {
+      corner: 'control',
+      field: { corner: 'control', ground: 'muted', edge: 'none' },
+    },
     field: {
       trigger: 'field',
       ground: { light: 'card', dark: 'background' },
@@ -355,6 +341,7 @@ export const baseSpec: ThemeSpec = {
       size: { pointer: 16, touch: 22 },
       box: { pointer: 16, touch: 20 },
       corner: { pointer: 5, touch: 7 },
+      cell: 'control',
       face: { light: 'card', dark: { color: 'input', alpha: 0.3 } },
       shade: 'inset',
       edge: {
@@ -364,14 +351,12 @@ export const baseSpec: ThemeSpec = {
       },
       checked: { face: { surface: 'accent' } },
       radioChecked: { face: { surface: 'accent' } },
-      mark: { pointer: 6, touch: 8 },
     },
+    // The ring a 16 / 22 ring leaves round its 6 / 8 dot.
+    indicator: { inset: { pointer: 5, touch: 7 } },
     switch: {
       track: { pointer: [36, 20], touch: [44, 24] },
-      trackOffFace: {
-        light: 'oklch(0.96124 0.00414 271.369)',
-        dark: 'oklch(0.23027 0.01247 264.293)',
-      },
+      trackOffFace: { surface: 'inset' },
       small: {
         track: { pointer: [28, 16], touch: [36, 20] },
         knob: { pointer: 12, touch: 16 },
@@ -405,15 +390,17 @@ export const baseSpec: ThemeSpec = {
         checkedGradient: null,
       },
     },
-    slider: {
-      rail: { pointer: 6, touch: 8 },
-      band: { pointer: 20, touch: 32 },
+    rail: {
       face: {
         light: 'oklch(0.93714 0.00417 271.368)',
         dark: 'oklch(0.33232 0.01134 264.409)',
       },
       shade: 'inset',
       edge: { color: 'border', width: 1 },
+    },
+    slider: {
+      rail: { pointer: 6, touch: 8 },
+      band: { pointer: 20, touch: 32 },
       knob: {
         size: { pointer: 14, touch: 20 },
         pressed: { pointer: 14, touch: 32 },
@@ -431,16 +418,9 @@ export const baseSpec: ThemeSpec = {
         },
         shadow: 'sm',
       },
-      mark: 0,
     },
     progress: {
       height: 6,
-      face: {
-        light: 'oklch(0.93714 0.00417 271.368)',
-        dark: 'oklch(0.33232 0.01134 264.409)',
-      },
-      shade: 'inset',
-      edge: { color: 'border', width: 1 },
     },
     spinner: { trackOpacity: 0.25 },
     popup: { corner: 'container' },
@@ -453,15 +433,11 @@ export const baseSpec: ThemeSpec = {
     },
     tabs: {
       track: {
-        face: {
-          light: 'oklch(0.96124 0.00414 271.369)',
-          dark: 'oklch(0.23027 0.01247 264.293)',
-        },
+        face: { surface: 'inset' },
         edge: 'border',
         corner: 'full',
       },
     },
-    menubar: { bar: 'card' },
     well: { edge: 'border' },
   },
   meta: {
@@ -478,6 +454,42 @@ export const baseSpec: ThemeSpec = {
       'Do not flatten shadows or remove inner highlights on `card`, `raised`, `inset`, or `plate` surfaces.',
     ],
     contrastWaivers: [
+      {
+        fg: 'field.edge',
+        bg: 'background',
+        source:
+          "NSH Gallery quiet hairline: the `input` edge is the gallery's own look; the control fill does not separate from this ground, so the edge stays below 3:1",
+      },
+      {
+        fg: 'field.edge',
+        bg: 'card',
+        source:
+          "NSH Gallery quiet hairline: the `input` edge is the gallery's own look; the control fill does not separate from this ground, so the edge stays below 3:1",
+      },
+      {
+        fg: 'choice.edge',
+        bg: 'card',
+        source:
+          "NSH Gallery quiet hairline: the `input` edge is the gallery's own look; the control fill does not separate from this ground, so the edge stays below 3:1",
+      },
+      {
+        fg: 'ring',
+        bg: 'background',
+        source:
+          "NSH Gallery quiet hairline: the `input` edge and `ring` tone are the gallery's own decorative look, not a sole boundary or indicator",
+      },
+      {
+        fg: 'ring',
+        bg: 'card',
+        source:
+          "NSH Gallery quiet hairline: the `input` edge and `ring` tone are the gallery's own decorative look, not a sole boundary or indicator",
+      },
+      {
+        fg: 'ring',
+        bg: 'popover',
+        source:
+          "NSH Gallery quiet hairline: the `input` edge and `ring` tone are the gallery's own decorative look, not a sole boundary or indicator",
+      },
       {
         fg: 'brand',
         bg: 'background',

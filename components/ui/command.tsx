@@ -1,4 +1,5 @@
-// Command: palette parts (`commandClasses`, `CommandRow`) and the `Command` that wears them.
+// Command: the palette's parts (`CommandRow`, `CommandHeading`, `CommandEmpty`, `CommandKeys`)
+// and the `Command` that wears its look.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, StyleProp, TextStyle, ViewStyle } from 'nsh';
@@ -12,7 +13,9 @@ import {
   type CommandRef,
 } from 'nsh/base';
 
+import { disabledClass, pressedClass } from '../../lib/ui/feedback';
 import { Check, Icon, type IconNode, Search } from '../../lib/ui/icons';
+import { motionClass } from '../../lib/ui/motion';
 import {
   itemRadius,
   itemSpacing,
@@ -20,15 +23,8 @@ import {
   popupSurface,
   rowVerticalPad,
 } from '../../lib/ui/popup';
-import { controlSize } from '../../lib/ui/surface';
-import {
-  colors,
-  control,
-  font,
-  rounded,
-  surface,
-  terminal,
-} from '../../lib/ui/theme';
+import { controlSize } from '../../lib/ui/sizes';
+import { colors, control, font, rounded, terminal } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
 import { Kbd } from './kbd';
 
@@ -288,8 +284,7 @@ export function Command(props: CommandProps) {
   );
 }
 
-// Shared command primitives
-// Gallery's motion test reads `commandClasses`.
+// Private helpers & looks
 
 const desktop = platform.desktop;
 
@@ -298,30 +293,18 @@ const desktop = platform.desktop;
  * the rows fill the list's width, whose scroll view clips what reaches past
  * its sides.
  */
-export const commandClasses = {
+const commandClasses = {
   /**
-   * The palette's frame. An overlay that asks for in-app acrylic (WinUI) is that one layer:
-   * the overlay's fill, edge, corner and shadow, with no second opaque card. Every other
-   * theme keeps the card.
+   * The palette's frame: the overlay surface's fill, edge, corner and material, with no second
+   * card and no elevation of its own. The dialog or popover that floats a palette draws the
+   * overlay's shadow.
    */
   get root(): string {
-    return commandPaintsOverlay()
-      ? 'overflow-hidden'
-      : 'overflow-hidden rounded-(--radius-lg) border border-border bg-card';
+    return 'overflow-hidden';
   },
-  /** The acrylic frame's paint, or nothing when the frame stays a card. */
+  /** The overlay surface's body, read where the frame is drawn so it follows the theme. */
   get rootStyle(): ViewStyle {
-    return commandPaintsOverlay() ? commandOverlayStyle() : {};
-  },
-  /**
-   * The acrylic frame's window backdrop. `nsh/base` Command does not take `windows`, so a
-   * transparent palette window puts this on the view around the frame. The frame itself
-   * still paints the overlay.
-   */
-  get windows() {
-    return commandPaintsOverlay()
-      ? surface('overlay').platformProps.windows
-      : undefined;
+    return commandOverlayStyle();
   },
   /**
    * The row of the search icon, the field and the spinner. A terminal's
@@ -339,21 +322,16 @@ export const commandClasses = {
    * while disabled; its corners are the item's radius. */
   get item(): string {
     return (
-      'group transition-colors duration-100 motion-reduce:transition-none ' +
-      `${control('list').hoverClass} ${control('list').highlightClass(false)} active:opacity-70 disabled:opacity-50`
+      `group ${motionClass('colors')} ` +
+      `${control('list').hoverClass} ${control('list').highlightClass(false)} ${pressedClass()} ${disabledClass()}`
     );
   },
 };
 
-/** True when the overlay surface is in-app acrylic: the only material that asks for a Windows backdrop. */
-function commandPaintsOverlay(): boolean {
-  return surface('overlay').platformProps.windows?.backdrop.material === 'blur';
-}
-
-/** The overlay's chrome without the popup's row padding. The list already pads itself. */
+/** The overlay's body without the popup's row padding or elevation. The list already pads itself. */
 function commandOverlayStyle(): ViewStyle {
-  const { padding: _padding, ...chrome } = popupSurface();
-  return chrome;
+  const { padding: _padding, ...body } = popupSurface({ elevation: false });
+  return body;
 }
 
 // Private helpers & looks

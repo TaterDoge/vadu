@@ -108,7 +108,7 @@ export function ProviderList(props: {
           placeholder="搜索服务商"
           class="min-w-0"
         />
-        <InputGroupAddon align="inline-end" style={{ paddingEnd: 1 }}>
+        <InputGroupAddon align="inline-end" style={{ paddingEnd: 0 }}>
           <Select
             {...listboxProps({ minWidth: 112 })}
             items={filters}

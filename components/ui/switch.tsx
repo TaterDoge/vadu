@@ -2,17 +2,16 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
-import { reduceMotion, split } from 'nsh';
-import { Switch as SystemSwitch } from 'nsh-system-controls';
+import { reduceMotion, signal, split } from 'nsh';
 import {
   Switch as BaseSwitch,
   type SwitchProps as BaseSwitchProps,
 } from 'nsh/base';
 
 import { choiceInvalidFocus } from '../../lib/ui/choice';
-import { joinFieldState } from '../../lib/ui/field-state';
+import { disabledFade } from '../../lib/ui/feedback';
+import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
-import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import { cssMotion } from '../../lib/ui/motion';
 import {
   alpha,
@@ -23,7 +22,7 @@ import {
   motion,
   stroke,
   surface,
-  systemControls,
+  surfaceShadow,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_ROW,
@@ -57,14 +56,15 @@ export type SwitchProps = Omit<BaseSwitchProps, 'children'> & {
 
 /**
  * A switch. Alone (no children) it takes `switchHitSlop`, so a finger gets 44 points; with
- * children it is a row with its label, and the row is the target. Where the theme has the system
- * draw controls (`systemControls`), the track is the system's switch, alone or in the row.
+ * children it is a row with its label, and the row is the target. The children are read where the
+ * switch is drawn, so a label that arrives or leaves after mount moves the switch between the two.
  */
 export function Switch(props: SwitchProps) {
   const [, rest] = split(props, [
     'id',
     'size',
     'invalid',
+    'checked',
     'children',
     'trackClass',
     'trackStyle',
@@ -76,103 +76,75 @@ export function Switch(props: SwitchProps) {
     'onChange',
     'accessibilityLabel',
   ]);
-  const children = props.children;
-  const alone = children == null;
   const size = () => props.size ?? 'default';
   const field = joinFieldState({
     invalid: () => !!props.invalid,
     disabled: () => !!props.disabled,
   });
-  const change: NonNullable<SwitchProps['onChange']> = (event) => {
-    if (!field.disabled() && props.checked !== event.checked) selectionHaptic();
+  // The shell owns the value as well, so an uncontrolled `<Switch />` flips like a controlled one.
+  const own = signal(false);
+  const checked = () => props.checked ?? own();
+  const commit = (event: { checked: boolean }) => {
+    if (props.checked == null) own.set(event.checked);
     props.onChange?.(event);
   };
-  const key = useLabelTarget(() => props.id, {
+  const change: NonNullable<SwitchProps['onChange']> = (event) => {
+    if (!field.disabled() && checked() !== event.checked) selectionHaptic();
+    commit(event);
+  };
+  const control = useFieldControl(props, {
     press: () => {
       if (field.disabled()) return;
-      change({ checked: !props.checked });
+      change({ checked: !checked() });
     },
   });
-  const name = useLabelName(key);
-  const look = switchLook(() => props.checked ?? false, {
+  const look = switchLook(checked, {
     size: () => props.size,
     disabled: field.disabled,
     disabledSurface: props.disabledStyle == null,
     invalid: field.invalid,
   });
-  // The system's switch where the theme has the system draw controls (`systemControls`), for
-  // what a `UISwitch` can show: the standard size, not rejected, with no part styled over the
-  // look. Anything else stays drawn.
-  const system = () =>
-    systemControls() &&
-    size() === 'default' &&
-    !field.invalid() &&
-    props.trackClass == null &&
-    props.trackStyle == null &&
-    props.thumbClass == null &&
-    props.thumbStyle == null;
-  const systemTrack = (label: string | null | undefined) => (
-    <SystemSwitch
-      checked={props.checked ?? false}
-      disabled={field.disabled()}
-      accessibilityLabel={label}
-      class={alone ? props.class : undefined}
-      style={alone ? props.style : undefined}
-      onChange={(event) => props.onChange?.(event)}
-    />
-  );
-  // A labelled switch on the system path keeps the row (its press, role and label) and puts the
-  // system's switch where the drawn track was; a flip on it reports once, as a row press does.
-  const row = (track: 'drawn' | 'system') => (
-    <BaseSwitch
-      {...rest}
-      onChange={change}
-      disabled={field.disabled()}
-      accessibilityLabel={props.accessibilityLabel ?? name()}
-      hitSlop={props.hitSlop ?? (alone ? switchHitSlop(size()) : undefined)}
-      focusVisibleStyle={[
-        choiceInvalidFocus(
-          field.invalid(),
-          alone ? switchFocusStyle(size()) : feedback.focusRing(),
-        ),
-        props.focusVisibleStyle ?? null,
-      ]}
-      disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
-      trackClass={
-        track === 'system'
-          ? 'hidden'
-          : joinClass(look.trackClass, props.trackClass)
-      }
-      trackStyle={
-        track === 'system'
-          ? undefined
-          : [look.trackStyle, props.trackStyle ?? null]
-      }
-      thumbClass={
-        track === 'system'
-          ? 'hidden'
-          : joinClass(look.thumbClass, props.thumbClass)
-      }
-      thumbStyle={
-        track === 'system'
-          ? undefined
-          : [look.thumbStyle, props.thumbStyle ?? null]
-      }
-    >
-      {track === 'system' ? systemTrack(null) : null}
-      {alone ? null : (
-        <AsText style={{ color: colors.foreground }}>{children}</AsText>
-      )}
-    </BaseSwitch>
-  );
   return (
-    <If when={system()} else={row('drawn')}>
-      {alone ? systemTrack(props.accessibilityLabel ?? name()) : row('system')}
-    </If>
+    <>
+      {(() => {
+        // Read once, here where the switch and its label are drawn (`button.tsx` reads in the same
+        // shape): the read is what the row below is built from, so a label added or dropped after
+        // mount rebuilds it — the hit slop and the ring follow, instead of being fixed at mount.
+        const kids = props.children;
+        const alone = kids == null;
+        return (
+          <BaseSwitch
+            {...rest}
+            checked={checked()}
+            onChange={change}
+            disabled={field.disabled()}
+            accessibilityLabel={control.label()}
+            accessibilityDescribedBy={control.describedBy()}
+            hitSlop={
+              props.hitSlop ?? (alone ? switchHitSlop(size()) : undefined)
+            }
+            focusVisibleStyle={[
+              choiceInvalidFocus(
+                field.invalid(),
+                alone ? switchFocusStyle(size()) : feedback.focusRing(),
+              ),
+              props.focusVisibleStyle ?? null,
+            ]}
+            disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
+            trackClass={joinClass(look.trackClass, props.trackClass)}
+            trackStyle={[look.trackStyle, props.trackStyle ?? null]}
+            thumbClass={joinClass(look.thumbClass, props.thumbClass)}
+            thumbStyle={[look.thumbStyle, props.thumbStyle ?? null]}
+          >
+            {alone ? null : (
+              <AsText style={{ color: colors.foreground }}>{kids}</AsText>
+            )}
+          </BaseSwitch>
+        );
+      })()}
+    </>
   );
 }
-
-// Private helpers
 
 /** A switch's track and knob, in points. */
 interface SwitchGeometry {
@@ -250,8 +222,8 @@ interface SwitchLook {
   readonly disabledStyle: ViewStyle;
 }
 
-/** What a press does to a knob (`switch.feedback`): nothing, a grow, or a widening slide. */
-type KnobFeedback = 'none' | 'expand' | 'stretch';
+/** What a press does to a knob (`switch.feedback`): nothing, or a grow about its centre. */
+type KnobFeedback = 'none' | 'expand';
 
 /** A switch's geometry with every number its states need, resolved for this tier. */
 interface ResolvedSwitchGeometry extends SwitchGeometry {
@@ -278,7 +250,7 @@ function geometry(size: SwitchSize): ResolvedSwitchGeometry {
   const knobHeight = small ? look.knobSmallHeight : look.knobHeight;
   const ratioW = knob / look.knobWidth;
   const ratioH = knobHeight / look.knobHeight;
-  const border = look.edgeOff;
+  const border = look.edge.off;
   const height = small ? look.smallHeight : look.height;
   return {
     width: small ? look.smallWidth : look.width,
@@ -287,7 +259,7 @@ function geometry(size: SwitchSize): ResolvedSwitchGeometry {
     inset: Math.max(0, (height - knobHeight) / 2 - border),
     knob,
     knobHeight,
-    onBorder: look.edgeOn,
+    onBorder: look.edge.on,
     onKnobWidth: look.knobOnWidth * ratioW,
     onKnobHeight: look.knobOnHeight * ratioH,
     knobPressedWidth: look.knobPressedWidth * ratioW,
@@ -306,15 +278,14 @@ function knobLook(on: boolean): ViewStyle {
 
 /**
  * The knob's size feedback, as transform classes: the knob's box never takes a new size, so a
- * press and the open state scale it — built from the geometry, so a family that brings a recipe and
- * the library's circle take the same path.
- * A knob that stretches (WinUI) reaches toward the track's centre as it grows: a `shift` past the
- * box it grew from, and `travel - shift` back once it is open — the same pixels as today's box,
- * without moving `transformOrigin`, which a press would jump.
+ * press and the open state scale it about its centre — built from the geometry, so a family that
+ * brings a recipe and the library's circle take the same path.
+ * A press never moves the knob off its place: on a desktop the press's `active:` ends a frame or
+ * more before the new value arrives, so a knob that reached toward the track's centre would spring
+ * back before it travels — a stall. A grow about the centre leaves the travel one glide.
  */
 function knobFeedbackClasses(
   g: ResolvedSwitchGeometry,
-  travel: number,
   disabled: boolean,
 ): string[] {
   if (g.knobFeedback === 'none') return [];
@@ -329,24 +300,11 @@ function knobFeedbackClasses(
       : [`scale-x-[${of(w)}]`, `scale-y-[${ofH(h)}]`];
   const under = (variant: string, utilities: string[]): string[] =>
     utilities.map((utility) => `${variant}:${utility}`);
-  if (g.knobFeedback === 'expand') {
-    return [
-      ...under('checked', scale(g.onKnobWidth, g.onKnobHeight)),
-      ...(disabled
-        ? []
-        : under('active', scale(g.knobPressedWidth, g.knobPressedHeight))),
-    ];
-  }
-  if (disabled) return [];
-  const pressed = under(
-    'active',
-    scale(g.knobPressedWidth, g.knobPressedHeight),
-  );
-  const shift = (g.knobPressedWidth - g.knob) / 2;
   return [
-    ...pressed,
-    ...under('active', [`translate-x-[${shift}px]`]),
-    ...under('checked:active', [`translate-x-[${travel - shift}px]`]),
+    ...under('checked', scale(g.onKnobWidth, g.onKnobHeight)),
+    ...(disabled
+      ? []
+      : under('active', scale(g.knobPressedWidth, g.knobPressedHeight))),
   ];
 }
 
@@ -386,7 +344,7 @@ function switchLook(
       const disabledBorder = offSurface
         ? alpha(
             (typeof disabledEdge === 'string' ? disabledEdge : undefined) ??
-              look.edgeColor ??
+              look.edge.color ??
               colors.input,
             off.contentOpacity,
           )
@@ -408,12 +366,12 @@ function switchLook(
             ? colors.destructive
             : checked
               ? surface('fill').style.borderColor
-              : (look.edgeColor ?? 'transparent'),
+              : (look.edge.color ?? 'transparent'),
         boxShadow: offSurface
           ? 'none'
           : checked
-            ? surface('fill').style.boxShadow
-            : surface('inset').style.boxShadow,
+            ? surfaceShadow('fill')
+            : surfaceShadow('inset'),
         transitionProperty: reduceMotion()
           ? 'none'
           : 'background-color, border-color, box-shadow',
@@ -425,7 +383,7 @@ function switchLook(
       const travel = knobTravel(g);
       return [
         `checked:translate-x-[${travel}px]`,
-        ...knobFeedbackClasses(g, travel, isDisabled()),
+        ...knobFeedbackClasses(g, isDisabled()),
       ].join(' ');
     },
     get thumbStyle(): ViewStyle {
@@ -462,8 +420,7 @@ function switchLook(
       };
     },
     get disabledStyle(): ViewStyle {
-      const off = feedback.disabled;
-      return off.replaceFace ? {} : { opacity: off.contentOpacity };
+      return disabledFade();
     },
   };
 }

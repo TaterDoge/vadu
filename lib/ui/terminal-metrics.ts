@@ -18,9 +18,12 @@ export interface TierControlSpacing {
   readonly gap: number;
 }
 
+const terminalHeightsCache = new Map<number, TierHeights>();
+const terminalSpacingCache = new Map<number, TierControlSpacing>();
+
 /**
- * Heights a control draws. In the terminal every step is one character row; otherwise the active
- * tier's heights, the same object.
+ * Heights a control draws. In the terminal every step is one character row (cached and frozen);
+ * otherwise the active tier's heights, the same object.
  */
 export function controlHeights<T extends TierHeights>(
   inTerminal: boolean,
@@ -28,12 +31,17 @@ export function controlHeights<T extends TierHeights>(
   row: number,
 ): T | TierHeights {
   if (!inTerminal) return tierHeights;
-  return { sm: row, md: row, lg: row };
+  let cached = terminalHeightsCache.get(row);
+  if (cached === undefined) {
+    cached = Object.freeze({ sm: row, md: row, lg: row });
+    terminalHeightsCache.set(row, cached);
+  }
+  return cached;
 }
 
 /**
- * Padding and gap a control draws. In the terminal both are one character column; otherwise the
- * active tier's spacing, the same object.
+ * Padding and gap a control draws. In the terminal both are one character column (cached and
+ * frozen); otherwise the active tier's spacing, the same object.
  */
 export function controlSpacing<T extends TierControlSpacing>(
   inTerminal: boolean,
@@ -41,5 +49,10 @@ export function controlSpacing<T extends TierControlSpacing>(
   column: number,
 ): T | TierControlSpacing {
   if (!inTerminal) return tierControl;
-  return { padding: column, gap: column };
+  let cached = terminalSpacingCache.get(column);
+  if (cached === undefined) {
+    cached = Object.freeze({ padding: column, gap: column });
+    terminalSpacingCache.set(column, cached);
+  }
+  return cached;
 }

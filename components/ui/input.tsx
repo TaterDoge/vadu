@@ -8,17 +8,18 @@ import {
   type InputProps as BaseInputProps,
 } from 'nsh/base';
 
+import { fieldEdgeThickness } from '../../lib/ui/field-edge';
 import {
   fieldFrame,
   fieldLook,
   type FieldLookOptions,
+  fieldSize,
   fieldText,
-  grownFieldHeight,
   type InputVariant,
 } from '../../lib/ui/field-look';
-import { joinFieldState, useFieldDescribedBy } from '../../lib/ui/field-state';
-import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
+import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { createRejectShake } from '../../lib/ui/motion';
+import { control, terminal } from '../../lib/ui/theme';
 import { joinClass, read } from '../../lib/ui/utils';
 
 /**
@@ -53,6 +54,30 @@ export type InputProps = BaseInputProps & {
   reject?: number;
 };
 
+/** The room a multiline field keeps around the text it reports: padding above and below, and the
+ * well's own edge (the terminal's edge is a cell, already inside the row). */
+function multilineFieldPad(): number {
+  const text = fieldText({ multiline: true });
+  const room = (value: string | number | undefined) =>
+    typeof value === 'number' ? value : 0;
+  return (
+    room(text.paddingTop) +
+    room(text.paddingBottom) +
+    (terminal ? 0 : fieldEdgeThickness(control('field')))
+  );
+}
+
+/**
+ * How tall a multiline field is for a reported content height: the text plus `multilineFieldPad`,
+ * and no taller than `maxLines` field-heights (five, about the notes a form keeps on screen).
+ */
+export function grownFieldHeight(contentHeight: number, maxLines = 5): number {
+  return Math.min(
+    contentHeight + multilineFieldPad(),
+    maxLines * fieldSize.height,
+  );
+}
+
 /** A text field. The well and the text are `inputLook`. */
 export function Input(props: InputProps) {
   const [, rest] = split(props, [
@@ -80,14 +105,12 @@ export function Input(props: InputProps) {
     disabled: () => !!props.disabled,
   });
   const fieldRef = signal<InputRef | undefined>(undefined);
-  const key = useLabelTarget(() => props.id, {
+  // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
+  const control = useFieldControl(props, {
     focus: () => {
       if (!field.disabled()) fieldRef()?.focus();
     },
   });
-  // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
-  const name = useLabelName(key);
-  const describedBy = useFieldDescribedBy();
   const look = inputLook({
     variant: () => props.variant,
     invalid: field.invalid,
@@ -117,8 +140,8 @@ export function Input(props: InputProps) {
         if (typeof props.ref === 'function') props.ref(input);
       }}
       disabled={field.disabled()}
-      accessibilityLabel={props.accessibilityLabel ?? name()}
-      accessibilityDescribedBy={props.accessibilityDescribedBy ?? describedBy()}
+      accessibilityLabel={control.label()}
+      accessibilityDescribedBy={control.describedBy()}
       onFocus={() => {
         focused.set(true);
         props.onFocus?.();
@@ -155,7 +178,6 @@ function inputLook(o?: FieldLookOptions) {
     },
     get style(): InputStyle {
       const text = fieldText({
-        readonly: !!read(o?.readonly),
         disabled: !!read(o?.disabled),
         multiline: !!read(o?.multiline),
       });

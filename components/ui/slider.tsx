@@ -1,4 +1,4 @@
-// A slider: `Slider`, wearing `sliderLook`, `sliderFill` and `sliderValueStyle`.
+// A slider: `Slider`, wearing the private `sliderLook`, with `sliderFill` for a run of your own.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { TextStyle, ViewRef, ViewStyle } from 'nsh';
@@ -12,14 +12,16 @@ import {
 /** A slider's value: one number, or a range's two (`value`, `onChange`), from `nsh/base`. */
 export type { SliderValue } from 'nsh/base';
 
-import { joinFieldState } from '../../lib/ui/field-state';
+import { disabledClass, focusRingClass } from '../../lib/ui/feedback';
+import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
-import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
+import { motionClass } from '../../lib/ui/motion';
 import {
   alpha,
   colors,
   control,
   EDGE_WIDTH,
+  feedback,
   fillStyle,
   outerEdge,
   stroke,
@@ -28,23 +30,24 @@ import {
 } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
 
-/** Options of `sliderLook`. */
-export interface SliderLookOptions {
-  /** A vertical slider: rotated rail, and a track band as tall as the knob. */
-  vertical?: boolean;
-  /** The value column after the track (`children`: a 42-point label). */
-  value?: boolean;
-}
-
 /**
- * `nsh/base`'s Slider with `sliderLook` and `sliderFill`. Every base prop passes through;
- * look classes / styles are defaults the caller can override.
+ * `nsh/base`'s Slider on the theme's slider recipe, with `sliderFill` for a run of your own.
+ * Every base prop passes through; the look's classes / styles are defaults the caller can override.
  */
 export type SliderProps = BaseSliderProps & {
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this slider. */
   id?: string;
-  /** Lay the value beside a horizontal rail, or above a vertical one (`children`, or a formatted number). */
-  showValue?: boolean;
+  /**
+   * Lay the value beside a horizontal rail, or above a vertical one: `true` prints it, a function
+   * formats it (`(value) => `${value}%``); a range formats each end and joins them with an en dash.
+   *
+   * @default false
+   */
+  showValue?: boolean | ((value: number) => string);
+  /** Classes of the value label, over the readout `showValue` lays (`children` replaces it whole). */
+  valueClass?: string;
+  /** The style of the value label, over the soft text color it takes. */
+  valueStyle?: TextStyle;
 };
 
 /** A slider on the shared rail and citrus fill. */
@@ -52,7 +55,10 @@ export function Slider(props: SliderProps) {
   const [, rest] = split(props, [
     'id',
     'showValue',
+    'valueClass',
+    'valueStyle',
     'axis',
+    'disabled',
     'ref',
     'class',
     'trackClass',
@@ -67,22 +73,23 @@ export function Slider(props: SliderProps) {
     'onChangeEnd',
     'accessibilityLabel',
   ]);
-  const vertical = props.axis === 'vertical';
-  const field = joinFieldState({ disabled: props.disabled });
+  const vertical = () => props.axis === 'vertical';
+  const field = joinFieldState({ disabled: () => !!props.disabled });
   const fieldRef = signal<ViewRef | undefined>(undefined);
-  const key = useLabelTarget(() => props.id, {
+  // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
+  const control = useFieldControl(props, {
     focus: () => {
       if (!field.disabled()) fieldRef()?.focus();
     },
   });
-  // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
-  const name = useLabelName(key);
   const step = () => props.step ?? 1;
   const stepIndex = (value: number) =>
     Math.round((value - (props.min ?? 0)) / step());
   const indices = (value: SliderValue): number[] =>
     Array.isArray(value) ? value.map(stepIndex) : [stepIndex(value)];
   const baseline = (): SliderValue => props.value ?? props.defaultValue ?? 0;
+  // A readout on a slider the app does not own follows what the user sets, where `props` cannot.
+  const own = signal<SliderValue | undefined>(undefined);
   const lastIndices = signal<number[]>(indices(baseline()));
   // A value the app sets itself, at any time, is only a new baseline: no feedback for it.
   effect(() => {
@@ -91,6 +98,8 @@ export function Slider(props: SliderProps) {
   // One tick per step the user crosses; a free slider has no steps, so it ticks when the
   // user's change ends instead of on every pointer move.
   const change: NonNullable<SliderProps['onChange']> = (event) => {
+    // An uncontrolled slider's readout follows the user, as its value does.
+    if (props.value == null) own.set(event.value);
     if (!field.disabled() && step() !== 0) {
       const next = indices(event.value);
       let crossed = 0;
@@ -109,20 +118,36 @@ export function Slider(props: SliderProps) {
     if (!field.disabled() && step() === 0) selectionHaptic();
     props.onChangeEnd?.(event);
   };
-  const look = sliderLook({ vertical, value: props.showValue });
+  const look = sliderLook({ vertical, value: () => !!props.showValue });
   // The horizontal column keeps its 42-point width. A vertical readout is only as wide as
   // its digits and sits centered over the rail.
-  const valueClass = vertical
-    ? 'text-center font-mono text-[11px] leading-none'
-    : sliderValueClass;
-  const label =
-    props.children ??
-    (props.showValue ? (
-      <Text class={valueClass} style={sliderValueStyle()}>
+  const valueClass = () =>
+    vertical()
+      ? 'text-center font-mono text-[11px] leading-none'
+      : sliderValueClass;
+  // Read once (a child that changes arrives as a function, drawn as given). The function below
+  // reads `showValue` where it draws, so a readout shown after mount appears.
+  const kids = props.children;
+  const label = () => {
+    if (kids !== undefined) return kids;
+    if (!props.showValue) return null;
+    return (
+      <Text
+        class={joinClass(valueClass(), props.valueClass)}
+        style={[sliderValueStyle(), props.valueStyle ?? null]}
+      >
         {/* Read in the binding, so the label follows a value the app changes. */}
-        {() => (typeof props.value === 'number' ? String(props.value) : '')}
+        {() => {
+          const value = props.value ?? own() ?? props.defaultValue;
+          if (value === undefined || value === null) return '';
+          const format = props.showValue;
+          const one = (n: number) =>
+            typeof format === 'function' ? format(n) : String(n);
+          return Array.isArray(value) ? value.map(one).join('–') : one(value);
+        }}
       </Text>
-    ) : undefined);
+    );
+  };
   return (
     <BaseSlider
       {...rest}
@@ -133,7 +158,9 @@ export function Slider(props: SliderProps) {
         if (typeof props.ref === 'function') props.ref(slider);
       }}
       axis={props.axis}
-      accessibilityLabel={props.accessibilityLabel ?? name()}
+      disabled={field.disabled()}
+      accessibilityLabel={control.label()}
+      accessibilityDescribedBy={control.describedBy()}
       class={joinClass(look.class, props.class)}
       trackClass={joinClass(look.trackClass, props.trackClass)}
       indicatorClass={joinClass(look.indicatorClass, props.indicatorClass)}
@@ -141,7 +168,7 @@ export function Slider(props: SliderProps) {
       rangeClass={joinClass(look.rangeClass, props.rangeClass)}
       // Color only (`from` is 0): nsh sizes the run to the thumb. A caller's `rangeStyle`
       // can place a run that starts later, and it wins where the two name the same edge.
-      rangeStyle={[sliderFill(0, 0, vertical), props.rangeStyle ?? null]}
+      rangeStyle={[sliderFill(0, 0, vertical()), props.rangeStyle ?? null]}
       thumbClass={joinClass(look.thumbClass, props.thumbClass)}
       thumbStyle={[look.thumbStyle, props.thumbStyle ?? null]}
     >
@@ -150,28 +177,35 @@ export function Slider(props: SliderProps) {
   );
 }
 
-// Shared slider primitives. Showcase toolbar spreads `sliderLook`; gallery and showcase read `sliderFill` and `sliderValueStyle`.
+// The look the shell wears: not exported, as no caller paints a slider of its own. `sliderFill` is
+// the one part a caller spreads, for a run that starts past the rail's start.
 
 /** Default vertical slider rail length per tier. */
 const VERTICAL_LENGTH = { pointer: 128, touch: 144 } as const;
 
-/** The knob and the groove a slider draws: the theme's `slider` recipe. */
+/** The knob a slider draws: the theme's `slider` recipe. Its groove is `control("rail")`. */
 const slots = () => control('slider');
 
+/** Options of `sliderLook`. */
+interface SliderLookOptions {
+  /** A vertical slider: rotated rail, and a track band as tall as the knob. */
+  vertical: () => boolean;
+  /** The value column after the track (`children`: a 42-point label). */
+  value: () => boolean;
+}
+
 /**
- * A `Slider`'s parts (spread them: `<Slider {...sliderLook()}>`), reading its knob and its groove
- * from the theme's `slider` recipe: the rail's thickness, the band around it, the knob's size and
- * its pressed size, and whether the groove is graved in with an edge.
+ * A `Slider`'s parts: its knob from the theme's `slider` recipe (size and its pressed size), its
+ * groove from the shared `rail` (thickness, band, fill and edge).
  */
-export function sliderLook(o: SliderLookOptions = {}) {
-  const vertical = !!o.vertical;
-  const fade = 'transition duration-150 motion-reduce:transition-none';
+function sliderLook(o: SliderLookOptions) {
+  const fade = () => motionClass('all');
   return {
     // A vertical value sits above the rail (`flex-col-reverse`: the track is the first child).
     // It does not take `flex-1`: the rail keeps the height its band asks for.
     get class(): string | undefined {
-      return o.value
-        ? vertical
+      return o.value()
+        ? o.vertical()
           ? 'flex-col-reverse items-center gap-1'
           : 'flex-row items-center gap-2'
         : undefined;
@@ -181,29 +215,30 @@ export function sliderLook(o: SliderLookOptions = {}) {
       const h = slots();
       const pad = h.knobWidth / 2;
       const length = VERTICAL_LENGTH[tier];
+      const vertical = o.vertical();
       const bandClass = vertical
         ? `w-[${h.band}px] h-[${length}px] items-center py-[${pad}px]`
         : `h-[${h.band}px] justify-center px-[${pad}px]`;
       return [
         bandClass,
-        o.value && !vertical ? 'flex-1' : '',
+        o.value() && !vertical ? 'flex-1' : '',
         'cursor-pointer',
-        fade,
-        'disabled:opacity-50 disabled:cursor-not-allowed',
+        fade(),
+        `${disabledClass()} disabled:cursor-not-allowed`,
       ]
         .filter(Boolean)
         .join(' ');
     },
     get indicatorClass(): string {
       const h = slots();
-      const rail = vertical ? `w-[${h.rail}px] h-full` : `h-[${h.rail}px]`;
+      const rail = o.vertical() ? `w-[${h.rail}px] h-full` : `h-[${h.rail}px]`;
       return `${rail} rounded-full`;
     },
     get indicatorStyle(): ViewStyle {
-      const h = slots();
+      const r = control('rail');
       return {
-        backgroundColor: h.grooveColor,
-        ...(h.grooveShadow === undefined ? {} : { boxShadow: h.grooveShadow }),
+        backgroundColor: r.face,
+        ...(r.shadow === undefined ? {} : { boxShadow: r.shadow }),
       };
     },
     rangeClass: 'rounded-full',
@@ -211,55 +246,55 @@ export function sliderLook(o: SliderLookOptions = {}) {
     // not after a press or a drag).
     get thumbClass(): string {
       const h = slots();
-      const focusRingClass =
-        'focus-visible:outline-3 focus-visible:outline-ring/50';
-      // A press swells the knob (a touch screen's 20 points reach 32): as a transform, so the
-      // thumb grows around its own middle and nothing re-measures the band.
-      const press = Number((h.knobPressedWidth / h.knobWidth).toFixed(4));
-      const pressMod = press === 1 ? '' : `active:scale-[${press}]`;
-      // A disc with its own dot (WinUI): the disc is the border, the dot is the fill. Hover and
-      // press change the border's width, so the dot grows and shrinks inside a disc that stays put.
-      // The resting width is a class too: a style outranks a class, so a width in `thumbStyle`
-      // would hold against the hover and press variants.
-      if (h.dot) {
-        const rim = (dot: number) => (h.knobWidth - dot) / 2;
+      const ring = focusRingClass();
+      // A press swells the knob (a touch screen's 24 points reach 32): as a transform, so the
+      // thumb grows around its own middle and nothing re-measures the band. Each axis scales from
+      // its own resolved pressed size, so a non-uniform one keeps its shape; a vertical slider
+      // draws the knob's height as its width, so the two axes swap with it. `nsh/base` holds
+      // `data-dragging` on the thumb from the press (on it or on the track) to the release, which
+      // `active:` would miss: a press on the track moves the thumb without touching it.
+      const vertical = o.vertical();
+      const restW = vertical ? h.knobHeight : h.knobWidth;
+      const restH = vertical ? h.knobWidth : h.knobHeight;
+      const pressW = vertical ? h.knobPressedHeight : h.knobPressedWidth;
+      const pressH = vertical ? h.knobPressedWidth : h.knobPressedHeight;
+      const sx = Number((pressW / restW).toFixed(4));
+      const sy = Number((pressH / restH).toFixed(4));
+      const pressMod =
+        sx === 1 && sy === 1
+          ? ''
+          : sx === sy
+            ? `data-dragging:scale-[${sx}]`
+            : `data-dragging:scale-x-[${sx}] data-dragging:scale-y-[${sy}]`;
+      // A disc with its own dot (WinUI): the disc is the border, the dot is the shared
+      // `indicator`'s fill. The border is the shared ring, so hover and a drag change it while the
+      // dot grows and shrinks inside a disc that stays put. The resting width is a class too: a
+      // style outranks a class, so a width in `thumbStyle` would hold against the hover and drag
+      // variants.
+      const dot = control('indicator');
+      if (dot.color !== null) {
         return [
-          `rounded-full border-solid border-[${rim(h.dot.size)}px]`,
-          fade,
-          h.dot.hover === h.dot.size
+          `rounded-full border-solid border-[${dot.inset}px]`,
+          fade(),
+          dot.hover === dot.inset ? '' : `hover:border-[${dot.hover}px]`,
+          dot.pressed === dot.inset
             ? ''
-            : `hover:border-[${rim(h.dot.hover)}px]`,
-          h.dot.pressed === h.dot.size
-            ? ''
-            : `active:border-[${rim(h.dot.pressed)}px]`,
-          focusRingClass,
+            : `data-dragging:border-[${dot.pressed}px]`,
+          ring,
         ]
           .filter(Boolean)
           .join(' ');
       }
-      if (h.mark > 0) {
-        const outer = h.knobWidth - 2 * EDGE_WIDTH;
-        const rim = (outer - h.mark) / 2;
-        return [
-          `w-[${outer}px] h-[${outer}px] rounded-full border-solid border-popover border-[${rim}px]`,
-          fade,
-          pressMod,
-          focusRingClass,
-        ]
-          .filter(Boolean)
-          .join(' ');
-      }
-      return ['rounded-full', fade, pressMod, focusRingClass]
-        .filter(Boolean)
-        .join(' ');
+      return ['rounded-full', fade(), pressMod, ring].filter(Boolean).join(' ');
     },
     get thumbStyle(): ViewStyle {
       const h = slots();
-      if (h.dot) {
+      const dot = control('indicator');
+      if (dot.color !== null) {
         return {
           width: h.knobWidth,
           height: h.knobHeight,
-          backgroundColor: h.dot.color,
+          backgroundColor: dot.color,
           borderColor: h.knobStyle.backgroundColor,
           boxShadow: outerEdge(
             h.knobEdgeColor ?? undefined,
@@ -268,16 +303,7 @@ export function sliderLook(o: SliderLookOptions = {}) {
           ),
         };
       }
-      if (h.mark > 0) {
-        return {
-          backgroundColor: colors.primary,
-          boxShadow: outerEdge(
-            h.knobEdgeColor ?? undefined,
-            h.knobShadow,
-            EDGE_WIDTH,
-          ),
-        };
-      }
+      const vertical = o.vertical();
       const width = vertical ? h.knobHeight : h.knobWidth;
       const height = vertical ? h.knobWidth : h.knobHeight;
       return {
@@ -295,10 +321,9 @@ export function sliderLook(o: SliderLookOptions = {}) {
   };
 }
 
-/** The value column label's color: the soft text color (60% of the
- * text's). */
-export const sliderValueStyle = (): TextStyle => ({
-  color: alpha(colors.foreground, 0.6),
+/** The value label's color: the soft text color, at `feedback.passive.valueOpacity`. */
+const sliderValueStyle = (): TextStyle => ({
+  color: alpha(colors.foreground, feedback.passive.valueOpacity),
 });
 
 /**
@@ -335,12 +360,11 @@ const sliderValueClass =
 
 /**
  * The `fill` finish's color and edge. A vertical rail turns the theme's gradient a quarter turn. A
- * groove that is graved in (`slider` recipe's shade) edges its run, so the run sits in the hollow
- * the rail is.
+ * groove that is graved in (`rail.shade`) edges its run, so the run sits in the hollow the rail is.
  */
 function accentFill(vertical: boolean): ViewStyle {
   const fill = fillStyle();
-  const graved = control('slider').hasGrooveShade;
+  const graved = control('rail').hasShade;
   return {
     ...(vertical && fill.backgroundImage
       ? {

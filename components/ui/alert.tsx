@@ -3,7 +3,7 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { context, split, Text, View } from 'nsh';
 
-import { density } from '../../lib/ui/surface';
+import { density } from '../../lib/ui/sizes';
 import {
   alpha,
   colors,
@@ -54,13 +54,13 @@ export function Alert(props: AlertProps) {
     'style',
   ]);
   return (
-    <AlertVariantContext.Provider value={props.variant ?? 'default'}>
+    <AlertVariantContext.Provider value={() => props.variant ?? 'default'}>
       <View
         {...rest}
         role="alert"
         class={props.class}
         classList={props.classList}
-        style={[alertLook().root(), props.style ?? null]}
+        style={[alertLook.root(), props.style ?? null]}
       >
         {props.children}
       </View>
@@ -70,13 +70,14 @@ export function Alert(props: AlertProps) {
 
 /** An alert's title, one line above its note: `destructive` puts it in the danger tone. */
 export function AlertTitle(props: AlertTitleProps) {
+  const variant = AlertVariantContext();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <Text
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[alertLook().title(AlertVariantContext()), props.style ?? null]}
+      style={[alertLook.title(variant()), props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -89,15 +90,16 @@ export function AlertTitle(props: AlertTitleProps) {
  * the ink the app gives it.
  */
 export function AlertDescription(props: AlertDescriptionProps) {
+  const variant = AlertVariantContext();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <View
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[alertLook().descriptionFrame(), props.style ?? null]}
+      style={[alertLook.descriptionFrame(), props.style ?? null]}
     >
-      <AsText style={alertLook().descriptionText(AlertVariantContext())}>
+      <AsText style={alertLook.descriptionText(variant())}>
         {props.children}
       </AsText>
     </View>
@@ -111,7 +113,7 @@ export function AlertDescription(props: AlertDescriptionProps) {
  * color, which the title and the note inherit); a native text inherits nothing, so the root hands
  * it down itself.
  */
-const AlertVariantContext = context<AlertVariant>('default');
+const AlertVariantContext = context<() => AlertVariant>(() => 'default');
 
 /** The room inside an alert, and the gap between its icon and its text. */
 const pad = 16;
@@ -141,43 +143,41 @@ interface AlertLook {
  * view has no such selector, so the text keeps the gutter either way, and an alert without an icon
  * starts 12 points in from its padding.
  */
-function alertLook(): AlertLook {
-  return {
-    root: (): ViewStyle => ({
-      display: 'grid',
-      gridTemplateColumns: 'auto 1fr',
-      columnGap: iconGap,
-      rowGap: 2,
-      alignItems: 'start',
-      paddingHorizontal: pad,
-      paddingVertical: 12,
-      borderWidth: stroke.hairline,
-      borderColor: colors.border,
-      ...rounded(shape.control),
-      backgroundColor: colors.card,
-    }),
-    title: (variant: AlertVariant): TextStyle => ({
-      gridColumnStart: 2,
-      gridRowStart: 1,
-      fontSize: density.body,
-      fontWeight: font.weight('label'),
-      color: variant === 'destructive' ? colors.destructive : colors.foreground,
-      numberOfLines: 1,
-    }),
-    descriptionFrame: (): ViewStyle => ({
-      // No row of its own, as shadcn's `col-start-2`: under a title it takes the next row, and
-      // without one it sits beside the icon.
-      gridColumnStart: 2,
-      display: 'grid',
-      rowGap: 4,
-      justifyItems: 'start',
-    }),
-    descriptionText: (variant: AlertVariant): TextStyle => ({
-      fontSize: density.body,
-      color:
-        variant === 'destructive'
-          ? alpha(colors.destructive, 0.9)
-          : colors.mutedForeground,
-    }),
-  };
-}
+const alertLook: AlertLook = {
+  root: (): ViewStyle => ({
+    display: 'grid',
+    gridTemplateColumns: 'auto 1fr',
+    columnGap: iconGap,
+    rowGap: 2,
+    alignItems: 'start',
+    paddingHorizontal: pad,
+    paddingVertical: 12,
+    borderWidth: stroke.hairline,
+    borderColor: colors.border,
+    ...rounded(shape.control),
+    backgroundColor: colors.card,
+  }),
+  title: (variant: AlertVariant): TextStyle => ({
+    gridColumnStart: 2,
+    gridRowStart: 1,
+    fontSize: density.body,
+    fontWeight: font.weight('label'),
+    color: variant === 'destructive' ? colors.destructive : colors.foreground,
+    numberOfLines: 1,
+  }),
+  descriptionFrame: (): ViewStyle => ({
+    // No row of its own, as shadcn's `col-start-2`: under a title it takes the next row, and
+    // without one it sits beside the icon.
+    gridColumnStart: 2,
+    display: 'grid',
+    rowGap: 4,
+    justifyItems: 'start',
+  }),
+  descriptionText: (variant: AlertVariant): TextStyle => ({
+    fontSize: density.body,
+    color:
+      variant === 'destructive'
+        ? alpha(colors.destructive, 0.9)
+        : colors.mutedForeground,
+  }),
+};

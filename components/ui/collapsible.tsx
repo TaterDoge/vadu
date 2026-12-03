@@ -1,34 +1,38 @@
-// A collapsible: `nsh/base`'s Collapsible in the disclosure look of `accordion.tsx` — a trigger row
-// and the panel it reveals.
+// A collapsible: `nsh/base`'s Collapsible in the shared disclosure look (`lib/disclosure`) — a
+// trigger row and the panel it reveals.
 
 import type { JSX, StyleProp, ViewStyle } from 'nsh';
 import { context, split, View } from 'nsh';
 import {
   Collapsible as BaseCollapsible,
   type CollapsibleProps as BaseCollapsibleProps,
-  type OpenChangeReason,
 } from 'nsh/base';
 
+import {
+  DisclosureChevron,
+  type DisclosureOpenChangeReason,
+  disclosurePanel,
+  type DisclosurePanelOptions,
+  disclosureTriggerLook,
+} from '../../lib/ui/disclosure';
+import { RowDivider, RowLabel } from '../../lib/ui/rows';
 import {
   createOpenState,
   createSlot,
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { RowDivider, RowLabel } from '../../lib/ui/surface';
 import { motion } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
-import {
-  DisclosureChevron,
-  disclosurePanel,
-  type DisclosurePanelOptions,
-  disclosureTriggerLook,
-} from './accordion';
 
 /** Why a collapsible opened or closed (`onOpenChange`'s `reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
-export type CollapsibleOpenChangeReason = OpenChangeReason;
+export type CollapsibleOpenChangeReason = DisclosureOpenChangeReason;
 
-/** The root: it owns whether the panel is open, and the trigger slot. */
+/**
+ * The root: it owns whether the panel is open, and the trigger slot. The same contract as
+ * `DisclosureProps` (`lib/disclosure`), which a trace line shares; written out because the API
+ * table is generated from this literal's members.
+ */
 export type CollapsibleProps = {
   /** Controlled; leave it out and the root keeps the state (`defaultOpen`). */
   open?: boolean | null;
@@ -47,6 +51,8 @@ export type CollapsibleContentProps = Omit<
   'open' | 'content' | 'children'
 > & {
   children?: JSX.Element;
+  /** Padding around the revealed content: where it starts and ends, and the gap between its lines
+   * (`disclosurePanel`). */
   panel?: DisclosurePanelOptions;
   /** 让标题内的其他控件与折叠按钮并列。 */
   renderHeader?: (trigger: JSX.Element) => JSX.Element;
@@ -64,20 +70,28 @@ export type CollapsibleTriggerProps = {
     * @default "along"
    */
   chevron?: 'along' | 'down';
+  /** The row takes no presses and dims; the content stays. */
   disabled?: boolean;
   /** Tailwind classes on the row, after the disclosure look. */
   class?: string | null;
   /** Tailwind classes toggled on the row. */
   classList?: Record<string, boolean | null | undefined>;
+  /** Style over the row, after the look's. */
   style?: StyleProp<ViewStyle>;
+  /** The row's hover fill, after the look's. */
   hoverStyle?: StyleProp<ViewStyle>;
+  /** The row while pressed, after the look's. */
   activeStyle?: StyleProp<ViewStyle>;
+  /** The row with the keyboard focus, after the look's. */
   focusVisibleStyle?: StyleProp<ViewStyle>;
+  /** The row while disabled, after the look's. */
   disabledStyle?: StyleProp<ViewStyle>;
+  /** What screen readers say for the row; a string title names it already. */
   accessibilityLabel?: string | null;
   /** The first row of its surface: no divider above it. Every other trigger draws one, inside the
    * row, so its hover fill meets the line. */
   first?: boolean;
+  /** More room before the title (a child row under a section's title). */
   start?: number;
 };
 
@@ -119,17 +133,22 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
     start: props.start,
     disabled: () => Boolean(props.disabled),
   });
-  const disabled = Boolean(props.disabled);
   ctx.trigger.set(
     <View
       {...rest}
       accessible
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? undefined}
-      accessibilityState={{ expanded: ctx.open(), disabled }}
+      accessibilityState={{
+        expanded: ctx.open(),
+        disabled: Boolean(props.disabled),
+      }}
       class={joinClass(look.class, props.class)}
       classList={props.classList}
-      onPress={disabled ? undefined : () => ctx.setOpen(!ctx.open())}
+      disabled={Boolean(props.disabled)}
+      onPress={() => {
+        if (!props.disabled) ctx.setOpen(!ctx.open());
+      }}
       style={[look.style, props.style ?? null]}
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
       activeStyle={[look.activeStyle, props.activeStyle ?? null]}
@@ -184,13 +203,12 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
     'renderHeader',
   ]);
   const panel = props.panel;
-  const revealSpring = props.revealSpring ?? motion.revealSpring;
   return (
     <BaseCollapsible
       {...rest}
       open={ctx.open()}
       reveal={props.reveal ?? true}
-      {...(revealSpring !== undefined ? { revealSpring } : {})}
+      revealSpring={props.revealSpring ?? motion.revealSpring}
       class={props.class}
       classList={props.classList}
       style={[{ alignItems: 'stretch' }, props.style ?? null]}

@@ -3,7 +3,7 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, View } from 'nsh';
 
-import { controlSize, density } from '../../lib/ui/surface';
+import { controlSize, density } from '../../lib/ui/sizes';
 import {
   colors,
   font,
@@ -85,7 +85,7 @@ export function ItemGroup(props: ItemGroupProps) {
       role="list"
       class={props.class}
       classList={props.classList}
-      style={[itemLook().group, props.style ?? null]}
+      style={[itemLook.group, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -100,7 +100,7 @@ export function ItemSeparator(props: ItemSeparatorProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().separator, props.style ?? null]}
+      style={[itemLook.separator, props.style ?? null]}
     />
   );
 }
@@ -121,7 +121,7 @@ export function Item(props: ItemProps) {
       class={props.class}
       classList={props.classList}
       style={[
-        itemLook().item(props.variant ?? 'default', props.size ?? 'default'),
+        itemLook.item(props.variant ?? 'default', props.size ?? 'default'),
         props.style ?? null,
       ]}
     >
@@ -144,10 +144,7 @@ export function ItemMedia(props: ItemMediaProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[
-        itemLook().media(props.variant ?? 'default'),
-        props.style ?? null,
-      ]}
+      style={[itemLook.media(props.variant ?? 'default'), props.style ?? null]}
     >
       {props.children}
     </View>
@@ -162,7 +159,7 @@ export function ItemContent(props: ItemContentProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().content, props.style ?? null]}
+      style={[itemLook.content, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -177,7 +174,7 @@ export function ItemTitle(props: ItemTitleProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().title, props.style ?? null]}
+      style={[itemLook.title, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -192,7 +189,7 @@ export function ItemDescription(props: ItemDescriptionProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().description, props.style ?? null]}
+      style={[itemLook.description, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -207,7 +204,7 @@ export function ItemActions(props: ItemActionsProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().actions, props.style ?? null]}
+      style={[itemLook.actions, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -222,7 +219,7 @@ export function ItemHeader(props: ItemHeaderProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().full, props.style ?? null]}
+      style={[itemLook.full, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -237,18 +234,17 @@ export function ItemFooter(props: ItemFooterProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[itemLook().full, props.style ?? null]}
+      style={[itemLook.full, props.style ?? null]}
     >
       {props.children}
     </View>
   );
 }
 
-// Shared item primitives
-// `nav-stack` wears `itemLook`.
+// Private item look
 
 /** An item's parts as the styles they wear: spread each one. */
-export interface ItemLook {
+interface ItemLook {
   /** A list of items: a column, its rows `density.gap + 4` apart. */
   readonly group: ViewStyle;
   /** A hairline between items, room above and below it. */
@@ -279,71 +275,69 @@ export interface ItemLook {
  * plus 12, on the well with a hairline edge; an image's frame is a square that
  * clips. The terminal draws rows one row high, with no surface and no tile.
  */
-export function itemLook(): ItemLook {
-  return {
-    get group(): ViewStyle {
-      return terminal ? terminalGroup() : pointerGroup();
-    },
-    get separator(): ViewStyle {
-      return terminal ? terminalSeparator() : pointerSeparator();
-    },
-    item: (variant: ItemVariant, size: ItemSize): ViewStyle =>
-      terminal ? terminalItem() : pointerItem(variant, size),
-    media: (variant: ItemMediaVariant): ViewStyle => {
-      if (terminal || variant === 'default') return plainMedia();
-      // A control's box plus 12; read here so a theme switch redraws the tile.
-      const iconTile = controlSize.control + 12;
-      // A row's own least height less 8.
-      const imageTile = controlSize.row - 8;
-      return variant === 'icon' ? iconMedia(iconTile) : imageMedia(imageTile);
-    },
-    get content(): ViewStyle {
-      return {
-        flexGrow: 1,
-        flexShrink: 1,
-        // A row that wraps (`flexWrap`, for its header and its footer) breaks the line by the
-        // items' base sizes before it shrinks any of them: a base of 0 is what lets the content
-        // take the room left of the controls and wrap its text inside it.
-        flexBasis: 0,
-        flexDirection: 'column',
-        gap: 2,
-      };
-    },
-    get title(): TextStyle {
-      return {
-        alignSelf: 'flex-start',
-        fontSize: controlSize.label,
-        fontWeight: font.weight('label'),
-        color: colors.foreground,
-      };
-    },
-    get description(): TextStyle {
-      return {
-        fontSize: controlSize.detail,
-        color: colors.mutedForeground,
-        // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
-        numberOfLines: 2,
-      };
-    },
-    get actions(): ViewStyle {
-      return {
-        flexShrink: 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-      };
-    },
-    get full(): ViewStyle {
-      return {
-        flexBasis: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 8,
-      };
-    },
-  };
-}
+const itemLook: ItemLook = {
+  get group(): ViewStyle {
+    return terminal ? terminalGroup() : pointerGroup();
+  },
+  get separator(): ViewStyle {
+    return terminal ? terminalSeparator() : pointerSeparator();
+  },
+  item: (variant: ItemVariant, size: ItemSize): ViewStyle =>
+    terminal ? terminalItem() : pointerItem(variant, size),
+  media: (variant: ItemMediaVariant): ViewStyle => {
+    if (terminal || variant === 'default') return plainMedia();
+    // A control's box plus 12; read here so a theme switch redraws the tile.
+    const iconTile = controlSize.control + 12;
+    // A row's own least height less 8.
+    const imageTile = controlSize.row - 8;
+    return variant === 'icon' ? iconMedia(iconTile) : imageMedia(imageTile);
+  },
+  get content(): ViewStyle {
+    return {
+      flexGrow: 1,
+      flexShrink: 1,
+      // A row that wraps (`flexWrap`, for its header and its footer) breaks the line by the
+      // items' base sizes before it shrinks any of them: a base of 0 is what lets the content
+      // take the room left of the controls and wrap its text inside it.
+      flexBasis: 0,
+      flexDirection: 'column',
+      gap: 2,
+    };
+  },
+  get title(): TextStyle {
+    return {
+      alignSelf: 'flex-start',
+      fontSize: controlSize.label,
+      fontWeight: font.weight('label'),
+      color: colors.foreground,
+    };
+  },
+  get description(): TextStyle {
+    return {
+      fontSize: controlSize.detail,
+      color: colors.mutedForeground,
+      // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
+      numberOfLines: 2,
+    };
+  },
+  get actions(): ViewStyle {
+    return {
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    };
+  },
+  get full(): ViewStyle {
+    return {
+      flexBasis: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    };
+  },
+};
 
 // Private helpers & looks
 

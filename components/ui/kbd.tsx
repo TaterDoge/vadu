@@ -31,7 +31,7 @@ export type KbdGroupProps = ViewProps;
  */
 export function Kbd(props: KbdProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
-  const look = kbdLook();
+  const look = kbdLook;
   return (
     <View
       {...rest}
@@ -52,7 +52,7 @@ export function KbdGroup(props: KbdGroupProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[kbdLook().group, props.style ?? null]}
+      style={[kbdLook.group, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -80,21 +80,19 @@ const side = 24;
  * the muted ink. The terminal draws no fill and no edge, its keys standing in the row as their
  * names in the monospaced face.
  */
-function kbdLook(): KbdLook {
-  return {
-    get kbd(): ViewStyle {
-      return terminal ? terminalCap() : cap();
-    },
-    get text(): TextStyle {
-      return terminal ? terminalKeyText() : keyText();
-    },
-    get group(): ViewStyle {
-      return terminal ? terminalGroup() : keyGroup();
-    },
-  };
-}
+const kbdLook: KbdLook = {
+  get kbd(): ViewStyle {
+    return terminal ? terminalCap() : cap();
+  },
+  get text(): TextStyle {
+    return terminal ? terminalKeyText() : keyText();
+  },
+  get group(): ViewStyle {
+    return terminal ? terminalGroup() : keyGroup();
+  },
+};
 
-/** The cap on a pointer or a touch screen: a hairline and the muted fill. */
+/** The cap on a pointer or a touch screen: 20 points, a hairline, the muted fill. */
 function cap(): ViewStyle {
   return {
     height: side,

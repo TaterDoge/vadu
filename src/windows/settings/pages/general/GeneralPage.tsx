@@ -1,7 +1,7 @@
 import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Radio, RadioGroup } from '@/components/ui/radio-group';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 import { accessibilitySupported } from '../../../../feature/permissions/accessibility';
 import { Settings } from '../../../../feature/settings';
@@ -50,7 +50,7 @@ export function GeneralPage() {
           <RadioGroup class="flex-row flex-wrap gap-2">
             <Each of={translatePositions}>
               {(option) => (
-                <Radio
+                <RadioGroupItem
                   testID={'translate-position-' + option().value}
                   accessibilityLabel={option().label}
                   disabled={!ready()}
@@ -61,7 +61,7 @@ export function GeneralPage() {
                   style={{ minWidth: 112, flex: 1 }}
                 >
                   {option().label}
-                </Radio>
+                </RadioGroupItem>
               )}
             </Each>
           </RadioGroup>

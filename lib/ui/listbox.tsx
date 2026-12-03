@@ -5,8 +5,10 @@ import type { JSX, ViewStyle } from 'nsh';
 import { platform, Text, View } from 'nsh';
 import type { SelectEntry, SelectGroup } from 'nsh/base';
 
-import { fieldCorners, fieldEdgeWidths, fieldRestEdge } from './field-look';
+import { disabledClass, pressedClass } from './feedback';
+import { fieldSize } from './field-look';
 import { Check, ChevronRight, Icon, X } from './icons';
+import { motionClass } from './motion';
 import {
   backdrop,
   itemRadius,
@@ -16,17 +18,14 @@ import {
   popupSurface,
   rowVerticalPad,
 } from './popup';
-import { controlSize } from './surface';
+import { controlSize } from './sizes';
 import {
   colors,
   control,
   cornerCurve,
   font,
-  metrics,
   rounded,
   shape,
-  stroke,
-  surface,
   terminal,
 } from './theme';
 import type { Live } from './utils';
@@ -45,9 +44,6 @@ export interface ListboxPopupOptions {
    * moves through it; the selected row's check still shows what is chosen. */
   highlight?: Live<boolean>;
 }
-
-/** The room under a sheet's last row, on a touch screen (the window's bottom edge). */
-const SHEET_FOOT = 34;
 
 /**
  * The list's surface: with a pointer a popup at the trigger that extends
@@ -73,7 +69,8 @@ export function listboxPopup(o?: ListboxPopupOptions): ViewStyle {
         borderTopRightRadius: shape.modal,
         ...cornerCurve,
         ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
-        paddingBottom: SHEET_FOOT,
+        // The sheet's last row clears the home indicator: the window's safe area, 12 points over.
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)',
         maxHeight: '70%',
       };
 }
@@ -91,13 +88,8 @@ export function listboxPopupStarting(): ViewStyle | undefined {
  * disabled. Every state is the row's class (`group`), so the list draws a
  * row's content once per item and the highlight moves without drawing.
  */
-const OPTION_BASE =
-  'group border border-transparent transition-colors duration-100 motion-reduce:transition-none active:opacity-70 disabled:opacity-50';
-
-/** The base of an option row: its edge, transition and press/disabled states. The highlight is
- * derived per theme by `listboxProps()`, read where the list is drawn; this class keeps the states
- * a look needs when the app composes its own row class. */
-export const optionClass = OPTION_BASE;
+const optionBase = () =>
+  `group border border-transparent ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
 
 /**
  * What a select's or combobox's list takes besides its items (spread it):
@@ -119,8 +111,8 @@ export function listboxProps(o?: ListboxPopupOptions) {
     },
     get itemClass(): string {
       return read(o?.highlight) === false
-        ? OPTION_BASE
-        : `${OPTION_BASE} ${control('list').highlightClass(true)}`;
+        ? optionBase()
+        : `${optionBase()} ${control('list').highlightClass(true)}`;
     },
     get itemStyle(): ViewStyle {
       return rounded(itemRadius());
@@ -136,7 +128,7 @@ export function listboxProps(o?: ListboxPopupOptions) {
 export function Chevron(props: { open: boolean; hidden?: boolean }) {
   return (
     <View
-      class="transition-transform duration-150 motion-reduce:transition-none"
+      class={motionClass('transform')}
       style={{
         display: props.hidden ? 'none' : 'flex',
         marginHorizontal: -controlSize.check / 4,
@@ -174,8 +166,6 @@ export interface ClearButtonOptions {
   over?: boolean;
 }
 
-const fieldHeight = () => (pointer ? 32 : metrics.hit);
-
 /**
  * A clear button's look (spread it with `cleanable` and the app's
  * `clearButtonAccessibilityLabel`): a round target lit under the pointer, an
@@ -191,7 +181,7 @@ export function clearButtonLook(o?: ClearButtonOptions) {
         : o?.over
           ? {
               position: 'absolute',
-              top: (fieldHeight() - controlSize.clear) / 2,
+              top: (fieldSize.height - controlSize.clear) / 2,
               end: clearInset(),
               width: controlSize.clear,
               height: controlSize.clear,
@@ -324,48 +314,4 @@ export function ListboxEmpty(props: { label: string }) {
       {props.label}
     </Text>
   );
-}
-
-/** A list's footer under a hairline (`footerStyle`), and its text. */
-export const listboxFooter = {
-  get style(): ViewStyle {
-    return {
-      marginTop: 6,
-      paddingTop: 6,
-      paddingHorizontal: itemSpacing.pad,
-      borderTopWidth: stroke.hairline,
-      borderColor: colors.border,
-    };
-  },
-  get text() {
-    // No type role has this size: a list's note is 12 in both tiers.
-    return { fontSize: 12, color: colors.mutedForeground };
-  },
-};
-
-/**
- * The search well at the top of a list (spread it on a searchable
- * `Select`): the field color in a recess, 32 high with a pointer, 40 on a
- * touch screen, 6 points above the rows; the text and a muted placeholder
- * as token classes, so they follow the theme.
- */
-export function listboxSearch() {
-  return {
-    searchClass: `${pointer ? 'text-sm' : 'text-base'} text-foreground placeholder:text-muted-foreground`,
-    get searchStyle(): ViewStyle {
-      // The field's own well: its fill, its edge (the theme decides how many sides it draws and in
-      // which colour) and its corners, so a list's search reads as the field it is.
-      const field = control('field');
-      return {
-        height: pointer ? 32 : 40,
-        paddingHorizontal: itemSpacing.pad,
-        marginBottom: 6,
-        backgroundColor: field.ground,
-        ...fieldEdgeWidths(field),
-        ...fieldRestEdge(field),
-        ...fieldCorners(field),
-        boxShadow: surface('inset').style.boxShadow,
-      };
-    },
-  };
 }

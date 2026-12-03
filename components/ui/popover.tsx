@@ -1,9 +1,9 @@
-// A popover: the parts first. `popoverLook` is shared (a popover that opens on hover, and a
-// color picker, wear it).
+// A popover: the parts first. Its panel's surface is `popoverSurface` in `lib/popup`, shared with a
+// color picker.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
-import { context, platform, split, View } from 'nsh';
+import type { JSX, StyleProp, TextProps, ViewProps, ViewStyle } from 'nsh';
+import { context, split, View } from 'nsh';
 import {
   HoverCard as BaseHoverCard,
   type OpenChangeReason,
@@ -11,7 +11,7 @@ import {
   type PopoverProps as BasePopoverProps,
 } from 'nsh/base';
 
-import { PopIn, popupSurface } from '../../lib/ui/popup';
+import { PopIn, popoverSurface } from '../../lib/ui/popup';
 import {
   createOpenState,
   createSlot,
@@ -19,15 +19,11 @@ import {
   type Slot,
 } from '../../lib/ui/state';
 import { AsText, joinClass } from '../../lib/ui/utils';
-import { Button, type ButtonVariant } from './button';
-
-/** Options of `popoverLook`. */
-export interface PopoverLookOptions {
-  /** Its width; unset, as wide as its content. */
-  width?: number;
-  /** A small note (a line or two): 12 points of padding, its rows 4 apart. */
-  compact?: boolean;
-}
+import {
+  type ButtonProps,
+  type ButtonSize,
+  popupTriggerButton,
+} from './button';
 
 /** Why a popover closed (`onOpenChange`'s `reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
 export type PopoverOpenChangeReason = OpenChangeReason;
@@ -66,12 +62,14 @@ export type PopoverProps = {
   closeDelay?: number;
   onOpen?: () => void;
   onClose?: () => void;
+  /** The user tried to close it (Escape, a press outside), in press mode; it never fires in
+   * `openOnHover` mode, where moving away and `onOpenChange` report the close. */
   onCancel?: () => void;
 };
 
 /**
  * The panel. Every prop of `nsh/base`'s Popover passes through but the ones the root owns;
- * `popoverLook` is the surface of the `PopIn` it comes in with, and `class` and `style` go
+ * `popoverSurface` is the surface of the `PopIn` it comes in with, and `class` and `style` go
  * over it (shadcn's `className` on the content). `testID` names that painted surface. Defaults:
  * placement `bottom`. `closeOnEscape`,
  * `closeOnPressOutside` and `onCancel` are press-mode props: in `openOnHover` mode they are not
@@ -92,49 +90,42 @@ export type PopoverContentProps = Omit<
   compact?: boolean;
   /** The panel's width; unset, as wide as its content. */
   width?: number;
-  /** Classes of the panel's surface, over `popoverLook`. */
+  /** Classes of the panel's surface, over `popoverSurface`. */
   class?: string;
   /** Tailwind classes toggled on the panel's surface. */
   classList?: Record<string, boolean | null | undefined>;
-  /** The panel's surface, over `popoverLook` (`{ padding: 0 }` for content that brings its own). */
+  /** The panel's surface, over `popoverSurface` (`{ padding: 0 }` for content that brings its own). */
   style?: StyleProp<ViewStyle>;
   children?: JSX.Element;
 };
 
 /**
- * What opens the popover: a string is a `Button`'s label; any other single element is the
- * trigger itself (its press, focus, hover and open state land on it, no view in between).
+ * What opens the popover: a button drawn by the trigger (a string is its label, `size="icon"` a
+ * square one), or any other single element as the trigger itself (its press, focus, hover and
+ * open state land on it, no view in between). An element child keeps its own look and press, so
+ * the button props (`variant`, `size`, `icon`, `busy`, `disabled`, `expanded`) do not reach it;
+ * `class`, `classList`, `style`, `testID` and the accessibility props stay on it as given.
  */
-export type PopoverTriggerProps = {
-  children?: string | JSX.Element;
-  /** The button's variant, for a string child (default `secondary`).
-   * @default "secondary"
+export type PopoverTriggerProps = Omit<ButtonProps, 'children' | 'size'> & {
+  /** `icon`: a square `Button`, its width the default button's height, from `icon` (or an
+   * element child) and named by `accessibilityLabel` or a string child; `sm` … `lg`: a `Button`,
+   * its string child the label. Default `default`.
+   * @default "default"
    */
-  variant?: ButtonVariant;
-  /** No press, for a string child; an element carries its own `disabled`. */
-  disabled?: boolean;
-  /** The string child's button style. */
-  style?: StyleProp<ViewStyle>;
+  size?: ButtonSize | 'icon';
+  /** A string is the button's label (or, at `size="icon"`, its name); any other single element
+   * is the trigger itself. */
+  children?: string | JSX.Element;
 };
 
 /** The header block of a panel (not an `nsh/base` part): the app's layout and type. */
-export type PopoverHeaderProps = {
+export type PopoverHeaderProps = Omit<ViewProps, 'children'> & {
   children?: JSX.Element;
-  /** Tailwind classes on the block. */
-  class?: string | null;
-  /** Tailwind classes toggled on the block. */
-  classList?: Record<string, boolean | null | undefined>;
-  style?: StyleProp<ViewStyle>;
 };
 
-/** A panel's title: a string is text, anything else is drawn as given. */
-export type PopoverTitleProps = {
+/** A panel's title: a string is text, anything else is drawn as given (so the text props do not reach it). */
+export type PopoverTitleProps = Omit<TextProps, 'children'> & {
   children?: string | JSX.Element;
-  /** Tailwind classes on the text a string child draws. */
-  class?: string | null;
-  /** Tailwind classes toggled on that text. */
-  classList?: Record<string, boolean | null | undefined>;
-  style?: StyleProp<TextStyle>;
 };
 
 /** A panel's quieter text under the title: as `PopoverTitle`. */
@@ -176,32 +167,16 @@ export function Popover(props: PopoverProps) {
   );
 }
 
-/** Opens the popover: a `Button` for a string, the element itself for anything else. */
+/** Opens the popover: a button the trigger draws, or the element itself for any other element. */
 export function PopoverTrigger(props: PopoverTriggerProps) {
   const ctx = usePopover();
   ctx.setDisabled(() => Boolean(props.disabled));
-  // The trigger is an element, as an app hands one to `nsh/base` (`trigger={<View …>}`, the shape
-  // upstream's demos use): built once, here, and placed by the popover without building it again
-  // on every layout. A single element is the trigger itself — `nsh/base` hands its press, focus
-  // and open state to that element, and its own look, test id and name stay — so no view goes
-  // between them. The kind is read once, here: a string child is read where it is drawn (the
-  // `Button`'s own read, through the spread's getter, so a child that reads a signal stays live).
-  const kids = props.children;
-  ctx.trigger.set(
-    typeof kids === 'string' ? (
-      <Button
-        {...props}
-        variant={props.variant ?? 'secondary'}
-        expanded={ctx.open}
-      />
-    ) : (
-      (kids ?? <View />)
-    ),
-  );
+  // The trigger is the element `popupTriggerButton` builds: a button of its own, or the child itself.
+  ctx.trigger.set(popupTriggerButton(props, () => ctx.open()));
   return null;
 }
 
-/** The panel, over the popup surface of `popoverLook`. */
+/** The panel, over `popoverSurface`. */
 export function PopoverContent(props: PopoverContentProps) {
   const ctx = usePopover();
   const [, rest] = split(props, [
@@ -227,7 +202,7 @@ export function PopoverContent(props: PopoverContentProps) {
       class={joinClass(undefined, props.class)}
       classList={props.classList}
       style={[
-        popoverLook({ compact: props.compact, width: props.width }),
+        popoverSurface({ compact: props.compact, width: props.width }),
         props.style ?? null,
       ]}
     >
@@ -287,8 +262,10 @@ export function PopoverContent(props: PopoverContentProps) {
 
 /** The block around a panel's title and its description. */
 export function PopoverHeader(props: PopoverHeaderProps) {
+  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <View
+      {...rest}
       class={joinClass(undefined, props.class)}
       classList={props.classList}
       style={props.style}
@@ -300,8 +277,10 @@ export function PopoverHeader(props: PopoverHeaderProps) {
 
 /** A panel's title; a string child is `Text` (give it the app's type with `style`). */
 export function PopoverTitle(props: PopoverTitleProps) {
+  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <AsText
+      {...rest}
       class={joinClass(undefined, props.class)}
       classList={props.classList}
       style={props.style}
@@ -313,8 +292,10 @@ export function PopoverTitle(props: PopoverTitleProps) {
 
 /** A panel's text under the title; as `PopoverTitle`. */
 export function PopoverDescription(props: PopoverDescriptionProps) {
+  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <AsText
+      {...rest}
       class={joinClass(undefined, props.class)}
       classList={props.classList}
       style={props.style}
@@ -324,24 +305,7 @@ export function PopoverDescription(props: PopoverDescriptionProps) {
   );
 }
 
-// Shared popover primitives
-
-/**
- * A popover's surface (the `style` of the `PopIn` it comes in with, in press and hover modes,
- * and in a color picker): the popup surface every menu shares (`popupSurface`:
- * `surface("overlay")`'s fill, edge and soft shadow, 10-point corners), 14 points
- * of padding with a pointer and 16 on a touch screen, its rows 12 apart.
- */
-export function popoverLook(o?: PopoverLookOptions): ViewStyle {
-  const room: ViewStyle = o?.compact
-    ? { padding: 12, gap: 4 }
-    : { padding: pointer ? 14 : 16, gap: 12 };
-  return { ...popupSurface(), ...room, width: o?.width };
-}
-
 // Private helpers
-
-const pointer = platform.desktop;
 
 type PopoverContextValue = OpenState & {
   trigger: Slot<JSX.Element>;

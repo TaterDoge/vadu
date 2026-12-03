@@ -21,13 +21,17 @@ export type SkeletonProps = ViewProps;
  */
 export function Skeleton(props: SkeletonProps) {
   const [, rest] = split(props, ['class', 'classList', 'style']);
-  const pulse = skeletonPulse();
+  // The breathing runs only while motion is allowed, read where the style is applied: a system
+  // setting turned on after mount stills it.
+  const pulse = terminal ? null : createMotion({ enter: 'glow' });
+  const pulseStyle = (): ViewStyle | null =>
+    pulse && !reduceMotion() ? pulse.style : null;
   return (
     <View
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[skeletonLook(), pulse?.style ?? null, props.style ?? null]}
+      style={[skeletonLook(), pulseStyle(), props.style ?? null]}
     />
   );
 }
@@ -44,11 +48,4 @@ function skeletonLook(): ViewStyle {
     ...rounded(shape.control),
     backgroundColor: token('accent'),
   };
-}
-
-// Terminal
-
-/** A terminal draws no motion, and reduced motion stands still too. */
-function skeletonPulse() {
-  return terminal || reduceMotion() ? null : createMotion({ enter: 'glow' });
 }

@@ -2,13 +2,14 @@
 // `SelectTrigger`, `SelectContent`), which wear the shared listbox look.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, Signal, StyleProp, ViewRef, ViewStyle } from 'nsh';
+import type { JSX, StyleProp, ViewRef, ViewStyle } from 'nsh';
 import {
   cleanup,
   context,
   effect,
   platform,
   reduceMotion,
+  type Signal,
   signal,
   split,
   Text,
@@ -22,9 +23,8 @@ import {
   type SelectProps as BaseSelectProps,
 } from 'nsh/base';
 
+import { disabledFade } from '../../lib/ui/feedback';
 import {
-  buttonTriggerEdge,
-  buttonTriggerFace,
   fieldCorners,
   fieldDrawn,
   fieldEdgeWidths,
@@ -33,13 +33,20 @@ import {
   fieldHasUniformEdge,
   fieldRestEdge,
   fieldRing,
+} from '../../lib/ui/field-edge';
+import {
+  buttonTriggerEdge,
+  buttonTriggerFace,
   fieldSize,
   insetShade,
   triggerIsButton,
 } from '../../lib/ui/field-look';
-import { joinFieldState } from '../../lib/ui/field-state';
+import {
+  joinFieldState,
+  useFieldControl,
+  useFieldDescribedBy,
+} from '../../lib/ui/field-state';
 import { Icon, type IconNode } from '../../lib/ui/icons';
-import { useLabelName, useLabelTarget } from '../../lib/ui/label-target';
 import {
   Chevron,
   clearButtonLook,
@@ -50,6 +57,8 @@ import {
   OptionRow,
   triggerPadding,
 } from '../../lib/ui/listbox';
+import { cssMotion } from '../../lib/ui/motion';
+import { controlSize } from '../../lib/ui/sizes';
 import {
   createItemRegistry,
   createOpenState,
@@ -58,16 +67,17 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { controlSize } from '../../lib/ui/surface';
 import {
   colors,
   control,
   feedback,
-  focusRing,
+  motion,
   rounded,
   shape,
   stroke,
   surface,
+  surfaceHasEdgeLine,
+  surfaceIsTranslucent,
   terminal,
   TERMINAL_COLUMN,
 } from '../../lib/ui/theme';
@@ -143,11 +153,15 @@ export type SelectTriggerProps = {
    */
   invalid?: boolean;
   /** The app's own clear button lies over the end: room for it. */
-  clearable?: boolean;
+  clearSpace?: boolean;
   /** `pickerLook`'s `variant`: the field's well (the default) or an outline button, where the theme tells them apart (`field.trigger`). */
   variant?: PickerVariant;
   /** The chevron at the end (the default). */
   chevron?: boolean;
+  /** Tailwind classes on the trigger, after its look. */
+  class?: string;
+  /** Tailwind classes toggled on the trigger. */
+  classList?: Record<string, boolean | null | undefined>;
   /**
    * The trigger's own style, over its look. What places it where the app puts it (`flex*`, `width`,
    * `minWidth`, `maxWidth`, `alignSelf`, `margin*`) goes on the select's outermost view, the box the
@@ -159,6 +173,8 @@ export type SelectTriggerProps = {
   testID?: string;
   /** What screen readers call the trigger, when it should say more than the value. */
   accessibilityLabel?: string;
+  /** The views that describe the trigger for screen readers, over its field's description and error. */
+  accessibilityDescribedBy?: ViewRef;
 };
 
 /** The chosen title, or the placeholder: set by `SelectValue`, else the root's `placeholder`. */
@@ -240,13 +256,12 @@ export function SelectTrigger(props: SelectTriggerProps) {
     disabled: () => !!ctx.root.disabled,
   });
   const pickerRef = signal<ViewRef | undefined>(undefined);
-  const key = useLabelTarget(() => props.id, {
+  // A `FieldLabel` or a `Label htmlFor` names the trigger; the app's own name wins.
+  const control = useFieldControl(props, {
     focus: () => {
       if (!field.disabled()) pickerRef()?.focus();
     },
   });
-  // A `FieldLabel` or a `Label htmlFor` names the trigger; the app's own name wins.
-  const name = useLabelName(key);
   // The trigger is an element, as an app hands one to `nsh/base` (`trigger={<View …>}`, the shape
   // upstream's demos use): built once, here, and placed by the field without building it again —
   // not a thunk the field would call on every layout. What reads the props and the state stays
@@ -255,21 +270,26 @@ export function SelectTrigger(props: SelectTriggerProps) {
   ctx.trigger.set(
     <Picker
       title={titleOf(ctx)}
-      placeholder={ctx.value() == null}
+      muted={ctx.value() == null}
       open={ctx.open()}
       disabled={field.disabled()}
       invalid={field.invalid()}
-      clearable={props.clearable ?? (ctx.root.cleanable && ctx.value() != null)}
+      clearSpace={
+        props.clearSpace ?? (ctx.root.cleanable && ctx.value() != null)
+      }
       icon={props.icon}
       lead={props.lead}
       variant={props.variant}
       chevron={props.chevron}
+      class={props.class}
+      classList={props.classList}
       style={splitTriggerStyle(props.style).look}
       ref={(picker) => {
         pickerRef.set(picker);
       }}
       testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel ?? name()}
+      accessibilityLabel={control.label()}
+      accessibilityDescribedBy={control.describedBy()}
     />,
   );
   // A string child is the placeholder, as `SelectValue` sets it; anything else is drawn where the
@@ -317,54 +337,52 @@ export function SelectContent(props: SelectContentProps) {
     'clearButtonStyle',
     'clearButton',
   ]);
+  const chrome = listboxProps({
+    get minWidth() {
+      return props.minWidth;
+    },
+  });
+  // The clear button of a cleanable trigger: over its end, in place of the chevron.
+  const clear = clearButtonLook({ over: true });
   return (
     // The select's box in the app's layout: `nsh/base`'s Select fills it, and the trigger's own
     // layout goes on it, since base's view sizes to its content.
     <View style={ctx.triggerLayout.get()?.()}>
       {props.children}
-      {() => {
-        const chrome = listboxProps({
-          get minWidth() {
-            return props.minWidth;
-          },
-        });
-        // The clear button of a cleanable trigger: over its end, in place of the chevron.
-        const clear = clearButtonLook({ over: true });
-        return (
-          <BaseSelect
-            {...rest}
-            items={props.items ?? ctx.items.items()}
-            value={ctx.value()}
-            open={ctx.open()}
-            disabled={ctx.root.disabled}
-            cleanable={ctx.root.cleanable}
-            clearButtonClass={props.clearButtonClass ?? clear.clearButtonClass}
-            clearButtonStyle={props.clearButtonStyle ?? clear.clearButtonStyle}
-            clearButton={props.clearButton ?? clear.clearButton}
-            placeholder={ctx.prompt()}
-            trigger={triggerOf(ctx)}
-            offset={props.offset ?? chrome.offset}
-            margin={props.margin ?? chrome.margin}
-            popupStyle={[chrome.popupStyle, props.popupStyle ?? null]}
-            backdropStyle={[chrome.backdropStyle, props.backdropStyle ?? null]}
-            itemClass={props.itemClass ?? chrome.itemClass}
-            itemStyle={[chrome.itemStyle, props.itemStyle ?? null]}
-            renderItem={
-              props.renderItem ??
-              ((item: SelectEntry) => <OptionRow item={item} />)
-            }
-            renderGroup={
-              props.renderGroup ?? ((group) => <ListboxHeader group={group} />)
-            }
-            empty={props.empty ?? <ListboxEmpty label="No results" />}
-            onChange={ctx.change}
-            onOpenChange={({ open, reason }) => ctx.setOpen(open, reason)}
-            onOpen={ctx.root.onOpen}
-            onClose={ctx.root.onClose}
-            onCancel={ctx.root.onCancel}
-          />
-        );
-      }}
+      <BaseSelect
+        {...rest}
+        items={props.items ?? ctx.items.items()}
+        value={ctx.value()}
+        open={ctx.open()}
+        disabled={ctx.root.disabled}
+        cleanable={ctx.root.cleanable}
+        clearButtonClass={props.clearButtonClass ?? clear.clearButtonClass}
+        clearButtonStyle={props.clearButtonStyle ?? clear.clearButtonStyle}
+        clearButton={props.clearButton ?? clear.clearButton}
+        placeholder={ctx.prompt()}
+        trigger={triggerOf(ctx)}
+        offset={props.offset ?? chrome.offset}
+        margin={props.margin ?? chrome.margin}
+        popupStyle={[chrome.popupStyle, props.popupStyle ?? null]}
+        popupStartingStyle={
+          props.popupStartingStyle ?? chrome.popupStartingStyle
+        }
+        backdropStyle={[chrome.backdropStyle, props.backdropStyle ?? null]}
+        itemClass={props.itemClass ?? chrome.itemClass}
+        itemStyle={[chrome.itemStyle, props.itemStyle ?? null]}
+        renderItem={
+          props.renderItem ?? ((item: SelectEntry) => <OptionRow item={item} />)
+        }
+        renderGroup={
+          props.renderGroup ?? ((group) => <ListboxHeader group={group} />)
+        }
+        empty={props.empty ?? <ListboxEmpty label="No results" />}
+        onChange={ctx.change}
+        onOpenChange={({ open, reason }) => ctx.setOpen(open, reason)}
+        onOpen={ctx.root.onOpen}
+        onClose={ctx.root.onClose}
+        onCancel={ctx.root.onCancel}
+      />
     </View>
   );
 }
@@ -378,7 +396,9 @@ export function SelectContent(props: SelectContentProps) {
  * `View` draws nothing here (labels and items do not draw) and an empty box takes no height.
  */
 export function SelectGroup(props: SelectGroupProps) {
-  const group: SelectGroupValue = {};
+  const group: SelectGroupValue = {
+    label: signal<string | undefined>(undefined),
+  };
   return (
     <SelectGroupContext.Provider value={group}>
       <View>{props.children}</View>
@@ -389,7 +409,10 @@ export function SelectGroup(props: SelectGroupProps) {
 /** A section's name: the list's header. It draws nothing itself. */
 export function SelectLabel(props: SelectLabelProps) {
   const group = SelectGroupContext();
-  if (group) group.label = props.children;
+  effect(() => {
+    // children-lint: a string for the group's rows, never drawn; re-read when it changes.
+    group?.label.set(props.children);
+  });
   return null;
 }
 
@@ -397,14 +420,28 @@ export function SelectLabel(props: SelectLabelProps) {
 export function SelectItem(props: SelectItemProps) {
   const ctx = useSelect();
   const group = SelectGroupContext();
-  const item: SelectItemData = {
-    value: props.value,
-    title: props.children ?? props.value,
+  // Registered here, in the order the app writes the rows (effects run in another order); the
+  // effect below puts the title. `previous` is the value it is registered under.
+  let previous = props.value;
+  ctx.items.register({
+    value: previous,
+    title: previous,
     disabled: props.disabled,
-    group: props.group ?? group?.label,
-  };
-  ctx.items.register(item);
-  cleanup(() => ctx.items.unregister(item.value));
+    group: props.group ?? group?.label(),
+  });
+  cleanup(() => ctx.items.unregister(previous));
+  effect(() => {
+    const value = props.value;
+    if (value !== previous) ctx.items.unregister(previous);
+    previous = value;
+    ctx.items.register({
+      value,
+      // children-lint: a string the list shows, never drawn; re-read when it changes.
+      title: props.children ?? value,
+      disabled: props.disabled,
+      group: props.group ?? group?.label(),
+    });
+  });
   return null;
 }
 
@@ -422,8 +459,9 @@ export interface PickerProps {
   /** The trigger is off: `disabledStyle` dims it to half, and it takes no press nor hover. */
   disabled?: boolean;
   /** The title stands in for a value (`"No due date"`): in the muted color, as shadcn's placeholders. */
-  placeholder?: boolean;
-  clearable?: boolean;
+  muted?: boolean;
+  /** The app's own clear button lies over the end: room for it. */
+  clearSpace?: boolean;
   invalid?: boolean;
   /** An icon before the title, in the muted color (none in the terminal). */
   icon?: IconNode;
@@ -444,6 +482,8 @@ export interface PickerProps {
   ref?: ViewRef | ((view: ViewRef) => void);
   /** What screen readers call the trigger (a select says its title by itself). */
   accessibilityLabel?: string;
+  /** The views that describe the trigger for screen readers (its field's description or error). */
+  accessibilityDescribedBy?: ViewRef;
 }
 
 /**
@@ -453,6 +493,14 @@ export interface PickerProps {
  * terminal's select draws its own `▾`.
  */
 export function Picker(props: PickerProps) {
+  const look = pickerLook({
+    open: () => props.open,
+    invalid: () => !!props.invalid,
+    clearSpace: () => !!props.clearSpace,
+    disabled: () => !!props.disabled,
+    variant: () => props.variant,
+    style: () => props.style ?? {},
+  });
   return (
     <View
       // Off is the trigger's own state (`disabledStyle`, no presses and no hover); `nsh/base`'s
@@ -462,17 +510,15 @@ export function Picker(props: PickerProps) {
       role="button"
       accessibilityLabel={props.accessibilityLabel}
       accessibilityValue={{ text: props.title }}
+      accessibilityDescribedBy={props.accessibilityDescribedBy}
       ref={(view) => {
         if (typeof props.ref === 'function') props.ref(view);
       }}
-      {...pickerLook({
-        open: () => props.open,
-        invalid: () => !!props.invalid,
-        clearable: () => !!props.clearable,
-        disabled: () => !!props.disabled,
-        variant: props.variant,
-        style: () => props.style ?? {},
-      })}
+      style={look.style}
+      hoverStyle={look.hoverStyle}
+      activeStyle={look.activeStyle}
+      focusVisibleStyle={look.focusVisibleStyle}
+      disabledStyle={look.disabledStyle}
       class={props.class}
       classList={props.classList}
     >
@@ -489,14 +535,14 @@ export function Picker(props: PickerProps) {
           flex: 1,
           numberOfLines: 1,
           fontSize: fieldSize.font,
-          color: titleInk(!!props.placeholder, !!props.disabled),
+          color: titleInk(!!props.muted, !!props.disabled),
         }}
       >
         {props.title}
       </Text>
       <Chevron
         open={props.open}
-        hidden={props.clearable || props.chevron === false || terminal}
+        hidden={props.clearSpace || props.chevron === false || terminal}
       />
     </View>
   );
@@ -512,9 +558,6 @@ const minTriggerWidth = 180; // fixed: a pointer's least width; touch has none
 /** The space between a trigger's icon, its title and the chevron. */
 const triggerGap = 8;
 
-/** How long a trigger's edge fades: its border, its ring and its dimming. */
-const edgeFade = 120;
-
 /** The icon of a trigger: 16 points with a pointer (shadcn's `size-4`), 18 on a touch screen. */
 const triggerIcon = pointer ? 16 : 18;
 
@@ -525,7 +568,7 @@ interface PickerLookOptions {
   /** Edged in the danger tone, its focus edge too. */
   invalid?: Live<boolean>;
   /** A clear button lies over the end in place of the chevron: room for it. */
-  clearable?: Live<boolean>;
+  clearSpace?: Live<boolean>;
   /** Layout over the look (a width), or a function reading it; it may be a list. */
   style?: Live<StyleProp<ViewStyle>>;
   /**
@@ -536,20 +579,26 @@ interface PickerLookOptions {
    * an outline button on the raised surface, for a trigger that is not a
    * form's field. Where `field.trigger` is `"button"` both are the standard button.
    */
-  variant?: PickerVariant;
+  variant?: Live<PickerVariant | undefined>;
   /** It cannot be opened: takes the theme's disabled field where it states one, else 50%. */
   disabled?: Live<boolean>;
 }
 
 /**
  * A raised face: the raised surface, its edge the outline button's when the surface draws none of its
- * own (a translucent face carries a `backdropFilter` instead of an edge, and keeps it).
+ * own. A surface that draws a bevel (`surfaceHasEdgeLine`) or is translucent (`surfaceIsTranslucent`,
+ * a glass or a blur instead of an edge) keeps its face.
  */
 function outlineFace(): ViewStyle {
   const face = surface('raised').style;
   const edge = face.borderColor;
   const drawsEdge = edge !== undefined && edge !== 'transparent';
-  if (drawsEdge || face.backdropFilter) return face;
+  if (
+    drawsEdge ||
+    surfaceHasEdgeLine('raised') ||
+    surfaceIsTranslucent('raised')
+  )
+    return face;
   return { ...face, borderColor: control('button').outlineEdge };
 }
 
@@ -559,9 +608,9 @@ function outlineFace(): ViewStyle {
  * well (`default`) or the raised surface (`outline`), its edge stronger under
  * the pointer and while the list is open, the danger tone while invalid (each
  * after the surface, which has an edge of its own), the fields' focus edge
- * while it has the keys, sunk to 70% while pressed, 50% while disabled. Where the theme rests a
- * trigger as a standard button (`field.trigger`), both variants wear that button's face, edge,
- * hover, press and focus ring instead.
+ * while it has the keys, sunk to 70% while pressed, and the theme's disabled field where it states
+ * one (else 50%) while disabled. Where the theme rests a trigger as a standard button
+ * (`field.trigger`), both variants wear that button's face, edge, hover, press and focus ring instead.
  *
  * Dimmed through `disabledStyle`, on the trigger's own `disabled`. The open
  * edge is in `style`, not `expandedStyle`: the trigger keeps the keyboard focus
@@ -570,19 +619,18 @@ function outlineFace(): ViewStyle {
  */
 function pickerLook(o?: PickerLookOptions) {
   const invalid = () => !!read(o?.invalid);
-  const outline = o?.variant === 'outline';
+  const outline = () => read(o?.variant) === 'outline';
   return {
     get style(): ViewStyle {
-      const clearable = !!read(o?.clearable);
+      const clearSpace = !!read(o?.clearSpace);
       const field = fieldDrawn(control('field'));
       // A trigger that rests as a standard button draws both variants as one.
       const button = triggerIsButton();
+      const drawnOutline = outline();
       // A theme that states the ground a field that cannot be used turns over to paints the trigger
       // in it, edge and all (the surface's own stroke), rather than fading it.
       const off =
-        (button || !outline) &&
-        read(o?.disabled) &&
-        feedback.disabled.replaceFace
+        read(o?.disabled) && feedback.disabled.replaceFace
           ? feedback.disabled
           : null;
       return {
@@ -597,19 +645,21 @@ function pickerLook(o?: PickerLookOptions) {
         // Room for the clear button, which goes over the trigger's end in place of the chevron. In the terminal the
         // select's own marks go over the end, each in a slot of three Cells: ` ▾ `, or ` ×  ▾ `.
         paddingEnd: terminal
-          ? (clearable ? 6 : 3) * TERMINAL_COLUMN
-          : clearable
+          ? (clearSpace ? 6 : 3) * TERMINAL_COLUMN
+          : clearSpace
             ? clearInset() + controlSize.clear + 8
             : triggerPadding(),
         ...(button
           ? buttonTriggerFace(off?.style)
           : {
-              ...(outline ? rounded(shape.control) : fieldCorners(field)),
-              ...(outline
+              ...(drawnOutline ? rounded(shape.control) : fieldCorners(field)),
+              ...(drawnOutline
                 ? { borderWidth: stroke.control }
                 : fieldEdgeWidths(field)),
-              ...(outline
-                ? outlineFace()
+              ...(drawnOutline
+                ? off
+                  ? off.style
+                  : outlineFace()
                 : off
                   ? off.style
                   : { backgroundColor: field.ground, ...insetShade() }),
@@ -621,22 +671,22 @@ function pickerLook(o?: PickerLookOptions) {
           : button
             ? {}
             : read(o?.open) &&
-                (outline
-                  ? surface('raised').style.borderTopColor ===
-                    surface('raised').style.borderBottomColor
+                (drawnOutline
+                  ? !surfaceHasEdgeLine('raised')
                   : fieldHasUniformEdge(field))
               ? { borderColor: colors.faint }
-              : outline || off
+              : drawnOutline || off
                 ? {}
-                : fieldRestEdge(field)),
+                : fieldRestEdge(field, field.shadow)),
         ...(terminal || button
           ? {}
           : field.focusLine
             ? { outlineStyle: 'none', outlineWidth: 0 }
             : fieldRing(fieldFocusTone(field, invalid()))),
-        transitionProperty:
-          'border-color, background-color, outline-color, opacity',
-        transitionDuration: reduceMotion() ? 0 : edgeFade,
+        transitionProperty: reduceMotion()
+          ? 'none'
+          : 'border-color, background-color, outline-color, opacity',
+        ...cssMotion(motion.state),
         // The look is one object (it is spread on the trigger's view), so a list of styles is
         // flattened into it: the app's style still lands last, over the look's.
         ...flatStyle(read(o?.style) ?? {}),
@@ -645,9 +695,8 @@ function pickerLook(o?: PickerLookOptions) {
     get hoverStyle(): ViewStyle | undefined {
       if (invalid()) return undefined;
       if (triggerIsButton()) return feedback.hoverSurface();
-      if (outline) {
-        const { borderTopColor, borderBottomColor } = surface('raised').style;
-        return borderTopColor != null && borderTopColor !== borderBottomColor
+      if (outline()) {
+        return surfaceHasEdgeLine('raised')
           ? feedback.hoverSurface()
           : { borderColor: colors.faint };
       }
@@ -657,21 +706,19 @@ function pickerLook(o?: PickerLookOptions) {
     },
     get activeStyle(): ViewStyle {
       return triggerIsButton() && !invalid()
-        ? feedback.press('surface', { scale: 1 }).activeStyle
+        ? feedback.press('surface').activeStyle
         : { opacity: feedback.passive.pressedOpacity };
     },
     // The border with the outline, which not every platform draws over it; `focus-visible` is above `hover` in the
     // states' order. Only for the keyboard: a click's focus, and the focus a closing list gives back, draw nothing.
     get focusVisibleStyle(): ViewStyle {
-      if (triggerIsButton()) return focusRing();
+      if (triggerIsButton()) return feedback.focusRing();
       const field = fieldDrawn(control('field'));
       const tone = fieldFocusTone(field, invalid());
       return terminal ? { borderColor: tone } : fieldFocusEdge(field, tone);
     },
     get disabledStyle(): ViewStyle {
-      return feedback.disabled.replaceFace
-        ? {}
-        : { opacity: feedback.disabled.contentOpacity };
+      return disabledFade();
     },
   };
 }
@@ -761,7 +808,7 @@ type SelectContextValue = OpenState & {
 const SelectContext = context<SelectContextValue | null>(null);
 
 /** A section's name, which its items take as their group. */
-type SelectGroupValue = { label?: string };
+type SelectGroupValue = { label: Signal<string | undefined> };
 
 const SelectGroupContext = context<SelectGroupValue | null>(null);
 
@@ -784,15 +831,17 @@ function triggerOf(ctx: SelectContextValue): JSX.Element {
   const trigger = ctx.trigger.get();
   if (trigger) return trigger;
   const field = joinFieldState({ disabled: () => !!ctx.root.disabled });
+  const describedBy = useFieldDescribedBy();
   return (
     <Picker
       title={titleOf(ctx)}
-      placeholder={ctx.value() == null}
+      muted={ctx.value() == null}
       open={ctx.open()}
       disabled={field.disabled()}
       invalid={field.invalid()}
+      accessibilityDescribedBy={describedBy()}
       // The clear button shows only while an item is chosen; until then the chevron stays.
-      clearable={ctx.root.cleanable && ctx.value() != null}
+      clearSpace={ctx.root.cleanable && ctx.value() != null}
     />
   );
 }

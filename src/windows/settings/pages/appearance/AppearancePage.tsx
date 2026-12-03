@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
-import { Radio, RadioGroup } from '@/components/ui/radio-group';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 import { Settings } from '../../../../feature/settings';
 import {
@@ -51,7 +51,7 @@ export function AppearancePage() {
         <RadioGroup class="flex-row flex-wrap gap-2">
           <Each of={appearances}>
             {(option) => (
-              <Radio
+              <RadioGroupItem
                 testID={'appearance-' + option().value}
                 accessibilityLabel={option().label}
                 disabled={!ready()}
@@ -62,7 +62,7 @@ export function AppearancePage() {
                 style={{ minWidth: 96, flex: 1 }}
               >
                 {option().label}
-              </Radio>
+              </RadioGroupItem>
             )}
           </Each>
         </RadioGroup>
@@ -78,7 +78,7 @@ export function AppearancePage() {
         <RadioGroup class="flex-row flex-wrap gap-2">
           <Each of={accents}>
             {(option) => (
-              <Radio
+              <RadioGroupItem
                 testID={'accent-' + option().value}
                 accessibilityLabel={option().label}
                 disabled={!ready()}
@@ -93,7 +93,7 @@ export function AppearancePage() {
                   style={{ backgroundColor: token(option().token) }}
                 />
                 <Text class="text-sm text-foreground">{option().label}</Text>
-              </Radio>
+              </RadioGroupItem>
             )}
           </Each>
         </RadioGroup>
@@ -109,7 +109,7 @@ export function AppearancePage() {
         <RadioGroup class="flex-row flex-wrap gap-2">
           <Each of={themeStyles}>
             {(option) => (
-              <Radio
+              <RadioGroupItem
                 testID={'style-' + option().value}
                 accessibilityLabel={option().label}
                 disabled={!ready()}
@@ -127,7 +127,7 @@ export function AppearancePage() {
                     {option().description}
                   </Text>
                 </View>
-              </Radio>
+              </RadioGroupItem>
             )}
           </Each>
         </RadioGroup>

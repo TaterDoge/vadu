@@ -1,27 +1,70 @@
-// The CLI's pieces under Bun's test runner: the resolver against the shared
-// fixture (the Rust generator reads the same files), the generated modules,
-// the font, and both data sources with no network.
-import { describe, expect, test } from "bun:test";
-import { mkdtemp, readFile } from "node:fs/promises";
+// Run the vendored CLI against a small bundled-data fixture and an in-memory npm response.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { type IconifySet, resolveAll, rustName, tsName } from "../../src/iconify.ts";
-import { dataIndex, dataModule, demoIndex, demoSet } from "../gallery.ts";
+import { dataIndex, dataModule, DEMO_FONT_IDS, demoIndex, demoSet } from "../gallery.ts";
 import { buildFont, fontProblem, glyphModule, iconModule, idsIn, parseId, pick, rustString } from "../generate.ts";
 import { main } from "../nsh-icons.ts";
-import { loadSet, type ManifestEntry } from "../sources.ts";
+import { createIconSource, type IconSource, type ManifestEntry } from "../sources.ts";
 
-const fixtures = join(import.meta.dir, "../../../../fixtures");
+const arrow = '<path d="M0 0h10v10z"/>';
+const dot = '<circle cx="4" cy="4" r="3"/>';
+const fixtureSet: IconifySet = {
+  prefix: "fixture",
+  width: 16,
+  height: 10,
+  icons: {
+    "1k": { body: dot },
+    arrow: { body: arrow },
+    wide: { body: arrow, width: 20 },
+    hidden: { body: dot, hidden: true },
+  },
+  aliases: {
+    "arrow-back": { parent: "arrow", hFlip: true },
+    "arrow-rotated": { parent: "arrow-back", rotate: 1 },
+  },
+};
+const manifestEntry = (prefix: string): ManifestEntry => ({
+  prefix, name: prefix, total: 2, license: "MIT", licenseUrl: "", author: "", multicolor: false,
+  category: "General", restrictive: false, bundled: true,
+});
 
-async function fixtureSet(): Promise<IconifySet> {
-  return JSON.parse(await readFile(join(fixtures, "transforms.json"), "utf8"));
-}
+let scratch: string;
+let source: IconSource;
+
+beforeAll(async () => {
+  scratch = await mkdtemp(join(tmpdir(), "vadu-icons-"));
+  const bundle = join(scratch, "data");
+  const sets = join(bundle, "sets");
+  await mkdir(sets, { recursive: true });
+  await Promise.all([
+    writeFile(join(bundle, "VERSION"), "9.9.9"),
+    writeFile(join(bundle, "manifest.json"), JSON.stringify([manifestEntry("lucide"), manifestEntry("ph")])),
+    writeFile(join(sets, "lucide.json.gz"), gzipSync(JSON.stringify({ prefix: "lucide", icons: { heart: { body: dot }, star: { body: arrow } } }))),
+    writeFile(join(sets, "ph.json.gz"), gzipSync(JSON.stringify({
+      prefix: "ph",
+      icons: Object.fromEntries(DEMO_FONT_IDS.map((id) => [id.split(":")[1], { body: dot }])),
+    }))),
+  ]);
+  source = createIconSource({ bundle, cache: join(scratch, "cache"), fetcher: async () => { throw new Error("unexpected network request"); } });
+});
+
+afterAll(async () => {
+  if (scratch) await rm(scratch, { recursive: true, force: true });
+});
 
 describe("the resolver", () => {
-  test("matches the expectations the Rust generator is held to", async () => {
-    const expected = JSON.parse(await readFile(join(fixtures, "transforms.expected.json"), "utf8"));
-    expect(resolveAll(await fixtureSet())).toEqual(expected);
+  test("resolves chained flips and rotations, sorted without hidden icons", () => {
+    expect(resolveAll(fixtureSet)).toEqual([
+      { name: "1k", body: dot, viewBox: [0, 0, 16, 10] },
+      { name: "arrow", body: arrow, viewBox: [0, 0, 16, 10] },
+      { name: "arrow-back", body: `<g transform="translate(16 0) scale(-1 1)">${arrow}</g>`, viewBox: [0, 0, 16, 10] },
+      { name: "arrow-rotated", body: `<g transform="rotate(90 5 5) translate(16 0) scale(-1 1)">${arrow}</g>`, viewBox: [0, 0, 10, 16] },
+      { name: "wide", body: arrow, viewBox: [0, 0, 20, 10] },
+    ]);
   });
 
   test("names icons for each language", () => {
@@ -34,7 +77,7 @@ describe("the resolver", () => {
 
 describe("generated modules", () => {
   test("list their ids, so add keeps what is there", async () => {
-    const set = await fixtureSet();
+    const set = fixtureSet;
     const icons = [pick(set, "wide", "test"), pick(set, "arrow-back", "test")];
     const ts = iconModule(icons, "ts");
     expect(idsIn(ts)).toEqual(["fixture:arrow-back", "fixture:wide"]);
@@ -56,7 +99,7 @@ describe("generated modules", () => {
 
 describe("fonts", () => {
   test("refuse strokes and multicolor icons, naming each", async () => {
-    const set = await fixtureSet();
+    const set = fixtureSet;
     const stroked = { ...pick(set, "arrow", "test"), body: '<path stroke="currentColor" d="M0 0"/>' };
     expect(fontProblem(stroked)).toContain("strokes");
     expect(fontProblem({ ...stroked, body: "<path/>", multicolor: true })).toContain("multicolor");
@@ -65,7 +108,7 @@ describe("fonts", () => {
   });
 
   test("build a TrueType font and a glyph map from U+E000", async () => {
-    const set = await fixtureSet();
+    const set = fixtureSet;
     const icons = [pick(set, "wide", "test"), pick(set, "1k", "test")];
     const ttf = await buildFont(icons, "Test");
     // TrueType's version tag, 0x00010000.
@@ -101,13 +144,12 @@ function tgz(path: string, body: string): Uint8Array {
 
 describe("sources", () => {
   test("a bundled set comes from the repo's data, pinned", async () => {
-    const { set, source } = await loadSet("lucide");
-    expect(set.prefix).toBe("lucide");
-    expect(source).toStartWith("@iconify/json ");
+    const loaded = await source.loadSet("lucide");
+    expect(loaded.set.prefix).toBe("lucide");
+    expect(loaded.source).toBe("@iconify/json 9.9.9");
   });
 
   test("any other set comes from its npm package, then the cache", async () => {
-    process.env.XDG_CACHE_HOME = await mkdtemp(join(tmpdir(), "nsh-icons-"));
     const icons = JSON.stringify({ prefix: "made-up", icons: { dot: { body: "<circle r=\"1\"/>" } } });
     const asked: string[] = [];
     const fetcher = async (url: string) => {
@@ -115,10 +157,11 @@ describe("sources", () => {
       if (url.endsWith("/latest")) return new TextEncoder().encode(JSON.stringify({ version: "1.0.0", dist: { tarball: "https://x/made-up.tgz" } }));
       return tgz("package/icons.json", icons);
     };
-    const first = await loadSet("made-up", fetcher);
+    const { loadSet } = createIconSource({ bundle: join(scratch, "missing"), cache: join(scratch, "registry-cache"), fetcher });
+    const first = await loadSet("made-up");
     expect(first.source).toBe("@iconify-json/made-up 1.0.0");
     expect(first.set.icons.dot.body).toBe('<circle r="1"/>');
-    await loadSet("made-up", fetcher);
+    await loadSet("made-up");
     // The second load reads the version, then the cache, not the tarball.
     expect(asked.filter((u) => u.endsWith(".tgz"))).toHaveLength(1);
   });
@@ -159,31 +202,31 @@ describe("the gallery", () => {
   });
 
   test("writes the demo's files from the bundled data, the same bytes twice", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "nsh-icons-"));
-    expect(await main(["gallery", "--out", dir, "--sets", "lucide"])).toBe(0);
+    const dir = await mkdtemp(join(scratch, "out-"));
+    expect(await main(["gallery", "--out", dir, "--sets", "lucide"], source)).toBe(0);
     const index = await readFile(join(dir, "src/demo-index.ts"), "utf8");
     expect(index).toContain('prefix: "lucide"');
     expect(await readFile(join(dir, "src/data/lucide.ts"), "utf8")).toContain("export const BODIES:");
     expect(await readFile(join(dir, "src/data/index.ts"), "utf8")).toContain('"lucide": () => import("./lucide"),');
     expect(await readFile(join(dir, "src/icon-font.ts"), "utf8")).toContain("export const phHeartFill: GlyphData");
-    const again = await mkdtemp(join(tmpdir(), "nsh-icons-"));
-    await main(["gallery", "--out", again, "--sets", "lucide"]);
+    const again = await mkdtemp(join(scratch, "out-"));
+    await main(["gallery", "--out", again, "--sets", "lucide"], source);
     for (const file of ["src/demo-index.ts", "src/data/index.ts", "src/data/lucide.ts", "src/icon-font.ts"]) {
       expect(await readFile(join(again, file), "utf8")).toBe(await readFile(join(dir, file), "utf8"));
     }
   });
 
   test("refuses a set the crate does not bundle", async () => {
-    await expect(main(["gallery", "--sets", "made-up"])).rejects.toThrow("the crate does not bundle made-up");
+    await expect(main(["gallery", "--sets", "made-up"], source)).rejects.toThrow("the crate does not bundle made-up");
   });
 });
 
 describe("the command line", () => {
   test("add writes a module and adds to it on the next call", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "nsh-icons-"));
+    const dir = await mkdtemp(join(scratch, "out-"));
     const out = join(dir, "icons.ts");
-    expect(await main(["add", "lucide:heart", "--out", out])).toBe(0);
-    expect(await main(["add", "lucide:star", "--out", out])).toBe(0);
+    expect(await main(["add", "lucide:heart", "--out", out], source)).toBe(0);
+    expect(await main(["add", "lucide:star", "--out", out], source)).toBe(0);
     expect(idsIn(await readFile(out, "utf8"))).toEqual(["lucide:heart", "lucide:star"]);
   });
 

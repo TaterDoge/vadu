@@ -650,8 +650,9 @@ test('翻译缺少 API Key 时不请求，后续请求使用设置中最新保�
   await app.host.send('open-settings');
   await app.press('id:settings-providers');
   await app.type(keyInput, translationKey);
-  await app.press('label:保存');
-  await app.waitFor('text:服务商已保存。');
+  expect(app.storage()['vadu.secret.ready']).toBeUndefined();
+  await app.keyboard.press('shift+tab');
+  await app.waitFor('text:已保存 API Key');
   await app.host.send('open-translate');
   await app.submit(input);
   await app.waitFor(`${result} >> text:本轮译文`);
@@ -659,7 +660,7 @@ test('翻译缺少 API Key 时不请求，后续请求使用设置中最新保�
   await app.host.send('open-settings');
   await app.clear(keyInput);
   await app.type(keyInput, rejectedKey);
-  await app.press('label:保存');
+  await app.keyboard.press('shift+tab');
   await app.host.send('open-translate');
   await app.submit(input);
   await app.waitFor(

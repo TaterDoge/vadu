@@ -10,6 +10,7 @@ import {
 import {
   apiKeyError,
   checkProfile,
+  defaultProfileFields,
   isValidApiKey,
   type ProviderProfile,
 } from './config';
@@ -75,19 +76,15 @@ async function readBoundKey(id: string, baseUrl: string) {
 }
 
 export function saveProfile(
-  value: ProviderProfile,
+  id: string,
+  changes: Partial<Omit<ProviderProfile, 'id'>>,
   create: boolean,
-  key: string | null,
+  key: string | null = null,
 ) {
-  return withSettings(async (settings, commit) => {
-    const { profiles } = settings;
-    const { profile } = checkProfile(value);
-    const index = profiles.findIndex(({ id }) => id === profile.id);
+  return withSettings(async ({ profiles }, commit) => {
+    const index = profiles.findIndex((profile) => profile.id === id);
     if (create !== (index === -1)) {
-      throw new SettingsError(
-        'INVALID_CONFIG',
-        '服务商配置已变更，请重新打开后再保存。',
-      );
+      throw invalidConfig('服务商配置已变更，请重新打开后再保存。');
     }
     if (!providerConnectionsSupported) {
       throw new SettingsError(
@@ -95,33 +92,58 @@ export function saveProfile(
         '当前平台不支持服务商连接。',
       );
     }
-    const effectiveKey =
-      key ??
-      (profiles[index]?.baseUrl === profile.baseUrl
-        ? await readBoundKey(profile.id, profile.baseUrl)
-        : null);
-    const issue = apiKeyError(effectiveKey ?? '');
-    if (issue) throw invalidConfig(issue);
+    const previous = profiles[index];
+    const { profile } = checkProfile({
+      ...(previous ?? defaultProfileFields),
+      ...changes,
+      id,
+    });
+    if (key !== null || previous?.baseUrl !== profile.baseUrl) {
+      const issue = apiKeyError(key ?? '');
+      if (issue) throw invalidConfig(issue);
+    }
 
+    const changed = JSON.stringify(profile) !== JSON.stringify(previous);
     if (create) profiles.push(profile);
     else profiles[index] = profile;
-    // 凭据绑定已保存的地址。普通配置写入失败时，保留原凭据。
-    await commit();
-    if (key === null) return { keyError: null };
+    if (key === null) {
+      if (changed) await commit();
+      return profile;
+    }
+
+    const storageKey = secretStorageKey(id);
+    const previousSecret = changed ? await Storage.getItem(storageKey) : null;
     try {
       await Storage.setItem(
-        secretStorageKey(profile.id),
+        storageKey,
         JSON.stringify({ base_url: profile.baseUrl, key }),
       );
-      return { keyError: null };
-    } catch (error) {
-      return {
-        keyError:
-          isRecord(error) && error.code === 'ERR_NSH_QUOTA_EXCEEDED'
-            ? '本地存储空间不足，API Key 未保存。'
-            : '无法写入本地存储，请重试。',
-      };
+    } catch (cause) {
+      throw new SettingsError(
+        'CREDENTIAL_WRITE_FAILED',
+        isRecord(cause) && cause.code === 'ERR_NSH_QUOTA_EXCEEDED'
+          ? '本地存储空间不足，API Key 未保存。'
+          : '无法保存 API Key，请重新输入后再试。',
+      );
     }
+    if (changed) {
+      try {
+        await commit();
+      } catch (cause) {
+        // 同一队列内恢复原凭据，避免地址提交失败后旧连接失去密钥。
+        try {
+          if (previousSecret === null) await Storage.removeItem(storageKey);
+          else await Storage.setItem(storageKey, previousSecret);
+        } catch {
+          throw new SettingsError(
+            'CREDENTIAL_ROLLBACK_FAILED',
+            '服务商配置未保存，无法恢复原 API Key，请检查本地存储后重试。',
+          );
+        }
+        throw cause;
+      }
+    }
+    return profile;
   });
 }
 

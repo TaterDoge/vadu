@@ -42,37 +42,55 @@ const protocols = [
   { value: 'anthropic-messages', title: 'Anthropic Messages (/v1/messages)' },
 ] satisfies Array<{ value: ProviderFields['protocol']; title: string }>;
 
+function profileFields(value: Draft) {
+  return {
+    name: value.name.trim(),
+    protocol: value.protocol,
+    baseUrl: value.baseUrl.trim(),
+    model: value.model,
+    enabled: value.enabled,
+    temperature: value.temperature ?? defaultProfileFields.temperature,
+    providerOptions: value.providerOptions.trim(),
+    headers: value.headers.trim(),
+  };
+}
+
 export function ProviderEditor(props: {
   profileId: string;
   onCreated: () => void;
   onDeleted: () => void;
 }) {
+  const { profileId } = props;
   const busy = signal(false);
   const saved = computed(() =>
-    Settings.current()?.profiles.find((p) => p.id === props.profileId),
+    Settings.current()?.profiles.find((p) => p.id === profileId),
   );
   const draft = signal<Draft>(saved() ?? defaultProfileFields);
   const draftKey = signal<{ value: string; baseUrl: string } | null>(null);
   const keyVisible = signal(false);
+  const keyVersion = signal(0);
   const confirmation = signal<Confirmation | null>(null);
-  const keyProfile = computed(() => {
-    const profile = saved();
-    return providerConnectionsSupported &&
-      profile &&
-      draft().baseUrl.trim() === profile.baseUrl
-      ? profile
+  const keyAddress = computed(() => {
+    const address = saved()?.baseUrl;
+    return providerConnectionsSupported && address === draft().baseUrl.trim()
+      ? address
       : null;
   });
   const connection = () => {
-    const profile = keyProfile();
-    return profile?.protocol === draft().protocol ? profile : null;
+    const profile = saved();
+    return keyAddress() && profile?.protocol === draft().protocol
+      ? profile
+      : null;
   };
   const toastId = 'provider-toast';
   function showToast(message: string) {
     if (mounted) toast(message, { id: toastId, duration: 3000 });
   }
   function showError(message: string) {
-    if (mounted) toast.error(message, { id: toastId, duration: 5000 });
+    toast.error(message, { id: toastId, duration: 5000 });
+  }
+  function showSaveError(cause: unknown) {
+    showError(settingsErrorMessage(cause, '服务商修改未保存，请重试。'));
   }
   let mounted = true;
   cleanup(() => {
@@ -90,7 +108,10 @@ export function ProviderEditor(props: {
     showToast,
     // 地址由用户自己填写，直接连接；只补上先填密钥时缺失的地址边界。
     useAddress,
-    changeModel: (model) => patchDraft({ model }),
+    changeModel: (model) => {
+      patchDraft({ model });
+      saveField('model', true);
+    },
   });
 
   function errorMessage(cause: unknown) {
@@ -134,49 +155,79 @@ export function ProviderEditor(props: {
     draft.set({ ...value, ...patch });
   }
 
-  function requestSave() {
-    const value = draft();
-    if (busy()) return;
-    try {
-      const create = value.id === undefined;
-      const { profile } = Settings.checkProfile({
-        id: props.profileId,
-        name: value.name.trim(),
-        protocol: value.protocol,
-        baseUrl: value.baseUrl.trim(),
-        model: value.model,
-        enabled: value.enabled,
-        temperature: value.temperature ?? defaultProfileFields.temperature,
-        providerOptions: value.providerOptions.trim(),
-        headers: value.headers.trim(),
-      });
-      const key = draftKey()?.value.trim() ?? null;
-      if (key !== null || profile.baseUrl !== saved()?.baseUrl) {
-        const issue = apiKeyError(key ?? '');
-        if (issue) {
-          showError(issue);
-          return;
-        }
+  const pending = new Map<keyof ProviderFields, Promise<ProviderProfile>>();
+
+  function saveField(field: keyof ProviderFields, revertOnError = false) {
+    const current = draft();
+    if (!current.id) return;
+    const value = current[field];
+    if (!pending.has(field) && Object.is(value, saved()?.[field])) return;
+    const result = Settings.saveProfile(
+      profileId,
+      { [field]: profileFields(current)[field] },
+      false,
+    );
+    pending.set(field, result);
+
+    function finish(profile?: ProviderProfile) {
+      if (pending.get(field) !== result) return false;
+      pending.delete(field);
+      // 只回写本次提交的字段，不覆盖后续输入或其他字段。
+      if (mounted && profile && Object.is(draft()[field], value)) {
+        draft.set({ ...draft(), [field]: profile[field] });
       }
-      const action = async () => {
-        keyVisible.set(false);
-        const { keyError } = await Settings.saveProfile(profile, create, key);
-        if (!mounted) return;
-        draftKey.set(null);
-        if (create) props.onCreated();
-        draft.set(profile);
-        if (keyError) {
-          showError(`服务商配置已保存，API Key 保存失败。${keyError}`);
-          return;
-        }
-        if (key) resetModels();
-        showToast('服务商已保存。');
-      };
-      useAddress(profile.baseUrl);
-      void run(action);
-    } catch (cause) {
-      showError(errorMessage(cause));
+      return true;
     }
+
+    void result.then(
+      (profile) => finish(profile),
+      (cause) => {
+        if (finish(revertOnError ? saved() : undefined)) showSaveError(cause);
+      },
+    );
+  }
+
+  function saveKey() {
+    const key = draftKey();
+    if (!draft().id || key === null) return;
+    const value = key.value.trim();
+    keyVisible.set(false);
+    if (!apiKeyError(value)) resetModels();
+    const result = Settings.saveProfile(
+      profileId,
+      { baseUrl: key.baseUrl },
+      false,
+      value,
+    );
+    draftKey.set(null);
+    // 密钥单独写入时不会发布新 Profile，主动在写入之后刷新输入框。
+    keyVersion.set(keyVersion() + 1);
+    void result.then((profile) => {
+      if (!mounted || draft().baseUrl.trim() !== key.baseUrl) return;
+      draft.set({ ...draft(), baseUrl: profile.baseUrl });
+      toast.dismiss(toastId);
+    }, showSaveError);
+  }
+
+  function requestCreate() {
+    if (busy() || draft().id) return;
+    void run(async () => {
+      const fields = profileFields(draft());
+      Settings.checkProfile({ id: profileId, ...fields });
+      const key = draftKey()?.value.trim() ?? '';
+      const issue = apiKeyError(key);
+      if (issue) {
+        showError(issue);
+        return;
+      }
+      keyVisible.set(false);
+      draftKey.set(null);
+      const profile = await Settings.saveProfile(profileId, fields, true, key);
+      if (!mounted) return;
+      draft.set(profile);
+      props.onCreated();
+      showToast('服务商已新增。');
+    });
   }
 
   function requestDelete() {
@@ -210,7 +261,10 @@ export function ProviderEditor(props: {
             accessibilityLabel="启用服务商"
             disabled={busy()}
             checked={draft().enabled}
-            onChange={({ checked }) => patchDraft({ enabled: checked })}
+            onChange={({ checked }) => {
+              patchDraft({ enabled: checked });
+              saveField('enabled', true);
+            }}
             size="sm"
           />
         </View>
@@ -221,6 +275,7 @@ export function ProviderEditor(props: {
           readonly={busy()}
           value={draft().name}
           onChange={({ value }) => patchDraft({ name: value })}
+          onBlur={() => saveField('name')}
         />
       </View>
       <View class="gap-1.5">
@@ -229,7 +284,9 @@ export function ProviderEditor(props: {
           value={draft().protocol}
           onChange={({ value }) => {
             const protocol = protocols.find((item) => item.value === value);
-            if (protocol) patchDraft({ protocol: protocol.value });
+            if (!protocol) return;
+            patchDraft({ protocol: protocol.value });
+            saveField('protocol', true);
           }}
           disabled={busy()}
         >
@@ -255,16 +312,21 @@ export function ProviderEditor(props: {
           readonly={busy()}
           value={draft().baseUrl}
           onChange={({ value }) => patchDraft({ baseUrl: value })}
+          onBlur={() => saveField('baseUrl')}
         />
         <Text class={hintClass}>填写含版本路径的接口根地址。</Text>
       </View>
       <ProviderKeyField
-        connection={keyProfile()}
+        profileId={profileId}
+        baseUrl={keyAddress()}
+        keyVersion={keyVersion()}
+        editing={draft().id !== undefined}
         busy={busy()}
         draftKey={draftKey()?.value ?? null}
         onChange={(value) =>
           draftKey.set({ value, baseUrl: draft().baseUrl.trim() })
         }
+        onBlur={saveKey}
         keyVisible={keyVisible}
       />
       <ModelField />
@@ -272,16 +334,21 @@ export function ProviderEditor(props: {
         value={draft()}
         busy={busy()}
         onChange={patchDraft}
+        onBlur={saveField}
       />
-      <View class="flex-row justify-between gap-2">
-        <Button
-          accessibilityLabel="保存"
-          disabled={busy()}
-          onPress={requestSave}
+      <View class="flex-row gap-2">
+        <If
+          when={draft().id !== undefined}
+          else={
+            <Button
+              accessibilityLabel="新增服务商"
+              disabled={busy()}
+              onPress={requestCreate}
+            >
+              新增服务商
+            </Button>
+          }
         >
-          保存
-        </Button>
-        <If when={draft().id !== undefined}>
           <Button
             accessibilityLabel="删除"
             disabled={busy()}

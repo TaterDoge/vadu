@@ -1,6 +1,6 @@
 # NSH 平台 API 与任务契约
 
-> 已实现设置、翻译任务、macOS 系统朗读和四种在线朗读。OCR、可配置 TTS Profile 和第三方插件 API 属于目标设计。
+> 已实现设置、翻译任务、macOS 系统朗读、四种在线朗读与本地 OCR。可配置 TTS Profile 和第三方插件 API 属于目标设计。
 
 ## 1. 边界与类型来源
 
@@ -12,10 +12,11 @@
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Translation（TS） | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                       |
 | 服务商请求（TS）  | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。均使用 NSH `fetch` |
-| Settings（TS）    | 已实现。校验和保存外观、通用、快捷键与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                               |
+| Settings（TS）    | 已实现。校验和保存外观、通用、快捷键、朗读、OCR 与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                   |
 | Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                |
 | Selection（nshm） | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                      |
-| Ocr / Tts         | 设计。返回一次文本或音频结果，支持取消                                                                                             |
+| Ocr（nshm）       | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；默认 PP-OCRv6 Tiny FP32                                                       |
+| Tts               | 设计。返回一次音频结果，支持取消                                                                                                   |
 | Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                           |
 
 窗口和快捷键调用 NSH 提供的平台接口。
@@ -24,7 +25,7 @@
 
 - `Settings.read(): Promise<AppSettings>`：等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
 - `Settings.setAppearance(patch: Partial<AppearanceSettings>): Promise<AppSettings>` 合并本次修改的显示模式、强调色或风格，校验后串行提交。
-- `Settings.setGeneral(patch: Partial<GeneralSettings>)` 合并并校验翻译窗口位置与划词设置，通过同一队列保存。
+- `Settings.setOcrPreserveLayout(preserveLayout: boolean)` 保存 OCR 输出格式偏好，默认启用 Spatial 布局。
 - `Settings.setShortcut(id: string, keystroke: string | null)` 校验并保存全局项的键位，`null` 表示未绑定。
 - `Settings.resetShortcut(id)` 清空全局键位，保留开关状态。
 - `Settings.setShortcutEnabled(id, enabled)` 保存全局项的开关，开启前检查冲突。这三个命令均返回 `Promise<AppSettings>`，修改局内项会以 `INVALID_CONFIG` 拒绝。
@@ -40,13 +41,13 @@
 
 `ext/vadu-pointer` 的 `Selection` 用 macOS 只读鼠标事件监听触发后台 AX 查询。`start()` 检查已有授权并启动监听。`current()` 返回有效选区的缓存，`take(id)` 复核授权、来源和选区 ID 后取得并清除缓存，`stop()` 停止监听并清除缓存。鼠标拖选或多击后的有效文本最多 12,000 个 UTF‑16 单元，缓存最多保留 5 秒。外部点击、滚动或前台来源变化会使缓存失效。末字符范围不可用时使用鼠标松开位置。原文只在内存保留，读取选区时不会操作剪贴板。
 
-确认缺权限时，鼠标模式唤起翻译窗会显示权限引导。已授权但坐标不可用时居中。引导和通用页在设置窗重新聚焦时刷新权限，并区分未授权、检测失败和请求失败。`nsh.json` 的 `openUrl` 仅允许 `x-apple.systempreferences`，用于打开对应系统设置。
+确认缺权限时，鼠标模式唤起翻译窗会显示权限引导。已授权但坐标不可用时居中。引导和权限页在设置窗重新聚焦时刷新权限，并区分未授权、检测失败和请求失败。`nsh.json` 的 `openUrl` 仅允许 `x-apple.systempreferences`，用于打开对应系统设置。
 
 `nsh.Storage` 提供持久化，`nsh.keymap` 提供语法解析、平台标签及窗口内临时录入。`nsh/desktop.GlobalShortcut.register(shortcut, onPress): Promise<boolean>` 用于真正的系统全局注册；它不是配置存储或录入 API。`src/feature/settings/shortcuts/runtime.ts` 仅在全局项开启且有键位时注册翻译浮窗动作。系统返回 `false` 或拒绝 Promise 时展示失败，不把保存成功当作注册成功。录入期间暂停，关闭开关、换绑、清空键位和根组件卸载时通过 `unregister` 清理。同一模块通过 `nsh.keymap.bind` 绑定打开设置和固定窗口两个局内动作，仅可见且聚焦时启用，失焦、隐藏与关闭时清理；组合来自已校验的 `Settings.current()`，不使用 GlobalShortcut 注册。图钉和局内快捷键共用置顶动作，通过 `WindowRef.set({ level })` 切换窗口层级。存储格式、队列边界、后台写盘限制与后续备份设计见[配置存储](./storage.md)。
 
 ## 3. 结构化业务错误
 
-业务错误包含 `code`、`message` 和 `retryable`。翻译受理返回 `ApiError` 或 `null`。请求失败以 `SettingsError` 或 `ProviderRequestError` 拒绝。异步翻译在终态事件的 `error` 字段返回安全错误。UI 捕获意外 Promise 拒绝并展示通用提示。OCR 与 TTS 草案使用带 `ok` 标签的 `NativeResult<T>`。
+业务错误包含 `code`、`message` 和 `retryable`。翻译受理返回 `ApiError` 或 `null`。请求失败以 `SettingsError` 或 `ProviderRequestError` 拒绝。异步翻译在终态事件的 `error` 字段返回安全错误。UI 捕获意外 Promise 拒绝并展示通用提示。OCR 原生错误以稳定错误码映射为安全通知；TTS 草案使用带 `ok` 标签的 `NativeResult<T>`。
 
 | ErrorCode            | 含义                               |
 | -------------------- | ---------------------------------- |
@@ -108,13 +109,36 @@
 
 浮窗一次只朗读一段文本。再次点击同一按钮停止朗读，点击另一段则切换。编辑原文或更改源语言时停止原文朗读。折叠或移除结果卡片、清除译文时停止对应译文朗读。清空、开始新一轮翻译、切换朗读服务、隐藏或关闭浮窗时释放当前播放资源。朗读失败时工具栏显示提示，再次点击会用所选服务重试。
 
-## 5. OCR 与 TTS Profile 的目标设计
+## 5. OCR 与 TTS Profile
 
-两类能力都带 `requestId` 和 `profileId`，遵守与翻译相同的配置快照、授权、宿主期限、取消传播和旧结果过滤规则，但不强套文本增量事件：
+OCR 已实现：本地使用 xcap 截取选区，rusto-rs 默认 PP-OCRv6 Tiny FP32 模型识别。TTS Profile 仍是目标设计。
+
+### 已实现：本地 OCR（`ext/vadu-ocr`）
+
+| 入口         | 签名                                                                                                          | 契约                                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 模型准备     | `Ocr.prepare(cacheDir, requestId): Promise<void>`                                                             | 使用 rusto-rs 默认 PP-OCRv6 Tiny FP32；首次使用自动下载模型并缓存到应用数据目录。准备模型先于截图，避免等待下载时持有截图。                                                  |
+| 识别         | `Ocr.recognize(cacheDir, imagePng, preserveLayout, requestId): Promise<{ text: string; format: string }>`     | 内存 PNG 解码为 RGB 后送入 rusto-rs；默认使用 `.as_spatial()` 返回 Spatial 文本，关闭布局偏好时使用 `.as_lines()` 返回逐行 text。PNG 与 RGB 缓冲区在识别后清零，不写入磁盘。 |
+| 取消         | `Ocr.cancel(requestId): boolean`                                                                              | 任务存在时置位取消标记并返回 `true`；推理中的迟到结果由 TS 任务代际检查丢弃。初始化下载期间无法中断底层下载，取消后不再开始截图。                                            |
+| 截图         | `ScreenCapture.captureRegion(region): Promise<CaptureOutput>`                                                 | 坐标为屏幕点；选择层关闭后调用 xcap 捕获选区，不保存全屏快照或截图文件。多屏区域按显示器交集合成，超过 40,000,000 像素或 32 MiB PNG 时拒绝。                                 |
+| 屏幕录制权限 | `ScreenCapture.screenRecordingGranted(): boolean`、`ScreenCapture.requestScreenRecording(): Promise<boolean>` | macOS 使用 `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`；其他平台恒为 `true`。                                                                          |
+
+`settings.ocr.preserveLayout` 默认 `true`。开启时结果按 Spatial 格式传入翻译窗口，翻译 API 收到布局提示，尽量保留行列、缩进和空白；关闭时结果按 text 格式返回。复制动作同样交付当前格式。
+
+错误只返回安全文案与稳定错误码，不含模型路径、截图或 OCR 文本：`ERR_VADU_OCR_CANCELLED`、`ERR_VADU_OCR_BUSY`、`ERR_VADU_OCR_INVALID_REQUEST`、`ERR_VADU_OCR_MODELS_UNAVAILABLE`、`ERR_VADU_OCR_INVALID_IMAGE`、`ERR_VADU_OCR_INFERENCE_FAILED`、`ERR_VADU_OCR_CAPTURE_*`。
+
+### 编排与授权
+
+`src/feature/ocr/runtime.ts` 先读取布局偏好并等待模型准备，再打开选择层。选择层是透明、非激活、不可聚焦的 overlay，不使用普通窗口激活宿主；鼠标松开后先关闭 overlay，再截图并识别。模型只缓存于 `${dataDir}/ocr-models/rusto/`；截图字节只在内存持有，识别完成即清零。忙碌时重复触发忽略；取消、配置变更、应用退出或推理完成后释放图像与任务状态。OCR 复制不打开翻译窗口，OCR 翻译将结果和布局偏好一起交给固定翻译窗口。
+
+macOS 屏幕录制权限与辅助功能权限相互独立；设置 → 权限页提供权限检测、请求与系统设置入口。Linux X11 由 xcap 截图；Wayland 依赖桌面 portal，具体支持范围仍待实机验证。rusto-rs 模型首次使用时需要联网下载，缓存后可离线运行。OCR 截图不会上传云端。
+
+### TTS Profile 的目标设计
+
+TTS 仍按下列目标设计实现，带 `requestId` 和 `profileId`，遵守与翻译相同的配置快照、授权、宿主期限、取消传播和旧结果过滤规则，但不强套文本增量事件：
 
 | 能力 | 业务输入                         | 业务结果                                                |
 | ---- | -------------------------------- | ------------------------------------------------------- |
-| OCR  | 图片字节与媒体类型               | `NativeResult<{ text: string }>`                        |
 | TTS  | 文本；声音等服务配置来自 Profile | `NativeResult<{ audio: Uint8Array; mimeType: string }>` |
 
 取消后一次性调用以 `ABORTED` 结束；不再发送翻译的 `cancelled` 事件。一次性入口必须先登记任务，再交给异步工作，确保调用返回 Promise 后 `cancel` 已能找到任务。若 NSH 绑定无法保证该顺序，先调整为显式受理 API 并同步本文；不能等完整结果返回后才补发取消。
@@ -123,13 +147,13 @@
 
 ## 6. 输入、凭据与授权
 
-- 翻译 UI 调用传入 `profileId` 和该 Profile 已保存的模型 ID，后续 OCR / TTS 调用沿用 `profileId`。核心从 Profile 得到插件与权限，拒绝任意插件路径、临时 config 或已保存密钥覆写。
+- 翻译 UI 调用传入 `profileId` 和该 Profile 已保存的模型 ID。当前 OCR 只在本机运行，无需 Profile；未来 TTS 调用沿用 `profileId`。核心从 Profile 得到插件与权限，拒绝任意插件路径、临时 config 或已保存密钥覆写。
 - 核心验证对象形状、字段类型、非空文本、语言与当前 kind；文本上限 50,000、Profile 名称上限 100、URL 上限 2,000 个 Unicode 码点。这些是业务限制，不是 NSH 框架限制。
 - 插件输出和外部网络响应同样是不可信输入，需要体积限制、类型检查与安全错误归一。
-- 新增或更换 Base URL 时，由设置页展示完整地址并请求确认。内置适配只请求已保存或设置页已确认的 HTTP(S) 地址，拒绝重定向。HTTP 确认提示说明原文与凭据的明文传输风险。第三方插件的独立来源授权见[插件规范](./plugin-spec.md)。
+- 内置适配只请求已保存、或设置页当前输入且绑定了本次密钥的 HTTP(S) 地址，拒绝重定向。地址由用户自行填写，连接前不再弹窗确认。第三方插件的独立来源授权见[插件规范](./plugin-spec.md)。
 - 插件安装与备份文件选择由宿主控制；UI 不可传任意路径覆盖应用文件。安装包内容与路径仍需校验。
 - 设置页聚焦时通过 `Settings.readProfileKey(profileId, baseUrl)` 读取与当前接口地址匹配的 API Key，作为密码输入框的实际值。默认按字符掩码显示，眼睛按钮只切换掩码。API Key 必填。地址和密钥都未修改时沿用已有密钥，清空后保存会提示重新填写。输入新值可替换，确认删除服务商时清除其密钥。API Key 以明文存在 NSH Storage，与普通配置同一 `storage.json`，但使用独立键。
-- `listModelsDraft(baseUrl, key)` 仅使用本次输入的非空密钥查询模型。新地址需要先在设置页确认完整地址。已保存地址输入新密钥后可直接查询。为某个地址输入的草稿密钥会在改址时清空。新建时也可先填密钥，再在地址确认框中指定首次使用的地址。查询过程不写配置、密钥或日志。
+- `listModelsDraft(baseUrl, key)` 仅使用本次输入的非空密钥查询模型。为某个地址输入的草稿密钥会在改址时清空。新建时也可先填密钥，再输入地址；首个使用该密钥的地址成为其边界。查询过程不写配置、密钥或日志。
 - `checkModel(profileId, model)` 使用已保存 Profile 的地址和绑定凭据。检测弹窗每次检测一个模型，可从服务商返回的模型或草稿已选的模型中选择。关闭检测弹窗会中止当前请求，关闭模型抽屉会中止模型列表请求。设置窗口隐藏、关闭或编辑器卸载时也会中止模型请求。
 
 ### NSH 网络行为

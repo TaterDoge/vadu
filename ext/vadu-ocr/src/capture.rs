@@ -1,0 +1,557 @@
+use std::io::{self, Write};
+
+use image::{ExtendedColorType, ImageEncoder, RgbaImage, codecs::png::PngEncoder, imageops};
+use nsh_core::prelude::*;
+
+use super::sensitive::{SensitiveBytes, SensitiveRgbaImage};
+
+pub const MAX_CAPTURE_PIXELS: u64 = 40_000_000;
+pub const MAX_CAPTURE_PNG_BYTES: usize = 32 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CaptureError {
+    InvalidRegion,
+    OutOfBounds,
+    TooLarge,
+    PermissionDenied,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, JsObject)]
+pub struct ScreenRegion {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct CaptureOutput {
+    pub png: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct DisplayInfo {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct RectF {
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct CapturePiece {
+    display_index: usize,
+    intersection: RectF,
+    target_x: u32,
+    target_y: u32,
+    target_width: u32,
+    target_height: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct CapturePlan {
+    scale: f64,
+    width: u32,
+    height: u32,
+    pieces: Vec<CapturePiece>,
+}
+
+fn plan_capture(
+    region: ScreenRegion,
+    displays: &[DisplayInfo],
+) -> Result<CapturePlan, CaptureError> {
+    if !region.x.is_finite()
+        || !region.y.is_finite()
+        || !region.width.is_finite()
+        || !region.height.is_finite()
+        || region.width <= 0.0
+        || region.height <= 0.0
+    {
+        return Err(CaptureError::InvalidRegion);
+    }
+    if displays.is_empty() {
+        return Err(CaptureError::OutOfBounds);
+    }
+    if displays.iter().any(|display| {
+        !display.x.is_finite()
+            || !display.y.is_finite()
+            || !display.width.is_finite()
+            || !display.height.is_finite()
+            || !display.scale.is_finite()
+            || display.width <= 0.0
+            || display.height <= 0.0
+            || display.scale <= 0.0
+    }) {
+        return Err(CaptureError::Failed);
+    }
+
+    let selected = RectF {
+        left: region.x,
+        top: region.y,
+        right: region.x + region.width,
+        bottom: region.y + region.height,
+    };
+    let intersections = displays
+        .iter()
+        .enumerate()
+        .filter_map(|(index, display)| {
+            let intersection = intersect(
+                selected,
+                RectF {
+                    left: display.x,
+                    top: display.y,
+                    right: display.x + display.width,
+                    bottom: display.y + display.height,
+                },
+            );
+            (intersection.width() > 0.0 && intersection.height() > 0.0)
+                .then_some((index, intersection))
+        })
+        .collect::<Vec<_>>();
+    if intersections.is_empty() {
+        return Err(CaptureError::OutOfBounds);
+    }
+
+    let scale = intersections
+        .iter()
+        .map(|(index, _)| displays[*index].scale)
+        .fold(0.0_f64, f64::max);
+    let width = pixel_dimension(region.width, scale)?;
+    let height = pixel_dimension(region.height, scale)?;
+    if u64::from(width) * u64::from(height) > MAX_CAPTURE_PIXELS {
+        return Err(CaptureError::TooLarge);
+    }
+
+    let covered = union_area(
+        &intersections
+            .iter()
+            .map(|(_, rect)| *rect)
+            .collect::<Vec<_>>(),
+    );
+    let selected_area = region.width * region.height;
+    if covered + selected_area * 1e-9 < selected_area {
+        return Err(CaptureError::OutOfBounds);
+    }
+
+    let pieces = intersections
+        .into_iter()
+        .map(|(display_index, intersection)| {
+            let (target_x, target_width) = pixel_range(
+                (intersection.left - region.x) * scale,
+                (intersection.right - region.x) * scale,
+                width,
+            );
+            let (target_y, target_height) = pixel_range(
+                (intersection.top - region.y) * scale,
+                (intersection.bottom - region.y) * scale,
+                height,
+            );
+            CapturePiece {
+                display_index,
+                intersection,
+                target_x,
+                target_y,
+                target_width,
+                target_height,
+            }
+        })
+        .collect();
+
+    Ok(CapturePlan {
+        scale,
+        width,
+        height,
+        pieces,
+    })
+}
+
+fn pixel_dimension(points: f64, scale: f64) -> Result<u32, CaptureError> {
+    let pixels = points * scale;
+    if !pixels.is_finite() || pixels > f64::from(u32::MAX) {
+        return Err(CaptureError::TooLarge);
+    }
+    Ok(pixels.round().max(1.0) as u32)
+}
+
+fn pixel_range(start: f64, end: f64, bound: u32) -> (u32, u32) {
+    let mut left = start.round().clamp(0.0, f64::from(bound)) as u32;
+    let mut right = end.round().clamp(0.0, f64::from(bound)) as u32;
+    if right <= left {
+        right = left.saturating_add(1).min(bound);
+        if right <= left && left > 0 {
+            left -= 1;
+            right = left + 1;
+        }
+    }
+    (left, right.saturating_sub(left))
+}
+
+fn intersect(a: RectF, b: RectF) -> RectF {
+    RectF {
+        left: a.left.max(b.left),
+        top: a.top.max(b.top),
+        right: a.right.min(b.right),
+        bottom: a.bottom.min(b.bottom),
+    }
+}
+
+impl RectF {
+    fn width(self) -> f64 {
+        self.right - self.left
+    }
+
+    fn height(self) -> f64 {
+        self.bottom - self.top
+    }
+}
+
+fn union_area(rects: &[RectF]) -> f64 {
+    let mut xs = rects
+        .iter()
+        .flat_map(|rect| [rect.left, rect.right])
+        .collect::<Vec<_>>();
+    let mut ys = rects
+        .iter()
+        .flat_map(|rect| [rect.top, rect.bottom])
+        .collect::<Vec<_>>();
+    xs.sort_by(f64::total_cmp);
+    ys.sort_by(f64::total_cmp);
+    xs.dedup_by(|a, b| a == b);
+    ys.dedup_by(|a, b| a == b);
+
+    let mut area = 0.0;
+    for x_pair in xs.windows(2) {
+        for y_pair in ys.windows(2) {
+            let x = (x_pair[0] + x_pair[1]) / 2.0;
+            let y = (y_pair[0] + y_pair[1]) / 2.0;
+            if rects
+                .iter()
+                .any(|rect| x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom)
+            {
+                area += (x_pair[1] - x_pair[0]) * (y_pair[1] - y_pair[0]);
+            }
+        }
+    }
+    area
+}
+
+struct BoundedWriter<'a> {
+    bytes: &'a mut Vec<u8>,
+    limit: usize,
+    exceeded_limit: &'a mut bool,
+}
+
+impl Write for BoundedWriter<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.is_empty() {
+            return Ok(0);
+        }
+        if self.bytes.len().saturating_add(bytes.len()) > self.limit {
+            *self.exceeded_limit = true;
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "PNG exceeds capture size limit",
+            ));
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn compose_images(
+    plan: &CapturePlan,
+    displays: &[DisplayInfo],
+    images: &[Option<SensitiveRgbaImage>],
+) -> SensitiveRgbaImage {
+    let mut output = SensitiveRgbaImage::new(RgbaImage::new(plan.width, plan.height));
+    for piece in &plan.pieces {
+        let Some(Some(source)) = images.get(piece.display_index) else {
+            continue;
+        };
+        let source = source.image();
+        let display = &displays[piece.display_index];
+        if source.width() == 0 || source.height() == 0 {
+            continue;
+        }
+        let ratio_x = f64::from(source.width()) / display.width;
+        let ratio_y = f64::from(source.height()) / display.height;
+        let (source_left, source_width) = pixel_range(
+            ((piece.intersection.left - display.x) * ratio_x).floor(),
+            ((piece.intersection.right - display.x) * ratio_x).ceil(),
+            source.width(),
+        );
+        let (source_top, source_height) = pixel_range(
+            ((piece.intersection.top - display.y) * ratio_y).floor(),
+            ((piece.intersection.bottom - display.y) * ratio_y).ceil(),
+            source.height(),
+        );
+        let cropped = SensitiveRgbaImage::new(
+            imageops::crop_imm(source, source_left, source_top, source_width, source_height)
+                .to_image(),
+        );
+        let resized = SensitiveRgbaImage::new(imageops::resize(
+            cropped.image(),
+            piece.target_width,
+            piece.target_height,
+            imageops::FilterType::Lanczos3,
+        ));
+        imageops::replace(
+            output.image_mut(),
+            resized.image(),
+            i64::from(piece.target_x),
+            i64::from(piece.target_y),
+        );
+    }
+    output
+}
+
+pub(crate) fn screen_recording_granted() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        objc2_core_graphics::CGPreflightScreenCaptureAccess()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
+
+pub(crate) fn request_screen_recording() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        objc2_core_graphics::CGRequestScreenCaptureAccess()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
+
+pub(crate) fn capture_region(region: ScreenRegion) -> Result<CaptureOutput, CaptureError> {
+    if !screen_recording_granted() {
+        return Err(CaptureError::PermissionDenied);
+    }
+    let monitors = xcap::Monitor::all().map_err(|_| CaptureError::Failed)?;
+    let displays = monitors
+        .iter()
+        .map(|monitor| {
+            Ok(DisplayInfo {
+                x: f64::from(monitor.x().map_err(|_| CaptureError::Failed)?),
+                y: f64::from(monitor.y().map_err(|_| CaptureError::Failed)?),
+                width: f64::from(monitor.width().map_err(|_| CaptureError::Failed)?),
+                height: f64::from(monitor.height().map_err(|_| CaptureError::Failed)?),
+                scale: f64::from(monitor.scale_factor().map_err(|_| CaptureError::Failed)?),
+            })
+        })
+        .collect::<Result<Vec<_>, CaptureError>>()?;
+    let plan = plan_capture(region, &displays)?;
+    let mut images = (0..displays.len())
+        .map(|_| None)
+        .collect::<Vec<Option<SensitiveRgbaImage>>>();
+    for piece in &plan.pieces {
+        if images[piece.display_index].is_none() {
+            images[piece.display_index] = Some(SensitiveRgbaImage::new(
+                monitors[piece.display_index]
+                    .capture_image()
+                    .map_err(|_| CaptureError::Failed)?,
+            ));
+        }
+    }
+    let output = compose_images(&plan, &displays, &images);
+    drop(images);
+
+    let mut png = SensitiveBytes::new(Vec::new());
+    let mut exceeded_limit = false;
+    let encoded = PngEncoder::new(BoundedWriter {
+        bytes: png.as_mut_vec(),
+        limit: MAX_CAPTURE_PNG_BYTES,
+        exceeded_limit: &mut exceeded_limit,
+    })
+    .write_image(
+        output.image().as_raw(),
+        plan.width,
+        plan.height,
+        ExtendedColorType::Rgba8,
+    );
+    if exceeded_limit {
+        return Err(CaptureError::TooLarge);
+    }
+    encoded.map_err(|_| CaptureError::Failed)?;
+    Ok(CaptureOutput {
+        png: png.into_inner(),
+        width: plan.width,
+        height: plan.height,
+        scale: plan.scale,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn display(x: f64, y: f64, width: f64, height: f64, scale: f64) -> DisplayInfo {
+        DisplayInfo {
+            x,
+            y,
+            width,
+            height,
+            scale,
+        }
+    }
+
+    fn region(x: f64, y: f64, width: f64, height: f64) -> ScreenRegion {
+        ScreenRegion {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn png_writer_stops_at_size_limit_and_marks_overflow() {
+        let mut bytes = Vec::new();
+        let mut exceeded_limit = false;
+        let mut writer = BoundedWriter {
+            bytes: &mut bytes,
+            limit: 4,
+            exceeded_limit: &mut exceeded_limit,
+        };
+        writer.write_all(&[1, 2, 3, 4]).unwrap();
+        assert!(writer.write_all(&[5]).is_err());
+        assert_eq!(bytes, [1, 2, 3, 4]);
+        assert!(exceeded_limit);
+    }
+
+    #[test]
+    fn invalid_regions_are_rejected() {
+        let displays = [display(0.0, 0.0, 100.0, 100.0, 1.0)];
+        for value in [
+            region(0.0, 0.0, 0.0, 10.0),
+            region(0.0, 0.0, -1.0, 10.0),
+            region(f64::NAN, 0.0, 10.0, 10.0),
+            region(0.0, f64::INFINITY, 10.0, 10.0),
+        ] {
+            assert_eq!(
+                plan_capture(value, &displays),
+                Err(CaptureError::InvalidRegion)
+            );
+        }
+    }
+
+    #[test]
+    fn retina_region_uses_physical_output_pixels() {
+        let displays = [display(0.0, 0.0, 100.0, 50.0, 2.0)];
+        let plan = plan_capture(region(10.0, 5.0, 20.0, 10.0), &displays).unwrap();
+        assert_eq!((plan.width, plan.height), (40, 20));
+        assert_eq!(plan.scale, 2.0);
+        assert_eq!(plan.pieces.len(), 1);
+        assert_eq!((plan.pieces[0].target_x, plan.pieces[0].target_y), (0, 0));
+    }
+
+    #[test]
+    fn negative_display_coordinates_are_supported() {
+        let displays = [display(-100.0, -50.0, 100.0, 50.0, 1.0)];
+        let plan = plan_capture(region(-90.0, -40.0, 20.0, 10.0), &displays).unwrap();
+        assert_eq!((plan.width, plan.height), (20, 10));
+        assert_eq!(plan.pieces[0].intersection.left, -90.0);
+        assert_eq!(plan.pieces[0].intersection.top, -40.0);
+    }
+
+    #[test]
+    fn cross_display_region_uses_maximum_scale_and_full_width() {
+        let displays = [
+            display(0.0, 0.0, 100.0, 100.0, 1.0),
+            display(100.0, 0.0, 100.0, 100.0, 2.0),
+        ];
+        let plan = plan_capture(region(50.0, 0.0, 100.0, 100.0), &displays).unwrap();
+        assert_eq!((plan.width, plan.height), (200, 200));
+        assert_eq!(plan.scale, 2.0);
+        assert_eq!(plan.pieces.len(), 2);
+        assert_eq!(plan.pieces[0].target_width, 100);
+        assert_eq!(plan.pieces[1].target_x, 100);
+        assert_eq!(plan.pieces[1].target_width, 100);
+    }
+
+    #[test]
+    fn partially_out_of_bounds_and_display_gaps_are_rejected() {
+        let displays = [display(0.0, 0.0, 100.0, 100.0, 1.0)];
+        assert_eq!(
+            plan_capture(region(-1.0, 0.0, 10.0, 10.0), &displays),
+            Err(CaptureError::OutOfBounds)
+        );
+        let displays = [
+            display(0.0, 0.0, 100.0, 100.0, 1.0),
+            display(200.0, 0.0, 100.0, 100.0, 1.0),
+        ];
+        assert_eq!(
+            plan_capture(region(50.0, 0.0, 200.0, 100.0), &displays),
+            Err(CaptureError::OutOfBounds)
+        );
+    }
+
+    #[test]
+    fn oversized_region_is_rejected_before_allocation() {
+        let displays = [display(0.0, 0.0, 100_000.0, 100_000.0, 1.0)];
+        assert_eq!(
+            plan_capture(region(0.0, 0.0, 100_000.0, 100_000.0), &displays),
+            Err(CaptureError::TooLarge)
+        );
+    }
+
+    #[test]
+    fn only_selected_monitor_is_composed() {
+        let displays = [
+            display(0.0, 0.0, 100.0, 100.0, 1.0),
+            display(100.0, 0.0, 100.0, 100.0, 2.0),
+        ];
+        let selected = region(120.0, 10.0, 20.0, 20.0);
+        let plan = plan_capture(selected, &displays).unwrap();
+        let mut right = RgbaImage::new(200, 200);
+        right
+            .pixels_mut()
+            .for_each(|pixel| *pixel = image::Rgba([0, 0, 255, 255]));
+        let output = compose_images(
+            &plan,
+            &displays,
+            &[None, Some(SensitiveRgbaImage::new(right))],
+        );
+        assert_eq!(output.image().dimensions(), (40, 40));
+        assert_eq!(
+            output.image().get_pixel(0, 0),
+            &image::Rgba([0, 0, 255, 255])
+        );
+    }
+
+    #[test]
+    #[ignore = "requires screen recording permission on the native host"]
+    fn real_capture_smoke_returns_png() {
+        let monitors = xcap::Monitor::all().unwrap();
+        assert!(!monitors.is_empty());
+        let monitor = &monitors[0];
+        let width = f64::from(monitor.width().unwrap());
+        let height = f64::from(monitor.height().unwrap());
+        let side = width.min(height).min(100.0);
+        let region = region((width - side) / 2.0, (height - side) / 2.0, side, side);
+        let output = capture_region(region).unwrap();
+        let decoded = image::load_from_memory(&output.png).unwrap();
+        assert_eq!(decoded.width(), output.width);
+        assert_eq!(decoded.height(), output.height);
+    }
+}

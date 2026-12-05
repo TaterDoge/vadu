@@ -8,6 +8,12 @@
       "module": "vadu-language"
     },
     {
+      "name": "vadu-ocr",
+      "version": "0.1.0",
+      "path": "ext/vadu-ocr",
+      "module": "vadu-ocr"
+    },
+    {
       "name": "vadu-pointer",
       "version": "0.1.0",
       "path": "ext/vadu-pointer",

@@ -1,7 +1,7 @@
 import { type AppSettings, updateSettings } from '../store';
 import { invalidConfig, SettingsError } from '../validation';
 import {
-  GLOBAL_SHORTCUT_ID,
+  isGlobalShortcut,
   portableShortcut,
   validateShortcuts,
 } from './config';
@@ -9,7 +9,7 @@ import {
 function editableBinding(settings: AppSettings, id: string) {
   const binding = settings.shortcuts.find((item) => item.id === id);
   if (!binding) throw new SettingsError('INVALID_CONFIG', '未知快捷键动作。');
-  if (id !== GLOBAL_SHORTCUT_ID) {
+  if (!isGlobalShortcut(id)) {
     throw new SettingsError('INVALID_CONFIG', '局内快捷键为只读。');
   }
   return binding;

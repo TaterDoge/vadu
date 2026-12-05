@@ -8,7 +8,9 @@ import { provider } from './fixtures/provider-config';
 import {
   defaultAppearance,
   defaultGeneral,
+  defaultOcr,
   defaultShortcuts as defaults,
+  incompleteShortcuts,
   settingsDocument as config,
 } from './fixtures/settings-config';
 
@@ -49,21 +51,17 @@ test('Profile 校验允许空模型，拒绝托管请求头、重复请求头和
   }
 });
 
-test('模型列表保留选择顺序，兼容旧单模型配置并拒绝非法项', () => {
+test('模型列表保留选择顺序并拒绝非法项', () => {
   const base = provider('one', '测试');
-  for (const [model, expected] of [
-    ['old-model', ['old-model']],
-    ['', []],
-    [
-      ['model-b', 'model-a'],
-      ['model-b', 'model-a'],
-    ],
-  ]) {
-    expect(checkProfile({ ...base, model }).profile.model).toEqual(expected);
-  }
+  expect(
+    checkProfile({ ...base, model: ['model-b', 'model-a'] }).profile.model,
+  ).toEqual(['model-b', 'model-a']);
+  expect(checkProfile({ ...base, model: [] }).profile.model).toEqual([]);
   for (const model of [
     null,
     1,
+    'old-model',
+    '',
     [7],
     [''],
     ['model-a', 'model-a'],
@@ -74,12 +72,15 @@ test('模型列表保留选择顺序，兼容旧单模型配置并拒绝非法�
   }
 });
 
-test('温度只接受范围内的有限数值或旧版十进制文本', () => {
+test('温度只接受 0 到 1 之间的有限数值', () => {
   const base = provider('one', '测试');
+  expect(checkProfile({ ...base, temperature: 0 }).profile.temperature).toBe(0);
+  expect(checkProfile({ ...base, temperature: 1 }).profile.temperature).toBe(1);
   for (const temperature of [
     '',
     ' ',
     '0x1',
+    '7.5e-1',
     '1e999',
     -0.1,
     1.1,
@@ -98,7 +99,52 @@ function status(app: Awaited<ReturnType<typeof open>>) {
   return JSON.parse(text!.slice('配置状态 '.length));
 }
 
+/** 内存快照带运行时推导的 `global`，已保存文档不带。 */
+function snapshot(shortcuts: Record<string, unknown>[]) {
+  return shortcuts.map((binding) => ({
+    ...binding,
+    global: !['open-settings', 'pin-translate'].includes(binding.id as string),
+  }));
+}
+
+function defaultSettings() {
+  return {
+    appearance: defaultAppearance,
+    general: defaultGeneral,
+    shortcuts: snapshot(defaults),
+    speechProvider: 'youdao',
+    ocr: defaultOcr,
+    profiles: [],
+  };
+}
+
+/** 不符合当前结构的数据直接按默认初始化并写回。 */
+async function expectInitialized(
+  storage: Record<string, string>,
+  platform: 'macos' | 'windows' | 'linux' = 'macos',
+) {
+  const app = await open('fixtures/Settings.tsx', { platform, storage });
+  await app.press('id:read');
+  expect(status(app).settings).toEqual(defaultSettings());
+  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(config());
+}
+
 const invalidDocuments = [
+  {
+    name: '缺少识别设置',
+    value: (() => {
+      const document = config();
+      delete (document.settings as { ocr?: unknown }).ocr;
+      return document;
+    })(),
+  },
+  {
+    name: '服务商温度不是数字',
+    value: {
+      ...config(),
+      profiles: [{ ...provider('one', '测试'), temperature: '7.5e-1' }],
+    },
+  },
   { name: '空值', value: null },
   { name: '缺少设置', value: { profiles: [] } },
   { name: '缺少服务商列表', value: { settings: config().settings } },
@@ -235,15 +281,8 @@ const invalidDocuments = [
 ];
 
 for (const { name, value } of invalidDocuments) {
-  test(`配置拒绝${name}并保留原数据`, async () => {
-    const storage = { 'vadu.config': JSON.stringify(value) };
-    const app = await open('fixtures/Settings.tsx', {
-      platform: 'macos',
-      storage,
-    });
-    await app.press('id:read');
-    expect(status(app)).toEqual({ code: 'INVALID_CONFIG' });
-    expect(app.storage()).toEqual(storage);
+  test(`不支持的配置按默认初始化：${name}`, async () => {
+    await expectInitialized({ 'vadu.config': JSON.stringify(value) });
   });
 }
 
@@ -261,19 +300,27 @@ for (const keystroke of [
   'ctrl+cmd+f',
   'x'.repeat(129),
 ]) {
-  test(`配置拒绝非法或保留快捷键：${keystroke}`, async () => {
-    const storage = {
+  test(`含非法或保留快捷键的配置按默认初始化：${keystroke}`, async () => {
+    await expectInitialized({
       'vadu.config': JSON.stringify(
         config([{ ...defaults[0], keystroke }, ...defaults.slice(1)]),
       ),
-    };
+    });
+  });
+
+  test(`保存时拒绝非法或保留快捷键：${keystroke}`, async () => {
     const app = await open('fixtures/Settings.tsx', {
       platform: 'macos',
-      storage,
+      host: { params: { first: keystroke } },
     });
-    await app.press('id:read');
-    expect(status(app)).toEqual({ code: 'INVALID_CONFIG' });
-    expect(app.storage()).toEqual(storage);
+    await app.press('id:update');
+    expect(status(app).results).toEqual([
+      { status: 'rejected', code: 'INVALID_CONFIG' },
+      { status: 'fulfilled' },
+    ]);
+    expect(
+      JSON.parse(app.storage()['vadu.config']).settings.shortcuts[0],
+    ).toEqual({ ...defaults[0], enabled: false });
   });
 }
 
@@ -282,23 +329,17 @@ for (const [first, second] of [
   ['mod+return', 'cmd+enter'],
   ['mod+plus', 'cmd+='],
 ]) {
-  test(`别名组合也检查冲突：${first} / ${second}`, async () => {
-    const storage = {
+  test(`含冲突快捷键的配置按默认初始化：${first} / ${second}`, async () => {
+    await expectInitialized({
       'vadu.config': JSON.stringify(
         config([
           { ...defaults[0], keystroke: first },
           { ...defaults[1], keystroke: second },
           { ...defaults[2], keystroke: 'alt+k' },
+          ...defaults.slice(3),
         ]),
       ),
-    };
-    const app = await open('fixtures/Settings.tsx', {
-      platform: 'macos',
-      storage,
     });
-    await app.press('id:read');
-    expect(status(app)).toEqual({ code: 'SHORTCUT_CONFLICT' });
-    expect(app.storage()).toEqual(storage);
   });
 }
 
@@ -324,9 +365,11 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
       results: [{ status: 'fulfilled' }, { status: 'fulfilled' }],
       settings: {
         ...settings,
+        shortcuts: snapshot(settings.shortcuts),
         appearance: defaultAppearance,
         general: defaultGeneral,
         speechProvider: 'youdao',
+        ocr: defaultOcr,
         profiles: [],
       },
     });
@@ -343,40 +386,19 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
 
   if (platform !== 'macos') {
     for (const keystroke of ['ctrl+q', 'alt+f4', 'f11']) {
-      test(`${platform} 拒绝保留键 ${keystroke}`, async () => {
-        const storage = {
-          'vadu.config': JSON.stringify(
-            config([{ ...defaults[0], keystroke }, ...defaults.slice(1)]),
-          ),
-        };
-        const app = await open('fixtures/Settings.tsx', { platform, storage });
-        await app.press('id:read');
-        expect(status(app)).toEqual({ code: 'INVALID_CONFIG' });
-        expect(app.storage()).toEqual(storage);
+      test(`${platform} 含保留键 ${keystroke} 的配置按默认初始化`, async () => {
+        await expectInitialized(
+          {
+            'vadu.config': JSON.stringify(
+              config([{ ...defaults[0], keystroke }, ...defaults.slice(1)]),
+            ),
+          },
+          platform,
+        );
       });
     }
   }
 }
-
-test('旧配置缺少通用设置时按居中读取，不覆盖原数据', async () => {
-  const storage = {
-    'vadu.config': JSON.stringify({
-      ...config(),
-      settings: {
-        appearance: defaultAppearance,
-        shortcuts: defaults,
-        speechProvider: 'youdao',
-      },
-    }),
-  };
-  const app = await open('fixtures/Settings.tsx', {
-    platform: 'macos',
-    storage,
-  });
-  await app.press('id:read');
-  expect(status(app).settings.general).toEqual(defaultGeneral);
-  expect(app.storage()).toEqual(storage);
-});
 
 test('局内快捷键在设置接口也拒绝改键、重置和开关', async () => {
   const storage = { 'vadu.config': JSON.stringify(config()) };
@@ -398,27 +420,77 @@ test('局内快捷键在设置接口也拒绝改键、重置和开关', async ()
   }
 });
 
-test('旧版键位按已开启读取，修改时仅补齐开关并保留自定义局内键位', async () => {
-  const old = [
-    { id: 'toggle-translate', keystroke: 'alt+m' },
-    { id: 'open-settings', keystroke: 'alt+j' },
-    { id: 'pin-translate', keystroke: 'mod+p' },
-  ];
-  const storage = { 'vadu.config': JSON.stringify(config(old)) };
+test('保存时按别名检查冲突', async () => {
   const app = await open('fixtures/Settings.tsx', {
     platform: 'macos',
-    storage,
+    storage: { 'vadu.config': JSON.stringify(config()) },
+    host: { params: { first: 'Command+P' } },
   });
-  await app.press('id:read');
-  const bindings = old.map((binding) => ({ ...binding, enabled: true }));
-  expect(status(app).settings.shortcuts).toEqual(bindings);
-  expect(app.storage()).toEqual(storage);
-  await app.press('id:update-modules');
-  expect(JSON.parse(app.storage()['vadu.config']).settings.shortcuts).toEqual([
-    { ...bindings[0], enabled: false },
-    ...bindings.slice(1),
-  ]);
+  await app.press('id:update');
+  expect(status(app).results[0]).toEqual({
+    status: 'rejected',
+    code: 'SHORTCUT_CONFLICT',
+  });
+  expect(
+    JSON.parse(app.storage()['vadu.config']).settings.shortcuts[0].keystroke,
+  ).toBeNull();
 });
+
+test('全局动作默认不预设键位', async () => {
+  const app = await open('fixtures/Settings.tsx', { platform: 'macos' });
+  await app.press('id:read');
+  const shortcuts = status(app).settings.shortcuts as {
+    id: string;
+    keystroke: string | null;
+  }[];
+  for (const id of ['toggle-translate', 'ocr-translate', 'ocr-copy']) {
+    expect(
+      shortcuts.find((binding) => binding.id === id)?.keystroke,
+    ).toBeNull();
+  }
+});
+
+for (const [name, shortcuts] of [
+  [
+    '未知动作',
+    [
+      ...incompleteShortcuts,
+      { id: 'unknown', keystroke: 'alt+k', enabled: true },
+    ],
+  ],
+  [
+    '重复动作',
+    [incompleteShortcuts[0], incompleteShortcuts[0], incompleteShortcuts[2]],
+  ],
+  [
+    '混用新旧字段',
+    [
+      ...incompleteShortcuts.slice(0, 2),
+      { id: 'pin-translate', keystroke: 'mod+p', enabled: true },
+    ],
+  ],
+  [
+    '缺少 OCR 动作',
+    [
+      ...incompleteShortcuts,
+      { id: 'ocr-translate', keystroke: null, enabled: true },
+    ],
+  ],
+  [
+    '非法键位',
+    [
+      ...incompleteShortcuts,
+      { id: 'ocr-translate', keystroke: 'k', enabled: true },
+      { id: 'ocr-copy', keystroke: null, enabled: true },
+    ],
+  ],
+] as [string, unknown[]][]) {
+  test(`快捷键配置${name}时按默认初始化`, async () => {
+    await expectInitialized({
+      'vadu.config': JSON.stringify(config(shortcuts)),
+    });
+  });
+}
 
 test('首次读取写入失败可重试，初始化成功后只读已有配置', async () => {
   let saved: string | null = null;
@@ -444,35 +516,6 @@ test('首次读取写入失败可重试，初始化成功后只读已有配置',
   expect(writes).toBe(2);
 });
 
-test('读取旧温度不写盘，修改快捷键时按数字保存并保留凭据', async () => {
-  const expected = provider('one', '测试', {
-    protocol: 'responses',
-    temperature: 0.75,
-  });
-  const storage = {
-    'vadu.config': JSON.stringify({
-      ...config(),
-      profiles: [{ ...expected, temperature: '7.5e-1' }],
-    }),
-    'vadu.secret.one': JSON.stringify({
-      base_url: expected.baseUrl,
-      key: 'test-key',
-    }),
-  };
-  const app = await open('fixtures/Settings.tsx', {
-    platform: 'macos',
-    storage,
-  });
-  await app.press('id:read');
-  expect(status(app).settings.profiles).toEqual([expected]);
-  expect(app.storage()).toEqual(storage);
-  await app.press('id:update');
-  const persisted = JSON.parse(app.storage()['vadu.config']);
-  expect(persisted.settings.appearance).toEqual(defaultAppearance);
-  expect(persisted.profiles).toEqual([expected]);
-  expect(app.storage()['vadu.secret.one']).toBe(storage['vadu.secret.one']);
-});
-
 test('外观、快捷键、朗读服务与翻译服务商并发保存，各项保留且密钥独立', async () => {
   const app = await open('fixtures/Settings.tsx', { platform: 'macos' });
   await app.press('id:update-modules');
@@ -484,8 +527,13 @@ test('外观、快捷键、朗读服务与翻译服务商并发保存，各项�
     general: defaultGeneral,
     shortcuts,
     speechProvider: 'bing',
+    ocr: defaultOcr,
   };
-  expect(status(app).settings).toEqual({ ...settings, profiles });
+  expect(status(app).settings).toEqual({
+    ...settings,
+    shortcuts: snapshot(shortcuts),
+    profiles,
+  });
   const storage = app.storage();
   expect(JSON.parse(storage['vadu.config'])).toEqual({ settings, profiles });
   expect(JSON.parse(storage['vadu.secret.one'])).toEqual({
@@ -553,8 +601,12 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
     settings: {
       appearance: defaultAppearance,
       general: defaultGeneral,
-      shortcuts: [{ ...defaults[0], enabled: false }, ...defaults.slice(1)],
+      shortcuts: snapshot([
+        { ...defaults[0], enabled: false },
+        ...defaults.slice(1),
+      ]),
       speechProvider: 'youdao',
+      ocr: defaultOcr,
       profiles: [],
     },
   });

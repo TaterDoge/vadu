@@ -10,6 +10,7 @@ import {
   defaultGeneral,
   type GeneralSettings,
 } from './general/config';
+import { decodeOcr, defaultOcr, type OcrSettings } from './ocr/config';
 import { decodeProfiles, type ProviderProfile } from './providers/config';
 import {
   decodeShortcuts,
@@ -21,12 +22,7 @@ import {
   defaultSpeechProvider,
   type SpeechProvider,
 } from './speech/config';
-import {
-  hasFields,
-  invalidConfig,
-  isRecord,
-  SettingsError,
-} from './validation';
+import { hasFields, isRecord, SettingsError } from './validation';
 
 const CONFIG_KEY = 'vadu.config';
 
@@ -35,63 +31,55 @@ export type AppSettings = {
   general: GeneralSettings;
   shortcuts: ShortcutBinding[];
   speechProvider: SpeechProvider;
+  ocr: OcrSettings;
   profiles: ProviderProfile[];
 };
 
-function decode(saved: string | null): AppSettings {
-  if (saved === null) {
-    return {
-      appearance: { ...defaultAppearance },
-      general: { ...defaultGeneral },
-      shortcuts: defaultShortcuts(),
-      speechProvider: defaultSpeechProvider,
-      profiles: [],
-    };
-  }
+function decode(saved: string | null): AppSettings | null {
+  if (saved === null) return null;
   let value: unknown;
   try {
     value = JSON.parse(saved);
   } catch {
-    throw invalidConfig();
+    return null;
   }
-  if (!hasFields(value, ['settings', 'profiles'])) throw invalidConfig();
-  const settings = value.settings;
-  if (!isRecord(settings)) throw invalidConfig();
-  const known = [
-    'appearance',
-    'shortcuts',
-    'speechProvider',
-    'systemSpeechEnabled',
-    'general',
-  ];
-  if (
-    !Object.hasOwn(settings, 'appearance') ||
-    !Object.hasOwn(settings, 'shortcuts') ||
-    Object.keys(settings).some((key) => !known.includes(key)) ||
-    (Object.hasOwn(settings, 'speechProvider') &&
-      Object.hasOwn(settings, 'systemSpeechEnabled'))
-  ) {
-    throw invalidConfig();
+  try {
+    if (!hasFields(value, ['settings', 'profiles'])) return null;
+    const settings = value.settings;
+    if (
+      !hasFields(settings, [
+        'appearance',
+        'general',
+        'shortcuts',
+        'speechProvider',
+        'ocr',
+      ])
+    ) {
+      return null;
+    }
+    return {
+      appearance: decodeAppearance(settings.appearance),
+      general: decodeGeneral(settings.general),
+      shortcuts: decodeShortcuts(settings.shortcuts),
+      speechProvider: decodeSpeechProvider(settings.speechProvider),
+      ocr: decodeOcr(settings.ocr),
+      profiles: decodeProfiles(value.profiles),
+    };
+  } catch (cause) {
+    // 数据不符合当前结构就按默认初始化；开发阶段不做历史兼容。
+    if (cause instanceof SettingsError) return null;
+    throw cause;
   }
-  let speechProvider = defaultSpeechProvider;
-  if (Object.hasOwn(settings, 'speechProvider')) {
-    speechProvider =
-      settings.speechProvider === 'off'
-        ? 'system'
-        : decodeSpeechProvider(settings.speechProvider);
-  } else if (Object.hasOwn(settings, 'systemSpeechEnabled')) {
-    if (typeof settings.systemSpeechEnabled !== 'boolean')
-      throw invalidConfig();
-    speechProvider = 'system';
-  }
+}
+
+function defaults(): AppSettings {
   return {
-    appearance: decodeAppearance(settings.appearance),
-    general: Object.hasOwn(settings, 'general')
-      ? decodeGeneral(settings.general)
-      : { ...defaultGeneral },
-    shortcuts: decodeShortcuts(settings.shortcuts),
-    speechProvider,
-    profiles: decodeProfiles(value.profiles),
+    appearance: { ...defaultAppearance },
+    general: { ...defaultGeneral },
+    shortcuts: defaultShortcuts(),
+    speechProvider: defaultSpeechProvider,
+    ocr: { ...defaultOcr },
+    profiles: [],
   };
 }
 
@@ -99,12 +87,24 @@ const current = signal<AppSettings | null>(null);
 export const currentSettings = () => current();
 
 async function persist(settings: AppSettings) {
-  const { appearance, general, shortcuts, speechProvider, profiles } = settings;
+  const { appearance, general, shortcuts, speechProvider, ocr, profiles } =
+    settings;
   try {
     await Storage.setItem(
       CONFIG_KEY,
       JSON.stringify({
-        settings: { appearance, general, shortcuts, speechProvider },
+        settings: {
+          appearance,
+          general,
+          // `global` 由默认表推导，不写入存储。
+          shortcuts: shortcuts.map(({ id, keystroke, enabled }) => ({
+            id,
+            keystroke,
+            enabled,
+          })),
+          speechProvider,
+          ocr,
+        },
         profiles,
       }),
     );
@@ -124,21 +124,23 @@ export function withSettings<T>(
   action: (
     settings: AppSettings,
     commit: () => Promise<void>,
-    missing: boolean,
+    initialize: boolean,
   ) => T | Promise<T>,
 ): Promise<T> {
   const result = queue.then(async () => {
     const saved = await Storage.getItem(CONFIG_KEY);
-    const settings = decode(saved);
-    return action(settings, () => persist(settings), saved === null);
+    const decoded = decode(saved);
+    const settings = decoded ?? defaults();
+    return action(settings, () => persist(settings), decoded === null);
   });
   queue = result.catch(() => {});
   return result;
 }
 
 export function readSettings() {
-  return withSettings(async (settings, commit, missing) => {
-    if (missing) await commit();
+  return withSettings(async (settings, commit, initialize) => {
+    // 缺失或不符合当前结构的数据直接初始化为默认配置。
+    if (initialize) await commit();
     else current.set(settings);
     return settings;
   });

@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { Settings, settingsErrorMessage } from '../../../../feature/settings';
+import { OcrSettings } from './OcrSettings';
 import { ProviderEditor } from './ProviderEditor';
 import { ProviderList } from './ProviderList';
 import { ProviderWorkspace } from './ProviderWorkspace';
@@ -90,27 +91,28 @@ export function ProvidersPage() {
             </Each>
           </TabsList>
         </Tabs>
-        <If
-          when={capability() === '朗读'}
-          else={
-            <ProviderWorkspace
-              providers={visibleProviders}
-              capability={capability}
-              compact={compact}
-              query={query}
-              filter={filter}
-              selectedId={selectedId}
-              onSelect={select}
-              onAdd={() => select(randomUUID())}
-              onCreated={() => {
-                query.set('');
-                filter.set('all');
-              }}
-              onDeleted={() => select(visibleProviders()[0]?.id ?? '')}
-            />
-          }
-        >
+        <If when={capability() === '朗读'}>
           <SpeechProviders />
+        </If>
+        <If when={capability() === '识别'}>
+          <OcrSettings />
+        </If>
+        <If when={capability() === '翻译'}>
+          <ProviderWorkspace
+            providers={visibleProviders}
+            capability={capability}
+            compact={compact}
+            query={query}
+            filter={filter}
+            selectedId={selectedId}
+            onSelect={select}
+            onAdd={() => select(randomUUID())}
+            onCreated={() => {
+              query.set('');
+              filter.set('all');
+            }}
+            onDeleted={() => select(visibleProviders()[0]?.id ?? '')}
+          />
         </If>
       </If>
     </View>

@@ -38,7 +38,10 @@ test('鼠标模式缺权限时快捷键显示引导，暂用居中不改偏好�
     ...savedConfig,
     settings: {
       ...savedConfig.settings,
-      general: { translatePosition: 'pointer' },
+      general: {
+        ...savedConfig.settings.general,
+        translatePosition: 'pointer',
+      },
     },
   };
   const storage = { 'vadu.config': JSON.stringify(config) };
@@ -404,11 +407,12 @@ for (const registered of [true, false]) {
 }
 
 for (const raw of ['{', '{"settings":{}}']) {
-  test(`配置不可用时不注册默认键且不覆盖原数据：${raw}`, async () => {
-    const storage = { 'vadu.config': raw };
-    const app = await openFixture({ storage });
+  test(`配置不可用时按默认初始化且不注册默认键：${raw}`, async () => {
+    const app = await openFixture({ storage: { 'vadu.config': raw } });
     expect(events(app)).toEqual([]);
-    expect(app.storage()).toEqual(storage);
+    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
+      settingsDocument(),
+    );
     expect(app.shows('text:快捷键状态 已启用')).toBe(false);
   });
 }
@@ -437,4 +441,110 @@ test('保存失败保留原绑定，取消录入后重新注册原组合', async
   expect(app.window('translate').state()).toBeNull();
   await pressShortcut(app);
   expect(app.window('translate').state()).toMatchObject({ visible: true });
+});
+
+const ocrStrokes = { translate: 'alt+shift+t', copy: 'alt+shift+c' };
+const ocrConfig = settingsDocument(
+  defaultShortcuts.map((binding) =>
+    binding.id === 'ocr-translate'
+      ? { ...binding, keystroke: ocrStrokes.translate }
+      : binding.id === 'ocr-copy'
+        ? { ...binding, keystroke: ocrStrokes.copy }
+        : binding,
+  ),
+);
+const ocrStorage = { 'vadu.config': JSON.stringify(ocrConfig) };
+
+function ocrEvents(app: App): string[] {
+  const text = app.texts().find((line) => line.startsWith('OCR 事件 '));
+  if (!text) throw new Error('未找到 OCR 事件');
+  return JSON.parse(text.slice('OCR 事件 '.length));
+}
+
+test('两个 OCR 动作启动即注册，设置窗口隐藏后仍可触发并各自显示注册状态', async () => {
+  const writes: string[] = [];
+  const app = await openFixture({
+    storage: ocrStorage,
+    modules: {
+      nsh: {
+        'Clipboard.writeText': (text: string) => {
+          writes.push(text);
+          return 'written';
+        },
+      },
+    },
+  });
+  expect(events(app)).toEqual([
+    `register:${ocrStrokes.translate}`,
+    `register:${ocrStrokes.copy}`,
+  ]);
+  await app.press('id:settings-shortcuts');
+  expect(app.shows('id:shortcut-ocr-translate >> text:已启用')).toBe(true);
+  expect(app.shows('id:shortcut-ocr-copy >> text:已启用')).toBe(true);
+
+  await app.window('main').pressClose();
+  expect(app.window('main').state()).toMatchObject({ visible: false });
+  await pressShortcut(app, ocrStrokes.copy);
+  await app.waitUntil(() => writes.length === 1);
+  expect(writes).toEqual(['Hello OCR']);
+});
+
+test('OCR 动作关闭开关后立即注销，录入期间暂停注册', async () => {
+  const app = await openFixture({
+    storage: ocrStorage,
+    modules: { nsh: { 'Clipboard.writeText': () => 'written' } },
+  });
+  await app.press('id:settings-shortcuts');
+  await app.press('id:shortcut-ocr-copy-enabled');
+  await app.waitUntil(() =>
+    events(app).includes(`unregister:${ocrStrokes.copy}`),
+  );
+  expect(app.shows('id:shortcut-ocr-copy >> text:已关闭')).toBe(true);
+  expect(app.shows('id:shortcut-ocr-translate >> text:已启用')).toBe(true);
+
+  await app.host.send('set-recording', true);
+  await app.waitUntil(() =>
+    events(app).includes(`unregister:${ocrStrokes.translate}`),
+  );
+  expect(app.shows('id:shortcut-ocr-translate >> text:录入期间已暂停')).toBe(
+    true,
+  );
+  await app.host.send('set-recording', false);
+  await app.waitUntil(
+    () =>
+      events(app).filter(
+        (event) => event === `register:${ocrStrokes.translate}`,
+      ).length === 2,
+  );
+});
+
+test('根组件卸载释放两个 OCR 注册，迟到回调不再触发', async () => {
+  const app = await openFixture({
+    storage: ocrStorage,
+    modules: { nsh: { 'Clipboard.writeText': () => 'written' } },
+  });
+  await app.host.send('unmount-settings');
+  await app.waitUntil(() =>
+    events(app).includes(`unregister:${ocrStrokes.translate}`),
+  );
+  expect(events(app)).toContain(`unregister:${ocrStrokes.copy}`);
+  await pressShortcut(app, ocrStrokes.copy);
+  await app.wait(50);
+  expect(ocrEvents(app)).toEqual([]);
+});
+
+test('OCR 注册失败不影响另一个动作的注册状态', async () => {
+  const app = await openFixture({
+    storage: ocrStorage,
+    host: { params: { registration: 'occupied' } },
+  });
+  await app.press('id:settings-shortcuts');
+  expect(
+    app.shows(
+      'id:shortcut-ocr-translate >> text:注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。',
+    ),
+  ).toBe(true);
+  expect(app.shows('id:shortcut-ocr-copy >> text:已启用')).toBe(true);
+  await pressShortcut(app, ocrStrokes.copy);
+  await app.waitUntil(() => ocrEvents(app).includes('recognize:spatial'));
 });

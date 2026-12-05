@@ -4,13 +4,13 @@ import { GlobalShortcut, Window } from 'nsh/desktop';
 import { openSettings } from '../../../windows/settings/open';
 import { toggleTranslatePin } from '../../../windows/translate/components/TranslateTopBar';
 import { openTranslateWindow } from '../../../windows/translate/TranslateWindow';
+import { cancelOcr, runOcrAction } from '../../ocr/runtime';
 import { type AppSettings, currentSettings } from '../store';
 import { SettingsError } from '../validation';
-import { GLOBAL_SHORTCUT_ID } from './config';
 
 const shortcutActions = [
   {
-    id: GLOBAL_SHORTCUT_ID,
+    id: 'toggle-translate',
     scope: 'global',
     run: openTranslateWindow,
   },
@@ -30,23 +30,45 @@ const shortcutActions = [
     keystroke: 'cmd+w',
     run: () => Window.get('translate')?.hide(),
   },
+  {
+    id: 'ocr-translate',
+    scope: 'global',
+    run: () => void runOcrAction('ocr-translate'),
+  },
+  {
+    id: 'ocr-copy',
+    scope: 'global',
+    run: () => void runOcrAction('ocr-copy'),
+  },
 ] as const;
 
 export const shortcutRecording = signal(false);
-export const translateShortcutStatus = signal('正在读取快捷键配置…');
+/** 每个全局动作独立的注册状态；旧动作的派生状态保持不变。 */
+export const shortcutStatus = signal<Record<string, string>>({});
+export const translateShortcutStatus = computed(
+  () => shortcutStatus()['toggle-translate'] ?? '正在读取快捷键配置…',
+);
+
+function setStatus(id: string, text: string) {
+  shortcutStatus.update((current) => ({ ...current, [id]: text }));
+}
 
 export function setupShortcuts(loaded: Promise<AppSettings>) {
   let disposed = false;
   cleanup(() => {
     disposed = true;
+    // 根组件卸载时取消进行中的识别，避免迟到结果。
+    cancelOcr();
   });
   void loaded.catch((error) => {
     if (!disposed) {
-      translateShortcutStatus.set(
+      const message =
         error instanceof SettingsError
           ? error.message
-          : '无法读取快捷键配置，未启用。',
-      );
+          : '无法读取快捷键配置，未启用。';
+      for (const action of shortcutActions) {
+        if (action.scope === 'global') setStatus(action.id, message);
+      }
     }
   });
 
@@ -79,13 +101,13 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
       const recording = shortcutRecording();
       if (!shortcut) {
         if (action.scope === 'global' && currentSettings()) {
-          translateShortcutStatus.set(shortcut === null ? '未绑定' : '已关闭');
+          setStatus(action.id, shortcut === null ? '未绑定' : '已关闭');
         }
         return;
       }
       if (recording) {
         if (action.scope === 'global') {
-          translateShortcutStatus.set('录入期间已暂停');
+          setStatus(action.id, '录入期间已暂停');
         }
         return;
       }
@@ -98,7 +120,7 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
 
       let active = true;
       let registered = false;
-      translateShortcutStatus.set('正在注册…');
+      setStatus(action.id, '正在注册…');
       cleanup(() => {
         active = false;
         if (registered) GlobalShortcut.unregister(shortcut);
@@ -113,14 +135,15 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
             if (registered) GlobalShortcut.unregister(shortcut);
             return;
           }
-          translateShortcutStatus.set(
+          setStatus(
+            action.id,
             registered
               ? '已启用'
               : '注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。',
           );
         } catch {
           if (active) {
-            translateShortcutStatus.set('注册失败，请重新录入快捷键后重试。');
+            setStatus(action.id, '注册失败，请重新录入快捷键后重试。');
           }
         }
       })();

@@ -17,13 +17,18 @@
     },
     "audio": true,
     "fs": {
-      "read": ["${dataDir}/speech"],
-      "write": ["${dataDir}/speech"]
+      "read": ["${dataDir}/speech", "${dataDir}/ocr-models"],
+      "write": ["${dataDir}/speech", "${dataDir}/ocr-models"]
     },
     "process": {
       "execute": ["/usr/bin/say"]
     },
-    "windows": true,
+    "windows": {
+      "kinds": ["normal", "panel", "overlay"],
+      "levels": ["normal", "floating", "aboveDock"],
+      "overlay": true
+    },
+    "notifications": true,
     "application": true,
     "clipboard": true,
     "openUrl": {
@@ -49,6 +54,9 @@
   "dependencies": {
     "vadu-language": {
       "path": "ext/vadu-language"
+    },
+    "vadu-ocr": {
+      "path": "ext/vadu-ocr"
     },
     "vadu-pointer": {
       "path": "ext/vadu-pointer"

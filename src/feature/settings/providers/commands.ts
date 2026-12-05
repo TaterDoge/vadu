@@ -79,7 +79,8 @@ export function saveProfile(
   create: boolean,
   key: string | null,
 ) {
-  return withSettings(async ({ profiles }, commit) => {
+  return withSettings(async (settings, commit) => {
+    const { profiles } = settings;
     const { profile } = checkProfile(value);
     const index = profiles.findIndex(({ id }) => id === profile.id);
     if (create !== (index === -1)) {
@@ -104,7 +105,6 @@ export function saveProfile(
 
     if (create) profiles.push(profile);
     else profiles[index] = profile;
-
     // 凭据绑定已保存的地址。普通配置写入失败时，保留原凭据。
     await commit();
     if (key === null) return { keyError: null };

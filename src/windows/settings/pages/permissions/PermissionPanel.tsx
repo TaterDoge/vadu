@@ -1,37 +1,27 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
-import { Pointer } from 'vadu-pointer';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-import { openAccessibilitySettings } from '../../../../feature/permissions/accessibility';
+import type { PermissionDefinition } from './permission-definitions';
 
-const statusMeta = {
-  checking: { label: '正在检测', hint: '' },
-  granted: { label: '已授权', hint: '' },
-  denied: { label: '未授权', hint: '' },
-  requesting: { label: '正在请求', hint: '' },
-  requested: {
-    label: '未授权',
-    hint: '已请求系统授权。若没有看到提示，请打开系统设置手动开启；授权后可能需要重启应用。',
-  },
-  checkFailed: {
-    label: '检测失败',
-    hint: '无法检测辅助功能权限，请重新检测。',
-  },
-  requestFailed: {
-    label: '请求失败',
-    hint: '无法请求辅助功能权限，请重试或打开系统设置。',
-  },
-} as const;
+type Status =
+  | 'checking'
+  | 'granted'
+  | 'denied'
+  | 'requesting'
+  | 'requested'
+  | 'checkFailed'
+  | 'requestFailed';
 
-type Status = keyof typeof statusMeta;
+type FinishPosition = 'center' | 'pointer';
 
-/** 通用页和从翻译快捷键打开的引导使用同一份状态与操作。 */
-export function PermissionsPanel(props: {
-  onFinish?: (position?: 'center' | 'pointer') => void;
+export function PermissionPanel(props: {
+  permission: PermissionDefinition;
+  onFinish?: (position?: FinishPosition) => void;
 }) {
+  const { permission } = props;
   const status = signal<Status>('checking');
   const linkFailed = signal(false);
   let revision = 0;
@@ -44,8 +34,8 @@ export function PermissionsPanel(props: {
     let result: Status;
     try {
       const granted = await (request
-        ? Pointer.requestAccessibility()
-        : Pointer.accessibilityGranted());
+        ? permission.request()
+        : permission.check());
       result = granted ? 'granted' : request ? 'requested' : 'denied';
     } catch {
       result = request ? 'requestFailed' : 'checkFailed';
@@ -65,62 +55,95 @@ export function PermissionsPanel(props: {
     const current = revision;
     let opened = false;
     try {
-      opened = (await openAccessibilitySettings()).opened;
+      opened = await permission.openSettings();
     } catch {
       // 无法打开深链时，保留手动前往的路径。
     }
     if (current === revision) linkFailed.set(!opened);
   }
 
-  const hint = () =>
-    linkFailed()
-      ? '无法打开系统设置，请手动前往“隐私与安全性 → 辅助功能”。'
-      : statusMeta[status()].hint;
+  const hint = () => {
+    if (linkFailed()) {
+      return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.settingsLocation}”。`;
+    }
+    switch (status()) {
+      case 'requested':
+        return '已请求系统授权。若没有看到提示，请打开系统设置手动开启；授权后可能需要重启应用。';
+      case 'checkFailed':
+        return `无法检测${permission.title}权限，请重新检测。`;
+      case 'requestFailed':
+        return `无法请求${permission.title}权限，请重试或打开系统设置。`;
+      default:
+        return '';
+    }
+  };
+
+  const statusLabel = () => {
+    switch (status()) {
+      case 'checking':
+        return '正在检测';
+      case 'granted':
+        return '已授权';
+      case 'denied':
+      case 'requested':
+        return '未授权';
+      case 'requesting':
+        return '正在请求';
+      case 'checkFailed':
+        return '检测失败';
+      case 'requestFailed':
+        return '请求失败';
+    }
+  };
 
   return (
-    <Card testID="settings-permissions-card">
+    <Card
+      testID={`permission-${permission.id}`}
+      accessibilityLabel={`${permission.title}权限`}
+    >
       <CardHeader>
-        <CardTitle>辅助功能</CardTitle>
+        <CardTitle>{permission.title}</CardTitle>
       </CardHeader>
       <CardContent class="gap-3">
         <View class="flex-row items-center justify-between gap-3">
-          <Text class="text-sm text-muted-foreground">
-            用于划词翻译和在鼠标位置打开翻译窗口
+          <Text class="flex-1 text-sm text-muted-foreground">
+            {permission.description}
           </Text>
           <Text
             accessibilityLiveRegion="polite"
             class="text-sm text-foreground"
           >
-            {statusMeta[status()].label}
+            {statusLabel()}
           </Text>
         </View>
         <If when={hint()}>
-          <Text class="text-xs text-muted-foreground">{hint()}</Text>
+          <Text class="text-xs leading-5 text-muted-foreground">{hint()}</Text>
         </If>
         <View class="flex-row flex-wrap gap-2">
           <If when={status() !== 'granted'}>
             <Button
-              testID="request-accessibility"
+              testID={`request-${permission.id}`}
               size="sm"
               busy={status() === 'requesting'}
-              onPress={() => update(true)}
+              onPress={() => void update(true)}
             >
               请求授权
             </Button>
             <Button
-              testID="open-accessibility-settings"
+              testID={`open-${permission.id}-settings`}
               size="sm"
               variant="outline"
-              onPress={openSystemSettings}
+              onPress={() => void openSystemSettings()}
             >
               打开系统设置
             </Button>
           </If>
           <Button
-            testID="recheck-accessibility"
+            testID={`recheck-${permission.id}`}
             size="sm"
-            variant="ghost"
-            onPress={() => update(false)}
+            variant="outline"
+            busy={status() === 'checking'}
+            onPress={() => void update(false)}
           >
             重新检测
           </Button>

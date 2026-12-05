@@ -240,13 +240,13 @@ test('设置窗口录入不触发翻译窗口动作，浮窗隐藏或关闭后�
   expect(main.state()).toMatchObject({ visible: true, focused: true });
 });
 
-test('旧配置中打开设置的 Command + W 优先于隐藏，键位和开关只读', async () => {
+test('已保存的打开设置 Command + W 优先于隐藏，键位和开关只读', async () => {
   const storage = {
     'vadu.config': JSON.stringify(
       settingsDocument([
-        { id: 'toggle-translate', keystroke: 'alt+k' },
-        { id: 'open-settings', keystroke: 'cmd+w' },
-        { id: 'pin-translate', keystroke: 'mod+p' },
+        { ...defaultShortcuts[0], keystroke: 'alt+k' },
+        { ...defaultShortcuts[1], keystroke: 'cmd+w' },
+        ...defaultShortcuts.slice(2),
       ]),
     ),
   };
@@ -292,6 +292,7 @@ test('已关闭的局内项保持只读，不拦截窗口隐藏或置顶', async
           defaultShortcuts[0],
           { ...defaultShortcuts[1], keystroke: 'cmd+w', enabled: false },
           { ...defaultShortcuts[2], enabled: false },
+          ...defaultShortcuts.slice(3),
         ]),
       ),
     },
@@ -310,12 +311,14 @@ test('已关闭的局内项保持只读，不拦截窗口隐藏或置顶', async
   expect(app.window('main').state()).toMatchObject({ visible: false });
 });
 
-test('配置损坏时不偷偷启用默认局内绑定或覆盖配置', async () => {
-  const storage = { 'vadu.config': '{' };
-  const app = await openWindows({ storage });
+test('配置损坏时按默认初始化，局内默认绑定生效', async () => {
+  const app = await openWindows({ storage: { 'vadu.config': '{' } });
   await app.window('main').pressClose();
   await app.host.send('open-translate');
   await app.keyboard.press('cmd+,');
-  expect(app.window('main').state()).toMatchObject({ visible: false });
-  expect(app.storage()).toEqual(storage);
+  expect(app.window('main').state()).toMatchObject({
+    visible: true,
+    focused: true,
+  });
+  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
 });

@@ -1,5 +1,6 @@
 import { setAppearance } from './appearance/commands';
 import { setGeneral } from './general/commands';
+import { setOcrPreserveLayout } from './ocr/commands';
 import {
   orderProfiles,
   readProfile,
@@ -17,9 +18,10 @@ import { setSpeechProvider } from './speech/commands';
 import { currentSettings, readSettings } from './store';
 
 export { providerConnectionsSupported } from './providers/commands';
+export { defaultOcr, type OcrSettings } from './ocr/config';
 export {
   captureShortcutKeys,
-  GLOBAL_SHORTCUT_ID,
+  isGlobalShortcut,
   type ShortcutBinding,
 } from './shortcuts/config';
 export { type SpeechProvider, systemSpeechSupported } from './speech/config';
@@ -35,6 +37,7 @@ export const Settings = {
   resetShortcut,
   setShortcutEnabled,
   setSpeechProvider,
+  setOcrPreserveLayout,
   checkProfile,
   readProfile,
   readProfileKey,

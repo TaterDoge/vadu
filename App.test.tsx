@@ -1,6 +1,6 @@
 import { expect, open, test } from 'nsh/test';
 
-test('侧栏显示品牌与五个分类，切换时不显示公共标题与说明', async () => {
+test('侧栏显示品牌与六个分类，切换时不显示公共标题与说明', async () => {
   const app = await open('./App.tsx', {
     width: 960,
     height: 620,
@@ -20,6 +20,7 @@ test('侧栏显示品牌与五个分类，切换时不显示公共标题与说�
   const content = app.layout('id:settings-content')!;
   for (const [id, label] of [
     ['general', '通用'],
+    ['permissions', '权限'],
     ['providers', '服务商'],
     ['appearance', '外观'],
     ['shortcuts', '快捷键'],
@@ -35,6 +36,7 @@ test('侧栏显示品牌与五个分类，切换时不显示公共标题与说�
   }
 
   for (const [id, label] of [
+    ['permissions', '权限'],
     ['providers', '服务商'],
     ['appearance', '外观'],
     ['shortcuts', '快捷键'],
@@ -145,6 +147,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
     const center = (sidebar.x + content.x) / 2;
     for (const [id, label] of [
       ['general', '通用'],
+      ['permissions', '权限'],
       ['providers', '服务商'],
       ['appearance', '外观'],
       ['shortcuts', '快捷键'],
@@ -218,6 +221,7 @@ test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
 
   await app.keyboard.press('tab');
   await app.keyboard.press('tab');
+  await app.keyboard.press('tab');
   expect(app.count('label:通用')).toBe(2);
   await app.keyboard.press('enter');
   expect(app.count('label:服务商')).toBe(2);
@@ -241,6 +245,7 @@ for (const reducedMotion of [false, true]) {
 
     for (const id of [
       'general',
+      'permissions',
       'providers',
       'appearance',
       'shortcuts',

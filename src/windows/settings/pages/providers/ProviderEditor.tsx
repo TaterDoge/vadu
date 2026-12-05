@@ -88,8 +88,8 @@ export function ProviderEditor(props: {
     busy,
     run,
     showToast,
-    confirmAddress: (address, action) =>
-      confirmAddress(address, '确认地址并获取模型', action),
+    // 地址由用户自己填写，直接连接；只补上先填密钥时缺失的地址边界。
+    useAddress,
     changeModel: (model) => patchDraft({ model }),
   });
 
@@ -115,24 +115,10 @@ export function ProviderEditor(props: {
     }
   }
 
-  function confirmAddress(
-    address: string,
-    button: string,
-    action: () => Promise<void>,
-    origin?: string,
-  ) {
-    // 允许新建时先填密钥再输入地址，首次确认的地址成为该草稿密钥的边界。
+  // 草稿密钥只对输入时的地址生效；先填密钥再填地址时，首个使用该密钥的地址成为边界。
+  function useAddress(address: string) {
     const key = draftKey();
     if (key && !key.baseUrl) draftKey.set({ ...key, baseUrl: address });
-    const warning = address.toLowerCase().startsWith('http:')
-      ? 'HTTP 不加密，原文和 API Key 可能被网络中间方读取。'
-      : '';
-    confirmation.set({
-      title: '允许连接服务商？',
-      description: `地址 ${address}\n${origin ? `授权来源 ${origin}。` : ''}模型请求和翻译会发送到该地址。${warning}`,
-      button,
-      action,
-    });
   }
 
   function patchDraft(patch: Partial<ProviderFields>) {
@@ -153,7 +139,7 @@ export function ProviderEditor(props: {
     if (busy()) return;
     try {
       const create = value.id === undefined;
-      const { profile, origin } = Settings.checkProfile({
+      const { profile } = Settings.checkProfile({
         id: props.profileId,
         name: value.name.trim(),
         protocol: value.protocol,
@@ -186,11 +172,8 @@ export function ProviderEditor(props: {
         if (key) resetModels();
         showToast('服务商已保存。');
       };
-      if (profile.baseUrl !== saved()?.baseUrl) {
-        confirmAddress(profile.baseUrl, '确认地址并保存', action, origin);
-      } else {
-        void run(action);
-      }
+      useAddress(profile.baseUrl);
+      void run(action);
     } catch (cause) {
       showError(errorMessage(cause));
     }

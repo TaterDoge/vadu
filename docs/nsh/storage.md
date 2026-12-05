@@ -1,6 +1,6 @@
 # NSH 配置存储与备份恢复
 
-> 当前保存外观、通用、快捷键、朗读服务与翻译服务商配置。API Key 保存在 NSH Storage 的独立键中（明文）。整包导出与恢复仍为设计。
+> 当前保存外观、通用、快捷键、朗读服务、OCR 布局偏好与翻译服务商配置。API Key 保存在 NSH Storage 的独立键中（明文）。整包导出与恢复仍为设计。
 
 ## 1. 一条写入路径
 
@@ -39,10 +39,13 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
       "selectionShortcutPrefill": true
     },
     "speechProvider": "youdao",
+    "ocr": { "preserveLayout": true },
     "shortcuts": [
       { "id": "toggle-translate", "keystroke": null, "enabled": true },
       { "id": "open-settings", "keystroke": "mod+,", "enabled": true },
-      { "id": "pin-translate", "keystroke": "mod+p", "enabled": true }
+      { "id": "pin-translate", "keystroke": "mod+p", "enabled": true },
+      { "id": "ocr-translate", "keystroke": null, "enabled": true },
+      { "id": "ocr-copy", "keystroke": null, "enabled": true }
     ]
   },
   "profiles": []
@@ -52,12 +55,17 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 - 动作 ID 稳定，组合键存 NSH 语法，不存 `⌘` 等显示文本。`mod` 在 Apple 平台代表 Command，其余平台代表 Ctrl；保存时规范化修饰键顺序。
 - 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括三项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段，`mode`、`accent`、`style` 只接受应用提供的选项。
 - `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`pointer` 只在 macOS 生效。缺权限时选择「暂用居中」只影响本次唤起。
-- `general` 出现时必须包含 `translatePosition`，旧配置缺少划词字段时使用上面的默认值。`selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。遇到未知字段或非法值保留原配置。
-- 快捷键列表必须恰好包含这三个动作。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。旧列表的三项均只有 `id` 和字符串 `keystroke` 时，按已开启读取，保留原键位，下次保存时补上 `enabled`。混合新旧字段按坏配置处理。
-- `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`。首次创建配置或缺少语音设置时使用 `youdao`。读取旧值 `off` 或旧版布尔字段 `systemSpeechEnabled` 时改用 `system`，下次保存时写回。值不合法时保留原文档。
+- `general` 必须包含全部六个字段。`selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。
+- 快捷键列表必须恰好包含这五个动作，每项恰好含 `id`、`keystroke`、`enabled`。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。三个全局动作默认不预设键位。
+- `ocr.preserveLayout` 是布尔值，默认 `true`：开启时原生 OCR 返回 rusto-rs 的 Spatial 排版文本，并提示翻译 API 尽量保留行列布局；关闭时返回逐行 text。
+- `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`，默认 `youdao`。
 - `profiles` 按列表顺序存放用户配置，每项记录唯一 ID、API 协议与规范化 Base URL。`temperature` 保存为 0 到 1 之间的 JSON 数字，含两端，默认 `0.3`。读取旧配置时将合法的十进制温度字符串转为数字，下次保存配置时写回。未知或非法字段、重复服务商 ID 均拒绝。
 - Profile 的 `model` 保存为有序字符串数组，例如 `["model-a", "model-b"]`。首个模型是该服务商的默认模型，设置默认模型即把它移到首位。允许空数组，每个 ID 必须非空、唯一、不含控制字符且最多 300 个 Unicode 码点。旧单模型字符串读取为单元素数组，旧空值读取为 `[]`，下次保存时写回数组。
-- JSON 损坏或字段校验失败时，页面提示并禁用编辑，保留原文档。重置本地开发配置时，退出应用，只移除 `storage.json` 中的 `vadu.config` 键，重启后使用默认配置。
+- 缺失、JSON 损坏或不符合当前结构的数据（含未知字段、缺键、非法值）不报错也不保留：读取时直接用默认配置初始化并写回。开发阶段不做历史数据迁移或兼容。重置本地开发配置时，退出应用，只移除 `storage.json` 中的 `vadu.config` 键，重启后使用默认配置。
+
+### OCR 模型缓存（不属于 KV）
+
+rusto-rs 首次使用时下载默认 PP-OCRv6 Tiny FP32 模型，缓存在 `${dataDir}/ocr-models/rusto/`；目录由 `nsh.json` 的 `capabilities.fs` 读写授权，不进入 `storage.json`，也不随配置备份。模型数据可复用；屏幕截图只在内存处理，OCR 完成后清零，不写磁盘。
 
 ### 存放位置与承诺
 

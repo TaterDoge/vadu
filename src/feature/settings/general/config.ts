@@ -1,6 +1,6 @@
 import { detectableLanguages } from '../../../language-detection';
 import { isLanguage, type LanguageCode } from '../../../languages';
-import { decodeOption, invalidConfig, isRecord } from '../validation';
+import { decodeOption, hasFields, invalidConfig } from '../validation';
 
 export const translatePositions = [
   { value: 'center', label: '屏幕居中' },
@@ -28,20 +28,15 @@ export const defaultGeneral: GeneralSettings = {
 };
 
 export function decodeGeneral(value: unknown): GeneralSettings {
-  if (
-    !isRecord(value) ||
-    !Object.hasOwn(value, 'translatePosition') ||
-    Object.keys(value).some((key) => !Object.hasOwn(defaultGeneral, key))
-  ) {
-    throw invalidConfig();
-  }
+  if (!hasFields(value, Object.keys(defaultGeneral))) throw invalidConfig();
   const {
+    translatePosition,
     selectionTranslation,
     selectionExcludedLanguage,
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
-  } = { ...defaultGeneral, ...value };
+  } = value;
   if (
     typeof selectionTranslation !== 'boolean' ||
     typeof selectionClickOnly !== 'boolean' ||
@@ -64,9 +59,9 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionClickOnly,
     selectionShortcutPrefill,
     translatePosition: decodeOption(
-      value.translatePosition,
+      translatePosition,
       translatePositions,
-      '通用配置含有不支持的选项，原配置已保留。',
+      '通用配置含有不支持的选项。',
     ),
   };
 }

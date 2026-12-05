@@ -67,15 +67,14 @@ test('外观保存失败时显示错误，保留原主题与配置，下一次�
   expect(JSON.parse(saved).settings.appearance.accent).toBe('blue');
 });
 
-test('坏配置禁用外观编辑并保留原文档', async () => {
-  const storage = { 'vadu.config': '{' };
-  const app = await open('./fixtures/Theme.tsx', { ...viewport, storage });
+test('坏配置按默认初始化并可继续编辑外观', async () => {
+  const app = await open('./fixtures/Theme.tsx', {
+    ...viewport,
+    storage: { 'vadu.config': '{' },
+  });
   await app.press('id:settings-appearance');
-  expect(app.enabled('id:appearance-dark')).toBe(false);
-  expect(app.shows('text:配置格式损坏或不受支持，原配置已保留，未覆盖。')).toBe(
-    true,
-  );
-  expect(app.storage()).toEqual(storage);
+  expect(app.enabled('id:appearance-dark')).toBe(true);
+  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
 });
 
 test('主题默认跟随系统，手动选择优先，切回系统后继续响应', async () => {
@@ -187,7 +186,7 @@ test('Nova 与 Lyra 切换字体但保持内置字号，导航卸载后保留并
 
 test('外观单选组支持方向键，翻译窗口打开期间共享主题且重开不重置', async () => {
   const app = await open('./fixtures/Theme.tsx', viewport);
-  for (let index = 0; index < 3; index++) await app.keyboard.press('tab');
+  for (let index = 0; index < 4; index++) await app.keyboard.press('tab');
   await app.keyboard.press('enter');
   // 越过剩余两个分类及侧栏折叠按钮，聚焦显示模式。
   for (let index = 0; index < 4; index++) await app.keyboard.press('tab');

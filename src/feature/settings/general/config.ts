@@ -56,6 +56,15 @@ export const defaultGeneral: GeneralSettings = {
   secondTargetLanguage: 'en',
 };
 
+export function resolveAutomaticTarget(
+  source: LanguageCode | null,
+  general: GeneralSettings,
+): LanguageCode {
+  return source === general.defaultTargetLanguage
+    ? general.secondTargetLanguage
+    : general.defaultTargetLanguage;
+}
+
 export function decodeGeneral(value: unknown): GeneralSettings {
   if (!hasFields(value, Object.keys(defaultGeneral))) throw invalidConfig();
   const {

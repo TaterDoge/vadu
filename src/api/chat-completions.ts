@@ -1,4 +1,4 @@
-import { providerConnectionsSupported, Settings } from '../feature/settings';
+import { Settings } from '../feature/settings';
 import type { ProviderProfile } from '../feature/settings/providers/config';
 import { ProviderRequestError } from './request';
 
@@ -13,17 +13,7 @@ type Payload = {
   messages: { role: string; content: string | unknown[] }[];
 };
 
-export function requireDesktop() {
-  if (!providerConnectionsSupported) {
-    throw new ProviderRequestError(
-      'PERMISSION_DENIED',
-      '当前平台不支持服务商连接。',
-    );
-  }
-}
-
 export async function savedConnection(profileId: string, signal?: AbortSignal) {
-  requireDesktop();
   const profile = await Settings.readProfile(profileId);
   signal?.throwIfAborted();
   if (!profile) {

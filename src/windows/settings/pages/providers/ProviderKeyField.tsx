@@ -18,11 +18,7 @@ import {
 } from '@/components/ui/input-group';
 import { Icon } from '@/lib/ui/icons';
 
-import {
-  providerConnectionsSupported,
-  Settings,
-  settingsErrorMessage,
-} from '../../../../feature/settings';
+import { Settings, settingsErrorMessage } from '../../../../feature/settings';
 import { apiKeyError } from '../../../../feature/settings/providers/config';
 import { hintClass, providerHeadingClass } from './providerStyles';
 
@@ -96,12 +92,12 @@ export function ProviderKeyField(props: {
           maxLength={2048}
           value={apiKey()}
           onChange={({ value }) => changeKey(value)}
-          disabled={!providerConnectionsSupported || props.busy}
+          disabled={props.busy}
         />
         <InputGroupAddon align="inline-end" style={{ paddingEnd: 1 }}>
           <IconButton
             accessibilityLabel={keyVisible() ? '隐藏密钥' : '显示密钥'}
-            disabled={!providerConnectionsSupported || props.busy || !apiKey()}
+            disabled={props.busy || !apiKey()}
             onPress={() => keyVisible.set(!keyVisible())}
           >
             <Icon icon={keyVisible() ? EyeOff : Eye} {...iconButtonGlyph()} />
@@ -112,14 +108,12 @@ export function ProviderKeyField(props: {
         class={issue() ? 'text-xs text-destructive' : hintClass}
         accessibilityLiveRegion="polite"
       >
-        {providerConnectionsSupported
-          ? issue() ||
-            (props.draftKey === null
-              ? keyStatus() || '填写服务商的 API Key。'
-              : props.editing
-                ? '离开此处后自动保存 API Key。'
-                : 'API Key 将随新增服务商保存。')
-          : '当前平台不支持服务商连接。'}
+        {issue() ||
+          (props.draftKey === null
+            ? keyStatus() || '填写服务商的 API Key。'
+            : props.editing
+              ? '离开此处后自动保存 API Key。'
+              : 'API Key 将随新增服务商保存。')}
       </Text>
     </View>
   );

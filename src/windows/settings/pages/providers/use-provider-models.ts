@@ -6,7 +6,6 @@ import {
   listModels,
   listModelsDraft,
 } from '../../../../api/models';
-import { providerConnectionsSupported } from '../../../../feature/settings';
 import {
   isValidModelId,
   type ProviderProfile,
@@ -49,7 +48,6 @@ export function useProviderModels(options: ModelControllerOptions) {
     !options.draft().model.includes(manualModel().trim());
   const canFetchModels = computed(
     () =>
-      providerConnectionsSupported &&
       options.draft().protocol === 'chat-completions' &&
       !!options.draft().baseUrl.trim() &&
       (!!options.connection() || !!options.draftKey()?.trim()),

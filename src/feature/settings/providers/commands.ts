@@ -1,4 +1,4 @@
-import { platform, Storage } from 'nsh';
+import { Storage } from 'nsh';
 
 import { updateSettings, withSettings } from '../store';
 import {
@@ -15,12 +15,6 @@ import {
   type ProviderProfile,
 } from './config';
 
-export const providerConnectionsSupported = [
-  'macos',
-  'windows',
-  'linux',
-].includes(platform.os);
-
 export function readProfile(id: string) {
   return withSettings(({ profiles }) =>
     profiles.find((profile) => profile.id === id),
@@ -32,11 +26,6 @@ function secretStorageKey(id: string) {
 }
 
 export function readProfileKey(id: string, baseUrl: string) {
-  if (!providerConnectionsSupported) {
-    return Promise.reject(
-      new SettingsError('PERMISSION_DENIED', '当前平台不支持服务商连接。'),
-    );
-  }
   // 地址校验与密钥读取之间不能插入服务商保存或删除。
   return withSettings(async ({ profiles }) => {
     const profile = profiles.find((item) => item.id === id);
@@ -85,12 +74,6 @@ export function saveProfile(
     const index = profiles.findIndex((profile) => profile.id === id);
     if (create !== (index === -1)) {
       throw invalidConfig('服务商配置已变更，请重新打开后再保存。');
-    }
-    if (!providerConnectionsSupported) {
-      throw new SettingsError(
-        'PERMISSION_DENIED',
-        '当前平台不支持服务商连接。',
-      );
     }
     const previous = profiles[index];
     const { profile } = checkProfile({
@@ -152,9 +135,7 @@ export function removeProfile(id: string) {
     if (!settings.profiles.some((profile) => profile.id === id)) {
       throw new SettingsError('INVALID_CONFIG', '服务商配置已不存在。');
     }
-    if (providerConnectionsSupported) {
-      await Storage.removeItem(secretStorageKey(id));
-    }
+    await Storage.removeItem(secretStorageKey(id));
     settings.profiles = settings.profiles.filter(
       (profile) => profile.id !== id,
     );

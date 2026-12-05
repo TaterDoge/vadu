@@ -63,16 +63,6 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.storage()).toEqual(initialStorage);
 });
 
-test('平台不支持连接时显示限制说明而非服务配置入口', async () => {
-  const app = await open('./fixtures/Translate.tsx', {
-    ...viewport,
-    platform: 'web',
-  });
-  await app.waitFor('text:当前平台不支持服务商连接。');
-  expect(app.shows('text:尚未配置翻译服务')).toBe(false);
-  expect(app.shows('label:前往设置')).toBe(false);
-});
-
 function storageWithChineseSecondTarget() {
   const storage = providerStorageWithKeys(readyProfile);
   const document = JSON.parse(storage['vadu.config']);

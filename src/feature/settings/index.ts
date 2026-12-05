@@ -17,7 +17,6 @@ import {
 import { setSpeechProvider } from './speech/commands';
 import { currentSettings, readSettings } from './store';
 
-export { providerConnectionsSupported } from './providers/commands';
 export { defaultOcr, type OcrSettings } from './ocr/config';
 export {
   captureShortcutKeys,

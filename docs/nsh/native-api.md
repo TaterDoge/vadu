@@ -35,7 +35,7 @@
 - `Settings.saveProfile(id, changes, create, key?)` 在队列内将字段修改合并到最新 Profile，返回校验后的 Profile。新建或更换地址必须提供新的 API Key，其他字段修改不读写密钥。配置和密钥均修改时，先写入密钥，再提交普通配置；普通配置写入失败时尝试恢复原来的密钥记录。删除、排序和凭据操作共用同一队列。
 - `captureShortcutKeys(): string[]`：生成录入临时组合表，排除 NSH 已知保留键及取消 / 移焦键。
 
-可预期错误以 `SettingsError` 拒绝，带安全的 `code` / `message`；错误码包括 `INVALID_CONFIG`、`SHORTCUT_CONFLICT`、`STORAGE_FULL` 和 `PERMISSION_DENIED`。页面仍捕获意外 Promise 拒绝，只显示通用安全提示。
+可预期错误以 `SettingsError` 拒绝，带安全的 `code` / `message`；错误码包括 `INVALID_CONFIG`、`SHORTCUT_CONFLICT` 和 `STORAGE_FULL`。页面仍捕获意外 Promise 拒绝，只显示通用安全提示。
 
 `ext/vadu-pointer` 的 `Pointer.position()` 在 macOS 通过 `device_query` 读取屏幕坐标点。未授权、坐标不可用或平台不支持时返回 `null`。项目的 Cargo 补丁在 `readmouse` 创建系统事件失败时返回专用坐标标记，`vadu-pointer` 将其转换为 `null`。`Pointer.accessibilityGranted()` 只检测辅助功能权限，`Pointer.requestAccessibility()` 由用户点击授权时调用。
 
@@ -146,6 +146,8 @@ TTS 仍按下列目标设计实现，带 `requestId` 和 `profileId`，遵守与
 音频是业务字节，不把浏览器 Blob、HTML audio 或磁盘路径当作 NSH 契约。跨绑定的二进制表达、输入 / 输出大小、媒体类型与播放资源释放，需在对应切片中确定并测试后开放能力。
 
 ## 6. 输入、凭据与授权
+
+vadu 仅发布桌面版，内置服务商连接不再按操作系统分支。
 
 - 翻译 UI 调用传入 `profileId` 和该 Profile 已保存的模型 ID。当前 OCR 只在本机运行，无需 Profile；未来 TTS 调用沿用 `profileId`。核心从 Profile 得到插件与权限，拒绝任意插件路径、临时 config 或已保存密钥覆写。
 - 核心验证对象形状、字段类型、非空文本、语言与当前 kind；文本上限 50,000、Profile 名称上限 100、URL 上限 2,000 个 Unicode 码点。这些是业务限制，不是 NSH 框架限制。

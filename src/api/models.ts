@@ -7,7 +7,6 @@ import {
   completion,
   type Connection,
   providerEndpoint,
-  requireDesktop,
   savedConnection,
 } from './chat-completions';
 import {
@@ -41,7 +40,6 @@ export async function listModelsDraft(
   key: string,
   signal?: AbortSignal,
 ) {
-  requireDesktop();
   key = key.trim();
   if (!isValidApiKey(key)) {
     throw new ProviderRequestError(

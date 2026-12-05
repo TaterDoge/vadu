@@ -30,11 +30,7 @@ import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
 import { pointerPosition } from '../../feature/permissions/accessibility';
-import {
-  providerConnectionsSupported,
-  Settings,
-  settingsErrorMessage,
-} from '../../feature/settings';
+import { Settings, settingsErrorMessage } from '../../feature/settings';
 import '../../feature/settings/appearance/theme';
 import {
   defaultGeneral,
@@ -404,55 +400,46 @@ export function TranslateWindow(
             </Alert>
           </If>
           <If when={settingsLoaded() && !configError() && !sessions().length}>
-            <If
-              when={providerConnectionsSupported}
-              else={
-                <Text class="px-2 pt-2 text-sm text-muted-foreground">
-                  当前平台不支持服务商连接。
-                </Text>
-              }
+            <Empty
+              class="rounded-lg border border-border"
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                padding: 12,
+                gap: 12,
+              }}
             >
-              <Empty
-                class="rounded-lg border border-border"
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  padding: 12,
-                  gap: 12,
-                }}
-              >
-                <EmptyHeader style={{ flex: 1, flexDirection: 'row' }}>
-                  <EmptyMedia
-                    variant="icon"
-                    style={{ marginBottom: 0, flexShrink: 0 }}
-                  >
-                    <Icon
-                      icon={Languages}
-                      size={EMPTY_ICON}
-                      tint={colors.foreground}
-                    />
-                  </EmptyMedia>
-                  <View class="min-w-0 flex-1 gap-1">
-                    <EmptyTitle style={{ textAlign: 'left' }}>
-                      尚未配置翻译服务
-                    </EmptyTitle>
-                    <EmptyDescription style={{ textAlign: 'left' }}>
-                      在「服务商」中启用服务并保存模型。
-                    </EmptyDescription>
-                  </View>
-                </EmptyHeader>
-                <EmptyContent style={{ width: 'auto', flexShrink: 0 }}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    accessibilityLabel="前往设置"
-                    onPress={openSettings}
-                  >
-                    前往设置
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            </If>
+              <EmptyHeader style={{ flex: 1, flexDirection: 'row' }}>
+                <EmptyMedia
+                  variant="icon"
+                  style={{ marginBottom: 0, flexShrink: 0 }}
+                >
+                  <Icon
+                    icon={Languages}
+                    size={EMPTY_ICON}
+                    tint={colors.foreground}
+                  />
+                </EmptyMedia>
+                <View class="min-w-0 flex-1 gap-1">
+                  <EmptyTitle style={{ textAlign: 'left' }}>
+                    尚未配置翻译服务
+                  </EmptyTitle>
+                  <EmptyDescription style={{ textAlign: 'left' }}>
+                    在「服务商」中启用服务并保存模型。
+                  </EmptyDescription>
+                </View>
+              </EmptyHeader>
+              <EmptyContent style={{ width: 'auto', flexShrink: 0 }}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  accessibilityLabel="前往设置"
+                  onPress={openSettings}
+                >
+                  前往设置
+                </Button>
+              </EmptyContent>
+            </Empty>
           </If>
           <Each of={sessions()} key={(session) => session.profile().id}>
             {(session) => (

@@ -7,11 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 
 import { ProviderRequestError } from '../../../../api/request';
-import {
-  providerConnectionsSupported,
-  Settings,
-  settingsErrorMessage,
-} from '../../../../feature/settings';
+import { Settings, settingsErrorMessage } from '../../../../feature/settings';
 import {
   apiKeyError,
   defaultProfileFields,
@@ -72,9 +68,7 @@ export function ProviderEditor(props: {
   const confirmation = signal<Confirmation | null>(null);
   const keyAddress = computed(() => {
     const address = saved()?.baseUrl;
-    return providerConnectionsSupported && address === draft().baseUrl.trim()
-      ? address
-      : null;
+    return address === draft().baseUrl.trim() ? address : null;
   });
   const connection = () => {
     const profile = saved();

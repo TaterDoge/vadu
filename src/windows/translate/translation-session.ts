@@ -3,7 +3,6 @@ import { randomUUID } from 'crypto';
 import { batch, signal } from 'nsh';
 
 import { Translation } from '../../api/translation-task';
-import { providerConnectionsSupported } from '../../feature/settings';
 import type { ProviderProfile } from '../../feature/settings/providers/config';
 import type { LanguageCode } from '../../languages';
 
@@ -13,7 +12,6 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   // 会话会跨设置同步 effect 的重跑复用，直接读取信号以免保留旧值。
   const model = () => selectedModel() ?? profile().model[0];
   const unavailable = () => {
-    if (!providerConnectionsSupported) return '当前平台不支持服务商连接。';
     if (profile().protocol !== 'chat-completions')
       return '该 API 协议尚未接入。';
     return model() ? '' : '请在设置中为此服务商保存模型。';

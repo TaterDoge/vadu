@@ -20,13 +20,14 @@ nsh package --target macos    # 默认输出到 .nsh/out/
 
 - 代码改动先跑 `nsh check`，再跑 `nsh test`。非平凡逻辑补对应回归。NSH 交互测试在 `App.test.tsx` 和 `tests/`，用 `nsh/test`、`id:` / `label:` 定位，专用入口放 `tests/fixtures/`。
 - 侧栏布局改动覆盖矮窗口滚动、缩放和键盘导航。测试 macOS 原生快捷键录入用 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground`，会占用前台焦点。真实托盘、跨应用热键、磁盘恢复和上游取消需要平台或发布构建验证。
+- 图标 CLI 通过 `bun test "vendor/nsh-icons/cli"` 单独验证；测试自带图标数据，不依赖上游源码或联网。
 - 根 `tsconfig.json` 继承 `.nsh/tsconfig.json`。首次检出缺少类型时先跑 `nsh check`。`.nsh/` 由工具生成，不手改、不提交。
 
 ## 按任务找入口
 
 - **设置与托盘**　`App.tsx` 根组件初始化托盘、主题与快捷键，并用受控 `open` 信号声明静默启动的设置主窗口，设置页实现在 `src/windows/settings/SettingsWindow.tsx`，侧栏导航在 `src/windows/settings/SettingsSidebar.tsx`（上游 0.13 移除 sidebar，改由应用拼装）。设置页放在 `src/windows/settings/pages/`。一级分类用 `nav.replace`，选中态取自路由栈。保留侧栏独立滚动。`src/tray.ts` 只负责托盘菜单；主窗口关闭时隐藏由 `<Window>` 的 `closeOnPress={false}` 与 `onClosePress` 实现，托盘、Dock reopen 与浮内快捷键统一走 `src/windows/settings/open.ts` 的 `openSettings()`。
-- **快捷键与翻译浮窗**　动作、作用域、注册和清理集中在 `src/feature/settings/shortcuts/runtime.ts`。录入期间暂停绑定，局内动作仅在浮窗聚焦时生效，全局动作显示实际注册结果。快捷键唤起或聚焦 `src/windows/translate/TranslateWindow.tsx` 的独立窗口；设置导航不添加翻译入口。
-- **界面与主题**　优先使用 `components/ui/` 的 shadcn-nsh 组件和 `lib/ui/theme.ts` 的语义样式。用 `bunx --bun shadcn-nsh@0.15.0 add <组件名>` 按需添加，registry 版本取 `nsh-ui.json`。业务状态归页面，响应式使用 NSH 的 `signal`、`effect`、`cleanup`，条件和列表优先用 `<If>`、`<Each>`。界面图标通过 `lib/ui/icons.tsx` 渲染 `lucide` 图标，尺寸以点指定。保留可访问名称、shadcn-nsh 预设键盘焦点样式和原生拖拽。注释用中文说明原因。
+- **快捷键与翻译浮窗**　动作、作用域、注册和清理集中在 `src/feature/settings/shortcuts/runtime.ts`。录入期间暂停绑定，局内动作仅在浮窗聚焦时生效，全局动作显示实际注册结果。快捷键通过 `src/windows/translate/open.tsx` 唤起或聚焦独立浮窗。`TranslateWindow.tsx` 负责界面组合，`translation-workspace.ts` 管理窗口内状态与命令。
+- **界面与主题**　优先使用 `components/ui/` 的 shadcn-nsh 组件和 `lib/ui/theme.ts` 的语义样式。用 `bunx --bun shadcn-nsh@0.15.0 add <组件名>` 按需添加，registry 版本取 `nsh-ui.json`。组件私有状态留在组件内。页面或窗口内多个层级共用的状态由该工作区的 store 持有，通过 NSH `context` 提供 `signal` / `computed` 和修改命令。应用配置从 `Settings.current()` 读取，初始化使用 `Settings.load()`。组件副作用用 `effect` / `cleanup` 管理，条件和列表优先用 `<If>`、`<Each>`。界面图标通过 `lib/ui/icons.tsx` 渲染 `lucide` 图标，尺寸以点指定。保留可访问名称、shadcn-nsh 预设键盘焦点样式和原生拖拽。注释用中文说明原因。
 - **服务商与翻译**　服务商编辑在 `src/windows/settings/pages/providers/`。`src/feature/settings/providers/` 管理 Profile、接口地址校验及与地址绑定的密钥。请求实现集中在 `src/api/`。`request.ts` 和 `stream.ts` 提供 JSON 与 SSE 接口，`models.ts` 和 `translation.ts` 实现 Chat Completions 业务请求，`translation-task.ts` 管理翻译生命周期。在线朗读接口位于 `src/api/speech/`。
 
 ## 配置、凭据与任务边界

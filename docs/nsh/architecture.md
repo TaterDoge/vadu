@@ -12,11 +12,13 @@
 
 ## 2. 窗口与运行时
 
-NSH 自有窗口由同一个应用 engine 渲染，共享响应式状态与模块。设置主窗口和通过 `Window.open` 创建的翻译工作台，不等同于 Electron 的两个 renderer 进程。独立嵌入的 view 才可能拥有另一套 engine / VM。
-
 主窗口通过 `src/tray.ts` 使用 `nsh/desktop` 的原生托盘，不新增 Rust 桥接。启动不显示设置窗口；托盘、Dock reopen 或浮内快捷键通过 `openSettings()` 打开并聚焦，关闭主窗口只隐藏，隐藏不卸载视图。NSH window model v2 中，启动可见性由根组件的受控 `open` 信号决定。生命周期配置见 [菜单栏托盘](../../README.md#菜单栏托盘)。
 
-因此，两扇应用窗口可以共用视图状态，不需要互发窗口消息。普通配置统一由 TS 设置模块读取、校验和更新；UI 中的共享状态只是视图快照，不能绕过保存校验。
+应用启动、设置页和翻译窗通过 `Settings.load()` 等待同一次初始化，并从 `Settings.current()` 响应式读取已提交的配置。修改通过 Settings 命令校验并保存。
+
+服务商工作区的搜索、筛选和选中 ID 归 `provider-workspace-store.ts`，列表和编辑器通过 NSH `context` 读取 signal。模型抽屉和检测弹窗共用当前编辑器的模型状态，编辑草稿和临时显示的密钥随编辑器卸载清理。
+
+翻译窗的创建、聚焦和外部提交归 `src/windows/translate/open.tsx`。窗口内的原文、语种、任务及朗读归 `translation-workspace.ts`，通过 NSH context 提供给输入区、语言选择与结果卡片。每张卡片保留自己的模型、结果和活动请求 ID。尺寸测量与定位归 `use-translate-window-layout.ts`。隐藏浮窗保留草稿，同时停止翻译、OCR 和朗读。
 
 `App.tsx` 根组件初始化托盘、主题与快捷键，并用显式 `<Window id="main">` 声明设置窗口；设置窗口 TSX 位于 `src/windows/settings/SettingsWindow.tsx` 和 `src/windows/translate/TranslateWindow.tsx`。设置窗口的侧栏由本地 `SettingsSidebar.tsx` 拼装，内容区使用 NavStack / NavPage。桌面侧栏宽度在展开的 216 点与折叠的 72 点之间切换，窗口跨越 768 点断点时自动更新状态。底部按钮可手动切换，侧栏展开时按钮靠右，折叠时按钮居中。内容卡片始终紧贴侧栏右缘。六个一级分类用 `replace` 切换，选中态来自路由栈。折叠状态隐藏文字并居中图标，保留分类的可访问名称。侧栏内容独立滚动。
 
@@ -70,16 +72,16 @@ macOS 鼠标模式缺少辅助功能权限时，翻译窗居中打开并显示�
 
 ### 已实现链路与验证入口
 
-本次重构基线包括工作树中的 Rust → TypeScript 迁移。NSH 0.6.1 下，重构前 122 项测试通过，重构后 `bun fmt --check`、`nsh check` 及全部 129 项 `nsh test` 通过。新增回归覆盖改址时的迟到密钥、草稿密钥的地址绑定、隐藏时的模型请求、并发翻译的独立终态及关窗取消。下表的测试名对应仓库中的 `.test.tsx` 文件。
+下表的测试名对应仓库中的 `.test.tsx` 文件。
 
 | 用户入口                     | 状态与副作用                                                                                                                                                                                                                                                                      | 失败或退出路径                                                                                                             | 回归入口                                           |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 启动、关设置、托盘打开或退出 | `App.tsx` 根组件初始化托盘 / 主题 / 快捷键并声明受控 `<Window id="main">`，启动不显示，`openSettings()` 打开或聚焦，`onClosePress` 隐藏                                                                                                                                           | 隐藏保留页面，卸载清除托盘                                                                                                 | Tray、AppShortcuts                                 |
 | 切分类、缩放、外观选择       | `NavStack.replace` 切换一级页，侧栏独立滚动。`AppearancePage` 提交单项外观设置，主题监听器更新两窗共享的 token                                                                                                                                                                    | 切页卸载页面资源，缩放保留路由，重启恢复已保存主题                                                                         | App、Theme、Item、Kbd                              |
 | 录入、重置与触发快捷键       | `ShortcutsPage` 临时捕获按键。`shortcuts/config.ts` 定义默认组合、别名和保留键，Settings 校验后串行保存。`setupShortcuts` 负责全局注册和焦点内绑定                                                                                                                                | 冲突保留原绑定，取消录入恢复绑定，注销后忽略迟到的回调                                                                     | Shortcuts、GlobalShortcuts、AppShortcuts、Settings |
-| 配置读取、服务商筛选与排序   | `ProvidersPage` 持有筛选与选中 ID。拖拽和无障碍移动均提交可见 ID 顺序，Settings 重新读取 `vadu.config` 后写入                                                                                                                                                                     | 隐藏条目保留原位，坏文档保留原值，排序失败保持已保存顺序                                                                   | Providers、Settings                                |
-| 服务商增删改、编辑或查看凭据 | `ProviderEditor` 按 ID 管理草稿、保存和删除确认。`ProviderAdvancedFields` 管理折叠表单，`ProviderKeyField` 管理遮罩和当前地址的凭据读取。Settings 先写配置，再写地址绑定的独立密钥键                                                                                              | 失焦清除载入值，改址时丢弃迟到的读取结果并清除原地址的草稿密钥，切换服务商销毁草稿，密钥写入失败单独提示                   | Providers、Settings                                |
-| 选模型、刷新、健康检测       | `ProviderModelField` 使用右侧 Drawer 管理多选模型和候选列表，检测弹窗使用已保存的连接检测单个候选模型。`models.ts` 核对已保存的凭据绑定地址，也支持用本次输入的密钥查询已确认的草稿地址                                                                                           | 安全错误显示在弹窗或页面上。关闭检测弹窗、隐藏或关闭窗口、卸载编辑器均中止对应请求，恢复后可重试                           | Providers                                          |
+| 配置读取、服务商筛选与排序   | 工作区 store 持有筛选与选中 ID。拖拽和无障碍移动均提交可见 ID 顺序，Settings 串行读取最新配置并写入                                                                                                                                                                               | 隐藏条目保留原位，损坏的配置初始化为默认值，排序失败保持已保存顺序                                                         | Providers、Settings                                |
+| 服务商增删改、编辑或查看凭据 | `ProviderEditor` 按 ID 管理草稿与删除确认。`ProviderKeyField` 按当前地址读取和遮罩凭据。Settings 在同一队列内提交凭据与配置                                                                                                                                                       | 失焦或切换时清除显示值，改址使旧读取失效。普通配置提交失败时恢复原密钥记录                                                 | Providers、Settings                                |
+| 选模型、刷新、健康检测       | `useProviderModels` 管理多选模型、候选列表与单模型检测。右侧抽屉与检测弹窗读取同一编辑器的状态。请求模块校验连接及凭据绑定                                                                                                                                                        | 关闭检测弹窗、隐藏或关闭窗口、卸载编辑器时中止相应请求                                                                     | Providers                                          |
 | 唤起浮窗、编辑、复制、固定   | `openTranslateWindow` 复用固定窗口 ID。`TranslateInput` 持有输入引用，`TranslateTextToolbar` 复制当前原文或译文，图钉更新窗口层级                                                                                                                                                 | 空输入禁用操作，复制失败显示提示，未固定失焦隐藏，关闭释放窗口状态                                                         | TranslateWindow、AppShortcuts、GlobalShortcuts     |
 | 提交翻译、收取增量、取消     | 浮窗按启用的 Profile 显示卡片，用卡片当前模型并行请求可用服务商。`translation-session.ts` 保存各卡活动 ID 与结果，`translation-task.ts` 按请求登记回调与中止控制器，`translation.ts` 从 `stream.ts` 读取 SSE                                                                      | 拒绝受理直接返回错误。受理后每个请求各有一个终态。取消、隐藏、关闭或卸载先使本窗 ID 失效，再中止请求，保留已显示的部分译文 | TranslationTask、TranslateWindow、AppShortcuts     |
 | OCR 快捷键、框选与识别       | `runOcrAction` 先准备 rusto-rs PP-OCRv6 Tiny FP32 基座与韩文、日文识别器，再打开非激活、不可聚焦的透明选择层。鼠标松开后关闭选择层，再用 xcap 截取选区；图片只在内存传递给 OCR，随后清零。OCR 翻译取图后立即开窗，原文工具栏显示识别状态；识别完才提交翻译，默认保留 Spatial 布局 | Esc、右键、零面积或显示器变化取消框选、不截图；取图后隐藏或关闭翻译窗会取消识别，不交付迟到结果；OCR 复制不打开翻译窗口    | OcrCapture、OcrShortcuts                           |

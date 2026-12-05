@@ -14,13 +14,14 @@
 
 选 NSH 自带存储，不引入数据库、前端 localStorage 封装、通用 KV API 或新的文件线程。所有普通配置共用一个业务文档。后续备份复用该文档，不需要分别收集各页面的 signal。
 
-- **按业务模块管理规则**。`src/feature/settings/` 下的 `appearance/`、`general/`、`shortcuts/`、`speech/`、`providers/` 各自提供配置类型、严格校验与修改命令。`store.ts` 负责模块组合、读写队列和快照。`index.ts` 对外提供统一的 Settings 入口。
+- **按业务模块管理规则**。`src/feature/settings/` 下的 `appearance/`、`general/`、`shortcuts/`、`speech/`、`ocr/`、`providers/` 各自提供配置类型、严格校验与修改命令。`store.ts` 负责模块组合、读写队列和快照。`index.ts` 对外提供统一的 Settings 入口。
 - **UI 只提交意图**：如修改某个快捷键，不把旧的整包配置传回保存。每次操作读取最新值后更新单项。
-- **整段读改写串行**：Storage 只保证单次调用有序，设置模块用 Promise 队列协调同一应用 engine 内的更新，避免两个异步读改写丢失修改；失败不阻塞后续操作。读取等待此前排队的写入。此队列不提供跨进程事务，不自动广播其他页面的视图快照。
-- **一包提交**：校验和编码全部成功后，只调用一次 `Storage.setItem`；业务校验失败或存储配额不足，不修改原值。成功读取或保存后更新 `Settings.current()` 响应式快照，供主题、快捷键与翻译窗口观察；失败不发布新值。
+- **整段读改写串行**：Storage 只保证单次调用有序，设置模块用 Promise 队列协调同一应用 engine 内的更新，避免两个异步读改写丢失修改；失败不阻塞后续操作。显式调用 `Settings.read()` 时等待此前排队的写入。队列作用域为当前应用 engine。
+- **共享配置快照**。`Settings.load()` 合并并发初始化，成功后复用 `Settings.current()` 的值，失败后可重试。应用启动、设置页与翻译窗共用这条加载路径。
+- **一包提交**。校验和编码全部成功后，只调用一次 `Storage.setItem`；业务校验失败或存储配额不足，不修改原值。成功读取或保存后更新 `Settings.current()` 响应式快照，供主题、快捷键与翻译窗口观察；失败不发布新值。
 - **不分散读写**：后续普通配置仍由对应业务入口提交，不在页面直接调用 Storage。暂不建立通用仓储接口、订阅层或迁移框架。
 
-配置与密钥使用 `nsh` 导出的异步 `Storage.getItem`、`Storage.setItem` 和 `Storage.removeItem`，路径及写盘由 [NSH Storage](https://nsh.dev/zh-CN/modules/nsh/#storage) 管理。`JSON.parse` 的结果作为不可信输入逐层校验，不能靠类型断言跳过。NSH 负责本地加载与后台写盘。读取时兼容上一版的完整快捷键绑定列表、服务商温度的十进制字符串及单模型字符串。
+配置与密钥使用 `nsh` 导出的异步 `Storage.getItem`、`Storage.setItem` 和 `Storage.removeItem`，路径及写盘由 [NSH Storage](https://nsh.dev/zh-CN/modules/nsh/#storage) 管理。`JSON.parse` 的结果作为不可信输入逐层校验，不能靠类型断言跳过。NSH 负责本地加载与后台写盘。
 
 ## 2. 当前数据格式
 
@@ -55,15 +56,15 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 ```
 
 - 动作 ID 稳定，组合键存 NSH 语法，不存 `⌘` 等显示文本。`mod` 在 Apple 平台代表 Command，其余平台代表 Ctrl；保存时规范化修饰键顺序。
-- 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括三项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段，`mode`、`accent`、`style` 只接受应用提供的选项。
-- `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`pointer` 只在 macOS 生效。缺权限时自动居中，不改写 `pointer` 偏好。
+- 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括五项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段，`mode`、`accent`、`style` 只接受应用提供的选项。
+- `general.translatePosition` 接受 `center` 或 `pointer`，默认配置采用 `center`。`pointer` 只在 macOS 生效。缺权限时自动居中，不改写 `pointer` 偏好。
 - 初始化配置时，`general.selectionTranslation` 默认开启（划词后显示翻译图标）。已保存的开关值保持不变。
 - `general` 必须包含全部八个字段。`defaultTargetLanguage` 默认取 NSH `localeSettings().languages[0]` 的 BCP 47 语言代码，映射到应用语言表；无法映射时回退英语。`secondTargetLanguage` 默认英语。两者必须是应用支持的语言代码。OCR 和手动输入提交翻译时，原文语言与第一目标语言一致则使用第二目标语言，否则（含无法识别）使用第一目标语言。手动输入以浮窗所选源语言为准（默认自动检测）；手动选定的目标语言优先于自动选择。`selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。
 - 快捷键列表必须恰好包含这五个动作，每项恰好含 `id`、`keystroke`、`enabled`。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。三个全局动作默认不预设键位。
 - `ocr.preserveLayout` 是布尔值，默认 `true`：开启时原生 OCR 返回 rusto-rs 的 Spatial 排版文本，并提示翻译 API 尽量保留行列布局；关闭时返回逐行 text。
 - `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`，默认 `youdao`。
-- `profiles` 按列表顺序存放用户配置，每项记录唯一 ID、API 协议与规范化 Base URL。`temperature` 保存为 0 到 1 之间的 JSON 数字，含两端，默认 `0.3`。读取旧配置时将合法的十进制温度字符串转为数字，下次保存配置时写回。未知或非法字段、重复服务商 ID 均拒绝。
-- Profile 的 `model` 保存为有序字符串数组，例如 `["model-a", "model-b"]`。首个模型是该服务商的默认模型，设置默认模型即把它移到首位。允许空数组，每个 ID 必须非空、唯一、不含控制字符且最多 300 个 Unicode 码点。旧单模型字符串读取为单元素数组，旧空值读取为 `[]`，下次保存时写回数组。
+- `profiles` 按列表顺序存放用户配置，每项记录唯一 ID、API 协议与规范化 Base URL。`temperature` 保存为 0 到 1 之间的 JSON 数字，含两端，默认 `0.3`。未知或非法字段、重复服务商 ID 均拒绝。
+- Profile 的 `model` 保存为有序字符串数组，例如 `["model-a", "model-b"]`。首个模型是该服务商的默认模型，设置默认模型即把它移到首位。允许空数组，每个 ID 必须非空、唯一、不含控制字符且最多 300 个 Unicode 码点。
 - 缺失、JSON 损坏或不符合当前结构的数据（含未知字段、缺键、非法值）不报错也不保留：读取时直接用默认配置初始化并写回。开发阶段不做历史数据迁移或兼容。重置本地开发配置时，退出应用，只移除 `storage.json` 中的 `vadu.config` 键，重启后使用默认配置。
 
 ### OCR 模型缓存（不属于 KV）
@@ -99,7 +100,7 @@ NSH Storage 上限为所有 KV 合计 **5 MiB**。`setItem` 接受内存更新�
 
 ## 4. 后续配置如何接入
 
-当前文档保存 `settings.appearance`、`settings.shortcuts`、`settings.speechProvider` 和 `profiles`。其他集合随对应业务接入。
+当前文档保存 `settings` 下的外观、通用、快捷键、朗读与 OCR 偏好，以及 `profiles`。其他集合随对应业务接入。
 
 | 数据                                           | 持久化位置 / 整包备份策略                                                                 |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |

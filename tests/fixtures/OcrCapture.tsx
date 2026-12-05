@@ -1,5 +1,6 @@
-import { mount, signal, Text, View } from 'nsh';
-import { GlobalShortcut } from 'nsh/desktop';
+import { host, mount, signal, Text, View } from 'nsh';
+import { GlobalShortcut, Window, windows } from 'nsh/desktop';
+import { ScreenCapture } from 'vadu-ocr';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@/src/windows/ocr/OcrCaptureOverlay';
 
 const result = signal('');
+const visibleAtCapture = signal<string[] | null>(null);
 const duplicate = signal('');
 const active = signal(false);
 
@@ -34,23 +36,36 @@ async function runCapture() {
 function OcrCaptureFixture() {
   GlobalShortcut.register = async () => true;
   GlobalShortcut.unregister = () => {};
+  const captureRegion = ScreenCapture.captureRegion;
+  ScreenCapture.captureRegion = (region) => {
+    visibleAtCapture.set(
+      windows()
+        .filter((window) => window.state()?.visible)
+        .map((window) => window.id),
+    );
+    return captureRegion(region);
+  };
+  host.on('open-capture-windows', () => {
+    Window.open(() => <Text>Translate</Text>, { id: 'translate' });
+    Window.open(() => <Text>划词浮标</Text>, {
+      id: 'selection-icon',
+      kind: 'panel',
+      activate: false,
+      focusable: false,
+    });
+    Window.open(() => <Text>原本隐藏</Text>, { id: 'hidden' }).hide();
+  });
+  host.on('reopen-translate', () => Window.get('translate')?.show());
+  host.on('cancel-capture', () => void cancelOcrCapture());
+  host.on('duplicate-capture', () => {
+    void captureScreenRegion().then((value) =>
+      duplicate.set(value === null ? '重复触发已忽略' : '重复触发未忽略'),
+    );
+  });
   return (
     <View class="flex-1 gap-3 p-4">
       <Button testID="ocr-start" onPress={() => void runCapture()}>
         开始框选
-      </Button>
-      <Button testID="ocr-cancel" onPress={() => void cancelOcrCapture()}>
-        取消框选
-      </Button>
-      <Button
-        testID="ocr-duplicate"
-        onPress={() => {
-          void captureScreenRegion().then((value) =>
-            duplicate.set(value === null ? '重复触发已忽略' : '重复触发未忽略'),
-          );
-        }}
-      >
-        重复触发
       </Button>
       <Button
         testID="ocr-geometry"
@@ -95,6 +110,7 @@ function OcrCaptureFixture() {
       <Text testID="ocr-active">{active() ? '框选忙碌' : '框选空闲'}</Text>
       <Text testID="ocr-duplicate-result">{duplicate()}</Text>
       <Text testID="ocr-result">{result()}</Text>
+      <Text>{`取图时可见窗口 ${JSON.stringify(visibleAtCapture())}`}</Text>
     </View>
   );
 }

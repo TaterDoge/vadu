@@ -1,7 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 import type { ScreenRegion } from 'vadu-ocr';
 
-async function openCapture() {
+async function openCapture({ fail = false } = {}) {
   const captures: ScreenRegion[] = [];
   const app = await open('./fixtures/OcrCapture.tsx', {
     width: 960,
@@ -11,6 +11,7 @@ async function openCapture() {
       'vadu-ocr': {
         'ScreenCapture.captureRegion': (region: ScreenRegion) => {
           captures.push(region);
+          if (fail) throw new Error('capture failed');
           return {
             png: new Uint8Array([1, 2, 3]),
             width: Math.round(region.width * 2),
@@ -39,6 +40,49 @@ async function readResult(app: Awaited<ReturnType<typeof openCapture>>['app']) {
   return JSON.parse(line.slice('OCR 结果 '.length));
 }
 
+const visibleWindows = ['main', 'translate', 'selection-icon'];
+
+async function openCaptureWindows(
+  app: Awaited<ReturnType<typeof openCapture>>['app'],
+) {
+  await app.host.send('open-capture-windows');
+  await app.waitUntil(() =>
+    visibleWindows.every((id) => app.window(id).state()?.visible === true),
+  );
+  expect(app.window('hidden').state()?.visible).toBe(false);
+}
+
+test('框选和取图前隐藏所有窗口，取图后恢复原可见窗口', async () => {
+  const { app, captures } = await openCapture();
+  await openCaptureWindows(app);
+  await startCapture(app);
+  for (const id of visibleWindows) {
+    expect(app.window(id).state()?.visible).toBe(false);
+  }
+  await app.host.send('reopen-translate');
+  await app.waitUntil(() => app.window('translate').state()?.visible === true);
+  await app.drag('id:ocr-overlay', { x: 120, y: 80 });
+  expect((await readResult(app)).width).toBe(240);
+  expect(captures).toHaveLength(1);
+  expect(app.texts()).toContain('取图时可见窗口 []');
+  for (const id of visibleWindows) {
+    expect(app.window(id).state()?.visible).toBe(true);
+  }
+  expect(app.window('hidden').state()?.visible).toBe(false);
+});
+
+test('截图失败也恢复原可见窗口', async () => {
+  const { app } = await openCapture({ fail: true });
+  await openCaptureWindows(app);
+  await startCapture(app);
+  await app.drag('id:ocr-overlay', { x: 120, y: 80 });
+  expect(await readResult(app)).toEqual({ error: 'ERR_NSH_HOST_ERROR' });
+  for (const id of visibleWindows) {
+    expect(app.window(id).state()?.visible).toBe(true);
+  }
+  expect(app.window('hidden').state()?.visible).toBe(false);
+});
+
 test('拖选后关闭非激活框选层，再用 xcap 截取选区', async () => {
   const { app, captures } = await openCapture();
   await startCapture(app);
@@ -62,13 +106,18 @@ test('右键取消不截图并清理框选层', async () => {
   expect(app.count('id:ocr-overlay')).toBe(0);
 });
 
-test('Esc 取消不截图并清理框选层', async () => {
+test('Esc 取消不截图、清理框选层并恢复原可见窗口', async () => {
   const { app, captures } = await openCapture();
+  await openCaptureWindows(app);
   await startCapture(app);
   await app.keyboard.press('escape');
   expect(await readResult(app)).toBeNull();
   expect(captures).toEqual([]);
   expect(app.count('id:ocr-overlay')).toBe(0);
+  for (const id of visibleWindows) {
+    expect(app.window(id).state()?.visible).toBe(true);
+  }
+  expect(app.window('hidden').state()?.visible).toBe(false);
 });
 
 test('零面积选区视为取消，不截图', async () => {
@@ -82,10 +131,10 @@ test('零面积选区视为取消，不截图', async () => {
 test('忙碌时重复触发被忽略', async () => {
   const { app, captures } = await openCapture();
   await startCapture(app);
-  await app.press('id:ocr-duplicate');
-  await app.waitFor('text:重复触发已忽略');
-  await app.press('id:ocr-cancel');
+  await app.host.send('duplicate-capture');
+  await app.host.send('cancel-capture');
   expect(await readResult(app)).toBeNull();
+  await app.waitFor('text:重复触发已忽略');
   expect(captures).toEqual([]);
 });
 

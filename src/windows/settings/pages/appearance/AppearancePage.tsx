@@ -23,8 +23,7 @@ import { themePreferences } from '../../../../feature/settings/appearance/theme'
 import { useSettingsPage } from '../../hooks/use-settings-page';
 
 export function AppearancePage() {
-  const { ready, error, load, run } = useSettingsPage();
-  load(Settings.read);
+  const { ready, error, run } = useSettingsPage();
 
   function save(patch: Partial<AppearanceSettings>) {
     void run(() => Settings.setAppearance(patch));

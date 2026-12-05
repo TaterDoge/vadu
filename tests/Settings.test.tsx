@@ -530,6 +530,29 @@ test('首次读取写入失败可重试，初始化成功后只读已有配置',
   expect(writes).toBe(2);
 });
 
+test('并发加载只读一次，失败可重试，成功后复用配置快照', async () => {
+  let reads = 0;
+  const app = await open('fixtures/Settings.tsx', {
+    platform: 'macos',
+    modules: {
+      nsh: {
+        'Storage.getItem': () => {
+          if (++reads === 1) throw new Error('unavailable');
+          return JSON.stringify(config());
+        },
+      },
+    },
+  });
+  await app.press('id:load-shared');
+  expect(status(app)).toEqual({ code: 'INTERNAL' });
+  expect(reads).toBe(1);
+  await app.press('id:load-shared');
+  expect(status(app).settings.appearance).toEqual(defaultAppearance);
+  expect(reads).toBe(2);
+  await app.press('id:load-shared');
+  expect(reads).toBe(2);
+});
+
 test('外观、快捷键、朗读服务与翻译服务商并发保存，各项保留且密钥独立', async () => {
   const app = await open('fixtures/Settings.tsx', { platform: 'macos' });
   await app.press('id:update-modules');

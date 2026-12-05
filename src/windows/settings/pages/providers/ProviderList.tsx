@@ -1,5 +1,5 @@
 import { Funnel, GripVertical, Inbox, Server } from 'lucide';
-import { computed, Scroll, type Signal, signal, Text, View } from 'nsh';
+import { computed, Scroll, signal, Text, View } from 'nsh';
 import { Select } from 'nsh/base';
 
 import { Button, buttonLook, IconButton } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { colors } from '@/lib/ui/theme';
 
 import { Settings } from '../../../../feature/settings';
 import type { ProviderProfile } from '../../../../feature/settings/providers/config';
-import type { Capability } from './ProvidersPage';
+import { useProviderWorkspace } from './provider-workspace-store';
 
 const filters = [
   { value: 'all', title: '全部状态' },
@@ -23,16 +23,9 @@ const filters = [
   { value: 'disabled', title: '仅已停用' },
 ];
 
-export function ProviderList(props: {
-  providers: () => ProviderProfile[];
-  capability: () => Capability;
-  compact: () => boolean;
-  query: Signal<string>;
-  filter: Signal<string>;
-  selectedId: Signal<string>;
-  onSelect: (id: string) => void;
-  onAdd: () => void;
-}) {
+export function ProviderList(props: { compact: boolean }) {
+  const { visibleProfiles, filtered, query, filter, selectedId, add } =
+    useProviderWorkspace();
   const scrollY = signal(0);
   const pointerY = signal(0);
   const drag = signal<{
@@ -44,7 +37,7 @@ export function ProviderList(props: {
   let rowStep = 0;
   const preview = computed(() => {
     const current = drag();
-    if (!current || current.rows !== props.providers()) return null;
+    if (!current || current.rows !== visibleProfiles()) return null;
     const { rows, from, startY, step } = current;
     const delta = pointerY() + scrollY() - startY;
     const offset = Math.max(
@@ -55,7 +48,7 @@ export function ProviderList(props: {
   });
 
   function moveProvider(from: number, to: number) {
-    const rows = props.providers();
+    const rows = visibleProfiles();
     if (from === to || !rows[from] || !rows[to]) return;
     const sorted = rows.slice();
     const [moved] = sorted.splice(from, 1);
@@ -67,7 +60,7 @@ export function ProviderList(props: {
   function startDrag(from: number, pageY: number) {
     pointerY.set(pageY);
     drag.set({
-      rows: props.providers(),
+      rows: visibleProfiles(),
       from,
       startY: pageY + scrollY(),
       step: rowStep,
@@ -95,7 +88,7 @@ export function ProviderList(props: {
   return (
     <View
       class={
-        props.compact()
+        props.compact
           ? 'min-h-36 flex-1 gap-1 p-1'
           : 'min-h-0 w-48 shrink-0 gap-1 p-1'
       }
@@ -103,8 +96,8 @@ export function ProviderList(props: {
       <InputGroup class="shrink-0" accessibilityLabel="服务商搜索与筛选">
         <InputGroupInput
           accessibilityLabel="搜索服务商"
-          value={props.query()}
-          onChange={({ value }) => props.query.set(value)}
+          value={query()}
+          onChange={({ value }) => query.set(value)}
           placeholder="搜索服务商"
           class="min-w-0"
         />
@@ -112,15 +105,15 @@ export function ProviderList(props: {
           <Select
             {...listboxProps({ minWidth: 112 })}
             items={filters}
-            value={props.filter()}
-            onChange={({ value }) => props.filter.set(value ?? 'all')}
+            value={filter()}
+            onChange={({ value }) => filter.set(value ?? 'all')}
             align="end"
             cover={false}
             trigger={
               <IconButton
                 accessibilityLabel="按启用状态筛选"
                 icon={Funnel}
-                selected={props.filter() !== 'all'}
+                selected={filter() !== 'all'}
               />
             }
             renderItem={(item) => <OptionRow item={item} />}
@@ -128,15 +121,12 @@ export function ProviderList(props: {
         </InputGroupAddon>
       </InputGroup>
       <If
-        when={props.providers().length > 0}
+        when={visibleProfiles().length > 0}
         else={
           <Empty testID="providers-list-empty" style={{ padding: 8, gap: 4 }}>
             <Icon icon={Inbox} size={18} tint={colors.mutedForeground} />
             <EmptyDescription>
-              {props.capability() === '翻译' &&
-              (props.query().trim() || props.filter() !== 'all')
-                ? '没有匹配的服务商'
-                : '暂无服务商'}
+              {filtered() ? '没有匹配的服务商' : '暂无服务商'}
             </EmptyDescription>
           </Empty>
         }
@@ -148,7 +138,7 @@ export function ProviderList(props: {
           contentClass="gap-2"
           onScroll={({ offset }) => scrollY.set(offset.y)}
         >
-          <Each of={props.providers()} key={(p) => p.id}>
+          <Each of={visibleProfiles()} key={(p) => p.id}>
             {(item, index) => (
               <View
                 testID={`provider-row-${item().id}`}
@@ -158,11 +148,11 @@ export function ProviderList(props: {
                   item().name + (item().enabled ? '，已启用' : '，已停用')
                 }
                 accessibilityState={{
-                  selected: props.selectedId() === item().id,
+                  selected: selectedId() === item().id,
                 }}
                 accessibilityActions={[
                   ...(index() > 0 ? [{ name: 'move-up', label: '上移' }] : []),
-                  ...(index() + 1 < props.providers().length
+                  ...(index() + 1 < visibleProfiles().length
                     ? [{ name: 'move-down', label: '下移' }]
                     : []),
                 ]}
@@ -172,7 +162,7 @@ export function ProviderList(props: {
                   if (actionName === 'move-down')
                     moveProvider(index(), index() + 1);
                 }}
-                onPress={() => props.onSelect(item().id)}
+                onPress={() => selectedId.set(item().id)}
                 focusVisibleStyle={buttonLook('ghost').focusVisibleStyle}
                 onLayout={({ bounds }) => {
                   // 行在无内边距的内容容器内，第二行的 y 就是排序步长。
@@ -180,7 +170,7 @@ export function ProviderList(props: {
                 }}
                 class="h-9 flex-row items-center gap-2 rounded-lg pr-2 pl-1 hover:bg-accent"
                 classList={{
-                  'bg-muted': props.selectedId() === item().id,
+                  'bg-muted': selectedId() === item().id,
                   'shadow-md': preview()?.from === index(),
                 }}
                 style={{
@@ -196,11 +186,11 @@ export function ProviderList(props: {
                   style={{
                     cursor: preview()?.from === index() ? 'grabbing' : 'grab',
                   }}
-                  classList={{ 'opacity-0': props.providers().length < 2 }}
+                  classList={{ 'opacity-0': visibleProfiles().length < 2 }}
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
                   onStartShouldSetResponder={() =>
-                    props.providers().length > 1 && rowStep > 0
+                    visibleProfiles().length > 1 && rowStep > 0
                   }
                   onResponderGrant={({ pageY }) => startDrag(index(), pageY)}
                   onResponderMove={({ pageY }) => pointerY.set(pageY)}
@@ -217,7 +207,7 @@ export function ProviderList(props: {
                 <Text
                   class="min-w-0 flex-1 text-xs text-foreground"
                   classList={{
-                    'font-semibold': props.selectedId() === item().id,
+                    'font-semibold': selectedId() === item().id,
                   }}
                   style={{ numberOfLines: 1, textOverflow: 'ellipsis' }}
                 >
@@ -234,16 +224,14 @@ export function ProviderList(props: {
           </Each>
         </Scroll>
       </If>
-      <If when={props.capability() === '翻译'}>
-        <Button
-          accessibilityLabel="新增翻译服务商"
-          onPress={props.onAdd}
-          variant="secondary"
-          style={{ flexShrink: 0 }}
-        >
-          新增翻译服务商
-        </Button>
-      </If>
+      <Button
+        accessibilityLabel="新增翻译服务商"
+        onPress={add}
+        variant="secondary"
+        style={{ flexShrink: 0 }}
+      >
+        新增翻译服务商
+      </Button>
     </View>
   );
 }

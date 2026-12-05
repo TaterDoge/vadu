@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, signal } from 'nsh';
+import { cleanup, computed, context, effect, signal } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import {
@@ -13,7 +13,7 @@ import {
 
 type ModelDraft = Pick<ProviderProfile, 'model' | 'protocol' | 'baseUrl'>;
 
-export type ModelControllerOptions = {
+type ModelControllerOptions = {
   draft: () => ModelDraft;
   connection: () => ProviderProfile | null;
   draftKey: () => string | null;
@@ -132,10 +132,33 @@ export function useProviderModels(options: ModelControllerOptions) {
     }
   }
 
+  const selectedModels = () => options.draft().model;
+
   function addModel() {
     if (!canAddModel()) return;
-    options.changeModel([...options.draft().model, manualModel().trim()]);
+    options.changeModel([...selectedModels(), manualModel().trim()]);
     manualModel.set('');
+  }
+
+  function removeModel(id: string) {
+    options.changeModel(selectedModels().filter((value) => value !== id));
+  }
+
+  function toggleModel(id: string) {
+    if (selectedModels().includes(id)) removeModel(id);
+    else options.changeModel([...selectedModels(), id]);
+  }
+
+  function setDefaultModel(id: string) {
+    options.changeModel([
+      id,
+      ...selectedModels().filter((value) => value !== id),
+    ]);
+  }
+
+  function selectCheckModel(id: string | null) {
+    checkSelection.set(id);
+    checkStatus.set('');
   }
 
   function openModelCheck() {
@@ -179,11 +202,12 @@ export function useProviderModels(options: ModelControllerOptions) {
   }
 
   return {
-    models,
+    selectedModels,
+    busy: options.busy,
     modelPickerOpen,
     manualModel,
     modelCheckOpen,
-    checkSelection,
+    selectCheckModel,
     checking,
     checkStatus,
     availableModels,
@@ -195,10 +219,21 @@ export function useProviderModels(options: ModelControllerOptions) {
     changeModelPicker,
     fetchModels,
     addModel,
+    removeModel,
+    toggleModel,
+    setDefaultModel,
     openModelCheck,
     closeModelCheck,
     testModel,
   };
 }
 
-export type ProviderModels = ReturnType<typeof useProviderModels>;
+export const ProviderModelsContext = context<ReturnType<
+  typeof useProviderModels
+> | null>(null);
+
+export function useProviderModelStore() {
+  const models = ProviderModelsContext();
+  if (!models) throw new Error('服务商模型编辑区未挂载。');
+  return models;
+}

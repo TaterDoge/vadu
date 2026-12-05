@@ -3,7 +3,6 @@ import { cleanup, effect, keymap, lifecycle, signal, type ViewRef } from 'nsh';
 import { toast } from '@/components/ui/toast';
 
 import {
-  type AppSettings,
   captureShortcutKeys,
   Settings,
   settingsErrorMessage,
@@ -11,7 +10,7 @@ import {
 import { shortcutRecording } from '../../../../feature/settings/shortcuts/runtime';
 
 export function useShortcutSettings() {
-  const settings = signal<AppSettings | null>(null);
+  const ready = signal(false);
   const recording = signal<string | null>(null);
   const pending = signal(false);
   const toastId = 'shortcut-toast';
@@ -39,16 +38,14 @@ export function useShortcutSettings() {
   });
 
   async function apply(
-    action: () => Promise<AppSettings>,
+    action: () => Promise<unknown>,
     reportError: (text: string) => void = (text) => showToast(text, true),
   ) {
     if (pending() || disposed) return false;
     pending.set(true);
     try {
-      const next = await action();
-      if (disposed) return false;
-      settings.set(next);
-      return true;
+      await action();
+      return !disposed;
     } catch (cause) {
       if (!disposed) {
         reportError(settingsErrorMessage(cause, '无法访问配置，请稍后重试。'));
@@ -59,10 +56,12 @@ export function useShortcutSettings() {
     }
   }
 
-  void apply(Settings.read);
+  void apply(Settings.load).then((loaded) => {
+    if (loaded && !disposed) ready.set(true);
+  });
 
   function bindingFor(id: string) {
-    return settings()?.shortcuts.find((item) => item.id === id);
+    return Settings.current()?.shortcuts.find((item) => item.id === id);
   }
 
   function clearBlurCancellation() {
@@ -157,7 +156,7 @@ export function useShortcutSettings() {
   }
 
   return {
-    settings,
+    ready,
     recording,
     pending,
     bindingFor,

@@ -6,7 +6,7 @@ import { useShortcutSettings } from './use-shortcut-settings';
 
 export function ShortcutsPage() {
   const {
-    settings,
+    ready,
     recording,
     pending,
     bindingFor,
@@ -35,7 +35,7 @@ export function ShortcutsPage() {
                   shortcut={shortcut}
                   recording={recording}
                   binding={() => bindingFor(shortcut().id)}
-                  ready={!!settings()}
+                  ready={ready()}
                   busy={pending()}
                   onToggleRecording={toggleRecording}
                   onBlur={handleRecordingBlur}

@@ -27,20 +27,12 @@ import {
 } from '@/components/ui/sheet';
 import { Icon } from '@/lib/ui/icons';
 
-import type { ProviderProfile } from '../../../../feature/settings/providers/config';
 import { ModelCheckDialog } from './ModelCheckDialog';
 import { hintClass, providerHeadingClass } from './providerStyles';
-import type { ProviderModels } from './use-provider-models';
+import { useProviderModelStore } from './use-provider-models';
 
-type ModelDraft = Pick<ProviderProfile, 'model'>;
-
-export function ProviderModelPicker(props: {
-  draft: () => ModelDraft;
-  busy: boolean;
-  models: ProviderModels;
-  onChange: (model: string[]) => void;
-}) {
-  const model = props.models;
+export function ProviderModelPicker() {
+  const model = useProviderModelStore();
   return (
     <View class="gap-1.5">
       <View class="flex-row items-center justify-between gap-2">
@@ -51,7 +43,7 @@ export function ProviderModelPicker(props: {
             accessibilityLabel="测试模型"
             variant="secondary"
             icon={Activity}
-            disabled={props.busy || !model.canCheckModels()}
+            disabled={model.busy() || !model.canCheckModels()}
             onPress={model.openModelCheck}
           >
             测试
@@ -60,76 +52,31 @@ export function ProviderModelPicker(props: {
             testID="provider-model-list"
             accessibilityLabel="选择模型"
             variant="secondary"
-            disabled={props.busy}
+            disabled={model.busy()}
             onPress={() => model.changeModelPicker(true)}
           >
             <Icon icon={Layers} {...buttonGlyph('secondary')} />
             选择模型
           </Button>
-          <ModelPickerSheet
-            open={model.modelPickerOpen()}
-            busy={props.busy}
-            models={model.availableModels()}
-            selected={props.draft().model}
-            manualModel={model.manualModel()}
-            onOpenChange={model.changeModelPicker}
-            onRefresh={() => model.fetchModels()}
-            canFetchModels={model.canFetchModels()}
-            canAddModel={model.canAddModel()}
-            onCancel={() => model.changeModelPicker(false)}
-            onManualModelChange={model.manualModel.set}
-            onAdd={model.addModel}
-            onSelect={(id) => {
-              const selected = props.draft().model;
-              props.onChange(
-                selected.includes(id)
-                  ? selected.filter((value) => value !== id)
-                  : [...selected, id],
-              );
-            }}
-          />
+          <ModelPickerSheet />
         </View>
       </View>
-      <ModelCheckDialog
-        open={model.modelCheckOpen()}
-        models={model.availableModels()}
-        selectedId={model.checkModelId()}
-        status={model.checkStatus()}
-        busy={props.busy}
-        loadingModels={props.busy && !model.checking()}
-        checking={model.checking()}
-        onSelect={(value) => {
-          model.checkSelection.set(value);
-          model.checkStatus.set('');
-        }}
-        onClose={model.closeModelCheck}
-        onTest={model.testModel}
-      />
+      <ModelCheckDialog />
       <Card>
         <CardContent>
           <ItemGroup testID="provider-model" accessibilityLabel="已选模型">
-            <Each of={props.draft().model}>
+            <Each of={model.selectedModels()}>
               {(item) => (
                 <SelectedModel
                   id={item()}
-                  isDefault={props.draft().model[0] === item()}
-                  busy={props.busy}
-                  onSetDefault={() => {
-                    const id = item();
-                    props.onChange([
-                      id,
-                      ...props.draft().model.filter((other) => other !== id),
-                    ]);
-                  }}
-                  onRemove={() =>
-                    props.onChange(
-                      props.draft().model.filter((id) => id !== item()),
-                    )
-                  }
+                  isDefault={model.selectedModels()[0] === item()}
+                  busy={model.busy()}
+                  onSetDefault={() => model.setDefaultModel(item())}
+                  onRemove={() => model.removeModel(item())}
                 />
               )}
             </Each>
-            <If when={props.draft().model.length === 0}>
+            <If when={model.selectedModels().length === 0}>
               <Text class={hintClass}>未选择模型</Text>
             </If>
           </ItemGroup>
@@ -139,25 +86,13 @@ export function ProviderModelPicker(props: {
   );
 }
 
-function ModelPickerSheet(props: {
-  open: boolean;
-  busy: boolean;
-  models: string[];
-  selected: string[];
-  manualModel: string;
-  onOpenChange: (open: boolean) => void;
-  onRefresh: () => void;
-  canFetchModels: boolean;
-  canAddModel: boolean;
-  onCancel: () => void;
-  onManualModelChange: (value: string) => void;
-  onAdd: () => void;
-  onSelect: (id: string) => void;
-}) {
+function ModelPickerSheet() {
+  const model = useProviderModelStore();
+  const close = () => model.changeModelPicker(false);
   return (
     <Sheet
-      open={props.open}
-      onOpenChange={({ open }) => props.onOpenChange(open)}
+      open={model.modelPickerOpen()}
+      onOpenChange={({ open }) => model.changeModelPicker(open)}
     >
       <SheetContent side="right" accessibilityLabel="管理模型">
         <SheetHeader>
@@ -170,37 +105,37 @@ function ModelPickerSheet(props: {
           searchAccessibilityLabel="搜索模型"
           placeholder="搜索模型…"
           autoFocus
-          loading={props.busy}
-          items={props.models.map((id) => ({
+          loading={model.busy()}
+          items={model.availableModels().map((id) => ({
             id,
             label: id,
-            checked: props.selected.includes(id),
-            disabled: props.busy,
+            checked: model.selectedModels().includes(id),
+            disabled: model.busy(),
           }))}
           listStyle={{ flex: 1, minHeight: 0 }}
           searchSuffix={
             <IconButton
               accessibilityLabel="刷新模型列表"
-              disabled={props.busy || !props.canFetchModels}
-              onPress={props.onRefresh}
+              disabled={model.busy() || !model.canFetchModels()}
+              onPress={() => model.fetchModels()}
             >
               <Icon icon={RefreshCw} {...iconButtonGlyph()} />
             </IconButton>
           }
           empty={
             <Text class="px-3 py-2 text-sm text-muted-foreground">
-              {props.models.length ? '没有匹配的模型' : '暂无模型'}
+              {model.availableModels().length ? '没有匹配的模型' : '暂无模型'}
             </Text>
           }
           footer={
-            <If when={props.busy && props.models.length === 0}>
+            <If when={model.busy() && model.availableModels().length === 0}>
               <Text class="px-3 py-2 text-sm text-muted-foreground">
                 正在获取模型…
               </Text>
             </If>
           }
-          onCancel={props.onCancel}
-          onSelect={({ id }) => props.onSelect(id)}
+          onCancel={close}
+          onSelect={({ id }) => model.toggleModel(id)}
         />
         <View class="flex-row items-center gap-2">
           <Input
@@ -208,26 +143,23 @@ function ModelPickerSheet(props: {
             accessibilityLabel="手动输入模型 ID"
             placeholder="输入模型 ID"
             maxLength={300}
-            readonly={props.busy}
-            value={props.manualModel}
-            onChange={({ value }) => props.onManualModelChange(value)}
-            onSubmit={props.onAdd}
+            readonly={model.busy()}
+            value={model.manualModel()}
+            onChange={({ value }) => model.manualModel.set(value)}
+            onSubmit={model.addModel}
           />
           <IconButton
             accessibilityLabel="添加模型"
             variant="secondary"
             size="lg"
             icon={Plus}
-            disabled={!props.canAddModel}
-            onPress={props.onAdd}
+            disabled={!model.canAddModel()}
+            onPress={model.addModel}
           />
         </View>
         <SheetFooter>
-          <Button
-            accessibilityLabel="完成选择"
-            onPress={() => props.onOpenChange(false)}
-          >
-            {`完成(已选${props.selected.length}个)`}
+          <Button accessibilityLabel="完成选择" onPress={close}>
+            {`完成(已选${model.selectedModels().length}个)`}
           </Button>
         </SheetFooter>
       </SheetContent>

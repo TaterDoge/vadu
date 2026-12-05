@@ -13,6 +13,7 @@ import {
   defaultProfileFields,
   type ProviderProfile,
 } from '../../../../feature/settings/providers/config';
+import { useProviderWorkspace } from './provider-workspace-store';
 import {
   type AdvancedFields,
   ProviderAdvancedFields,
@@ -22,8 +23,12 @@ import {
   ProviderConfirmationDialog,
 } from './ProviderConfirmationDialog';
 import { ProviderKeyField } from './ProviderKeyField';
-import { createProviderModelField } from './ProviderModelField';
+import { ProviderModelPicker } from './ProviderModelPicker';
 import { hintClass, providerHeadingClass } from './providerStyles';
+import {
+  ProviderModelsContext,
+  useProviderModels,
+} from './use-provider-models';
 
 type ProviderFields = Omit<ProviderProfile, 'id' | keyof AdvancedFields> &
   AdvancedFields;
@@ -51,12 +56,10 @@ function profileFields(value: Draft) {
   };
 }
 
-export function ProviderEditor(props: {
-  profileId: string;
-  onCreated: () => void;
-  onDeleted: () => void;
-}) {
-  const { profileId } = props;
+export function ProviderEditor(props: { profileId: string }) {
+  // 工作区按 ID 挂载编辑器；切换 ID 会卸载并清理当前草稿。
+  const profileId = props.profileId;
+  const workspace = useProviderWorkspace();
   const busy = signal(false);
   const saved = computed(() =>
     Settings.current()?.profiles.find((p) => p.id === profileId),
@@ -93,7 +96,7 @@ export function ProviderEditor(props: {
     toast.dismiss(toastId);
   });
 
-  const { ModelField, resetModels } = createProviderModelField({
+  const models = useProviderModels({
     draft,
     connection,
     draftKey: () => draftKey()?.value ?? null,
@@ -145,7 +148,7 @@ export function ProviderEditor(props: {
       draftKey.set(null);
       keyVisible.set(false);
     }
-    if (addressChanged || patch.protocol !== undefined) resetModels();
+    if (addressChanged || patch.protocol !== undefined) models.resetModels();
     draft.set({ ...value, ...patch });
   }
 
@@ -186,7 +189,7 @@ export function ProviderEditor(props: {
     if (!draft().id || key === null) return;
     const value = key.value.trim();
     keyVisible.set(false);
-    if (!apiKeyError(value)) resetModels();
+    if (!apiKeyError(value)) models.resetModels();
     const result = Settings.saveProfile(
       profileId,
       { baseUrl: key.baseUrl },
@@ -219,7 +222,7 @@ export function ProviderEditor(props: {
       const profile = await Settings.saveProfile(profileId, fields, true, key);
       if (!mounted) return;
       draft.set(profile);
-      props.onCreated();
+      workspace.clearFilters();
       showToast('服务商已新增。');
     });
   }
@@ -233,7 +236,7 @@ export function ProviderEditor(props: {
       button: '确认删除',
       action: async () => {
         await Settings.removeProfile(profile.id);
-        if (mounted) props.onDeleted();
+        if (mounted) workspace.selectFirstVisible();
       },
     });
   }
@@ -323,7 +326,9 @@ export function ProviderEditor(props: {
         onBlur={saveKey}
         keyVisible={keyVisible}
       />
-      <ModelField />
+      <ProviderModelsContext.Provider value={models}>
+        <ProviderModelPicker />
+      </ProviderModelsContext.Provider>
       <ProviderAdvancedFields
         value={draft()}
         busy={busy()}

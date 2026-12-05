@@ -8,10 +8,9 @@ import { defaultOcr } from '../../../../feature/settings/ocr/config';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 
 export function OcrSettings() {
-  const { ready, error, load, run } =
+  const { ready, error, run } =
     useSettingsPage('无法读取识别配置，请稍后重试。');
   const pending = signal(false);
-  load(Settings.read);
 
   const preferences = () => Settings.current()?.ocr ?? defaultOcr;
 

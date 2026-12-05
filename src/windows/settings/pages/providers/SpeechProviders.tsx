@@ -1,5 +1,5 @@
 import { Volume2 } from 'lucide';
-import { cleanup, Scroll, signal } from 'nsh';
+import { Scroll, signal } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -16,10 +16,10 @@ import { colors } from '@/lib/ui/theme';
 
 import {
   Settings,
-  settingsErrorMessage,
   type SpeechProvider,
   systemSpeechSupported,
 } from '../../../../feature/settings';
+import { useSettingsPage } from '../../hooks/use-settings-page';
 
 const providers: {
   value: SpeechProvider;
@@ -34,28 +34,18 @@ const providers: {
 ];
 
 export function SpeechProviders() {
+  const { ready, error, run } = useSettingsPage();
   const pending = signal(false);
-  const error = signal('');
-  let mounted = true;
-  cleanup(() => {
-    mounted = false;
-  });
 
-  async function apply(action: () => Promise<unknown>) {
+  async function save(provider: SpeechProvider) {
     if (pending()) return;
     pending.set(true);
-    error.set('');
     try {
-      await action();
-    } catch (cause) {
-      if (mounted)
-        error.set(settingsErrorMessage(cause, '无法访问配置，请稍后重试。'));
+      await run(() => Settings.setSpeechProvider(provider));
     } finally {
-      if (mounted) pending.set(false);
+      pending.set(false);
     }
   }
-
-  void apply(Settings.read);
 
   return (
     <Scroll
@@ -79,11 +69,11 @@ export function SpeechProviders() {
           <Select
             value={Settings.current()?.speechProvider ?? null}
             placeholder="选择朗读服务"
-            disabled={!Settings.current() || pending()}
+            disabled={!ready() || pending()}
             onChange={({ value }) => {
               const option = providers.find((item) => item.value === value);
               if (option && !option.disabled) {
-                void apply(() => Settings.setSpeechProvider(option.value));
+                void save(option.value);
               }
             }}
           >

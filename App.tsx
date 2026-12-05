@@ -18,7 +18,7 @@ function App() {
   cleanup(Application.on('reopen', openSettings));
   setupTray();
   setupTheme();
-  setupShortcuts(Settings.read());
+  setupShortcuts(Settings.load());
   setupSelectionTranslation();
 
   return (

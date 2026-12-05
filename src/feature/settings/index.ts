@@ -15,7 +15,7 @@ import {
   setShortcutEnabled,
 } from './shortcuts/commands';
 import { setSpeechProvider } from './speech/commands';
-import { currentSettings, readSettings } from './store';
+import { currentSettings, loadSettings, readSettings } from './store';
 
 export { defaultOcr, type OcrSettings } from './ocr/config';
 export {
@@ -28,6 +28,7 @@ export type { AppSettings } from './store';
 export { SettingsError, settingsErrorMessage } from './validation';
 
 export const Settings = {
+  load: loadSettings,
   read: readSettings,
   current: currentSettings,
   setAppearance,

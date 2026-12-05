@@ -16,6 +16,7 @@ test('通用页保存划词开关、排除语言、最小长度和点击模式',
           general: {
             ...config.settings.general,
             translatePosition: 'pointer',
+            selectionTranslation: false,
           },
         },
       }),

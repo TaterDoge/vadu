@@ -47,7 +47,7 @@ export type GeneralSettings = {
 
 export const defaultGeneral: GeneralSettings = {
   translatePosition: 'center',
-  selectionTranslation: false,
+  selectionTranslation: true,
   selectionExcludedLanguage: 'zh-Hans',
   selectionMinLength: 0,
   selectionClickOnly: false,

@@ -1,7 +1,16 @@
 import { expect, test } from 'nsh/test';
 
+import { languageCodeFromLocale } from '../src/feature/settings/general/config';
 import { detectLanguage } from '../src/language-detection';
 import { getLanguage, isLanguage, languages } from '../src/languages';
+
+test('BCP 47 系统语言映射为翻译语言代码', () => {
+  expect(languageCodeFromLocale('en-US')).toBe('en');
+  expect(languageCodeFromLocale('zh-Hans-CN')).toBe('zh-Hans');
+  expect(languageCodeFromLocale('zh-TW')).toBe('zh-Hant');
+  expect(languageCodeFromLocale('de-DE')).toBe('de');
+  expect(languageCodeFromLocale('unsupported-XX')).toBe('en');
+});
 
 test('自动识别中英日韩', () => {
   expect(detectLanguage('你好，世界！')).toBe('zh-Hans');

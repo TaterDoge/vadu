@@ -1,7 +1,10 @@
 import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Card, CardContent } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 
 import { accessibilitySupported } from '../../../../feature/permissions/accessibility';
 import { Settings } from '../../../../feature/settings';
@@ -10,8 +13,14 @@ import {
   type GeneralSettings,
   translatePositions,
 } from '../../../../feature/settings/general/config';
+import { isLanguage, languages } from '../../../../languages';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 import { SelectionSettings } from './SelectionSettings';
+
+const languageOptions = languages.map(({ value, title }) => ({
+  value,
+  title,
+}));
 
 export function GeneralPage() {
   const { ready, error, load, run } = useSettingsPage();
@@ -20,6 +29,18 @@ export function GeneralPage() {
 
   function save(translatePosition: GeneralSettings['translatePosition']) {
     void run(() => Settings.setGeneral({ translatePosition }));
+  }
+
+  function saveLanguage(
+    field: 'defaultTargetLanguage' | 'secondTargetLanguage',
+    value: string | null,
+  ) {
+    if (!value || !isLanguage(value)) return;
+    void run(() =>
+      field === 'defaultTargetLanguage'
+        ? Settings.setGeneral({ defaultTargetLanguage: value })
+        : Settings.setGeneral({ secondTargetLanguage: value }),
+    );
   }
 
   return (
@@ -67,6 +88,54 @@ export function GeneralPage() {
             首次打开和从隐藏状态恢复时定位。鼠标模式将窗口左上角放在指针处，并让窗口留在屏幕内。
           </Text>
         </If>
+      </View>
+      <View role="group" accessibilityLabel="翻译目标语言" class="gap-3">
+        <Text
+          role="header"
+          accessibilityLevel={2}
+          class="text-sm font-semibold text-foreground"
+        >
+          翻译目标语言
+        </Text>
+        <Card>
+          <CardContent class="gap-2">
+            <View class="flex-row items-center justify-between">
+              <Text class="text-sm text-foreground">默认目标语言</Text>
+              <Select
+                value={preferences().defaultTargetLanguage}
+                disabled={!ready()}
+                onChange={({ value }) =>
+                  saveLanguage('defaultTargetLanguage', value)
+                }
+              >
+                <SelectTrigger
+                  testID="default-target-language"
+                  accessibilityLabel="默认目标语言"
+                  style={{ minWidth: 136 }}
+                />
+                <SelectContent items={languageOptions} cover={false} />
+              </Select>
+            </View>
+            <Separator />
+            <View class="flex-row items-center justify-between">
+              <Text class="text-sm text-foreground">第二目标语言</Text>
+              <Select
+                value={preferences().secondTargetLanguage}
+                disabled={!ready()}
+                onChange={({ value }) =>
+                  saveLanguage('secondTargetLanguage', value)
+                }
+              >
+                <SelectTrigger
+                  testID="second-target-language"
+                  accessibilityLabel="第二目标语言"
+                  style={{ minWidth: 136 }}
+                />
+                <SelectContent items={languageOptions} cover={false} />
+              </Select>
+            </View>
+          </CardContent>
+        </Card>
       </View>
       <If when={accessibilitySupported}>
         <SelectionSettings

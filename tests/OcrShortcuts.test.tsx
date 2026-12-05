@@ -51,6 +51,21 @@ async function openOcr(options: OpenOptions = {}) {
   });
 }
 
+function ocrStorageWithTargets(
+  defaultTargetLanguage: string,
+  secondTargetLanguage: string,
+) {
+  const storage = ocrStorage();
+  const document = JSON.parse(storage['vadu.config']);
+  document.settings.general.defaultTargetLanguage = defaultTargetLanguage;
+  document.settings.general.secondTargetLanguage = secondTargetLanguage;
+  return { ...storage, 'vadu.config': JSON.stringify(document) };
+}
+
+function ocrStorageWithSecondTarget(secondTargetLanguage: string) {
+  return ocrStorageWithTargets('en', secondTargetLanguage);
+}
+
 function ocrShortcutStorage() {
   const storage = providerStorageWithKeys(
     provider('ready', '本轮服务', { model: ['model-a'] }),
@@ -74,6 +89,68 @@ const pointerStub = {
     'Pointer.requestAccessibility': true,
   },
 };
+
+test('OCR 原文是默认目标语言时使用第二目标语言', async () => {
+  const app = await openOcr({
+    storage: ocrStorageWithSecondTarget('de'),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  await app.press('id:ocr-translate');
+  await app.waitUntil(() => app.requests().length > 0);
+  expect(app.shows('text:德语')).toBe(true);
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'from English to German',
+  );
+});
+
+test('OCR 原文是第二目标语言时使用默认目标语言', async () => {
+  const app = await openOcr({
+    storage: ocrStorageWithTargets('zh-Hans', 'en'),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  await app.host.send('set-text', 'Hello OCR');
+  await app.press('id:ocr-translate');
+  await app.waitUntil(() => app.requests().length > 0);
+  expect(app.shows('text:简体中文')).toBe(true);
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'from English to Simplified Chinese',
+  );
+});
+
+for (const [name, text, source] of [
+  ['韩文', '안녕하세요 반갑습니다', 'Korean'],
+  ['日文', 'こんにちは世界', 'Japanese'],
+  ['法文', 'Bonjour le monde', 'French'],
+] as const) {
+  test(`OCR 原文是${name}时使用默认目标语言`, async () => {
+    const app = await openOcr({
+      storage: ocrStorageWithTargets('zh-Hans', 'en'),
+      network: {
+        'POST https://example.com/v1/chat/completions': {
+          headers: sseHeaders,
+          body: translationBody('译文'),
+        },
+      },
+    });
+    await app.host.send('set-text', text);
+    await app.press('id:ocr-translate');
+    await app.waitUntil(() => app.requests().length > 0);
+    expect(app.shows('text:简体中文')).toBe(true);
+    expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+      `from ${source} to Simplified Chinese`,
+    );
+  });
+}
 
 test('真实全局 OCR 翻译快捷键进入 Spatial OCR 和翻译流程', async () => {
   const app = await open('./fixtures/Shortcuts.tsx', {
@@ -124,6 +201,70 @@ test('真实全局 OCR 复制快捷键不打开翻译窗', async () => {
   expect(app.texts().join(' ')).toContain(
     'OCR 事件 ["prepare","capture","recognize:spatial"]',
   );
+});
+
+test('截图完成就显示翻译窗和进度，识别完成才提交翻译', async () => {
+  const app = await openOcr({
+    storage: ocrStorage(),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-translate');
+  await waitForEvent(app, 'recognize:spatial');
+  expect(app.window('translate').state()?.visible).toBe(true);
+  await app.waitFor('text:正在识别…');
+  expect(app.requests()).toHaveLength(0);
+  await app.host.send('release');
+  await app.waitUntil(() => app.requests().length === 1);
+  expect(app.value('id:translation-source-input')).toBe('Hello OCR');
+  expect(app.shows('text:正在识别…')).toBe(false);
+});
+
+test('推理时隐藏翻译窗会取消 OCR，不提交迟到的结果', async () => {
+  const app = await openOcr({ storage: ocrStorage() });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-translate');
+  await waitForEvent(app, 'recognize:spatial');
+  await app.waitFor('text:正在识别…');
+  await app.host.send('hide-translate');
+  await waitForEvent(app, 'cancel-native');
+  await app.host.send('release');
+  await app.wait(50);
+  expect(app.window('translate').state()?.visible).toBe(false);
+  expect(app.shows('text:正在识别…')).toBe(false);
+  expect(app.requests()).toHaveLength(0);
+});
+
+test('识别失败时撤掉进度，不提交翻译', async () => {
+  const app = await openOcr({ storage: ocrStorage() });
+  await app.host.send('set-hold', true);
+  await app.host.send('set-text', '   ');
+  await app.press('id:ocr-translate');
+  await app.waitFor('text:正在识别…');
+  await app.host.send('release');
+  await waitForEvent(app, 'notify:ERR_VADU_OCR_EMPTY');
+  expect(app.window('translate').state()?.visible).toBe(true);
+  expect(app.shows('text:正在识别…')).toBe(false);
+  expect(app.requests()).toHaveLength(0);
+});
+
+test('推理时编辑原文会取消 OCR 并保留手动输入', async () => {
+  const app = await openOcr({ storage: ocrStorage() });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-translate');
+  await app.waitFor('text:正在识别…');
+  await app.type('id:translation-source-input', 'My draft');
+  await waitForEvent(app, 'cancel-native');
+  await app.host.send('release');
+  await app.wait(50);
+  expect(app.shows('text:正在识别…')).toBe(false);
+  expect(app.value('id:translation-source-input')).toBe('My draft');
+  expect(app.requests()).toHaveLength(0);
 });
 
 test('先准备模型，再框选识别；Spatial 布局传入翻译 API', async () => {

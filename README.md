@@ -2,7 +2,7 @@
 
 ## NSH 重写中
 
-应用基于 NSH 0.8.0，界面使用 TSX，业务使用 TypeScript。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版已接入 OpenAI 兼容 Chat Completions，支持保存服务商、从接口获取模型、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR 通过 xcap 框选截图，并用 rusto-rs 默认 PP-OCRv6 Tiny FP32 本地识别；默认输出 Spatial 格式，布局可配置关闭。截图只在内存使用，识别后清零。TTS Profile、第三方插件与备份恢复仍在迁移中。
+应用基于 NSH 0.8.0，界面使用 TSX，业务使用 TypeScript。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版已接入 OpenAI 兼容 Chat Completions，支持保存服务商、从接口获取模型、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR 通过 xcap 框选截图，并用 rusto-rs PP-OCRv6 Tiny FP32 基座加韩文、日文识别器本地识别；默认输出 Spatial 格式，布局可配置关闭。截图只在内存使用，识别后清零。TTS Profile、第三方插件与备份恢复仍在迁移中。
 
 - 原 GitHub 仓库和提交历史继续保留，`main` 暂时保持 Electron 实现。
 - 重写前的 Electron 快照保存在 [`electron-final`](https://github.com/TaterDoge/vadu/tree/electron-final) Tag。
@@ -38,7 +38,7 @@ src/api/translation.ts                   # 翻译请求与 Chat Completions 解�
 src/api/translation-task.ts              # 翻译事件、请求生命周期与取消
 ext/vadu-language/                       # 原文语种识别 nshm
 ext/vadu-pointer/                        # macOS 鼠标位置、划词选区和辅助功能权限 nshm
-ext/vadu-ocr/                            # xcap 区域截图与 rusto-rs PP-OCRv6 Tiny 识别 nshm
+ext/vadu-ocr/                            # xcap 区域截图与 rusto-rs PP-OCRv6 Tiny 基座加韩文、日文识别 nshm
 src/feature/ocr/                         # OCR 任务生命周期、结果交付与失败通知
 src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 ```
@@ -86,9 +86,9 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 ## 截图 OCR
 
-在**设置 → 快捷键**为「OCR 翻译」或「OCR 复制」录入全局组合键。触发后显示透明的非激活选区层：它不抢焦点、不激活 Vadu 普通窗口，鼠标拖选并松开后关闭选区层，再由 xcap 截取选中区域。xcap 本身负责截图，不提供鼠标框选 UI，因此仍需轻量 overlay；该层不是正常布局窗口。右键或 Esc 取消。OCR 翻译打开翻译浮窗并立即翻译，OCR 复制只写入系统剪贴板。
+在**设置 → 快捷键**为「OCR 翻译」或「OCR 复制」录入全局组合键。触发后显示透明的非激活选区层：它不抢焦点、不激活 Vadu 普通窗口，鼠标拖选并松开后关闭选区层，再由 xcap 截取选中区域。xcap 本身负责截图，不提供鼠标框选 UI，因此仍需轻量 overlay；该层不是正常布局窗口。右键或 Esc 取消。OCR 翻译取图后立即打开浮窗，原文复制按钮旁显示「正在识别…」，识别后自动翻译。OCR 复制只写入系统剪贴板。
 
-本地 OCR 使用 rusto-rs 默认 **PP-OCRv6 Tiny FP32**。首次识别时需联网下载模型（约 6 MB）并缓存至应用数据目录；准备模型发生在截图前，所以下载期间不会持有截图。识别截图只在内存中传递，完成后立即清零，不生成图片缓存或文件。
+本地 OCR 使用 rusto-rs **PP-OCRv6 Tiny FP32** 基座识别中、英与拉丁文字，并按需加载韩文（PP-OCRv5 Korean）与日文（PP-OCRv4 Japan）识别器。首次识别时需联网下载模型（合计约 30 MB）并缓存至应用数据目录；准备模型发生在截图前，所以下载期间不会持有截图。识别截图只在内存中传递，完成后立即清零，不生成图片缓存或文件。
 
 默认保留 Spatial 布局，翻译请求会提示模型保留换行、缩进及列间空白。关闭**设置 → 服务商 → 识别 → 保留 OCR 布局**后，OCR 返回逐行 text，翻译使用普通文本提示。macOS 屏幕录制授权在**设置 → 权限**中管理；Linux Wayland 的 portal 支持取决于桌面环境。
 

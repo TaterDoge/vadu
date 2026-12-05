@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
 nsh-core = "0.8"
+rusto-core = "=0.4.1"
 rusto-rs = "=0.4.1"
 serde_json = "1"
 xcap = "=0.9.11"

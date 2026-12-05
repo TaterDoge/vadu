@@ -2,6 +2,7 @@ import { Check, Copy, Eraser, Square, Volume2 } from 'lucide';
 import { cleanup, Clipboard, signal, Text, View } from 'nsh';
 
 import { IconButton, iconButtonGlyph } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Icon } from '@/lib/ui/icons';
 import { alpha, colors } from '@/lib/ui/theme';
 
@@ -15,6 +16,7 @@ const toolHoverStyle = () => ({
 export function TranslateTextToolbar(props: {
   value: string;
   label: '原文' | '译文';
+  recognizing?: boolean;
   speech?: SpeechControls;
   clear?: { disabled: boolean; onPress: () => void };
 }) {
@@ -76,7 +78,17 @@ export function TranslateTextToolbar(props: {
         />
       </IconButton>
       <View class="min-w-0 flex-1">
-        <If when={hasText() && error()}>
+        <If when={props.recognizing}>
+          <View
+            class="flex-row items-center gap-1 px-1"
+            role="progressbar"
+            accessibilityLabel="正在识别原文"
+          >
+            <Spinner size="sm" tint={colors.mutedForeground} />
+            <Text class="text-xs text-muted-foreground">正在识别…</Text>
+          </View>
+        </If>
+        <If when={!props.recognizing && hasText() && error()}>
           <Text role="alert" class="text-xs text-destructive">
             {error()}
           </Text>

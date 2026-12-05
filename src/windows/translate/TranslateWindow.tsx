@@ -51,8 +51,13 @@ import { atPointer } from './position';
 const translateWindowId = 'translate';
 const windowMinSize = { width: 480, height: 0 };
 const windowDefaultSize = { width: 480, height: 320 };
-type TranslationSubmission = { text: string; preserveLayout: boolean };
+type TranslationSubmission = {
+  text: string;
+  preserveLayout: boolean;
+  target?: LanguageCode;
+};
 const requestedText = signal<TranslationSubmission | null>(null);
+const requestedOcr = signal<(() => void) | null>(null);
 const sourceSpeechId = Symbol('source-speech');
 
 type LanguageSide = 'source' | 'target';
@@ -67,7 +72,7 @@ export function TranslateWindow(
   const window = currentWindow();
   const source = signal('');
   const sourcePreserveLayout = signal(false);
-  const target = signal<LanguageCode>(languages[0].value);
+  const target = signal<LanguageCode>(defaultGeneral.defaultTargetLanguage);
   const languagePicker = signal<LanguageSide | null>(null);
   const detection = useLanguageDetection(() => source());
   const speech = useTranslationSpeech();
@@ -86,8 +91,13 @@ export function TranslateWindow(
     window.id === translateWindowId
       ? requestedText
       : signal<TranslationSubmission | null>(null);
+  const ocr =
+    window.id === translateWindowId
+      ? requestedOcr
+      : signal<(() => void) | null>(null);
   let mounted = true;
   let wasVisible = false;
+  let syncedDefaultTarget: LanguageCode | null = null;
 
   function setLanguagePicker(side: LanguageSide, open: boolean) {
     if (open) languagePicker.set(side);
@@ -98,6 +108,7 @@ export function TranslateWindow(
     viewport.onWheel();
     languagePicker.set(null);
     submission.set(null);
+    ocr()?.();
     translation.stop();
   }
 
@@ -119,7 +130,11 @@ export function TranslateWindow(
     translation.clear();
   }
 
-  function translate(text: string, preserveLayout = false) {
+  function translate(
+    text: string,
+    preserveLayout = false,
+    targetOverride?: LanguageCode,
+  ) {
     const ready = available();
     if (configError() || !ready.length) return;
     languagePicker.set(null);
@@ -129,7 +144,7 @@ export function TranslateWindow(
       selectedSource === 'auto'
         ? (detection.detect(text) ?? 'auto')
         : selectedSource;
-    const language = target();
+    const language = targetOverride ?? target();
     viewport.onWheel();
     batch(() => {
       viewport.atBottom.set(true);
@@ -147,8 +162,20 @@ export function TranslateWindow(
       }
     })
     .then(() => {
+      const settings = Settings.current();
+      if (settings) {
+        syncedDefaultTarget = settings.general.defaultTargetLanguage;
+        target.set(syncedDefaultTarget);
+      }
       if (mounted) settingsLoaded.set(true);
     });
+
+  effect(() => {
+    const defaultTarget = Settings.current()?.general.defaultTargetLanguage;
+    if (!defaultTarget || defaultTarget === syncedDefaultTarget) return;
+    syncedDefaultTarget = defaultTarget;
+    target.set(defaultTarget);
+  });
 
   // 等浮窗显示且配置加载后再处理请求，隐藏时丢弃未处理的请求。
   effect(() => {
@@ -164,8 +191,9 @@ export function TranslateWindow(
     if (request === null) return;
     untracked(() => {
       submission.set(null);
+      if (request.target) target.set(request.target);
       updateSource(request.text, request.preserveLayout);
-      translate(request.text, request.preserveLayout);
+      translate(request.text, request.preserveLayout, request.target);
     });
   });
 
@@ -194,6 +222,7 @@ export function TranslateWindow(
   cleanup(() => {
     mounted = false;
     submission.set(null);
+    ocr()?.();
     translation.cancel();
     pinned.set(false);
   });
@@ -291,16 +320,22 @@ export function TranslateWindow(
           value={source()}
           readonly={pending()}
           hasResults={hasResults()}
+          recognizing={ocr() !== null}
           speech={speech.controls(
             sourceSpeechId,
             source(),
             detection.resolved(),
           )}
-          onChange={updateSource}
+          onChange={(text) => {
+            ocr()?.();
+            updateSource(text);
+          }}
           onClear={clearResults}
           onSubmit={(text) => {
-            if (!pending() && text.trim())
+            if (!pending() && text.trim()) {
+              ocr()?.();
               submission.set({ text, preserveLayout: sourcePreserveLayout() });
+            }
           }}
         />
         <View class="shrink-0 flex-row items-center gap-2">
@@ -374,7 +409,9 @@ function launchTranslation(
   text?: string,
   placement?: Point | 'center',
   preserveLayout = false,
+  target?: LanguageCode,
 ) {
+  if (text !== undefined) requestedOcr()?.();
   const existing = Window.get(translateWindowId);
   const state = existing?.state();
   const usePointer =
@@ -385,11 +422,14 @@ function launchTranslation(
       ? null
       : (placement ?? (usePointer ? pointerPosition() : null));
   if (point === 'denied') {
+    // OCR 已取得截图，不让鼠标定位权限挡住识别反馈。
+    if (requestedOcr()) return launchTranslation(undefined, 'center');
     openPermissionGuide((position) =>
       launchTranslation(
         text,
         position === 'center' ? 'center' : undefined,
         preserveLayout,
+        target,
       ),
     );
     return;
@@ -424,7 +464,7 @@ function launchTranslation(
       shadow: true,
     });
   window.focus();
-  if (text !== undefined) requestedText.set({ text, preserveLayout });
+  if (text !== undefined) requestedText.set({ text, preserveLayout, target });
   return window;
 }
 
@@ -444,8 +484,35 @@ function shortcutSelectionText() {
   return selection.text;
 }
 
-export function translateText(text: string, preserveLayout = false) {
-  if (text.trim()) launchTranslation(text, undefined, preserveLayout);
+export function translateText(
+  text: string,
+  preserveLayout = false,
+  target?: LanguageCode,
+) {
+  if (text.trim()) launchTranslation(text, undefined, preserveLayout, target);
+}
+
+// 截图到手后立即开窗；只给仍在等待这次识别的窗口交付结果。
+export function beginOcrTranslation(signal: AbortSignal, cancel: () => void) {
+  const cancelRequest = () => cancel();
+  function finish(result?: TranslationSubmission) {
+    signal.removeEventListener('abort', finishOnAbort);
+    if (requestedOcr() !== cancelRequest) return;
+    batch(() => {
+      requestedOcr.set(null);
+      if (result && !signal.aborted) requestedText.set(result);
+    });
+  }
+  const finishOnAbort = () => finish();
+  requestedOcr.set(cancelRequest);
+  signal.addEventListener('abort', finishOnAbort, { once: true });
+  try {
+    launchTranslation();
+  } catch (error) {
+    finish();
+    throw error;
+  }
+  return finish;
 }
 
 export function openTranslationForSelection(text: string, anchor: Point) {

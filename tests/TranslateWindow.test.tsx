@@ -8,7 +8,12 @@ import {
   providerStorageWithKeys,
 } from './fixtures/provider-config';
 
-const viewport = { width: 480, height: 320, platform: 'macos' } as const;
+const viewport = {
+  width: 480,
+  height: 320,
+  platform: 'macos',
+  locale: 'zh-Hans-CN',
+} as const;
 
 test('翻译窗口保留截图分区，原文编辑不触发翻译', async () => {
   const app = await open('./fixtures/Translate.tsx', viewport);
@@ -73,13 +78,13 @@ test('源语言默认自动识别，可手动改选并写入翻译指令', async
   await app.type(input, '你好');
   await app.waitFor('text:自动（简体中文）');
   await app.press('id:translation-source-language');
-  await app.press('text:英语');
+  await app.press('id:translation-source-language-popover >> text:英语');
   expect(app.shows('text:英语')).toBe(true);
 
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
   const messages = JSON.parse(app.requests()[0].body!).messages;
-  expect(messages[0].content).toContain('from English to Simplified Chinese');
+  expect(messages[0].content).toContain('from English to English');
   await app.waitFor(`${result} >> text:译文`);
 });
 
@@ -108,7 +113,7 @@ test('延迟识别后会在提交时判断最新原文语种', async () => {
   await app.waitUntil(() => app.requests().length === 1 && app.enabled(input));
   expect(app.shows('text:自动（法语）')).toBe(true);
   expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
-    'from French to Simplified Chinese',
+    'from French to English',
   );
 
   await app.clear(input);
@@ -116,7 +121,7 @@ test('延迟识别后会在提交时判断最新原文语种', async () => {
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 2);
   expect(JSON.parse(app.requests()[1].body!).messages[0].content).toContain(
-    "Translate the user's text to Simplified Chinese.",
+    "Translate the user's text to English.",
   );
 });
 
@@ -540,7 +545,7 @@ test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安
     max_tokens: 40,
     stream: true,
   });
-  expect(body.messages[0].content).toContain('Simplified Chinese');
+  expect(body.messages[0].content).toContain('English');
   expect(body.messages[1]).toEqual({ role: 'user', content: 'Fake source' });
 
   incomplete = true;
@@ -735,6 +740,7 @@ function speechStorage(speechProvider: SpeechProvider) {
   const storage = providerStorageWithKeys(readyProfile);
   const config = JSON.parse(storage['vadu.config']);
   config.settings.speechProvider = speechProvider;
+  config.settings.general.defaultTargetLanguage = 'zh-Hans';
   return { ...storage, 'vadu.config': JSON.stringify(config) };
 }
 
@@ -800,7 +806,7 @@ for (const sample of [
     await app.submit(input);
     await app.waitUntil(() => app.enabled(input) && app.enabled(read));
     await app.press('id:translation-language');
-    await app.press('text:英语');
+    await app.press('id:translation-language-popover >> text:英语');
     await app.press(read);
     await app.waitFor(result + ' >> label:停止朗读译文');
     expect(opened()).toEqual([
@@ -887,6 +893,7 @@ test('翻译窗口隐藏后再次唤起回到屏幕居中，可见时重复唤�
 test('语言列表打开、切换和收起均不改变浮窗大小或位置', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
+    locale: 'zh-Hans-CN',
     host: {},
   });
   await app.host.send('open-translate');
@@ -967,7 +974,7 @@ test('有道朗读单词和长句，按 600 字符分段', async () => {
       .map((call) => new URL(call.src).searchParams.get('word'));
 
   await app.press('id:translation-source-language');
-  await app.press('text:英语');
+  await app.press('id:translation-source-language-popover >> text:英语');
   await app.type(input, 'hello');
   await app.press(read);
   await app.waitUntil(() => opened().length === 1);
@@ -1069,7 +1076,7 @@ test('停止 Bing 朗读会中止会话请求，迟到响应不会发起合成',
     network: { [bingPage]: { ...bingSession, delay: 200 } },
   });
   await app.press('id:translation-source-language');
-  await app.press('text:英语');
+  await app.press('id:translation-source-language-popover >> text:英语');
   await app.type('id:translation-source-input', 'hello');
   await app.press('label:朗读原文');
   await app.waitUntil(() =>
@@ -1133,14 +1140,14 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
     storage: providerStorage(readyProfile),
   });
 
-  expect(app.spanStyle('text:简体中文').color).toBe('#101319ff');
+  expect(app.spanStyle('text:英语').color).toBe('#101319ff');
   const disclosure = 'id:translation-result-ready >> label:本轮服务翻译内容';
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
   await app.press(disclosure);
   expect(app.spanStyle('text:翻译结果').color).toBe('#5f636aff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#f3f4f7ff');
   await app.setColorScheme('dark');
-  expect(app.spanStyle('text:简体中文').color).toBe('#eeeff1ff');
+  expect(app.spanStyle('text:英语').color).toBe('#eeeff1ff');
   expect(app.spanStyle('text:翻译结果').color).toBe('#9a9ea5ff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#33353bff');
 });

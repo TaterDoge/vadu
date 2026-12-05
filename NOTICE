@@ -78,6 +78,13 @@ Source: https://huggingface.co/byrizki/rusto-models
 Model weights license: Apache License, Version 2.0, as identified by rusto-rs 0.4.1
 https://docs.rs/crate/rusto-rs/0.4.1/source/README.md
 Upstream PaddleOCR license: https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
+
+PP-OCRv5 Korean and PP-OCRv4 Japan recognition models
+Source: https://huggingface.co/byrizki/rusto-models
+Model weights license: Apache License, Version 2.0, as identified by rusto-rs 0.4.1
+https://docs.rs/crate/rusto-rs/0.4.1/source/README.md
+Upstream PaddleOCR license: https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
+
 Model files are downloaded by rusto-rs on first use and are not distributed in
 this repository. Re-verify weight-file licensing before packaging bundled models.
 

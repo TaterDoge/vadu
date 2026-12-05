@@ -15,7 +15,7 @@
 | Settings（TS）    | 已实现。校验和保存外观、通用、快捷键、朗读、OCR 与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                   |
 | Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                |
 | Selection（nshm） | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                      |
-| Ocr（nshm）       | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；默认 PP-OCRv6 Tiny FP32                                                       |
+| Ocr（nshm）       | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                     |
 | Tts               | 设计。返回一次音频结果，支持取消                                                                                                   |
 | Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                           |
 
@@ -111,17 +111,17 @@
 
 ## 5. OCR 与 TTS Profile
 
-OCR 已实现：本地使用 xcap 截取选区，rusto-rs 默认 PP-OCRv6 Tiny FP32 模型识别。TTS Profile 仍是目标设计。
+OCR 已实现：本地使用 xcap 截取选区，rusto-rs PP-OCRv6 Tiny FP32 基座加韩文、日文识别器识别。TTS Profile 仍是目标设计。
 
 ### 已实现：本地 OCR（`ext/vadu-ocr`）
 
-| 入口         | 签名                                                                                                          | 契约                                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 模型准备     | `Ocr.prepare(cacheDir, requestId): Promise<void>`                                                             | 使用 rusto-rs 默认 PP-OCRv6 Tiny FP32；首次使用自动下载模型并缓存到应用数据目录。准备模型先于截图，避免等待下载时持有截图。                                                  |
-| 识别         | `Ocr.recognize(cacheDir, imagePng, preserveLayout, requestId): Promise<{ text: string; format: string }>`     | 内存 PNG 解码为 RGB 后送入 rusto-rs；默认使用 `.as_spatial()` 返回 Spatial 文本，关闭布局偏好时使用 `.as_lines()` 返回逐行 text。PNG 与 RGB 缓冲区在识别后清零，不写入磁盘。 |
-| 取消         | `Ocr.cancel(requestId): boolean`                                                                              | 任务存在时置位取消标记并返回 `true`；推理中的迟到结果由 TS 任务代际检查丢弃。初始化下载期间无法中断底层下载，取消后不再开始截图。                                            |
-| 截图         | `ScreenCapture.captureRegion(region): Promise<CaptureOutput>`                                                 | 坐标为屏幕点；选择层关闭后调用 xcap 捕获选区，不保存全屏快照或截图文件。多屏区域按显示器交集合成，超过 40,000,000 像素或 32 MiB PNG 时拒绝。                                 |
-| 屏幕录制权限 | `ScreenCapture.screenRecordingGranted(): boolean`、`ScreenCapture.requestScreenRecording(): Promise<boolean>` | macOS 使用 `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`；其他平台恒为 `true`。                                                                          |
+| 入口         | 签名                                                                                                          | 契约                                                                                                                                                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 模型准备     | `Ocr.prepare(cacheDir, requestId): Promise<void>`                                                             | 准备 PP-OCRv6 Tiny FP32 基座与韩文、日文识别器；首次使用自动下载模型并缓存到应用数据目录。准备模型先于截图，避免等待下载时持有截图。                                                                                                                                                                                             |
+| 识别         | `Ocr.recognize(cacheDir, imagePng, preserveLayout, requestId): Promise<{ text: string; format: string }>`     | 内存 PNG 解码为 RGB 后送入 rusto-rs；每张图检测、裁切一次，各识别器复用裁图。基座结果没有汉字时直接采用，否则依次尝试韩文、日文识别器，出现置信度不低于 0.9 的谚文或假名时采用对应识别器；语言识别器不可用时退回基座。默认将胜出的结果排为 Spatial，关闭布局偏好时返回逐行 text，不重复推理。PNG 与 RGB 缓冲区清零，不写入磁盘。 |
+| 取消         | `Ocr.cancel(requestId): boolean`                                                                              | 任务存在时置位取消标记并返回 `true`；推理中的迟到结果由 TS 任务代际检查丢弃。初始化下载期间无法中断底层下载，取消后不再开始截图。                                                                                                                                                                                                |
+| 截图         | `ScreenCapture.captureRegion(region): Promise<CaptureOutput>`                                                 | 坐标为屏幕点；选择层关闭后调用 xcap 捕获选区，不保存全屏快照或截图文件。多屏区域按显示器交集合成，超过 40,000,000 像素或 32 MiB PNG 时拒绝。                                                                                                                                                                                     |
+| 屏幕录制权限 | `ScreenCapture.screenRecordingGranted(): boolean`、`ScreenCapture.requestScreenRecording(): Promise<boolean>` | macOS 使用 `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`；其他平台恒为 `true`。                                                                                                                                                                                                                              |
 
 `settings.ocr.preserveLayout` 默认 `true`。开启时结果按 Spatial 格式传入翻译窗口，翻译 API 收到布局提示，尽量保留行列、缩进和空白；关闭时结果按 text 格式返回。复制动作同样交付当前格式。
 
@@ -129,7 +129,7 @@ OCR 已实现：本地使用 xcap 截取选区，rusto-rs 默认 PP-OCRv6 Tiny F
 
 ### 编排与授权
 
-`src/feature/ocr/runtime.ts` 先读取布局偏好并等待模型准备，再打开选择层。选择层是透明、非激活、不可聚焦的 overlay，不使用普通窗口激活宿主；鼠标松开后先关闭 overlay，再截图并识别。模型只缓存于 `${dataDir}/ocr-models/rusto/`；截图字节只在内存持有，识别完成即清零。忙碌时重复触发忽略；取消、配置变更、应用退出或推理完成后释放图像与任务状态。OCR 复制不打开翻译窗口，OCR 翻译将结果和布局偏好一起交给固定翻译窗口。
+`src/feature/ocr/runtime.ts` 先读取布局偏好并等待模型准备，再打开选择层。选择层是透明、非激活、不可聚焦的 overlay，不使用普通窗口激活宿主；鼠标松开后先关闭 overlay，再截图并识别。模型只缓存于 `${dataDir}/ocr-models/rusto/`；截图字节只在内存持有，识别完成即清零。忙碌时重复触发忽略；取消、配置变更、应用退出或推理完成后释放图像与任务状态。OCR 复制不打开翻译窗口。OCR 翻译取图后先打开固定翻译窗口并显示识别状态，再在识别成功后交付结果和布局偏好；关闭、隐藏窗口或编辑原文都会取消识别。
 
 macOS 屏幕录制权限与辅助功能权限相互独立；设置 → 权限页提供权限检测、请求与系统设置入口。Linux X11 由 xcap 截图；Wayland 依赖桌面 portal，具体支持范围仍待实机验证。rusto-rs 模型首次使用时需要联网下载，缓存后可离线运行。OCR 截图不会上传云端。
 

@@ -58,8 +58,8 @@ export function OcrSettings() {
           />
         </View>
         <Text class="text-xs leading-5 text-muted-foreground">
-          本机使用 PP-OCRv6 Tiny
-          FP32。模型首次使用时下载并保存在应用数据目录；截图只在内存中处理，识别后清理。
+          本机使用 PP-OCRv6 Tiny FP32
+          识别中、英与拉丁文字，并按需加载日文、韩文识别器。模型首次使用时下载并保存在应用数据目录；截图只在内存中处理，识别后清理。
         </Text>
       </View>
     </View>

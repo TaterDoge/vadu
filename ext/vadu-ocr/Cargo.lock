@@ -2473,6 +2473,7 @@ dependencies = [
  "image",
  "nsh-core",
  "objc2-core-graphics",
+ "rusto-core",
  "rusto-rs",
  "serde_json",
  "xcap",

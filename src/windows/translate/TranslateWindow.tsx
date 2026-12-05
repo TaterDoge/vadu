@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpToLine } from 'lucide';
+import { ArrowRight, ArrowUpToLine, Languages } from 'lucide';
 import {
   batch,
   cleanup,
@@ -16,7 +16,16 @@ import { currentWindow, displays, Window } from 'nsh/desktop';
 import { Selection } from 'vadu-pointer';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { RoundButton } from '@/components/ui/button';
+import { Button, RoundButton } from '@/components/ui/button';
+import {
+  Empty,
+  EMPTY_ICON,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
@@ -32,6 +41,7 @@ import {
   resolveAutomaticTarget,
 } from '../../feature/settings/general/config';
 import { isLanguage, type LanguageCode, languages } from '../../languages';
+import { openSettings } from '../settings/open';
 import { LanguagePicker } from './components/LanguagePicker';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
@@ -393,12 +403,56 @@ export function TranslateWindow(
               <AlertDescription>{configError()}</AlertDescription>
             </Alert>
           </If>
-          <If when={!sessions().length && !configError()}>
-            <Text class="px-2 pt-2 text-sm text-muted-foreground">
-              {providerConnectionsSupported
-                ? '请在设置中启用服务商并保存模型。'
-                : '当前平台不支持服务商连接。'}
-            </Text>
+          <If when={settingsLoaded() && !configError() && !sessions().length}>
+            <If
+              when={providerConnectionsSupported}
+              else={
+                <Text class="px-2 pt-2 text-sm text-muted-foreground">
+                  当前平台不支持服务商连接。
+                </Text>
+              }
+            >
+              <Empty
+                class="rounded-lg border border-border"
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  padding: 12,
+                  gap: 12,
+                }}
+              >
+                <EmptyHeader style={{ flex: 1, flexDirection: 'row' }}>
+                  <EmptyMedia
+                    variant="icon"
+                    style={{ marginBottom: 0, flexShrink: 0 }}
+                  >
+                    <Icon
+                      icon={Languages}
+                      size={EMPTY_ICON}
+                      tint={colors.foreground}
+                    />
+                  </EmptyMedia>
+                  <View class="min-w-0 flex-1 gap-1">
+                    <EmptyTitle style={{ textAlign: 'left' }}>
+                      尚未配置翻译服务
+                    </EmptyTitle>
+                    <EmptyDescription style={{ textAlign: 'left' }}>
+                      在「服务商」中启用服务并保存模型。
+                    </EmptyDescription>
+                  </View>
+                </EmptyHeader>
+                <EmptyContent style={{ width: 'auto', flexShrink: 0 }}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    accessibilityLabel="前往设置"
+                    onPress={openSettings}
+                  >
+                    前往设置
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            </If>
           </If>
           <Each of={sessions()} key={(session) => session.profile().id}>
             {(session) => (

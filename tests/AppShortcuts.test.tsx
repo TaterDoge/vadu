@@ -48,6 +48,26 @@ test('单击翻译窗设置按钮恢复设置窗口并保留分类', async () =>
   expect(app.window('translate').state()).toMatchObject({ visible: false });
 });
 
+test('翻译服务空状态可打开设置并保留原文草稿', async () => {
+  const app = await openWindows();
+  await app.host.send('open-translate');
+  const input = 'id:translation-source-input';
+  const settings = 'label:前往设置';
+  await app.waitFor(settings);
+  expect(app.layout(settings)?.clipped).toBe(false);
+
+  await app.type(input, '草稿');
+  await app.press(settings);
+  expect(app.window('main').state()).toMatchObject({
+    visible: true,
+    focused: true,
+  });
+  expect(app.window('translate').state()?.visible).toBe(false);
+
+  await app.host.send('open-translate');
+  expect(app.value(input)).toBe('草稿');
+});
+
 test('翻译窗口首次唤起即把键盘输入交给原文输入', async () => {
   const app = await openWindows();
   await app.host.send('open-translate');

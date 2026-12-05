@@ -40,7 +40,8 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   });
   expect(app.shows('id:translation-results')).toBe(true);
   expect(app.shows('text:简体中文')).toBe(true);
-  expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
+  await app.waitFor('text:尚未配置翻译服务');
+  expect(app.enabled('label:前往设置')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
   expect(app.enabled('label:源语言')).toBe(true);
   expect(app.layout('id:translation-language')?.height).toBe(28);
@@ -57,9 +58,19 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
 
   await app.type('id:translation-source-input', 'a\n待翻译的文本');
   expect(app.value('id:translation-source-input')).toBe('a\n待翻译的文本');
-  expect(app.shows('text:请在设置中启用服务商并保存模型。')).toBe(true);
+  expect(app.shows('text:尚未配置翻译服务')).toBe(true);
   expect(app.requests()).toEqual([]);
   expect(app.storage()).toEqual(initialStorage);
+});
+
+test('平台不支持连接时显示限制说明而非服务配置入口', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    platform: 'web',
+  });
+  await app.waitFor('text:当前平台不支持服务商连接。');
+  expect(app.shows('text:尚未配置翻译服务')).toBe(false);
+  expect(app.shows('label:前往设置')).toBe(false);
 });
 
 function storageWithChineseSecondTarget() {
@@ -297,6 +308,7 @@ test('每个已启用的服务商显示一张卡片，不可用的卡片说明�
     true,
   );
   expect(app.shows('id:translation-result-disabled')).toBe(false);
+  expect(app.shows('text:尚未配置翻译服务')).toBe(false);
   const readyDisclosure =
     'id:translation-result-ready >> label:本轮服务翻译内容';
   expect(app.accessibility(readyDisclosure)?.expanded).toBe(false);

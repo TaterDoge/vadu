@@ -1,5 +1,6 @@
-import { mount, signal, Text, View } from 'nsh';
-import { GlobalShortcut } from 'nsh/desktop';
+import { host, mount, signal, Text, View } from 'nsh';
+import { GlobalShortcut, Window, windows } from 'nsh/desktop';
+import { ScreenCapture } from 'vadu-ocr';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -10,47 +11,72 @@ import {
   selectionRegion,
 } from '@/src/windows/ocr/OcrCaptureOverlay';
 
-const result = signal('');
-const duplicate = signal('');
-const active = signal(false);
+const visibleAtCapture = signal<string[] | null>(null);
+const duplicateIgnored = signal(false);
+
+// 用独立测试窗读取结果，不必为断言重新打开已隐藏的设置窗。
+function showResult(result: unknown) {
+  Window.open(
+    () => (
+      <View>
+        <Text>{`OCR 结果 ${JSON.stringify(result)}`}</Text>
+        <Text>{`取图时可见窗口 ${JSON.stringify(visibleAtCapture())}`}</Text>
+        <If when={duplicateIgnored()}>
+          <Text>重复触发已忽略</Text>
+        </If>
+      </View>
+    ),
+    { id: 'ocr-test-result', activate: false, focusable: false },
+  );
+}
 
 async function runCapture() {
-  result.set('');
-  active.set(true);
   try {
     const output = await captureScreenRegion();
-    result.set(`OCR 结果 ${JSON.stringify(output)}`);
+    showResult(output && { width: output.width, height: output.height });
   } catch (error) {
     const code =
       error && typeof error === 'object' && 'code' in error
         ? String(error.code)
         : 'ERR_VADU_OCR_CAPTURE_UNKNOWN';
-    result.set(`OCR 结果 ${JSON.stringify({ error: code })}`);
-  } finally {
-    active.set(false);
+    showResult({ error: code });
   }
 }
 
 function OcrCaptureFixture() {
   GlobalShortcut.register = async () => true;
   GlobalShortcut.unregister = () => {};
+  const captureRegion = ScreenCapture.captureRegion;
+  ScreenCapture.captureRegion = (region) => {
+    visibleAtCapture.set(
+      windows()
+        .filter((window) => window.state()?.visible)
+        .map((window) => window.id),
+    );
+    return captureRegion(region);
+  };
+  host.on('open-capture-windows', () => {
+    Window.open(() => <Text>Translate</Text>, { id: 'translate' });
+    Window.open(() => <Text>划词浮标</Text>, {
+      id: 'selection-icon',
+      kind: 'panel',
+      activate: false,
+      focusable: false,
+    });
+    Window.open(() => <Text>原本隐藏</Text>, { id: 'hidden' }).hide();
+  });
+  host.on('reopen-settings', () => Window.get('main')?.focus());
+  host.on('reopen-translate', () => Window.get('translate')?.show());
+  host.on('cancel-capture', () => void cancelOcrCapture());
+  host.on('duplicate-capture', () => {
+    void captureScreenRegion().then((value) =>
+      duplicateIgnored.set(value === null),
+    );
+  });
   return (
     <View class="flex-1 gap-3 p-4">
       <Button testID="ocr-start" onPress={() => void runCapture()}>
         开始框选
-      </Button>
-      <Button testID="ocr-cancel" onPress={() => void cancelOcrCapture()}>
-        取消框选
-      </Button>
-      <Button
-        testID="ocr-duplicate"
-        onPress={() => {
-          void captureScreenRegion().then((value) =>
-            duplicate.set(value === null ? '重复触发已忽略' : '重复触发未忽略'),
-          );
-        }}
-      >
-        重复触发
       </Button>
       <Button
         testID="ocr-geometry"
@@ -62,7 +88,7 @@ function OcrCaptureFixture() {
             width: 100,
             height: 100,
           });
-          result.set(`OCR 结果 ${JSON.stringify({ selected, intersection })}`);
+          showResult({ selected, intersection });
         }}
       >
         跨屏几何
@@ -85,16 +111,16 @@ function OcrCaptureFixture() {
             scaleFactor: 1,
             cutouts: [],
           });
-          result.set(
-            `OCR 结果 ${JSON.stringify({ kind: options.kind, activate: options.activate, focusable: options.focusable, pointerEvents: options.pointerEvents })}`,
-          );
+          showResult({
+            kind: options.kind,
+            activate: options.activate,
+            focusable: options.focusable,
+            pointerEvents: options.pointerEvents,
+          });
         }}
       >
         框选窗选项
       </Button>
-      <Text testID="ocr-active">{active() ? '框选忙碌' : '框选空闲'}</Text>
-      <Text testID="ocr-duplicate-result">{duplicate()}</Text>
-      <Text testID="ocr-result">{result()}</Text>
     </View>
   );
 }

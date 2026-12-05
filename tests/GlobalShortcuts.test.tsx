@@ -33,7 +33,7 @@ async function pressShortcut(app: App, keystroke = savedStroke) {
   await app.host.send('press-shortcut', keystroke);
 }
 
-test('鼠标模式缺权限时快捷键显示引导，暂用居中不改偏好、不请求系统授权', async () => {
+test('鼠标模式缺权限时快捷键直接居中打开翻译，不打开设置或请求授权', async () => {
   const config = {
     ...savedConfig,
     settings: {
@@ -61,34 +61,23 @@ test('鼠标模式缺权限时快捷键显示引导，暂用居中不改偏好�
   });
   await app.press('id:settings-appearance');
   await app.host.send('hide-settings');
+  const translate = app.window('translate');
+  const settings = app.window('main');
   await pressShortcut(app);
-  await app.waitFor('id:permission-guide');
-  expect(app.window('main').state()?.focused).toBe(true);
-  expect(app.window('translate').state()).toBeNull();
-  await app.keyboard.press('escape');
-  await app.waitUntil(() => app.count('id:permission-guide') === 0);
-  expect(app.window('main').state()?.visible).toBe(false);
-  await pressShortcut(app);
-  await app.waitFor('id:permission-guide');
-  await pressShortcut(app);
-  expect(app.count('id:permission-guide')).toBe(1);
-  await app.press('id:center-this-time');
-  await app.waitFor('id:translation-workspace');
-  expect(app.window('main').state()?.visible).toBe(false);
-  expect(app.window('translate').state()?.bounds.origin.x).toBe(720);
-  expect(prompts).toBe(0);
-  expect(app.storage()).toEqual(storage);
-  await pressShortcut(app);
-  expect(app.count('id:permission-guide')).toBe(0);
+  expect(settings.state()?.visible).toBe(false);
+  await app.waitFor('id:translation-pointer-permission');
+  expect(translate.state()).toMatchObject({ visible: true, focused: true });
+  expect(translate.state()?.bounds.origin.x).toBe(720);
+  await app.keyboard.press('a');
+  expect(app.value('id:translation-source-input')).toBe('a');
 
   await app.keyboard.press('cmd+w');
   await pressShortcut(app);
-  await app.waitFor('id:permission-guide');
-  await app.press('id:cancel-permission-guide');
-  expect(app.count('id:permission-guide')).toBe(0);
-  expect(app.window('translate').state()?.visible).toBe(false);
-  expect(app.window('main').state()?.visible).toBe(false);
+  expect(translate.state()).toMatchObject({ visible: true, focused: true });
+  expect(app.value('id:translation-source-input')).toBe('a');
+  expect(settings.state()?.visible).toBe(false);
   expect(prompts).toBe(0);
+  expect(app.storage()).toEqual(storage);
 });
 
 test('首次启动和切换空键位的开关都不注册系统热键', async () => {

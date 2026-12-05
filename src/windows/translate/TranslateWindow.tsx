@@ -29,11 +29,6 @@ import {
 import '../../feature/settings/appearance/theme';
 import { defaultGeneral } from '../../feature/settings/general/config';
 import { isLanguage, type LanguageCode, languages } from '../../languages';
-import {
-  finishPermissionGuide,
-  openPermissionGuide,
-  permissionGuide,
-} from '../settings/open';
 import { LanguagePicker } from './components/LanguagePicker';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
@@ -58,6 +53,7 @@ type TranslationSubmission = {
 };
 const requestedText = signal<TranslationSubmission | null>(null);
 const requestedOcr = signal<(() => void) | null>(null);
+const pointerPermissionMissing = signal(false);
 const sourceSpeechId = Symbol('source-speech');
 
 type LanguageSide = 'source' | 'target';
@@ -313,6 +309,19 @@ export function TranslateWindow(
         }}
         contentClass="gap-2 px-2"
       >
+        <If
+          when={
+            window.id === translateWindowId &&
+            pointerPermissionMissing() &&
+            !ocr()
+          }
+        >
+          <Alert testID="translation-pointer-permission" style={{ padding: 8 }}>
+            <AlertDescription>
+              未授予辅助功能权限，已居中打开。可在设置 → 权限中授权。
+            </AlertDescription>
+          </Alert>
+        </If>
         <TranslateInput
           inputRef={(node) => {
             inputRef = node;
@@ -417,24 +426,14 @@ function launchTranslation(
   const usePointer =
     !state?.visible &&
     Settings.current()?.general.translatePosition === 'pointer';
-  const point =
+  const position =
     placement === 'center'
       ? null
       : (placement ?? (usePointer ? pointerPosition() : null));
-  if (point === 'denied') {
-    // OCR 已取得截图，不让鼠标定位权限挡住识别反馈。
-    if (requestedOcr()) return launchTranslation(undefined, 'center');
-    openPermissionGuide((position) =>
-      launchTranslation(
-        text,
-        position === 'center' ? 'center' : undefined,
-        preserveLayout,
-        target,
-      ),
-    );
-    return;
+  if (!state?.visible || placement !== undefined) {
+    pointerPermissionMissing.set(position === 'denied' && !requestedOcr());
   }
-  if (permissionGuide()) finishPermissionGuide();
+  const point = position === 'denied' ? null : position;
   if (existing && (!state?.visible || (point && placement))) {
     if (point) {
       existing.setBounds({
@@ -469,8 +468,6 @@ function launchTranslation(
 }
 
 export function openTranslateWindow() {
-  const guide = permissionGuide();
-  if (guide) return guide.resume('pointer');
   return launchTranslation(shortcutSelectionText());
 }
 

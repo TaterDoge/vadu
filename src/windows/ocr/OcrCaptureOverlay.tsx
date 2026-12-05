@@ -15,6 +15,7 @@ import {
   Window,
   type WindowOptions,
   type WindowRef,
+  windows,
 } from 'nsh/desktop';
 import { type CaptureOutput, ScreenCapture, type ScreenRegion } from 'vadu-ocr';
 
@@ -27,14 +28,14 @@ type SelectionFeedback = { id: number; display: Display; point: Point };
 
 const selection = signal<Selection>(null);
 const overlayWindows: WindowRef[] = [];
+// 窗口恢复前不启动下一次截图，避免两次截图互相显示窗口。
+let capturing = false;
 let active = false;
 let generation = 0;
 let resolveSelection:
   | ((region: ScreenRegion | null, feedback: SelectionFeedback | null) => void)
   | null = null;
 let unbindEscape: (() => void) | null = null;
-// 等旧注册结束后再允许重开，避免注销新一轮框选的系统快捷键。
-let globalEscapePending = false;
 let globalEscapeRegistered = false;
 let detachAbort: (() => void) | null = null;
 let selectionMode: 'mouse' | 'pan' | null = null;
@@ -99,6 +100,29 @@ function closeWindow(window: WindowRef): Promise<boolean> {
 async function closeOverlays(windows: WindowRef[]): Promise<boolean> {
   const closed = await Promise.all(windows.map(closeWindow));
   return closed.every(Boolean);
+}
+
+async function hideAppWindows(
+  restoreWindows: Set<WindowRef>,
+  cancelled: () => boolean,
+): Promise<void> {
+  const visible = windows().filter((window) => window.state()?.visible);
+  for (const window of visible) {
+    // 设置只由用户主动重新打开，不随截图结束回显。
+    if (!window.main) restoreWindows.add(window);
+    window.hide();
+  }
+
+  // 全屏等原生过渡可能延迟隐藏。窗口仍可见时不能取图。
+  const deadline = Date.now() + 2000;
+  while (!cancelled() && windows().some((window) => window.state()?.visible)) {
+    if (Date.now() >= deadline) {
+      throw Object.assign(new Error('Unable to hide windows for capture'), {
+        code: 'ERR_VADU_OCR_CAPTURE_FAILED',
+      });
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 16));
+  }
 }
 
 function releaseSelection() {
@@ -348,13 +372,15 @@ function showCaptureCompletion(feedback: SelectionFeedback) {
 export async function captureScreenRegion(
   signal?: AbortSignal,
 ): Promise<CaptureOutput | null> {
-  if (active || globalEscapePending || signal?.aborted) return null;
+  if (capturing || signal?.aborted) return null;
   const available = displays();
   if (available.length === 0) return null;
 
+  capturing = true;
   active = true;
   generation++;
   const currentGeneration = generation;
+  const restoreWindows = new Set<WindowRef>();
   selection.set(null);
 
   try {
@@ -367,7 +393,6 @@ export async function captureScreenRegion(
       detachAbort = () => signal.removeEventListener('abort', abort);
     }
     let escapeRegistered = false;
-    globalEscapePending = true;
     try {
       escapeRegistered = await GlobalShortcut.register(
         'escape',
@@ -375,14 +400,14 @@ export async function captureScreenRegion(
       );
     } catch {
       escapeRegistered = false;
-    } finally {
-      globalEscapePending = false;
     }
     if (!active || currentGeneration !== generation || signal?.aborted) {
       if (escapeRegistered) GlobalShortcut.unregister('escape');
       return null;
     }
     globalEscapeRegistered = escapeRegistered;
+    await hideAppWindows(restoreWindows, () => !active);
+    if (!active || signal?.aborted) return null;
 
     return await new Promise<CaptureOutput | null>((resolve, reject) => {
       resolveSelection = async (region, feedback) => {
@@ -391,7 +416,12 @@ export async function captureScreenRegion(
           return;
         }
         try {
-          // 先关闭非激活框选层，再用 xcap 截取刚才选中的区域。
+          // 框选期间可能重新打开窗口。关闭选择层后，取图前再确认一次。
+          await hideAppWindows(restoreWindows, () => signal?.aborted === true);
+          if (signal?.aborted) {
+            resolve(null);
+            return;
+          }
           const output = await ScreenCapture.captureRegion(region);
           if (feedback && !signal?.aborted) {
             try {
@@ -423,5 +453,9 @@ export async function captureScreenRegion(
       overlayWindows.splice(0).forEach((window) => window.close());
       resolveSelection = null;
     }
+    for (const window of restoreWindows) {
+      if (window.state()?.visible === false) window.show();
+    }
+    capturing = false;
   }
 }

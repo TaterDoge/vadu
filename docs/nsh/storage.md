@@ -56,7 +56,7 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 
 - 动作 ID 稳定，组合键存 NSH 语法，不存 `⌘` 等显示文本。`mod` 在 Apple 平台代表 Command，其余平台代表 Ctrl；保存时规范化修饰键顺序。
 - 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括三项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段，`mode`、`accent`、`style` 只接受应用提供的选项。
-- `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`pointer` 只在 macOS 生效。缺权限时选择「暂用居中」只影响本次唤起。
+- `general.translatePosition` 接受 `center` 或 `pointer`，缺省按 `center` 读取。`pointer` 只在 macOS 生效。缺权限时自动居中，不改写 `pointer` 偏好。
 - `general` 必须包含全部八个字段。`defaultTargetLanguage` 默认取 NSH `localeSettings().languages[0]` 的 BCP 47 语言代码，映射到应用语言表；无法映射时回退英语。`secondTargetLanguage` 默认英语。两者必须是应用支持的语言代码。OCR 翻译检测到原文语言与默认目标语言一致时使用第二目标语言，否则使用默认目标语言。`selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。
 - 快捷键列表必须恰好包含这五个动作，每项恰好含 `id`、`keystroke`、`enabled`。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。三个全局动作默认不预设键位。
 - `ocr.preserveLayout` 是布尔值，默认 `true`：开启时原生 OCR 返回 rusto-rs 的 Spatial 排版文本，并提示翻译 API 尽量保留行列布局；关闭时返回逐行 text。

@@ -30,7 +30,7 @@ NSH 自有窗口由同一个应用 engine 渲染，共享响应式状态与模�
 
 通用页将翻译浮窗位置保存到 `settings.general.translatePosition`。首次打开在内容布局与原生外框同步后按实际尺寸定位一次。隐藏后恢复复用当前尺寸，可见时重复唤起只聚焦。`pointer` 在唤起时通过 `ext/vadu-pointer` 读取 macOS 指针坐标，按所在屏幕可用区域放置浮窗。坐标不可用或当前平台不支持时采用居中。
 
-macOS 鼠标模式缺少辅助功能权限时，`openPermissionGuide()` 聚焦设置窗并打开权限引导，保留当前分类。权限页与引导共用 `PermissionPanel`；权限页分别管理辅助功能和屏幕录制权限，状态在设置窗重新聚焦时刷新，系统提示由用户主动请求。用户可在引导中授权后继续、暂用居中或取消。
+macOS 鼠标模式缺少辅助功能权限时，翻译窗居中打开并显示授权提示，不自动打开设置或改写位置偏好。权限页管理辅助功能与屏幕录制权限，状态在设置窗重新聚焦时刷新，系统提示由用户主动请求。
 
 全局快捷键调用 `openTranslateWindow()`，使用固定 ID `translate` 创建或聚焦独立翻译窗口。启用「快捷键唤起时带入划词内容」时，取当前有效选区填入原文并立即翻译；取用后清空选区缓存，避免下次唤起覆盖草稿。原文输入框用 Enter 发起翻译，用 Shift+Enter 换行。应用内可调用 `translateText(text)` 唤起浮窗，待配置加载后填入原文并翻译。程序提交会替换进行中的翻译。窗口类型与层级约束见[窗口与导航范围](../nsh-migration.md#2-窗口与导航范围)，不把翻译窗聚焦等同于激活整个应用。未固定的浮窗失焦时调用 `hide()` 并保留输入。固定后使用 `aboveDock` 层级，失焦时保持可见。根组件挂载时，仅为开启且有键位的全局项注册快捷键。隐藏或未打开设置窗口时都保持注册，关闭开关或清空键位时释放组合，录入时暂停，根组件卸载时注销并忽略过期回调。窗口切换与注册生命周期已有 headless 测试。macOS 原生测试宿主已用本地服务确认浮窗隐藏和关闭时断开上游连接。跨应用热键与其他桌面后端的原生行为仍需验证。
 
@@ -135,7 +135,7 @@ NSH 发布模式禁用 UI 中的 `eval` / `new Function` 等动态执行。不�
 | 能力声明可限制 NSH 提供的服务     | 每插件权限、URL 与重定向校验                                                       |
 | NSH 使用 QuickJS 与有限标准模块   | 独立插件 VM、模块加载、资源配额与 npm 包兼容                                       |
 
-`nsh.json` 已声明 network、audio、fs、process、windows、application、clipboard 和 openUrl；`openUrl` 仅允许 `x-apple.systempreferences`，用于权限引导。应用级声明不能替代每插件、每 Profile 的授权。
+`nsh.json` 已声明 network、audio、fs、process、windows、application、clipboard 和 openUrl；`openUrl` 仅允许 `x-apple.systempreferences`，用于权限页跳转到系统设置。应用级声明不能替代每插件、每 Profile 的授权。
 
 ### 原生验收步骤
 

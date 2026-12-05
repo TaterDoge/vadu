@@ -43,7 +43,7 @@ src/feature/ocr/                         # OCR 任务生命周期、结果交付
 src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 ```
 
-设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、权限、服务商、外观、快捷键、备份恢复六个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗；开启「快捷键唤起时带入划词内容」后会把当前选区填入原文并翻译。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。唤起时缺少辅助功能权限会打开权限引导，可完成授权后继续，或仅本次居中。辅助功能与屏幕录制权限统一在权限页检测、请求和打开系统设置。
+设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、权限、服务商、外观、快捷键、备份恢复六个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗；开启「快捷键唤起时带入划词内容」后会把当前选区填入原文并翻译。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。鼠标模式缺少辅助功能权限时，翻译窗直接居中打开并在窗内提示，不弹出设置，也不修改位置偏好。辅助功能与屏幕录制权限统一在权限页检测、请求和打开系统设置。
 
 组件源码由 CLI 写入项目，registry 固定在 v0.15.0。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.15.0 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
 
@@ -86,7 +86,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 ## 截图 OCR
 
-在**设置 → 快捷键**为「OCR 翻译」或「OCR 复制」录入全局组合键。触发后显示透明的非激活选区层：它不抢焦点、不激活 Vadu 普通窗口，鼠标拖选并松开后关闭选区层，再由 xcap 截取选中区域。xcap 本身负责截图，不提供鼠标框选 UI，因此仍需轻量 overlay；该层不是正常布局窗口。右键或 Esc 取消。OCR 翻译取图后立即打开浮窗，原文复制按钮旁显示「正在识别…」，识别后自动翻译。OCR 复制只写入系统剪贴板。
+在**设置 → 快捷键**为「OCR 翻译」或「OCR 复制」录入全局组合键。触发后隐藏 Vadu 的可见窗口，再显示透明的非激活选区层。鼠标松开后关闭选区层，确认应用窗口均已隐藏，再由 xcap 截取选区。设置窗口不会随截图成功、取消或失败自动弹出。xcap 本身负责截图，不提供鼠标框选 UI，因此仍需轻量 overlay；该层不是正常布局窗口。右键或 Esc 取消。OCR 翻译取图后立即打开浮窗，原文复制按钮旁显示「正在识别…」，识别后自动翻译。OCR 复制只写入系统剪贴板。
 
 本地 OCR 使用 rusto-rs **PP-OCRv6 Tiny FP32** 基座识别中、英与拉丁文字，并按需加载韩文（PP-OCRv5 Korean）与日文（PP-OCRv4 Japan）识别器。首次识别时需联网下载模型（合计约 30 MB）并缓存至应用数据目录；准备模型发生在截图前，所以下载期间不会持有截图。识别截图只在内存中传递，完成后立即清零，不生成图片缓存或文件。
 

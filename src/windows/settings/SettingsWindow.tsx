@@ -10,17 +10,13 @@ import { effect, Scroll, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { createNavStack, NavPage, NavStack } from '@/components/ui/nav-stack';
 import { Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
-import { finishPermissionGuide, permissionGuide } from './open';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
 import { GeneralPage } from './pages/general/GeneralPage';
-import { accessibilityPermission } from './pages/permissions/permission-definitions';
-import { PermissionPanel } from './pages/permissions/PermissionPanel';
 import { PermissionsPage } from './pages/permissions/PermissionsPage';
 import { ProvidersPage } from './pages/providers/ProvidersPage';
 import { ShortcutsPage } from './pages/shortcuts/ShortcutsPage';
@@ -135,25 +131,6 @@ export function SettingsWindow() {
           )}
         </NavStack>
       </View>
-      <If when={!!permissionGuide()}>
-        <Dialog
-          open
-          onOpenChange={({ open }) => {
-            if (!open) finishPermissionGuide();
-          }}
-        >
-          <DialogContent
-            testID="permission-guide"
-            accessibilityLabel="权限状态"
-          >
-            <DialogTitle>权限状态</DialogTitle>
-            <PermissionPanel
-              permission={accessibilityPermission}
-              onFinish={finishPermissionGuide}
-            />
-          </DialogContent>
-        </Dialog>
-      </If>
       <Toaster closeOnEscape={false} />
     </View>
   );

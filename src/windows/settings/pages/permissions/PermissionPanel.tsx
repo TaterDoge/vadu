@@ -15,13 +15,8 @@ type Status =
   | 'checkFailed'
   | 'requestFailed';
 
-type FinishPosition = 'center' | 'pointer';
-
-export function PermissionPanel(props: {
-  permission: PermissionDefinition;
-  onFinish?: (position?: FinishPosition) => void;
-}) {
-  const { permission } = props;
+export function PermissionPanel(props: { permission: PermissionDefinition }) {
+  const permission = props.permission;
   const status = signal<Status>('checking');
   const linkFailed = signal(false);
   let revision = 0;
@@ -148,32 +143,6 @@ export function PermissionPanel(props: {
             重新检测
           </Button>
         </View>
-        <If when={!!props.onFinish}>
-          <View class="flex-row flex-wrap gap-2">
-            <If when={status() === 'granted'}>
-              <Button
-                testID="continue-translation"
-                onPress={() => props.onFinish?.('pointer')}
-              >
-                继续翻译
-              </Button>
-            </If>
-            <Button
-              testID="center-this-time"
-              variant="outline"
-              onPress={() => props.onFinish?.('center')}
-            >
-              暂用居中
-            </Button>
-            <Button
-              testID="cancel-permission-guide"
-              variant="ghost"
-              onPress={() => props.onFinish?.()}
-            >
-              取消
-            </Button>
-          </View>
-        </If>
       </CardContent>
     </Card>
   );

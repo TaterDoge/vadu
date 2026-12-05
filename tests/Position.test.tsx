@@ -61,7 +61,7 @@ test('已有辅助功能权限但读不到坐标时，首次打开按实际大�
     );
   });
   expect(window.state()?.bounds.origin.x).toBe(720);
-  expect(app.shows('id:permission-guide')).toBe(false);
+  expect(app.shows('id:translation-pointer-permission')).toBe(false);
 });
 
 const main = {

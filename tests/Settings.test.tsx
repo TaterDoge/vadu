@@ -217,6 +217,8 @@ const invalidDocuments = [
       ['排除语言无法识别', { selectionExcludedLanguage: 'zh-Hant' }],
       ['仅点击开关不是布尔值', { selectionClickOnly: 1 }],
       ['快捷键带入开关不是布尔值', { selectionShortcutPrefill: 'true' }],
+      ['默认目标语言无法识别', { defaultTargetLanguage: 'xx' }],
+      ['第二目标语言无法识别', { secondTargetLanguage: 'xx' }],
     ] as const
   ).map(([name, fields]) => ({
     name,
@@ -434,6 +436,18 @@ test('保存时按别名检查冲突', async () => {
   expect(
     JSON.parse(app.storage()['vadu.config']).settings.shortcuts[0].keystroke,
   ).toBeNull();
+});
+
+test('首次配置默认目标语言取系统 locale', async () => {
+  const app = await open('fixtures/Settings.tsx', {
+    platform: 'macos',
+    locale: 'zh-Hans-CN',
+  });
+  await app.press('id:read');
+  expect(status(app).settings.general).toMatchObject({
+    defaultTargetLanguage: 'zh-Hans',
+    secondTargetLanguage: 'en',
+  });
 });
 
 test('全局动作默认不预设键位', async () => {

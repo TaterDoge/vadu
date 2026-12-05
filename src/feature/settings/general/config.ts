@@ -1,3 +1,5 @@
+import { locale, localeSettings } from 'nsh';
+
 import { detectableLanguages } from '../../../language-detection';
 import { isLanguage, type LanguageCode } from '../../../languages';
 import { decodeOption, hasFields, invalidConfig } from '../validation';
@@ -9,6 +11,29 @@ export const translatePositions = [
 
 export const maxSelectionMinLength = 50;
 
+export function languageCodeFromLocale(value: string): LanguageCode {
+  const parts = value.replaceAll('_', '-').split('-');
+  const language = parts[0]?.toLowerCase();
+  if (language === 'zh') {
+    const script = parts
+      .slice(1)
+      .find((part) => part.length === 4)
+      ?.toLowerCase();
+    const region = parts
+      .slice(1)
+      .find((part) => /^[A-Za-z]{2}$/.test(part))
+      ?.toUpperCase();
+    return script === 'hant' || ['HK', 'MO', 'TW'].includes(region ?? '')
+      ? 'zh-Hant'
+      : 'zh-Hans';
+  }
+  return language && isLanguage(language) ? language : 'en';
+}
+
+function systemTargetLanguage(): LanguageCode {
+  return languageCodeFromLocale(localeSettings().languages[0] ?? locale());
+}
+
 export type GeneralSettings = {
   translatePosition: (typeof translatePositions)[number]['value'];
   selectionTranslation: boolean;
@@ -16,6 +41,8 @@ export type GeneralSettings = {
   selectionMinLength: number;
   selectionClickOnly: boolean;
   selectionShortcutPrefill: boolean;
+  defaultTargetLanguage: LanguageCode;
+  secondTargetLanguage: LanguageCode;
 };
 
 export const defaultGeneral: GeneralSettings = {
@@ -25,6 +52,8 @@ export const defaultGeneral: GeneralSettings = {
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
+  defaultTargetLanguage: systemTargetLanguage(),
+  secondTargetLanguage: 'en',
 };
 
 export function decodeGeneral(value: unknown): GeneralSettings {
@@ -36,6 +65,8 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
+    defaultTargetLanguage,
+    secondTargetLanguage,
   } = value;
   if (
     typeof selectionTranslation !== 'boolean' ||
@@ -48,7 +79,11 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     typeof selectionMinLength !== 'number' ||
     !Number.isInteger(selectionMinLength) ||
     selectionMinLength < 0 ||
-    selectionMinLength > maxSelectionMinLength
+    selectionMinLength > maxSelectionMinLength ||
+    typeof defaultTargetLanguage !== 'string' ||
+    !isLanguage(defaultTargetLanguage) ||
+    typeof secondTargetLanguage !== 'string' ||
+    !isLanguage(secondTargetLanguage)
   ) {
     throw invalidConfig();
   }
@@ -58,6 +93,8 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
+    defaultTargetLanguage,
+    secondTargetLanguage,
     translatePosition: decodeOption(
       translatePosition,
       translatePositions,

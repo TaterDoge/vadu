@@ -1,4 +1,5 @@
 import { host, mount, signal, Text, View } from 'nsh';
+import { Window } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
 import { notifyOcrFailure, ocrErrorCode } from '@/src/feature/ocr/errors';
@@ -58,6 +59,7 @@ function OcrShortcutsFixture() {
     release?.();
     release = null;
   });
+  host.on('hide-translate', () => Window.get('translate')?.hide());
   host.on<boolean>('set-layout', (preserveLayout) => {
     void Settings.setOcrPreserveLayout(preserveLayout);
   });

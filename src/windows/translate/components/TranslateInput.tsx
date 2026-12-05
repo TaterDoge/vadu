@@ -11,6 +11,7 @@ export function TranslateInput(props: {
   value: string;
   readonly: boolean;
   hasResults: boolean;
+  recognizing: boolean;
   speech?: SpeechControls;
   onChange: (value: string) => void;
   onClear: () => void;
@@ -58,6 +59,7 @@ export function TranslateInput(props: {
       <TranslateTextToolbar
         value={props.value}
         label="原文"
+        recognizing={props.recognizing}
         speech={props.speech}
         clear={{
           disabled:

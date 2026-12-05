@@ -65,6 +65,29 @@ test('通用页保存划词开关、排除语言、最小长度和点击模式',
   });
 });
 
+test('通用页保存默认和第二目标语言', async () => {
+  const app = await open('../App.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  const general = () =>
+    JSON.parse(app.storage()['vadu.config']).settings.general;
+
+  await app.reopen();
+  await app.press('id:default-target-language');
+  await app.press('text:日语');
+  await app.waitUntil(() => general().defaultTargetLanguage === 'ja');
+  await app.press('id:second-target-language');
+  await app.press('text:韩语');
+  await app.waitUntil(() => general().secondTargetLanguage === 'ko');
+  expect(general()).toMatchObject({
+    defaultTargetLanguage: 'ja',
+    secondTargetLanguage: 'ko',
+  });
+});
+
 test('通用页保存浮窗位置', async () => {
   const app = await open('../App.tsx', {
     width: 960,

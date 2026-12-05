@@ -11,6 +11,8 @@ export const defaultGeneral = {
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
+  defaultTargetLanguage: 'en',
+  secondTargetLanguage: 'en',
 };
 
 /** 已保存的快捷键文档：不含运行时推导的 `global`。 */

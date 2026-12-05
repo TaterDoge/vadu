@@ -5,9 +5,11 @@ import { Clipboard } from 'nsh';
 import { Application } from 'nsh/desktop';
 import { type CaptureOutput, Ocr } from 'vadu-ocr';
 
+import { detectLanguage } from '../../language-detection';
 import { captureScreenRegion } from '../../windows/ocr/OcrCaptureOverlay';
-import { translateText } from '../../windows/translate/TranslateWindow';
+import { beginOcrTranslation } from '../../windows/translate/TranslateWindow';
 import { Settings } from '../settings';
+import { defaultGeneral } from '../settings/general/config';
 import { defaultOcr } from '../settings/ocr/config';
 import { notifyOcrFailure } from './errors';
 
@@ -36,8 +38,6 @@ export const ocrRuntime = {
   ): Promise<OcrResult> =>
     Ocr.recognize(cacheDir, png, preserveLayout, requestId),
   cancelNative: (requestId: string) => Ocr.cancel(requestId),
-  translate: (text: string, preserveLayout: boolean) =>
-    translateText(text, preserveLayout),
   copy: (text: string) => Clipboard.writeText(text),
   notify: notifyOcrFailure as (cause: unknown) => Promise<void>,
 };
@@ -100,15 +100,7 @@ function modelCacheDirectory(): string {
   return `${process.dataDir}/ocr-models/rusto`;
 }
 
-async function deliver(
-  action: OcrAction,
-  text: string,
-  preserveLayout: boolean,
-): Promise<void> {
-  if (action === 'ocr-translate') {
-    ocrRuntime.translate(text, preserveLayout);
-    return;
-  }
+async function copyResult(text: string): Promise<void> {
   let outcome: Awaited<ReturnType<typeof ocrRuntime.copy>>;
   try {
     outcome = await ocrRuntime.copy(text);
@@ -129,6 +121,7 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
   activeRequestId = requestId;
   let failure: unknown = null;
   let screenshot: Uint8Array | null = null;
+  let finishTranslation: ReturnType<typeof beginOcrTranslation> | undefined;
 
   try {
     try {
@@ -147,8 +140,12 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
     if (stale(current)) return;
 
     const shot = await ocrRuntime.capture(controller.signal);
-    if (stale(current) || !shot) return;
-    screenshot = shot.png;
+    screenshot = shot?.png ?? null;
+    if (!screenshot || stale(current)) return;
+    if (action === 'ocr-translate') {
+      finishTranslation = beginOcrTranslation(controller.signal, cancelOcr);
+      if (stale(current)) return;
+    }
 
     let result: OcrResult;
     try {
@@ -161,17 +158,24 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
     } finally {
       screenshot.fill(0);
       screenshot = null;
-      activeRequestId = null;
+      if (current === generation) activeRequestId = null;
     }
     if (stale(current)) return;
     const text = preserveLayout ? result.text : result.text.trim();
     if (!text.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
 
-    await deliver(action, text, preserveLayout);
-    failure = null;
+    if (finishTranslation) {
+      const general = Settings.current()?.general ?? defaultGeneral;
+      const target =
+        detectLanguage(text) === general.defaultTargetLanguage
+          ? general.secondTargetLanguage
+          : general.defaultTargetLanguage;
+      finishTranslation({ text, preserveLayout, target });
+    } else await copyResult(text);
   } catch (cause) {
     if (!stale(current)) failure = cause;
   } finally {
+    finishTranslation?.();
     screenshot?.fill(0);
     if (current === generation) {
       busy = false;

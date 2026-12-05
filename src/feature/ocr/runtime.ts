@@ -9,11 +9,7 @@ import { detectLanguage } from '../../language-detection';
 import { captureScreenRegion } from '../../windows/ocr/OcrCaptureOverlay';
 import { beginOcrTranslation } from '../../windows/translate/TranslateWindow';
 import { Settings } from '../settings';
-import {
-  defaultGeneral,
-  resolveAutomaticTarget,
-} from '../settings/general/config';
-import { defaultOcr } from '../settings/ocr/config';
+import { resolveAutomaticTarget } from '../settings/general/config';
 import { notifyOcrFailure } from './errors';
 
 export type OcrAction = 'ocr-translate' | 'ocr-copy';
@@ -45,55 +41,40 @@ export const ocrRuntime = {
   notify: notifyOcrFailure as (cause: unknown) => Promise<void>,
 };
 
-let busy = false;
-let generation = 0;
-let activeController: AbortController | null = null;
-let activeRequestId: string | null = null;
-let activeConfig: string | null = null;
-let detachQuit: (() => void) | null = null;
+type OcrRun = {
+  controller: AbortController;
+  requestId: string;
+  nativePending: boolean;
+  detachQuit?: () => void;
+};
 
-/** 只在识别进行期间监听退出，避免常驻钩子影响宿主生命周期。 */
+let activeRun: OcrRun | undefined;
+
+/** 应用退出、浮窗隐藏与卸载共用同一取消路径。 */
+export function cancelOcr(): void {
+  const run = activeRun;
+  if (!run) return;
+  activeRun = undefined;
+  run.controller.abort();
+  if (run.nativePending) ocrRuntime.cancelNative(run.requestId);
+  run.detachQuit?.();
+}
+
+// 只在识别进行期间监听退出；测试及部分宿主不提供该事件。
 function watchQuit() {
   try {
-    detachQuit = Application.on('quit', cancelOcr);
+    return Application.on('quit', cancelOcr);
   } catch {
-    detachQuit = null;
+    return undefined;
   }
 }
 
-function unwatchQuit() {
-  detachQuit?.();
-  detachQuit = null;
-}
-
-export function isOcrBusy(): boolean {
-  return busy;
-}
-
-/** 配置变更、应用退出与卸载共用同一取消路径。 */
-export function cancelOcr(): void {
-  if (!busy) return;
-  generation++;
-  activeController?.abort();
-  activeController = null;
-  if (activeRequestId) ocrRuntime.cancelNative(activeRequestId);
-  activeRequestId = null;
-  activeConfig = null;
-  busy = false;
-  unwatchQuit();
-}
-
-function currentConfig(): string {
-  const ocr = Settings.current()?.ocr;
-  return ocr ? JSON.stringify(ocr) : '';
-}
-
-function stale(current: number): boolean {
-  return (
-    current !== generation ||
-    activeController?.signal.aborted === true ||
-    (activeConfig !== null && currentConfig() !== activeConfig)
-  );
+async function loadOcrSettings() {
+  try {
+    return await Settings.load();
+  } catch {
+    throw new OcrFailure('ERR_VADU_OCR_CONFIG');
+  }
 }
 
 function modelCacheDirectory(): string {
@@ -114,75 +95,82 @@ async function copyResult(text: string): Promise<void> {
 }
 
 export async function runOcrAction(action: OcrAction): Promise<void> {
-  if (busy) return;
-  busy = true;
-  watchQuit();
-  const current = ++generation;
+  if (activeRun) return;
   const controller = new AbortController();
-  activeController = controller;
-  const requestId = randomUUID();
-  activeRequestId = requestId;
+  const { signal } = controller;
+  const run: OcrRun = {
+    controller,
+    requestId: randomUUID(),
+    nativePending: false,
+  };
+  activeRun = run;
+  run.detachQuit = watchQuit();
+  let preserveLayout: boolean | undefined;
   let failure: unknown = null;
-  let screenshot: Uint8Array | null = null;
+  let screenshot: Uint8Array | undefined;
   let finishTranslation: ReturnType<typeof beginOcrTranslation> | undefined;
 
-  try {
-    try {
-      await Settings.read();
-    } catch {
-      throw new OcrFailure('ERR_VADU_OCR_CONFIG');
-    }
-    if (stale(current)) return;
-    activeConfig = currentConfig();
+  function stale() {
+    return (
+      signal.aborted ||
+      (preserveLayout !== undefined &&
+        Settings.current()?.ocr.preserveLayout !== preserveLayout)
+    );
+  }
 
-    const preserveLayout = (Settings.current()?.ocr ?? defaultOcr)
-      .preserveLayout;
+  try {
+    const settings = await loadOcrSettings();
+    if (stale()) return;
+    preserveLayout = settings.ocr.preserveLayout;
     const cacheDir = ocrRuntime.cacheDirectory();
     // 模型下载与初始化先完成，避免等待期间持有任何截图。
-    await ocrRuntime.prepare(cacheDir, requestId);
-    if (stale(current)) return;
+    run.nativePending = true;
+    try {
+      await ocrRuntime.prepare(cacheDir, run.requestId);
+    } finally {
+      run.nativePending = false;
+    }
+    if (stale()) return;
 
-    const shot = await ocrRuntime.capture(controller.signal);
-    screenshot = shot?.png ?? null;
-    if (!screenshot || stale(current)) return;
+    const shot = await ocrRuntime.capture(signal);
+    screenshot = shot?.png;
+    if (!screenshot || stale()) return;
     if (action === 'ocr-translate') {
-      finishTranslation = beginOcrTranslation(controller.signal, cancelOcr);
-      if (stale(current)) return;
+      finishTranslation = beginOcrTranslation(signal, cancelOcr);
+      if (stale()) return;
     }
 
     let result: OcrResult;
+    run.nativePending = true;
     try {
       result = await ocrRuntime.recognize(
         cacheDir,
         screenshot,
         preserveLayout,
-        requestId,
+        run.requestId,
       );
     } finally {
+      run.nativePending = false;
       screenshot.fill(0);
-      screenshot = null;
-      if (current === generation) activeRequestId = null;
+      screenshot = undefined;
     }
-    if (stale(current)) return;
+    if (stale()) return;
     const text = preserveLayout ? result.text : result.text.trim();
     if (!text.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
 
     if (finishTranslation) {
-      const general = Settings.current()?.general ?? defaultGeneral;
+      const general = Settings.current()?.general ?? settings.general;
       const target = resolveAutomaticTarget(detectLanguage(text), general);
       finishTranslation({ text, preserveLayout, target });
     } else await copyResult(text);
   } catch (cause) {
-    if (!stale(current)) failure = cause;
+    if (!stale()) failure = cause;
   } finally {
     finishTranslation?.();
     screenshot?.fill(0);
-    if (current === generation) {
-      busy = false;
-      activeController = null;
-      activeRequestId = null;
-      activeConfig = null;
-      unwatchQuit();
+    if (activeRun === run) {
+      activeRun = undefined;
+      run.detachQuit?.();
     }
   }
 

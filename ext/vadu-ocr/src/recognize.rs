@@ -1,7 +1,7 @@
 use std::{
     path::Path,
     sync::{
-        Arc, Mutex, MutexGuard, OnceLock,
+        Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -241,23 +241,22 @@ fn choose(
     Ok(base)
 }
 
-pub(crate) fn prepare(cache_dir: &Path, cancelled: Arc<AtomicBool>) -> Result<(), SafeError> {
-    check_cancelled(&cancelled)?;
+pub(crate) fn prepare(cache_dir: &Path, cancelled: &AtomicBool) -> Result<(), SafeError> {
+    check_cancelled(cancelled)?;
     drop(engines(cache_dir)?);
-    check_cancelled(&cancelled)
+    check_cancelled(cancelled)
 }
 
 pub(crate) fn run(
     cache_dir: &Path,
-    image_png: Vec<u8>,
+    encoded: SensitiveBytes,
     preserve_layout: bool,
-    cancelled: Arc<AtomicBool>,
+    cancelled: &AtomicBool,
 ) -> Result<String, SafeError> {
-    let encoded = SensitiveBytes::new(image_png);
-    check_cancelled(&cancelled)?;
+    check_cancelled(cancelled)?;
     let mut engines = engines(cache_dir)?;
     let engines = engines.as_mut().ok_or(SafeError::ModelsUnavailable)?;
-    check_cancelled(&cancelled)?;
+    check_cancelled(cancelled)?;
 
     let decoded = SensitiveDynamicImage::new(
         image::load_from_memory(encoded.as_slice()).map_err(|_| SafeError::InvalidImage)?,
@@ -270,23 +269,23 @@ pub(crate) fn run(
     let image = Mat::from_rgb_stride(width, height, width as usize * 3, pixels.as_slice())
         .map_err(|_| SafeError::InvalidImage)?;
     drop(pixels);
-    check_cancelled(&cancelled)?;
+    check_cancelled(cancelled)?;
 
     let boxes = text_boxes(engines, &image)?;
-    check_cancelled(&cancelled)?;
+    check_cancelled(cancelled)?;
     if boxes.is_empty() {
         return Ok(String::new());
     }
     let crops = boxes
         .iter()
         .map(|bounds| {
-            check_cancelled(&cancelled)?;
+            check_cancelled(cancelled)?;
             get_rotate_crop_image(&image, bounds).map_err(|_| SafeError::InferenceFailed)
         })
         .collect::<Result<Vec<_>, _>>()?;
     drop(image);
-    let winner = choose(engines, &crops, &boxes, &cancelled)?;
-    check_cancelled(&cancelled)?;
+    let winner = choose(engines, &crops, &boxes, cancelled)?;
+    check_cancelled(cancelled)?;
     if preserve_layout {
         Ok(to_spatial_text(
             &winner.boxes,

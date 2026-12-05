@@ -22,26 +22,17 @@ import { type CaptureOutput, ScreenCapture, type ScreenRegion } from 'vadu-ocr';
 import { Check, Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
-type Selection = { origin: Point; current: Point } | null;
 type RegionRect = { x: number; y: number; width: number; height: number };
-type SelectionFeedback = { id: number; display: Display; point: Point };
+type SelectionMode = 'mouse' | 'pan';
+type SelectionResult = { region: ScreenRegion; display: Display; point: Point };
 
-const selection = signal<Selection>(null);
-const overlayWindows: WindowRef[] = [];
-// 窗口恢复前不启动下一次截图，避免两次截图互相显示窗口。
-let capturing = false;
-let active = false;
-let generation = 0;
-let resolveSelection:
-  | ((region: ScreenRegion | null, feedback: SelectionFeedback | null) => void)
-  | null = null;
-let unbindEscape: (() => void) | null = null;
-let globalEscapeRegistered = false;
-let detachAbort: (() => void) | null = null;
-let selectionMode: 'mouse' | 'pan' | null = null;
+// 取图和窗口恢复结束后才允许下一次框选。
+let captureActive = false;
+let cancelSelection: (() => void) | undefined;
+let completionId = 0;
 
-export function isOcrCaptureActive(): boolean {
-  return active;
+export function cancelOcrCapture() {
+  cancelSelection?.();
 }
 
 function displayRect(display: Display): RegionRect {
@@ -74,144 +65,78 @@ export function intersectRegion(
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function closeWindow(window: WindowRef): Promise<boolean> {
-  const before = window.state();
-  if (!before || !before.visible) return Promise.resolve(true);
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    let off: (() => void) | null = null;
-    const finish = (closed: boolean) => {
-      if (settled) return;
-      settled = true;
-      off?.();
-      resolve(closed);
-    };
-    try {
-      off = window.on('close', () => finish(true));
-      window.close();
-      if (!window.state()?.visible) finish(true);
-    } catch (error) {
-      finish(false);
-      reject(error);
-    }
+function createSelection() {
+  const drag = signal<{
+    origin: Point;
+    current: Point;
+    mode: SelectionMode;
+  } | null>(null);
+  let done = false;
+  let resolve!: (result: SelectionResult | null) => void;
+  const result = new Promise<SelectionResult | null>((finish) => {
+    resolve = finish;
   });
-}
 
-async function closeOverlays(windows: WindowRef[]): Promise<boolean> {
-  const closed = await Promise.all(windows.map(closeWindow));
-  return closed.every(Boolean);
-}
-
-async function hideAppWindows(
-  restoreWindows: Set<WindowRef>,
-  cancelled: () => boolean,
-): Promise<void> {
-  const visible = windows().filter((window) => window.state()?.visible);
-  for (const window of visible) {
-    // 设置只由用户主动重新打开，不随截图结束回显。
-    if (!window.main) restoreWindows.add(window);
-    window.hide();
+  function finish(selection: SelectionResult | null) {
+    if (done) return;
+    done = true;
+    drag.set(null);
+    resolve(selection);
   }
 
-  // 全屏等原生过渡可能延迟隐藏。窗口仍可见时不能取图。
-  const deadline = Date.now() + 2000;
-  while (!cancelled() && windows().some((window) => window.state()?.visible)) {
-    if (Date.now() >= deadline) {
-      throw Object.assign(new Error('Unable to hide windows for capture'), {
-        code: 'ERR_VADU_OCR_CAPTURE_FAILED',
-      });
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 16));
+  function screenPoint(display: Display, point: Point): Point {
+    const { x, y } = display.bounds.origin;
+    return { x: x + point.x, y: y + point.y };
   }
+
+  return {
+    result,
+    done: () => done,
+    cancel: () => finish(null),
+    start(display: Display, point: Point, mode: SelectionMode) {
+      if (done || drag()?.mode === mode) return;
+      const origin = screenPoint(display, point);
+      drag.set({ origin, current: origin, mode });
+    },
+    update(display: Display, point: Point) {
+      const current = drag();
+      if (current)
+        drag.set({ ...current, current: screenPoint(display, point) });
+    },
+    complete(display: Display, point: Point, mode?: SelectionMode) {
+      const current = drag();
+      if (!current || (mode && mode !== current.mode)) return;
+      const region = selectionRegion(
+        current.origin,
+        screenPoint(display, point),
+      );
+      finish(
+        region.width >= 1 && region.height >= 1
+          ? { region, display, point }
+          : null,
+      );
+    },
+    localRegion(display: Display) {
+      const current = drag();
+      return (
+        current &&
+        intersectRegion(
+          selectionRegion(current.origin, current.current),
+          displayRect(display),
+        )
+      );
+    },
+  };
 }
 
-function releaseSelection() {
-  unbindEscape?.();
-  unbindEscape = null;
-  if (globalEscapeRegistered) {
-    GlobalShortcut.unregister('escape');
-    globalEscapeRegistered = false;
-  }
-  detachAbort?.();
-  detachAbort = null;
-  selectionMode = null;
-  selection.set(null);
-}
-
-export async function cancelOcrCapture(): Promise<void> {
-  if (!active) return;
-  active = false;
-  generation++;
-  const windows = overlayWindows.splice(0);
-  releaseSelection();
-  await closeOverlays(windows).catch(() => false);
-  resolveSelection?.(null, null);
-  resolveSelection = null;
-}
-
-async function submitSelection(
-  feedback: SelectionFeedback | null = null,
-): Promise<void> {
-  if (!active) return;
-  const current = selection();
-  active = false;
-  generation++;
-  const windows = overlayWindows.splice(0);
-  releaseSelection();
-  const closed = await closeOverlays(windows).catch(() => false);
-
-  let region: ScreenRegion | null = null;
-  if (closed && current) {
-    const rect = selectionRegion(current.origin, current.current);
-    if (rect.width >= 1 && rect.height >= 1) {
-      region = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    }
-  }
-  resolveSelection?.(region, region ? feedback : null);
-  resolveSelection = null;
-}
-
-function startSelection(display: Display, point: Point, mode: 'mouse' | 'pan') {
-  if (!active) return;
-  if (selection() && selectionMode === mode) return;
-  const bounds = displayRect(display);
-  selectionMode = mode;
-  selection.set({
-    origin: { x: bounds.x + point.x, y: bounds.y + point.y },
-    current: { x: bounds.x + point.x, y: bounds.y + point.y },
-  });
-}
-
-function updateSelection(display: Display, point: Point) {
-  if (!active) return;
-  const current = selection();
-  if (!current) return;
-  const bounds = displayRect(display);
-  selection.set({
-    origin: current.origin,
-    current: { x: bounds.x + point.x, y: bounds.y + point.y },
-  });
-}
-
-function localSelection(display: Display): RegionRect | null {
-  const current = selection();
-  if (!current) return null;
-  return intersectRegion(
-    selectionRegion(current.origin, current.current),
-    displayRect(display),
-  );
-}
-
-function completeSelection(display: Display, point: Point) {
-  if (!selection()) return;
-  updateSelection(display, point);
-  void submitSelection({ id: generation, display, point });
-}
-
-function OcrCaptureOverlay(props: { display: Display }) {
-  const display = props.display;
+function OcrCaptureOverlay(props: {
+  display: Display;
+  selection: ReturnType<typeof createSelection>;
+}) {
+  // 每个覆盖层只服务于创建时的屏幕与框选会话；屏幕变化会取消整次框选。
+  const { display, selection } = props;
   const selectionStyle = computed(() => {
-    const local = localSelection(display);
+    const local = selection.localRegion(display);
     if (!local) return { display: 'none' as const };
     return {
       position: 'absolute' as const,
@@ -227,9 +152,7 @@ function OcrCaptureOverlay(props: { display: Display }) {
     };
   });
 
-  cleanup(() => {
-    if (active) void cancelOcrCapture();
-  });
+  cleanup(selection.cancel);
 
   effect(() => {
     const current = displays().find((item) => item.id === display.id);
@@ -241,7 +164,7 @@ function OcrCaptureOverlay(props: { display: Display }) {
       current.bounds.size.height !== display.bounds.size.height ||
       current.scaleFactor !== display.scaleFactor
     ) {
-      void cancelOcrCapture();
+      selection.cancel();
     }
   });
 
@@ -252,37 +175,35 @@ function OcrCaptureOverlay(props: { display: Display }) {
       class="flex-1"
       style={{ cursor: 'crosshair', backgroundColor: '#00000033' }}
       captureKeys={['escape']}
-      onPanStart={(event) => startSelection(display, event.origin, 'pan')}
+      onPanStart={(event) => selection.start(display, event.origin, 'pan')}
       onPanEnd={(event) => {
         if (event.cancelled) {
-          void cancelOcrCapture();
+          selection.cancel();
           return;
         }
-        completeSelection(display, {
+        selection.complete(display, {
           x: event.origin.x + event.translation.x,
           y: event.origin.y + event.translation.y,
         });
       }}
       onPressDown={(event) =>
-        startSelection(display, event.pagePosition, 'mouse')
+        selection.start(display, event.pagePosition, 'mouse')
       }
       onPressUp={(event) => {
-        if (selectionMode !== 'mouse') return;
-        completeSelection(display, event.pagePosition);
+        selection.complete(display, event.pagePosition, 'mouse');
       }}
       onMouseMove={(event) => {
-        if (event.pressedButton === 'left' && selection()) {
-          updateSelection(display, event.pagePosition);
-        }
+        if (event.pressedButton === 'left')
+          selection.update(display, event.pagePosition);
       }}
       onMouseUp={(event) => {
-        if (selectionMode !== 'mouse' || event.button !== 'left') return;
-        completeSelection(display, event.pagePosition);
+        if (event.button === 'left')
+          selection.complete(display, event.pagePosition, 'mouse');
       }}
       onPress={() => {}}
-      onContextMenu={() => void cancelOcrCapture()}
+      onContextMenu={() => selection.cancel()}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') void cancelOcrCapture();
+        if (event.key === 'Escape') selection.cancel();
       }}
     >
       <View
@@ -344,14 +265,14 @@ function OcrCaptureCompletion() {
   );
 }
 
-function showCaptureCompletion(feedback: SelectionFeedback) {
+function showCaptureCompletion(feedback: SelectionResult) {
   const bounds = displayRect(feedback.display);
   const size = 28;
   const x = bounds.x + feedback.point.x;
   const y = bounds.y + feedback.point.y;
   const window = Window.open(() => <OcrCaptureCompletion />, {
     ...overlayOptions(feedback.display),
-    id: `ocr-capture-completion-${feedback.id}`,
+    id: `ocr-capture-completion-${++completionId}`,
     defaultPosition: {
       x: Math.max(
         bounds.x,
@@ -369,93 +290,122 @@ function showCaptureCompletion(feedback: SelectionFeedback) {
   window.on('close', () => clearTimeout(timer));
 }
 
+function closeWindow(window: WindowRef): Promise<boolean> {
+  const before = window.state();
+  if (!before || !before.visible) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    let off: (() => void) | null = null;
+    const finish = (closed: boolean) => {
+      if (settled) return;
+      settled = true;
+      off?.();
+      resolve(closed);
+    };
+    try {
+      off = window.on('close', () => finish(true));
+      window.close();
+      if (!window.state()?.visible) finish(true);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+async function hideAppWindows(
+  restoreWindows: Set<WindowRef>,
+  cancelled: () => boolean,
+): Promise<void> {
+  const visible = windows().filter((window) => window.state()?.visible);
+  for (const window of visible) {
+    // 设置只由用户主动重新打开，不随截图结束回显。
+    if (!window.main) restoreWindows.add(window);
+    window.hide();
+  }
+
+  // 全屏等原生过渡可能延迟隐藏。窗口仍可见时不能取图。
+  const deadline = Date.now() + 2000;
+  while (!cancelled() && windows().some((window) => window.state()?.visible)) {
+    if (Date.now() >= deadline) {
+      throw Object.assign(new Error('Unable to hide windows for capture'), {
+        code: 'ERR_VADU_OCR_CAPTURE_FAILED',
+      });
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 16));
+  }
+}
+
 export async function captureScreenRegion(
   signal?: AbortSignal,
 ): Promise<CaptureOutput | null> {
-  if (capturing || signal?.aborted) return null;
+  if (captureActive || signal?.aborted) return null;
   const available = displays();
   if (available.length === 0) return null;
 
-  capturing = true;
-  active = true;
-  generation++;
-  const currentGeneration = generation;
+  const selection = createSelection();
+  const overlays: WindowRef[] = [];
   const restoreWindows = new Set<WindowRef>();
-  selection.set(null);
+  let unbindEscape: (() => void) | undefined;
+  let globalEscapeRegistered = false;
+  captureActive = true;
+  cancelSelection = selection.cancel;
 
   try {
-    unbindEscape = keymap.bind('escape', () => void cancelOcrCapture(), {
-      scope: 'app',
-    });
-    if (signal) {
-      const abort = () => void cancelOcrCapture();
-      signal.addEventListener('abort', abort, { once: true });
-      detachAbort = () => signal.removeEventListener('abort', abort);
-    }
-    let escapeRegistered = false;
+    let result: SelectionResult | null;
+    let closed: boolean;
     try {
-      escapeRegistered = await GlobalShortcut.register(
-        'escape',
-        () => void cancelOcrCapture(),
-      );
-    } catch {
-      escapeRegistered = false;
-    }
-    if (!active || currentGeneration !== generation || signal?.aborted) {
-      if (escapeRegistered) GlobalShortcut.unregister('escape');
-      return null;
-    }
-    globalEscapeRegistered = escapeRegistered;
-    await hideAppWindows(restoreWindows, () => !active);
-    if (!active || signal?.aborted) return null;
+      unbindEscape = keymap.bind('escape', selection.cancel, { scope: 'app' });
+      signal?.addEventListener('abort', selection.cancel, { once: true });
+      try {
+        globalEscapeRegistered = await GlobalShortcut.register(
+          'escape',
+          selection.cancel,
+        );
+      } catch {
+        // 局内按键和鼠标仍可取消框选。
+      }
+      if (selection.done()) return null;
+      await hideAppWindows(restoreWindows, selection.done);
+      if (selection.done()) return null;
 
-    return await new Promise<CaptureOutput | null>((resolve, reject) => {
-      resolveSelection = async (region, feedback) => {
-        if (!region || signal?.aborted) {
-          resolve(null);
-          return;
-        }
-        try {
-          // 框选期间可能重新打开窗口。关闭选择层后，取图前再确认一次。
-          await hideAppWindows(restoreWindows, () => signal?.aborted === true);
-          if (signal?.aborted) {
-            resolve(null);
-            return;
-          }
-          const output = await ScreenCapture.captureRegion(region);
-          if (feedback && !signal?.aborted) {
-            try {
-              showCaptureCompletion(feedback);
-            } catch {
-              // 提示窗失败不应影响截图结果。
-            }
-          }
-          resolve(output);
-        } catch (error) {
-          reject(error);
-        }
-      };
       for (const display of available) {
         const window = Window.open(
-          () => <OcrCaptureOverlay display={display} />,
+          () => <OcrCaptureOverlay display={display} selection={selection} />,
           overlayOptions(display),
         );
-        overlayWindows.push(window);
-        window.on('close', () => {
-          if (active) void cancelOcrCapture();
-        });
+        overlays.push(window);
+        window.on('close', selection.cancel);
       }
-    });
+      result = await selection.result;
+    } finally {
+      selection.cancel();
+      signal?.removeEventListener('abort', selection.cancel);
+      unbindEscape?.();
+      if (globalEscapeRegistered) GlobalShortcut.unregister('escape');
+      closed = (await Promise.all(overlays.map(closeWindow))).every(Boolean);
+    }
+    if (!result || !closed || signal?.aborted) return null;
+
+    // 框选期间可能重新打开窗口。关闭选择层后，取图前再确认一次。
+    await hideAppWindows(restoreWindows, () => signal?.aborted === true);
+    if (signal?.aborted) return null;
+    const output = await ScreenCapture.captureRegion(result.region);
+    if (!signal?.aborted) {
+      try {
+        showCaptureCompletion(result);
+      } catch {
+        // 提示窗失败不应影响截图结果。
+      }
+    }
+    return output;
   } finally {
-    if (currentGeneration === generation) {
-      active = false;
-      releaseSelection();
-      overlayWindows.splice(0).forEach((window) => window.close());
-      resolveSelection = null;
+    try {
+      for (const window of restoreWindows) {
+        if (window.state()?.visible === false) window.show();
+      }
+    } finally {
+      cancelSelection = undefined;
+      captureActive = false;
     }
-    for (const window of restoreWindows) {
-      if (window.state()?.visible === false) window.show();
-    }
-    capturing = false;
   }
 }

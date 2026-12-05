@@ -1,7 +1,7 @@
 import { SettingsError } from '../feature/settings';
-import { languages } from '../languages';
+import { isLanguage } from '../languages';
 import { ProviderRequestError } from './request';
-import { streamTranslation } from './translation';
+import { streamTranslation, type TranslationRequest } from './translation';
 
 type TranslateInput = {
   requestId: string;
@@ -36,18 +36,13 @@ function start(
     target,
     preserveLayout = false,
   } = input;
-  const targetLanguage = languages.find(({ value }) => value === target);
-  if (!targetLanguage) {
+  if (!isLanguage(target)) {
     return new ProviderRequestError(
       'UNSUPPORTED_LANGUAGE',
       '请选择支持的目标语言。',
     );
   }
-  const sourceLanguage =
-    source === 'auto'
-      ? 'auto'
-      : languages.find(({ value }) => value === source);
-  if (!sourceLanguage) {
+  if (source !== 'auto' && !isLanguage(source)) {
     return new ProviderRequestError(
       'UNSUPPORTED_LANGUAGE',
       '请选择支持的源语言。',
@@ -72,41 +67,42 @@ function start(
 
   const controller = new AbortController();
   requests.set(requestId, controller);
-  const run = async () => {
-    let translated = '';
-    let terminal: TranslateEvent;
-    try {
-      await streamTranslation(
-        profileId,
-        model,
-        text,
-        sourceLanguage === 'auto' ? 'auto' : sourceLanguage.value,
-        targetLanguage.value,
-        controller.signal,
-        (delta) => {
-          translated += delta;
-          onEvent({ requestId, type: 'delta', text: delta });
-        },
-        preserveLayout,
-      );
-      terminal = { requestId, type: 'done', text: translated };
-    } catch (cause) {
-      const error =
-        cause instanceof ProviderRequestError
-          ? cause
-          : cause instanceof SettingsError
-            ? new ProviderRequestError(cause.code, cause.message)
-            : new ProviderRequestError('INTERNAL', '无法完成翻译，请重试。');
-      terminal = { requestId, type: 'error', error };
-    }
-    requests.delete(requestId);
-    onEvent(
-      controller.signal.aborted ? { requestId, type: 'cancelled' } : terminal,
-    );
-  };
-  // 终态回调失效也不能留下未处理的拒绝。
-  void run().catch(() => {});
+  // 终态回调抛错时，请求也已离开登记表。
+  void runTranslation(
+    requestId,
+    { profileId, model, text, source, target, preserveLayout },
+    controller.signal,
+    onEvent,
+  ).catch(() => {});
   return null;
+}
+
+async function runTranslation(
+  requestId: string,
+  request: TranslationRequest,
+  signal: AbortSignal,
+  onEvent: (event: TranslateEvent) => void,
+) {
+  let translated = '';
+  let terminal: TranslateEvent;
+  try {
+    await streamTranslation(request, signal, (delta) => {
+      translated += delta;
+      onEvent({ requestId, type: 'delta', text: delta });
+    });
+    terminal = { requestId, type: 'done', text: translated };
+  } catch (cause) {
+    terminal = { requestId, type: 'error', error: translationError(cause) };
+  }
+  requests.delete(requestId);
+  onEvent(signal.aborted ? { requestId, type: 'cancelled' } : terminal);
+}
+
+function translationError(cause: unknown): ApiError {
+  if (cause instanceof ProviderRequestError) return cause;
+  if (cause instanceof SettingsError)
+    return new ProviderRequestError(cause.code, cause.message);
+  return new ProviderRequestError('INTERNAL', '无法完成翻译，请重试。');
 }
 
 function cancel(requestId: string) {

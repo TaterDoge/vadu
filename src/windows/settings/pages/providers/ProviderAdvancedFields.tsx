@@ -23,6 +23,7 @@ export function ProviderAdvancedFields(props: {
   value: AdvancedFields;
   busy: boolean;
   onChange: (patch: Partial<AdvancedFields>) => void;
+  onBlur: (field: keyof AdvancedFields) => void;
 }) {
   return (
     <Collapsible>
@@ -48,6 +49,7 @@ export function ProviderAdvancedFields(props: {
               readonly={props.busy}
               value={props.value.temperature}
               onChange={({ value }) => props.onChange({ temperature: value })}
+              onBlur={() => props.onBlur('temperature')}
               style={{ width: 144 }}
             />
             <Text class={hintClass}>输入 0 到 1，留空后保存可恢复默认值。</Text>
@@ -65,6 +67,7 @@ export function ProviderAdvancedFields(props: {
               onChange={({ value }) =>
                 props.onChange({ providerOptions: value })
               }
+              onBlur={() => props.onBlur('providerOptions')}
               class={editorClass}
             />
             <Text class={hintClass}>
@@ -82,6 +85,7 @@ export function ProviderAdvancedFields(props: {
               readOnly={props.busy}
               value={props.value.headers}
               onChange={({ value }) => props.onChange({ headers: value })}
+              onBlur={() => props.onBlur('headers')}
               class={editorClass}
             />
             <Text class={hintClass}>

@@ -117,7 +117,7 @@ async function persist(settings: AppSettings) {
   current.set(settings);
 }
 
-// 配置和独立凭据共用队列，提交配置后密钥操作仍在同一轮内完成。
+// 配置和独立凭据共用队列，避免请求读到尚未提交的地址与密钥组合。
 let queue: Promise<unknown> = Promise.resolve();
 
 export function withSettings<T>(

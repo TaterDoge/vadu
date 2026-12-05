@@ -51,6 +51,77 @@ async function openProviders(options: OpenOptions = {}) {
   return app;
 }
 
+test('已有服务商失焦保存文本，开关和协议即时保存，重开可读取', async () => {
+  const app = await openProviders({ storage: seededWithKeys });
+  const enabled = 'id:provider-enabled';
+  const protocol = 'id:provider-protocol';
+  expect(app.shows('label:保存')).toBe(false);
+
+  await app.type(name, ' 自动保存');
+  expect(app.storage()).toEqual(seededWithKeys);
+  await app.keyboard.press('tab');
+  await app.waitFor('label:test 自动保存，已启用');
+
+  await app.press(enabled);
+  await app.waitFor('label:test 自动保存，已停用');
+  await app.press(protocol);
+  await app.press('text:Responses (/responses)');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).profiles[0].protocol ===
+      'responses',
+  );
+  const reopened = await openProviders({ storage: app.storage() });
+  expect(reopened.value(name)).toBe('test 自动保存');
+  expect(reopened.shows('label:test 自动保存，已停用')).toBe(true);
+  expect(reopened.shows(`${protocol} >> text:Responses (/responses)`)).toBe(
+    true,
+  );
+});
+
+test('切换服务商时先保存失焦字段，且只更新原服务商', async () => {
+  const app = await openProviders({ storage: seededWithKeys });
+  await app.type(name, ' 已修改');
+  await app.press('label:aaa，已启用');
+  expect(app.value(name)).toBe('aaa');
+  await app.waitFor('label:test 已修改，已启用');
+  await app.press('label:test 已修改，已启用');
+  expect(app.value(name)).toBe('test 已修改');
+});
+
+test('配置写入失败时提示错误，不发布草稿且允许重试', async () => {
+  const storage: Record<string, string> = { ...seededWithKeys };
+  let reject = true;
+  const app = await openProviders({
+    modules: {
+      nsh: {
+        'Storage.getItem': (key: string) => storage[key] ?? null,
+        'Storage.setItem': (key: string, value: string) => {
+          if (reject) throw new Error('private storage detail');
+          storage[key] = value;
+        },
+      },
+    },
+  });
+  await app.type(name, ' 草稿');
+  await app.press('label:aaa，已启用');
+  await app.waitFor(`${toast} >> text:服务商修改未保存，请重试。`);
+  expect(app.shows('label:test，已启用')).toBe(true);
+  expect(app.shows('text:private storage detail')).toBe(false);
+  expect(storage).toEqual(seededWithKeys);
+  await app.press('label:test，已启用');
+  expect(app.value(name)).toBe('test');
+
+  reject = false;
+  await app.clear(name);
+  await app.press('id:provider-enabled');
+  await app.waitFor('label:test，已停用');
+  expect(JSON.parse(storage['vadu.config']).profiles[0]).toMatchObject({
+    name: 'test',
+    enabled: false,
+  });
+});
+
 test('配置损坏时按默认初始化并可新增服务商', async () => {
   const app = await openProviders({ storage: { 'vadu.config': '{' } });
   expect(app.shows('label:新增翻译服务商')).toBe(true);
@@ -131,7 +202,7 @@ test('连续新增各自使用独立草稿，创建和删除后同步列表选�
   await app.type(name, '新服务商');
   await app.type(address, 'https://new.example/v1');
   await app.type(keyInput, 'fake-new-provider-key');
-  await app.press('label:保存');
+  await app.press('label:新增服务商');
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(true);
   await app.press('label:删除');
   await app.press('label:确认删除');
@@ -147,6 +218,7 @@ test('新输入的 API Key 可切换显示，切换服务商后恢复隐藏', as
   const hideKey = 'label:隐藏密钥';
   const key = 'fake-test-key';
   expect(app.enabled(showKey)).toBe(false);
+  await app.press('label:新增翻译服务商');
 
   await app.type(keyInput, key);
   await app.press(showKey);
@@ -200,10 +272,6 @@ test('已保存的 API Key 以实际值切换遮罩，切换服务商或隐藏�
   await app.waitUntil(() => app.enabled(showKey));
   expect(app.value(keyInput)).toBe(key);
 
-  await app.press(showKey);
-  await app.press('label:保存');
-  expect(app.shows('text:服务商已保存。')).toBe(true);
-  expect(app.value(keyInput)).toBe(key);
   expect(app.enabled(showKey)).toBe(true);
   expect(app.storage()['vadu.secret.1']).toBe(credential);
   expect(app.storage()['vadu.config']).not.toContain(key);
@@ -235,43 +303,35 @@ test('编辑接口地址后，迟到的旧凭据不能填回输入框', async ()
   expect(app.requests()).toEqual([]);
 });
 
-for (const action of ['查询模型', '保存配置'] as const) {
-  test(`改回已保存地址后${action}只使用该地址的凭据`, async () => {
-    const savedAddress = 'https://example.com/v1';
-    const savedKey = 'fake-saved-a';
-    const credential = JSON.stringify({
-      base_url: savedAddress,
-      key: savedKey,
-    });
-    const app = await openProviders({
-      height: 900,
-      clock: {},
-      storage: { ...seeded, 'vadu.secret.1': credential },
-      network: {
-        [`${savedAddress}/models`]: { body: { data: [{ id: 'model-a' }] } },
-      },
-    });
-    await app.clear(address);
-    await app.type(address, 'https://other.example/v1');
-    await app.type(keyInput, 'fake-draft-b');
-    await app.clear(address);
-    await app.type(address, savedAddress);
-
-    if (action === '查询模型') {
-      await app.press(modelList);
-      await app.waitFor('label:model-a');
-      expect(app.requests()).toHaveLength(1);
-      expect(app.requests()[0]).toMatchObject({
-        url: `${savedAddress}/models`,
-        headers: { authorization: `Bearer ${savedKey}` },
-      });
-    } else {
-      await app.press('label:保存');
-      await app.waitFor(`${toast} >> text:服务商已保存。`);
-      expect(app.storage()['vadu.secret.1']).toBe(credential);
-    }
+test('改回旧地址后重新读取原凭据，不发送未通过校验的密钥', async () => {
+  const savedAddress = 'https://example.com/v1';
+  const savedKey = 'fake-saved-a';
+  const credential = JSON.stringify({ base_url: savedAddress, key: savedKey });
+  const storage = { ...seeded, 'vadu.secret.1': credential };
+  const app = await openProviders({
+    height: 900,
+    storage,
+    network: {
+      [`${savedAddress}/models`]: { body: { data: [{ id: 'model-a' }] } },
+    },
   });
-}
+  await app.clear(address);
+  await app.type(address, 'https://other.example/v1');
+  await app.type(keyInput, 'invalid key');
+  await app.keyboard.press('shift+tab');
+  await app.waitFor(`${toast} >> text:请输入不含空白的有效 API Key。`);
+  expect(app.storage()).toEqual(storage);
+
+  await app.clear(address);
+  await app.type(address, savedAddress);
+  await app.press(modelList);
+  await app.waitFor('label:model-a');
+  expect(app.requests()).toHaveLength(1);
+  expect(app.requests()[0]).toMatchObject({
+    url: `${savedAddress}/models`,
+    headers: { authorization: `Bearer ${savedKey}` },
+  });
+});
 
 test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写入配置', async () => {
   const height = 800;
@@ -283,7 +343,7 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
     true,
   );
   await app.press('label:新增翻译服务商');
-  await app.press('label:保存');
+  await app.press('label:新增服务商');
   expect(app.shows('text:请填写名称和接口地址。')).toBe(true);
   await app.press(modelList);
   expect(app.enabled(modelRefresh)).toBe(false);
@@ -291,20 +351,20 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
 
   await app.type(name, ' 新服务商 ');
   await app.type(address, 'http://127.0.0.1:9876/v1/');
-  await app.press('label:保存');
+  await app.press('label:新增服务商');
   await app.waitFor(`${toast} >> text:请填写 API Key。`);
 
   await app.type(keyInput, key);
-  await app.press('label:保存');
-  await app.waitFor(`${toast} >> text:服务商已保存。`);
-  expect(app.value(keyInput)).toBe(key);
+  await app.press('label:新增服务商');
+  await app.waitFor(`${toast} >> text:服务商已新增。`);
+  await app.waitUntil(() => app.value(keyInput) === key);
   expect(app.value(name)).toBe('新服务商');
   expect(app.shows(`${model} >> text:未选择模型`)).toBe(true);
   expect(app.enabled(modelList)).toBe(true);
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(true);
 
   await app.press('id:provider-enabled');
-  await app.press('label:保存');
+  await app.waitFor('label:新服务商，已停用');
   await app.press(filter);
   await app.press('text:仅已启用');
   expect(app.shows(list)).toBe(false);
@@ -386,7 +446,8 @@ test('未保存的服务商可先用输入的地址和密钥获取模型', async
   });
 
   await app.type(name, '新服务商');
-  await app.press('label:保存');
+  await app.press('label:新增服务商');
+  await app.waitFor('label:新服务商，已启用');
   const [{ id, model: savedModel }] = JSON.parse(
     app.storage()['vadu.config'],
   ).profiles;
@@ -427,7 +488,6 @@ test('右侧模型抽屉支持多选、取消勾选和手动添加，保存后�
   await app.press(modelDone);
   expect(app.shows(`${model} >> text:model-b`)).toBe(true);
   expect(app.shows(`${model} >> text:custom-model`)).toBe(true);
-  await app.press('label:保存');
   const storage = app.storage();
   expect(JSON.parse(storage['vadu.config']).profiles[0].model).toEqual([
     'model-b',
@@ -483,8 +543,6 @@ test('保存星标默认模型后，已打开的翻译窗同步选择和请求�
   await app.press(star('model-b'));
   expect(app.shows(defaultA)).toBe(false);
   expect(app.shows(defaultB)).toBe(true);
-  expect(app.storage()).toEqual(storage);
-  await app.press('label:保存');
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
     'model-b',
     'model-a',
@@ -500,7 +558,6 @@ test('保存星标默认模型后，已打开的翻译窗同步选择和请求�
 
   await app.host.send('open-settings');
   await app.press(star('model-a'));
-  await app.press('label:保存');
   await app.host.send('open-translate');
   await app.waitFor(selected('model-a'));
   expect(app.value(input)).toBe('示例');
@@ -525,9 +582,6 @@ test('已选模型可逐项移除，保存后写入配置', async () => {
   expect(app.shows(first)).toBe(false);
   expect(app.shows(second)).toBe(true);
   expect(app.shows(`${model} >> label:默认模型 model-b`)).toBe(true);
-  expect(app.storage()).toEqual(storage);
-
-  await app.press('label:保存');
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
     'model-b',
   ]);
@@ -575,14 +629,12 @@ test('API 协议可切换并随服务商保存，未接入协议不发请求', a
   expect(app.enabled(modelRefresh)).toBe(false);
   await app.press(modelDone);
   expect(app.requests()).toEqual([]);
-  await app.press('label:保存');
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].protocol).toBe(
     'responses',
   );
 
   await app.press(selector);
   await app.press('text:Anthropic Messages (/v1/messages)');
-  await app.press('label:保存');
   const reopened = await openProviders({ height: 940, storage: app.storage() });
   expect(
     reopened.shows(`${selector} >> text:Anthropic Messages (/v1/messages)`),
@@ -626,12 +678,13 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   });
   expect(app.shows('label:保存密钥')).toBe(false);
   await app.type(keyInput, key);
-  await app.press('label:保存');
+  await app.keyboard.press('shift+tab');
+  await app.waitFor('text:已保存 API Key');
   expect(app.value(keyInput)).toBe(key);
   expect(app.storage()['vadu.config']).not.toContain(key);
 
   await app.clear(keyInput);
-  await app.type(keyInput, 'fake-unsaved-key');
+  await app.type(keyInput, 'invalid key');
   await app.press(modelCheck);
   expect(app.shows(checkDialog)).toBe(true);
   await app.waitUntil(() => app.enabled(checkSelect));
@@ -667,7 +720,6 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   expect(app.shows(checkDialog)).toBe(false);
   expect(app.shows(`${model} >> text:demo-model`)).toBe(true);
   expect(app.shows(`${model} >> text:model-b`)).toBe(false);
-  await app.clear(keyInput);
   await app.press(modelList);
   await app.waitFor('label:model-b');
   expect(lists).toBe(1);
@@ -689,7 +741,7 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   await app.press('label:关闭模型检测');
   expect(app.shows(checkDialog)).toBe(false);
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
-    'demo-model',
+    'model-b',
   ]);
   await app.press(modelList);
   expect(app.shows('label:model-b')).toBe(true);
@@ -705,11 +757,6 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   await app.keyboard.press('escape');
   expect(app.shows(modelSearch)).toBe(false);
   expect(app.shows(`${model} >> text:model-b`)).toBe(true);
-  await app.type(keyInput, key);
-  await app.press('label:保存');
-  expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
-    'model-b',
-  ]);
 
   await app.clear(address);
   await app.type(address, 'https://different.example/v1');
@@ -796,16 +843,14 @@ test('模型查询需要当前地址的密钥，并限制响应大小和等待�
     },
   });
   const originalStorage = app.storage();
-  await app.press('label:保存');
-  await app.waitFor(`${toast} >> text:请填写 API Key。`);
-  expect(app.storage()).toEqual(originalStorage);
-
   await app.press(modelList);
   await app.waitFor(`${toast} >> text:请在设置中为此服务商填写 API Key。`);
   expect(app.requests()).toEqual([]);
+  expect(app.storage()).toEqual(originalStorage);
   await app.press(modelDone);
   await app.type(keyInput, 'fake-current-address-key');
-  await app.press('label:保存');
+  await app.keyboard.press('shift+tab');
+  await app.waitFor('text:已保存 API Key');
   await app.press(modelList);
   await app.waitFor(`${toast} >> text:服务商返回的响应格式无效或不完整。`);
   expect(app.requests()[0].headers.authorization).toBe(
@@ -868,38 +913,57 @@ test('取消弹窗或隐藏设置窗口中止模型检测，恢复后可立即�
   expect(app.requests()).toHaveLength(4);
 });
 
-test('凭据写入失败时保存普通配置并提示重新输入密钥', async () => {
-  let saved = seeded['vadu.config'];
-  const app = await openProviders({
-    height: 900,
-    modules: {
-      nsh: {
-        'Storage.getItem': (key: string) =>
-          key === 'vadu.config' ? saved : null,
-        'Storage.setItem': (key: string, value: string) => {
-          if (key !== 'vadu.config') throw new Error('private failure detail');
-          saved = value;
+for (const failingKey of ['vadu.config', 'vadu.secret.1']) {
+  test(`更换连接时 ${failingKey} 写入失败，保留原地址和密钥，重试后生效`, async () => {
+    const storage: Record<string, string> = { ...seededWithKeys };
+    const baseUrl = 'https://other.example/v1';
+    const key = 'fake-new-key';
+    let fail = true;
+    const app = await openProviders({
+      modules: {
+        nsh: {
+          'Storage.getItem': (key: string) => storage[key] ?? null,
+          'Storage.setItem': (key: string, value: string) => {
+            if (fail && key === failingKey) throw new Error('private details');
+            storage[key] = value;
+          },
         },
       },
-    },
+      network: {
+        [`${baseUrl}/models`]: { body: { data: [{ id: 'new-model' }] } },
+      },
+    });
+    await app.clear(address);
+    await app.type(address, baseUrl);
+    await app.type(keyInput, key);
+    await app.waitFor(`${toast} >> text:请填写 API Key。`);
+    expect(storage).toEqual(seededWithKeys);
+    await app.keyboard.press('shift+tab');
+    const error =
+      failingKey === 'vadu.config'
+        ? '服务商修改未保存，请重试。'
+        : '无法保存 API Key，请重新输入后再试。';
+    await app.waitFor(`${toast} >> text:${error}`);
+    expect(app.value(keyInput)).toBe('');
+    expect(app.value(address)).toBe(baseUrl);
+    expect(storage).toEqual(seededWithKeys);
+    expect(app.shows('text:private details')).toBe(false);
+
+    fail = false;
+    await app.type(keyInput, key);
+    await app.keyboard.press('shift+tab');
+    await app.waitFor('text:已保存 API Key');
+    expect(JSON.parse(storage['vadu.config']).profiles[0].baseUrl).toBe(
+      baseUrl,
+    );
+    await app.press(modelList);
+    await app.waitFor('label:new-model');
+    expect(app.requests()[0]).toMatchObject({
+      url: `${baseUrl}/models`,
+      headers: { authorization: `Bearer ${key}` },
+    });
   });
-  const key = 'fake-rejected-key';
-  await app.type(name, ' 已修改');
-  await app.type(keyInput, key);
-  await app.press('label:保存');
-  expect(
-    app.shows(
-      'text:服务商配置已保存，API Key 保存失败。无法写入本地存储，请重试。',
-    ),
-  ).toBe(true);
-  expect(app.value(keyInput)).toBe('');
-  await app.waitFor(
-    `${toast} >> text:服务商配置已保存，API Key 保存失败。无法写入本地存储，请重试。`,
-  );
-  expect(app.shows('text:服务商已保存。')).toBe(false);
-  expect(JSON.parse(saved).profiles[0].name).toBe('test 已修改');
-  expect(saved).not.toContain(key);
-});
+}
 
 test('损坏的密钥提示重新输入并保留存储内容', async () => {
   const storage = {
@@ -940,7 +1004,6 @@ test('高级选项可折叠，保存后随服务商恢复', async () => {
   expect(app.shows(providerOptions)).toBe(false);
   await app.press(advanced);
   expect(app.value(providerOptions)).toBe(optionsJson);
-  await app.press('label:保存');
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].temperature).toBe(
     0,
   );
@@ -957,12 +1020,12 @@ test('高级选项可折叠，保存后随服务商恢复', async () => {
   expect(app.value(headers)).toBe(headersJson);
   await app.clear(temperature);
   await app.type(temperature, '1');
-  await app.press('label:保存');
+  await app.keyboard.press('tab');
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].temperature).toBe(
     1,
   );
   await app.clear(temperature);
-  await app.press('label:保存');
+  await app.keyboard.press('tab');
   expect(app.value(temperature)).toBe('0.3');
   const saved = JSON.parse(app.storage()['vadu.config']).profiles[0];
   expect(saved.temperature).toBe(0.3);
@@ -984,14 +1047,12 @@ test('高级选项格式不合法时保留草稿并拒绝保存', async () => {
     [headers, '{"authorization": "demo"}', '请求头不能包含认证或凭据字段。'],
   ];
   for (const [field, value, message] of cases) {
-    await app.type(name, ' 草稿');
     await app.press(advanced);
     if (field === temperature) await app.clear(field);
     await app.paste(field, { text: value });
-    await app.press('label:保存');
-    expect(app.shows(`text:${message}`)).toBe(true);
+    await app.type(name, '');
+    await app.waitFor(`${toast} >> text:${message}`);
     expect(app.value(field)).toBe(value);
-    expect(app.value(name)).toBe('test 草稿');
     await app.press('label:aaa，已启用');
     await app.press('label:test，已启用');
     expect(app.value(name)).toBe('test');
@@ -1040,7 +1101,7 @@ test('服务商列表与详情的滚动区为焦点环留白，宽窄布局保�
 test('服务商可用手柄排序，拖动保留编辑草稿', async () => {
   const app = await openProviders();
   const order = () =>
-    app.texts().filter((text) => text === 'test' || text === 'aaa');
+    app.texts().filter((text) => ['test', 'test 草稿', 'aaa'].includes(text));
   expect(order()).toEqual(['test', 'aaa']);
   await app.type(name, ' 草稿');
 
@@ -1054,7 +1115,7 @@ test('服务商可用手柄排序，拖动保留编辑草稿', async () => {
 
   await app.press('id:settings-general');
   await app.press(category);
-  expect(order()).toEqual(['aaa', 'test']);
+  expect(order()).toEqual(['aaa', 'test 草稿']);
 });
 
 test('筛选后拖拽排序保留隐藏服务商的位置', async () => {
@@ -1096,7 +1157,7 @@ test('服务商深浅配色可读，缩小窗口后列表滚动不影响搜索�
   await app.press(add);
   const editor = 'id:provider-editor-scroll';
   await app.scroll(editor, 700);
-  await app.press('label:保存');
+  await app.press('label:新增服务商');
   await app.scroll(editor, -700);
   expect(app.shows('text:请填写名称和接口地址。')).toBe(true);
 });
@@ -1113,8 +1174,7 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
   await app.press(category);
   await app.waitUntil(() => app.shows('text:未设置 API Key'));
   await app.type(keyInput, key);
-  await app.press('label:保存');
-  expect(app.shows('text:服务商已保存。')).toBe(true);
+  await app.keyboard.press('shift+tab');
   await app.waitUntil(() => app.shows('text:已保存 API Key'));
   const stored = app.storage();
   expect(JSON.parse(stored['vadu.secret.1']).key).toBe(key);
@@ -1125,10 +1185,9 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
   await app.press('label:隐藏密钥');
   expect(app.value(keyInput)).toBe(key);
   await app.clear(keyInput);
-  await app.type(name, ' 草稿');
-  await app.press('label:保存');
+  await app.keyboard.press('shift+tab');
   await app.waitFor(`${toast} >> text:请填写 API Key。`);
-  expect(app.value(keyInput)).toBe('');
+  await app.waitUntil(() => app.value(keyInput) === key);
   expect(app.storage()).toEqual(stored);
   await app.clear(address);
   expect(app.value(keyInput)).toBe('');

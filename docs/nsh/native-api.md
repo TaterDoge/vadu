@@ -32,7 +32,7 @@
 - `Settings.readProfile(id: string)` 等候已排队的写入并从最新配置读取指定 Profile。
 - `Settings.readProfileKey(id, baseUrl)` 在同一队列中核对已保存的 Profile 地址并读取匹配的密钥。缺少匹配密钥时返回 `null`。
 - `Settings.current(): AppSettings | null`：最近一次成功读取或保存的响应式快照，供外观主题、快捷键注册与翻译浮窗观察。启动前为 `null`。
-- `Settings.saveProfile` 在提交配置前校验 API Key。传入 `null` 表示未编辑，仅可沿用绑定同一地址的已保存密钥。提交配置后将新输入的密钥写入 NSH Storage 独立键，返回 `keyError` 告知写入结果。删除、排序和清除密钥共用同一队列。
+- `Settings.saveProfile(id, changes, create, key?)` 在队列内将字段修改合并到最新 Profile，返回校验后的 Profile。新建或更换地址必须提供新的 API Key，其他字段修改不读写密钥。配置和密钥均修改时，先写入密钥，再提交普通配置；普通配置写入失败时尝试恢复原来的密钥记录。删除、排序和凭据操作共用同一队列。
 - `captureShortcutKeys(): string[]`：生成录入临时组合表，排除 NSH 已知保留键及取消 / 移焦键。
 
 可预期错误以 `SettingsError` 拒绝，带安全的 `code` / `message`；错误码包括 `INVALID_CONFIG`、`SHORTCUT_CONFLICT`、`STORAGE_FULL` 和 `PERMISSION_DENIED`。页面仍捕获意外 Promise 拒绝，只显示通用安全提示。
@@ -152,7 +152,7 @@ TTS 仍按下列目标设计实现，带 `requestId` 和 `profileId`，遵守与
 - 插件输出和外部网络响应同样是不可信输入，需要体积限制、类型检查与安全错误归一。
 - 内置适配只请求已保存、或设置页当前输入且绑定了本次密钥的 HTTP(S) 地址，拒绝重定向。地址由用户自行填写，连接前不再弹窗确认。第三方插件的独立来源授权见[插件规范](./plugin-spec.md)。
 - 插件安装与备份文件选择由宿主控制；UI 不可传任意路径覆盖应用文件。安装包内容与路径仍需校验。
-- 设置页聚焦时通过 `Settings.readProfileKey(profileId, baseUrl)` 读取与当前接口地址匹配的 API Key，作为密码输入框的实际值。默认按字符掩码显示，眼睛按钮只切换掩码。API Key 必填。地址和密钥都未修改时沿用已有密钥，清空后保存会提示重新填写。输入新值可替换，确认删除服务商时清除其密钥。API Key 以明文存在 NSH Storage，与普通配置同一 `storage.json`，但使用独立键。
+- 设置页聚焦时通过 `Settings.readProfileKey(profileId, baseUrl)` 读取与当前接口地址匹配的 API Key，作为密码输入框的实际值。默认按字符掩码显示，眼睛按钮只切换掩码。API Key 必填。已有服务商的密钥在输入区域失焦时保存，空值会提示重新填写，不会删除旧密钥。更换地址与新密钥一起提交，确认删除服务商时清除其密钥。API Key 以明文存在 NSH Storage，与普通配置同一 `storage.json`，但使用独立键。
 - `listModelsDraft(baseUrl, key)` 仅使用本次输入的非空密钥查询模型。为某个地址输入的草稿密钥会在改址时清空。新建时也可先填密钥，再输入地址；首个使用该密钥的地址成为其边界。查询过程不写配置、密钥或日志。
 - `checkModel(profileId, model)` 使用已保存 Profile 的地址和绑定凭据。检测弹窗每次检测一个模型，可从服务商返回的模型或草稿已选的模型中选择。关闭检测弹窗会中止当前请求，关闭模型抽屉会中止模型列表请求。设置窗口隐藏、关闭或编辑器卸载时也会中止模型请求。
 

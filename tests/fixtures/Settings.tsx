@@ -62,7 +62,7 @@ function SettingsFixture() {
       Settings.setAppearance({ mode: 'dark' }),
       Settings.setSpeechProvider('bing'),
       Settings.setShortcutEnabled('toggle-translate', false),
-      Settings.saveProfile(provider('one', '测试'), true, 'test-key'),
+      Settings.saveProfile('one', provider('one', '测试'), true, 'test-key'),
       Settings.setAppearance({ accent: 'blue' }),
     ]);
     await read();

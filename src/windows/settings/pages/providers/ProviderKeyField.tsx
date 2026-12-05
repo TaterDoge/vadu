@@ -23,17 +23,18 @@ import {
   Settings,
   settingsErrorMessage,
 } from '../../../../feature/settings';
-import {
-  apiKeyError,
-  type ProviderProfile,
-} from '../../../../feature/settings/providers/config';
+import { apiKeyError } from '../../../../feature/settings/providers/config';
 import { hintClass, providerHeadingClass } from './providerStyles';
 
 export function ProviderKeyField(props: {
-  connection: ProviderProfile | null;
+  profileId: string;
+  baseUrl: string | null;
+  keyVersion: number;
+  editing: boolean;
   busy: boolean;
   draftKey: string | null;
   onChange: (value: string) => void;
+  onBlur: () => void;
   keyVisible: Signal<boolean>;
 }) {
   const { keyVisible } = props;
@@ -50,13 +51,15 @@ export function ProviderKeyField(props: {
   });
 
   effect(() => {
-    const profile = windowActive() ? props.connection : null;
+    const baseUrl = windowActive() ? props.baseUrl : null;
+    // 仅在连接或凭据改变时刷新，不因无关字段保存打断密钥录入。
+    void props.keyVersion;
     keyVisible.set(false);
     savedKey.set('');
-    keyStatus.set(profile ? '正在读取本地存储…' : '');
-    if (!profile) return;
+    keyStatus.set(baseUrl ? '正在读取本地存储…' : '');
+    if (!baseUrl) return;
     let current = true;
-    void Settings.readProfileKey(profile.id, profile.baseUrl)
+    void Settings.readProfileKey(props.profileId, baseUrl)
       .then((key) => {
         if (!current) return;
         savedKey.set(key ?? '');
@@ -83,7 +86,7 @@ export function ProviderKeyField(props: {
       <Text class={providerHeadingClass}>
         API Key<Text class="text-destructive"> *</Text>
       </Text>
-      <InputGroup invalid={!!issue()}>
+      <InputGroup invalid={!!issue()} onFocusOut={props.onBlur}>
         <InputGroupInput
           testID="provider-api-key"
           accessibilityLabel="API Key（必填）"
@@ -113,7 +116,9 @@ export function ProviderKeyField(props: {
           ? issue() ||
             (props.draftKey === null
               ? keyStatus() || '填写服务商的 API Key。'
-              : 'API Key 将随服务商保存。')
+              : props.editing
+                ? '离开此处后自动保存 API Key。'
+                : 'API Key 将随新增服务商保存。')
           : '当前平台不支持服务商连接。'}
       </Text>
     </View>

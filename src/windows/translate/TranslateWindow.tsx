@@ -51,7 +51,8 @@ import { atPointer } from './position';
 const translateWindowId = 'translate';
 const windowMinSize = { width: 480, height: 0 };
 const windowDefaultSize = { width: 480, height: 320 };
-const requestedText = signal<string | null>(null);
+type TranslationSubmission = { text: string; preserveLayout: boolean };
+const requestedText = signal<TranslationSubmission | null>(null);
 const sourceSpeechId = Symbol('source-speech');
 
 type LanguageSide = 'source' | 'target';
@@ -65,6 +66,7 @@ export function TranslateWindow(
   let workspaceRef: ViewRef | undefined;
   const window = currentWindow();
   const source = signal('');
+  const sourcePreserveLayout = signal(false);
   const target = signal<LanguageCode>(languages[0].value);
   const languagePicker = signal<LanguageSide | null>(null);
   const detection = useLanguageDetection(() => source());
@@ -83,7 +85,7 @@ export function TranslateWindow(
   const submission =
     window.id === translateWindowId
       ? requestedText
-      : signal<string | null>(null);
+      : signal<TranslationSubmission | null>(null);
   let mounted = true;
   let wasVisible = false;
 
@@ -99,11 +101,15 @@ export function TranslateWindow(
     translation.stop();
   }
 
-  function updateSource(text: string) {
-    if (text === source()) return;
+  function updateSource(text: string, preserveLayout = false) {
+    if (text === source()) {
+      sourcePreserveLayout.set(preserveLayout);
+      return;
+    }
     speech.stop(sourceSpeechId);
     batch(() => {
       source.set(text);
+      sourcePreserveLayout.set(preserveLayout);
       detection.schedule(text);
     });
   }
@@ -113,7 +119,7 @@ export function TranslateWindow(
     translation.clear();
   }
 
-  function translate(text: string) {
+  function translate(text: string, preserveLayout = false) {
     const ready = available();
     if (configError() || !ready.length) return;
     languagePicker.set(null);
@@ -127,7 +133,8 @@ export function TranslateWindow(
     viewport.onWheel();
     batch(() => {
       viewport.atBottom.set(true);
-      for (const session of ready) session.submit(from, language, text);
+      for (const session of ready)
+        session.submit(from, language, text, preserveLayout);
     });
   }
 
@@ -153,12 +160,12 @@ export function TranslateWindow(
     wasVisible = visible;
     if (!visible || !settingsLoaded()) return;
 
-    const text = submission();
-    if (text === null) return;
+    const request = submission();
+    if (request === null) return;
     untracked(() => {
       submission.set(null);
-      updateSource(text);
-      translate(text);
+      updateSource(request.text, request.preserveLayout);
+      translate(request.text, request.preserveLayout);
     });
   });
 
@@ -292,7 +299,8 @@ export function TranslateWindow(
           onChange={updateSource}
           onClear={clearResults}
           onSubmit={(text) => {
-            if (!pending() && text.trim()) submission.set(text);
+            if (!pending() && text.trim())
+              submission.set({ text, preserveLayout: sourcePreserveLayout() });
           }}
         />
         <View class="shrink-0 flex-row items-center gap-2">
@@ -362,7 +370,11 @@ export function TranslateWindow(
   );
 }
 
-function launchTranslation(text?: string, placement?: Point | 'center') {
+function launchTranslation(
+  text?: string,
+  placement?: Point | 'center',
+  preserveLayout = false,
+) {
   const existing = Window.get(translateWindowId);
   const state = existing?.state();
   const usePointer =
@@ -374,7 +386,11 @@ function launchTranslation(text?: string, placement?: Point | 'center') {
       : (placement ?? (usePointer ? pointerPosition() : null));
   if (point === 'denied') {
     openPermissionGuide((position) =>
-      launchTranslation(text, position === 'center' ? 'center' : undefined),
+      launchTranslation(
+        text,
+        position === 'center' ? 'center' : undefined,
+        preserveLayout,
+      ),
     );
     return;
   }
@@ -408,7 +424,7 @@ function launchTranslation(text?: string, placement?: Point | 'center') {
       shadow: true,
     });
   window.focus();
-  if (text !== undefined) requestedText.set(text);
+  if (text !== undefined) requestedText.set({ text, preserveLayout });
   return window;
 }
 
@@ -428,8 +444,8 @@ function shortcutSelectionText() {
   return selection.text;
 }
 
-export function translateText(text: string) {
-  if (text.trim()) launchTranslation(text);
+export function translateText(text: string, preserveLayout = false) {
+  if (text.trim()) launchTranslation(text, undefined, preserveLayout);
 }
 
 export function openTranslationForSelection(text: string, anchor: Point) {

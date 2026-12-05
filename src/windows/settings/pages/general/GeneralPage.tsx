@@ -11,8 +11,6 @@ import {
   translatePositions,
 } from '../../../../feature/settings/general/config';
 import { useSettingsPage } from '../../hooks/use-settings-page';
-import { permissionGuide } from '../../open';
-import { PermissionsPanel } from './PermissionsPanel';
 import { SelectionSettings } from './SelectionSettings';
 
 export function GeneralPage() {
@@ -76,18 +74,6 @@ export function GeneralPage() {
           ready={ready()}
           save={(patch) => run(() => Settings.setGeneral(patch))}
         />
-      </If>
-      <If when={accessibilitySupported && !permissionGuide()}>
-        <View role="group" accessibilityLabel="权限" class="gap-3">
-          <Text
-            role="header"
-            accessibilityLevel={2}
-            class="text-sm font-semibold text-foreground"
-          >
-            权限
-          </Text>
-          <PermissionsPanel />
-        </View>
       </If>
     </View>
   );

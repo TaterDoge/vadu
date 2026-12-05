@@ -294,19 +294,14 @@ test('关闭时可预设键位，开启遇冲突保持关闭，恢复默认只�
 });
 
 for (const raw of ['{', '{"settings":{}}']) {
-  test(`配置格式无效时禁用快捷键编辑并保留原值：${raw}`, async () => {
-    const storage = { 'vadu.config': raw };
-    const app = await openShortcuts({ storage, clock: {} });
-    expect(app.enabled(toggle)).toBe(false);
-    expect(app.enabled(reset)).toBe(false);
-    expect(app.enabled(enabled)).toBe(false);
-    await app.wait(4000);
-    const error = '配置格式损坏或不受支持，原配置已保留，未覆盖。';
-    expect(app.shows(`id:shortcut-toast >> text:${error}`)).toBe(true);
-    await app.drag('id:shortcut-toast', { x: 100 });
-    await app.wait(500);
-    expect(app.shows('id:shortcut-toast')).toBe(false);
-    expect(app.storage()).toEqual(storage);
+  test(`配置格式无效时按默认初始化并可继续编辑：${raw}`, async () => {
+    const app = await openShortcuts({ storage: { 'vadu.config': raw } });
+    expect(app.enabled(toggle)).toBe(true);
+    expect(app.enabled(reset)).toBe(true);
+    expect(app.enabled(enabled)).toBe(true);
+    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
+      settingsDocument(),
+    );
   });
 }
 
@@ -338,4 +333,79 @@ test('Windows 录入 Ctrl 组合并以可移植 mod 保存', async () => {
   expect(
     JSON.parse(app.storage()['vadu.config']).settings.shortcuts[0].keystroke,
   ).toBe('mod+shift+k');
+});
+
+const ocrTranslate = 'id:shortcut-ocr-translate-input';
+const ocrCopy = 'id:shortcut-ocr-copy-input';
+
+test('两个 OCR 全局项可录入、开关、重置并以可移植 mod 保存', async () => {
+  const app = await openShortcuts();
+  expect(app.shows('text:OCR 翻译')).toBe(true);
+  expect(app.shows('text:OCR 复制')).toBe(true);
+  expect(app.shows(`${ocrTranslate} >> text:点击录入`)).toBe(true);
+  expect(app.shows(`${ocrCopy} >> text:点击录入`)).toBe(true);
+
+  await app.press(ocrTranslate);
+  await app.keyboard.press('mod+shift+o');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.shortcuts.find(
+        (binding: { id: string }) => binding.id === 'ocr-translate',
+      )?.keystroke === 'shift+mod+o',
+  );
+  await app.press(ocrCopy);
+  await app.keyboard.press('mod+shift+c');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.shortcuts.find(
+        (binding: { id: string }) => binding.id === 'ocr-copy',
+      )?.keystroke === 'shift+mod+c',
+  );
+
+  const enabled = (id: string) =>
+    JSON.parse(app.storage()['vadu.config']).settings.shortcuts.find(
+      (binding: { id: string }) => binding.id === id,
+    ).enabled;
+  await app.press('id:shortcut-ocr-copy-enabled');
+  await app.waitUntil(() => enabled('ocr-copy') === false);
+  expect(enabled('ocr-translate')).toBe(true);
+
+  await app.press('label:重置OCR 翻译快捷键');
+  await app.waitUntil(() => enabled('ocr-translate') === true);
+  const saved = JSON.parse(app.storage()['vadu.config']).settings.shortcuts;
+  expect(
+    saved.find((binding: { id: string }) => binding.id === 'ocr-translate'),
+  ).toEqual({ id: 'ocr-translate', keystroke: null, enabled: true });
+  expect(
+    saved.find((binding: { id: string }) => binding.id === 'ocr-copy'),
+  ).toEqual({ id: 'ocr-copy', keystroke: 'shift+mod+c', enabled: false });
+});
+
+test('OCR 全局项与已有动作冲突时不保存', async () => {
+  const app = await openShortcuts();
+  await app.press(ocrCopy);
+  await app.keyboard.press('mod+p');
+  expect(app.shows('text:此快捷键已用于其他动作，请选择其他组合。')).toBe(true);
+  expect(
+    JSON.parse(app.storage()['vadu.config']).settings.shortcuts.find(
+      (binding: { id: string }) => binding.id === 'ocr-copy',
+    ).keystroke,
+  ).toBeNull();
+  await app.keyboard.press('escape');
+});
+
+test('OCR 全局项之间互相冲突时不保存', async () => {
+  const app = await openShortcuts();
+  await app.press(ocrTranslate);
+  await app.keyboard.press('mod+shift+o');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.shortcuts.find(
+        (binding: { id: string }) => binding.id === 'ocr-translate',
+      )?.keystroke === 'shift+mod+o',
+  );
+  await app.press(ocrCopy);
+  await app.keyboard.press('mod+shift+o');
+  expect(app.shows('text:此快捷键已用于其他动作，请选择其他组合。')).toBe(true);
+  await app.keyboard.press('escape');
 });

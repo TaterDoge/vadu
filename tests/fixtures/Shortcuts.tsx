@@ -1,6 +1,8 @@
 import { host, mount, signal, Text, View } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
+import { ocrErrorCode } from '../../src/feature/ocr/errors';
+import { ocrRuntime } from '../../src/feature/ocr/runtime';
 import { Settings } from '../../src/feature/settings';
 import {
   shortcutRecording,
@@ -113,8 +115,41 @@ function ShortcutsFixture() {
       <Text>{`窗口更新 ${windowUpdates()}`}</Text>
       <Text>{`注册记录 ${JSON.stringify(events())}`}</Text>
       <Text>{`快捷键状态 ${translateShortcutStatus()}`}</Text>
+      <Text>{`OCR 事件 ${JSON.stringify(ocrEvents())}`}</Text>
     </View>
   );
 }
+
+const ocrEvents = signal<string[]>([]);
+const ocrLog: string[] = [];
+function recordOcr(event: string) {
+  ocrLog.push(event);
+  ocrEvents.set([...ocrLog]);
+}
+
+// 框选、模型下载与识别由测试控制；交付仍走真实翻译窗口与系统剪贴板。
+ocrRuntime.cacheDirectory = () => '/models';
+ocrRuntime.prepare = async () => {
+  recordOcr('prepare');
+};
+ocrRuntime.capture = async () => {
+  recordOcr('capture');
+  return { png: new Uint8Array([1, 2, 3]), width: 2, height: 2, scale: 1 };
+};
+ocrRuntime.recognize = async (_cacheDir, _png, preserveLayout) => {
+  recordOcr(`recognize:${preserveLayout ? 'spatial' : 'text'}`);
+  const text = host.params.ocrText;
+  return {
+    text: typeof text === 'string' ? text : 'Hello OCR',
+    format: preserveLayout ? 'spatial' : 'text',
+  };
+};
+ocrRuntime.cancelNative = () => {
+  recordOcr('cancel-native');
+  return true;
+};
+ocrRuntime.notify = async (cause) => {
+  recordOcr(`notify:${ocrErrorCode(cause)}`);
+};
 
 mount(ShortcutsFixture);

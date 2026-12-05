@@ -9,7 +9,8 @@ type Payload = {
   stream: boolean;
   model: string;
   temperature: number;
-  messages: { role: string; content: string }[];
+  /** 文本消息用字符串，视觉消息用内容片段数组。 */
+  messages: { role: string; content: string | unknown[] }[];
 };
 
 export function requireDesktop() {

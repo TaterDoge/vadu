@@ -2,42 +2,42 @@ import { keymap, platform } from 'nsh';
 
 import { hasFields, invalidConfig, SettingsError } from '../validation';
 
-export const GLOBAL_SHORTCUT_ID = 'toggle-translate';
-
+/** `global` 为全局动作：可录入、可开关、可重置，键位为空表示未绑定。 */
 export type ShortcutBinding = {
   id: string;
   keystroke: string | null;
   enabled: boolean;
+  global: boolean;
 };
 
-export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
-  { id: GLOBAL_SHORTCUT_ID, keystroke: null, enabled: true },
-  { id: 'open-settings', keystroke: 'mod+,', enabled: true },
-  { id: 'pin-translate', keystroke: 'mod+p', enabled: true },
-];
+export const DEFAULT_SHORTCUTS = [
+  { id: 'toggle-translate', keystroke: null, enabled: true, global: true },
+  { id: 'open-settings', keystroke: 'mod+,', enabled: true, global: false },
+  { id: 'pin-translate', keystroke: 'mod+p', enabled: true, global: false },
+  { id: 'ocr-translate', keystroke: null, enabled: true, global: true },
+  { id: 'ocr-copy', keystroke: null, enabled: true, global: true },
+] as const satisfies readonly ShortcutBinding[];
 
 export function defaultShortcuts(): ShortcutBinding[] {
   return DEFAULT_SHORTCUTS.map((binding) => ({ ...binding }));
 }
 
+/** 全局动作不随配置保存，始终取默认表。 */
+export function isGlobalShortcut(id: string) {
+  return (
+    DEFAULT_SHORTCUTS.find(({ id: action }) => action === id)?.global ?? false
+  );
+}
+
 export function decodeShortcuts(value: unknown): ShortcutBinding[] {
   if (!Array.isArray(value)) throw invalidConfig();
-  // 旧版绑定一律启用。只接受完整的旧格式，混合缺字段的配置仍报错。
-  const previousFormat = value.every(
-    (item: unknown) =>
-      hasFields(item, ['id', 'keystroke']) &&
-      typeof item.keystroke === 'string',
-  );
-  const bindings = previousFormat
-    ? value.map((item) => ({ ...item, enabled: true }))
-    : value;
-  const shortcuts = bindings.map((binding: unknown) => {
+  const shortcuts = value.map((binding: unknown) => {
     if (
       !hasFields(binding, ['id', 'keystroke', 'enabled']) ||
       typeof binding.id !== 'string' ||
       typeof binding.enabled !== 'boolean' ||
       (typeof binding.keystroke !== 'string' &&
-        !(binding.id === GLOBAL_SHORTCUT_ID && binding.keystroke === null))
+        !(isGlobalShortcut(binding.id) && binding.keystroke === null))
     ) {
       throw invalidConfig();
     }
@@ -45,6 +45,7 @@ export function decodeShortcuts(value: unknown): ShortcutBinding[] {
       id: binding.id,
       keystroke: binding.keystroke,
       enabled: binding.enabled,
+      global: isGlobalShortcut(binding.id),
     };
   });
   validateShortcuts(shortcuts);
@@ -143,7 +144,7 @@ export function validateShortcuts(shortcuts: ShortcutBinding[]) {
   ) {
     throw new SettingsError(
       'INVALID_CONFIG',
-      '快捷键配置不完整或包含未知动作，原配置已保留。',
+      '快捷键配置不完整或包含未知动作。',
     );
   }
   const strokes: string[] = [];

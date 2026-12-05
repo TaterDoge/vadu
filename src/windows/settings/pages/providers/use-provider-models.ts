@@ -24,7 +24,8 @@ export type ModelControllerOptions = {
     onError?: (message: string) => void,
   ) => Promise<void>;
   showToast: (message: string) => void;
-  confirmAddress: (address: string, action: () => Promise<void>) => void;
+  // 连接未保存的地址前调用，让草稿密钥绑定该地址。
+  useAddress: (address: string) => void;
   changeModel: (model: string[]) => void;
 };
 
@@ -128,7 +129,8 @@ export function useProviderModels(options: ModelControllerOptions) {
     if (profile) {
       void options.run(action, fetchOptions.onError ?? options.showToast);
     } else {
-      options.confirmAddress(address, action);
+      options.useAddress(address);
+      void options.run(action);
     }
   }
 

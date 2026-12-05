@@ -1,16 +1,26 @@
-import { Keyboard, Pin, Settings } from 'lucide';
-
-import { GLOBAL_SHORTCUT_ID } from '../../../../feature/settings/shortcuts/config';
+import { Copy, Keyboard, Pin, ScanText, Settings } from 'lucide';
 
 export const shortcutGroups = [
   {
     title: '全局快捷键',
     items: [
       {
-        id: GLOBAL_SHORTCUT_ID,
+        id: 'toggle-translate',
         title: '唤起翻译浮窗',
         description: '唤起并聚焦翻译窗口，未固定时失焦自动隐藏',
         icon: Keyboard,
+      },
+      {
+        id: 'ocr-translate',
+        title: 'OCR 翻译',
+        description: '框选屏幕区域识别文字，打开翻译窗口并立即翻译',
+        icon: ScanText,
+      },
+      {
+        id: 'ocr-copy',
+        title: 'OCR 复制',
+        description: '框选屏幕区域识别文字并复制到剪贴板，不打开窗口',
+        icon: Copy,
       },
     ],
   },

@@ -21,9 +21,10 @@ import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
 import {
-  GLOBAL_SHORTCUT_ID,
+  isGlobalShortcut,
   type ShortcutBinding,
 } from '../../../../feature/settings';
+import { shortcutStatus } from '../../../../feature/settings/shortcuts/runtime';
 import type { shortcutGroups } from './constants';
 
 export function ShortcutRow(props: {
@@ -41,7 +42,8 @@ export function ShortcutRow(props: {
   const { shortcut, recording } = props;
   const id = () => shortcut().id;
   const isRecording = () => recording() === id();
-  const isGlobal = () => id() === GLOBAL_SHORTCUT_ID;
+  const isGlobal = () => isGlobalShortcut(id());
+  const status = () => (isGlobal() ? shortcutStatus()[id()] : undefined);
   const showPrompt = () => isRecording() || props.binding()?.keystroke === null;
   const label = () => {
     if (isRecording()) return '请按下快捷键';
@@ -68,6 +70,15 @@ export function ShortcutRow(props: {
         <ItemContent style={{ flexBasis: 128 }}>
           <ItemTitle style={{ fontSize: 14 }}>{shortcut().title}</ItemTitle>
           <ItemDescription>{shortcut().description}</ItemDescription>
+          <If when={status()}>
+            <Text
+              testID={'shortcut-' + id() + '-status'}
+              accessibilityLiveRegion="polite"
+              class="text-xs text-muted-foreground"
+            >
+              {status()}
+            </Text>
+          </If>
         </ItemContent>
         <ItemActions style={{ flexWrap: 'wrap' }}>
           {/* 原生 View 提供录入所需的失焦事件。 */}

@@ -31,9 +31,10 @@ nsh package --target macos    # 默认输出到 .nsh/out/
 
 ## 配置、凭据与任务边界
 
-- **配置写入**　UI 通过 `src/feature/settings/index.ts` 提交单项修改。`src/feature/settings/` 下的外观、快捷键、服务商模块各自维护结构、默认值和校验。`store.ts` 在同一 engine 内串行读取最新 `vadu.config`，组合各模块并统一提交。页面处理 `SettingsError` 和 Promise 拒绝。首次读取缺键时在同一队列内保存默认配置。开发阶段只维护当前结构。遇到坏 JSON、未知字段或非法值须保留原数据。修改结构时同步校验和测试。
+- **历史数据兼容**　开发阶段只维护当前数据结构，不写任何历史数据迁移、兼容或回退分支。遇到不兼容的历史数据，直接按当前默认配置初始化并写回；不得为了兼容旧数据牺牲代码可维护性（不新增兼容层、版本号判断、双格式解析或一次性迁移脚本）。确需兼容时由用户显式授权，并单独设计、单独验证。
+- **配置写入**　UI 通过 `src/feature/settings/index.ts` 提交单项修改。`src/feature/settings/` 下的外观、快捷键、服务商模块各自维护结构、默认值和校验。`store.ts` 在同一 engine 内串行读取最新 `vadu.config`，组合各模块并统一提交。页面处理 `SettingsError` 和 Promise 拒绝。缺失或不符合当前结构的数据在同一队列内直接按默认配置初始化并写回。修改结构时同步校验和测试。
 - **用户数据**　NSH Storage 后台写盘，写入成功不能证明已 fsync。修改 `nsh.json` 的应用 ID 会切换数据目录。删除 Profile 或凭据、卸载伴随数据清理、恢复覆盖前，须让用户明确确认。旧配置、插件与备份的兼容性需单独验证。
-- **密钥**　`src/feature/settings/providers/commands.ts` 通过 NSH `Storage` 将 API Key 明文存入本地 `storage.json` 的独立键 `vadu.secret.<profileId>`，并校验绑定的 Base URL。访问新地址前先确认。仅在用户主动查看时临时显示已保存的密钥，隐藏、切换服务商、保存或窗口失焦时清除显示值，新输入值提交后清空。普通配置和备份不得含密钥，不直接复制 `storage.json` 做备份。日志与崩溃报告不得含密钥、Authorization、原文、译文或上游响应正文。
+- **密钥**　`src/feature/settings/providers/commands.ts` 通过 NSH `Storage` 将 API Key 明文存入本地 `storage.json` 的独立键 `vadu.secret.<profileId>`，并校验绑定的 Base URL。地址由用户自行填写，连接前不再弹窗确认。仅在用户主动查看时临时显示已保存的密钥，隐藏、切换服务商、保存或窗口失焦时清除显示值，新输入值提交后清空。普通配置和备份不得含密钥，不直接复制 `storage.json` 做备份。日志与崩溃报告不得含密钥、Authorization、原文、译文或上游响应正文。
 - **翻译与插件**　请求使用用户明确选择的 Profile，厂商协议留在适配器内。按 `requestId` 路由增量结果，每个已受理请求只有一个终态。取消、隐藏、关窗或卸载要向 NSH `fetch` 传递中止信号并清理回调。平台代理和断连行为见[原生 API](docs/nsh/native-api.md)。第三方插件不得在 UI 中用 `eval` 或 `new Function` 执行；开放安装前须验证运行时隔离，新增权限须经宿主校验和用户确认。
 
 ## 文档维护

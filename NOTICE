@@ -65,6 +65,28 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+OCR native module
+
+rusto-rs 0.4.1
+Source: https://github.com/byrizki/rusto-rs
+Copyright (c) 2024 RustO Contributors
+License: MIT License
+https://github.com/byrizki/rusto-rs/blob/main/LICENSE
+
+PP-OCRv6 Tiny FP32 model
+Source: https://huggingface.co/byrizki/rusto-models
+Model weights license: Apache License, Version 2.0, as identified by rusto-rs 0.4.1
+https://docs.rs/crate/rusto-rs/0.4.1/source/README.md
+Upstream PaddleOCR license: https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
+Model files are downloaded by rusto-rs on first use and are not distributed in
+this repository. Re-verify weight-file licensing before packaging bundled models.
+
+xcap 0.9.11
+Source: https://github.com/nashaofu/xcap
+License: Apache License, Version 2.0
+https://github.com/nashaofu/xcap/blob/v0.9.11/LICENSE
+
+
 The built-in UI icons in `packages/ui/lib/icons.tsx` are path data from lucide:
 
   Source:   https://github.com/lucide-icons/lucide

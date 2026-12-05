@@ -1,0 +1,110 @@
+import { expect, open, test } from 'nsh/test';
+import type { ScreenRegion } from 'vadu-ocr';
+
+async function openCapture() {
+  const captures: ScreenRegion[] = [];
+  const app = await open('./fixtures/OcrCapture.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    modules: {
+      'vadu-ocr': {
+        'ScreenCapture.captureRegion': (region: ScreenRegion) => {
+          captures.push(region);
+          return {
+            png: new Uint8Array([1, 2, 3]),
+            width: Math.round(region.width * 2),
+            height: Math.round(region.height * 2),
+            scale: 2,
+          };
+        },
+      },
+    },
+  });
+  return { app, captures };
+}
+
+async function startCapture(
+  app: Awaited<ReturnType<typeof openCapture>>['app'],
+) {
+  await app.press('id:ocr-start');
+  await app.waitFor('id:ocr-overlay');
+}
+
+async function readResult(app: Awaited<ReturnType<typeof openCapture>>['app']) {
+  await app.waitUntil(() =>
+    app.texts().some((text) => text.startsWith('OCR 结果 ')),
+  );
+  const line = app.texts().find((text) => text.startsWith('OCR 结果 '))!;
+  return JSON.parse(line.slice('OCR 结果 '.length));
+}
+
+test('拖选后关闭非激活框选层，再用 xcap 截取选区', async () => {
+  const { app, captures } = await openCapture();
+  await startCapture(app);
+  expect(app.count('id:ocr-overlay')).toBeGreaterThan(0);
+  await app.drag('id:ocr-overlay', { x: 120, y: 80 });
+  const result = await readResult(app);
+  expect(result.width).toBe(240);
+  expect(result.height).toBe(160);
+  expect(captures).toHaveLength(1);
+  expect(captures[0]?.width).toBe(120);
+  expect(captures[0]?.height).toBe(80);
+  expect(app.count('id:ocr-overlay')).toBe(0);
+});
+
+test('右键取消不截图并清理框选层', async () => {
+  const { app, captures } = await openCapture();
+  await startCapture(app);
+  await app.rightClick('id:ocr-overlay');
+  expect(await readResult(app)).toBeNull();
+  expect(captures).toEqual([]);
+  expect(app.count('id:ocr-overlay')).toBe(0);
+});
+
+test('Esc 取消不截图并清理框选层', async () => {
+  const { app, captures } = await openCapture();
+  await startCapture(app);
+  await app.keyboard.press('escape');
+  expect(await readResult(app)).toBeNull();
+  expect(captures).toEqual([]);
+  expect(app.count('id:ocr-overlay')).toBe(0);
+});
+
+test('零面积选区视为取消，不截图', async () => {
+  const { app, captures } = await openCapture();
+  await startCapture(app);
+  await app.press('id:ocr-overlay');
+  expect(await readResult(app)).toBeNull();
+  expect(captures).toEqual([]);
+});
+
+test('忙碌时重复触发被忽略', async () => {
+  const { app, captures } = await openCapture();
+  await startCapture(app);
+  await app.press('id:ocr-duplicate');
+  await app.waitFor('text:重复触发已忽略');
+  await app.press('id:ocr-cancel');
+  expect(await readResult(app)).toBeNull();
+  expect(captures).toEqual([]);
+});
+
+test('跨屏选区按交集裁剪并保留点坐标', async () => {
+  const { app } = await openCapture();
+  await app.press('id:ocr-geometry');
+  expect(await readResult(app)).toEqual({
+    selected: { x: 20, y: 20, width: 100, height: 60 },
+    intersection: { x: 20, y: 20, width: 80, height: 60 },
+  });
+});
+
+test('选区层不激活或抢焦点，且显式接收鼠标', async () => {
+  const { app } = await openCapture();
+  await app.press('id:ocr-window-options');
+  expect(await readResult(app)).toEqual({
+    kind: 'overlay',
+    activate: false,
+    focusable: false,
+    pointerEvents: 'auto',
+  });
+});

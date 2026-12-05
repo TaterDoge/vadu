@@ -52,7 +52,6 @@ export const defaultProfileFields: Omit<ProviderProfile, 'id'> = {
 };
 
 const profileFields = ['id', ...Object.keys(defaultProfileFields)];
-const legacyDecimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 function jsonObject(text: string, message: string) {
   if (text === '') return {};
@@ -87,7 +86,7 @@ const badOptions = '服务商选项须为有效的 JSON 对象。';
 
 function containsCredentials(value: unknown, depth = 1): boolean {
   const nested = Array.isArray(value) || isRecord(value);
-  // 保留旧版 JSON 嵌套上限，避免损坏配置使校验耗尽调用栈。
+  // 限制 JSON 嵌套深度，避免损坏输入使校验耗尽调用栈。
   if (
     (nested && depth >= 128) ||
     (typeof value === 'number' && !Number.isFinite(value))
@@ -128,11 +127,6 @@ export function isValidModelId(model: string) {
 }
 
 function normalizeModels(value: unknown) {
-  if (typeof value === 'string') {
-    // 旧版单模型配置在下次保存时统一写入数组。
-    if (!value.trim() && [...value].length <= 300) return [];
-    value = [value];
-  }
   if (!Array.isArray(value)) throw invalidConfig('模型配置格式无效。');
   const models = new Set<string>();
   for (const id of value) {
@@ -204,19 +198,15 @@ export function checkProfile(value: unknown) {
   }
   const models = normalizeModels(model);
   const url = normalizeBaseUrl(baseUrl);
-  // 旧输入框保存十进制文本，只转换原格式允许的值。
-  const temperature =
-    typeof rawTemperature === 'string' && legacyDecimal.test(rawTemperature)
-      ? Number(rawTemperature)
-      : rawTemperature;
   if (
-    typeof temperature !== 'number' ||
-    !Number.isFinite(temperature) ||
-    temperature < 0 ||
-    temperature > 1
+    typeof rawTemperature !== 'number' ||
+    !Number.isFinite(rawTemperature) ||
+    rawTemperature < 0 ||
+    rawTemperature > 1
   ) {
     throw invalidConfig('温度须为 0 到 1 之间的数字。');
   }
+  const temperature = rawTemperature;
   const encoder = new TextEncoder();
   if (
     encoder.encode(headers).length > 16_384 ||
@@ -247,7 +237,7 @@ export function checkProfile(value: unknown) {
     providerOptions,
     headers,
   };
-  return { profile, origin: url.origin };
+  return { profile };
 }
 
 export function decodeProfiles(value: unknown): ProviderProfile[] {

@@ -22,16 +22,14 @@ export function hasFields(
   );
 }
 
-export function invalidConfig(
-  message = '配置格式损坏或不受支持，原配置已保留，未覆盖。',
-) {
+export function invalidConfig(message = '配置格式无效。') {
   return new SettingsError('INVALID_CONFIG', message);
 }
 
 export function decodeOption<T extends string>(
   value: unknown,
   options: readonly { value: T }[],
-  message = '配置格式损坏或不受支持，原配置已保留，未覆盖。',
+  message = '配置格式无效。',
 ): T {
   const option = options.find((item) => item.value === value);
   if (!option) throw invalidConfig(message);

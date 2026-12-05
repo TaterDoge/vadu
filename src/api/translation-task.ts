@@ -10,6 +10,7 @@ type TranslateInput = {
   text: string;
   source?: string;
   target: string;
+  preserveLayout?: boolean;
 };
 
 type ApiError = Pick<ProviderRequestError, 'code' | 'message' | 'retryable'>;
@@ -26,7 +27,15 @@ function start(
   input: TranslateInput,
   onEvent: (event: TranslateEvent) => void,
 ): ApiError | null {
-  const { requestId, profileId, model, text, source = 'auto', target } = input;
+  const {
+    requestId,
+    profileId,
+    model,
+    text,
+    source = 'auto',
+    target,
+    preserveLayout = false,
+  } = input;
   const targetLanguage = languages.find(({ value }) => value === target);
   if (!targetLanguage) {
     return new ProviderRequestError(
@@ -78,6 +87,7 @@ function start(
           translated += delta;
           onEvent({ requestId, type: 'delta', text: delta });
         },
+        preserveLayout,
       );
       terminal = { requestId, type: 'done', text: translated };
     } catch (cause) {

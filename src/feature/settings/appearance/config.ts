@@ -39,20 +39,8 @@ export const defaultAppearance: AppearanceSettings = {
 export function decodeAppearance(value: unknown): AppearanceSettings {
   if (!hasFields(value, ['mode', 'accent', 'style'])) throw invalidConfig();
   return {
-    mode: decodeOption(
-      value.mode,
-      appearances,
-      '外观配置含有不支持的选项，原配置已保留。',
-    ),
-    accent: decodeOption(
-      value.accent,
-      accents,
-      '外观配置含有不支持的选项，原配置已保留。',
-    ),
-    style: decodeOption(
-      value.style,
-      themeStyles,
-      '外观配置含有不支持的选项，原配置已保留。',
-    ),
+    mode: decodeOption(value.mode, appearances, '外观配置含有不支持的选项。'),
+    accent: decodeOption(value.accent, accents, '外观配置含有不支持的选项。'),
+    style: decodeOption(value.style, themeStyles, '外观配置含有不支持的选项。'),
   };
 }

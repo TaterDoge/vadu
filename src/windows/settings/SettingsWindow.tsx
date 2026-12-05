@@ -4,6 +4,7 @@ import {
   Palette,
   Server,
   Settings as SettingsIcon,
+  Shield,
 } from 'lucide';
 import { effect, Scroll, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
@@ -18,7 +19,9 @@ import { finishPermissionGuide, permissionGuide } from './open';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
 import { GeneralPage } from './pages/general/GeneralPage';
-import { PermissionsPanel } from './pages/general/PermissionsPanel';
+import { accessibilityPermission } from './pages/permissions/permission-definitions';
+import { PermissionPanel } from './pages/permissions/PermissionPanel';
+import { PermissionsPage } from './pages/permissions/PermissionsPage';
 import { ProvidersPage } from './pages/providers/ProvidersPage';
 import { ShortcutsPage } from './pages/shortcuts/ShortcutsPage';
 import {
@@ -32,6 +35,13 @@ const settingsPages = [
     label: '通用',
     icon: SettingsIcon,
     render: () => <GeneralPage />,
+    scroll: true,
+  },
+  {
+    id: 'permissions',
+    label: '权限',
+    icon: Shield,
+    render: () => <PermissionsPage />,
     scroll: true,
   },
   {
@@ -137,7 +147,10 @@ export function SettingsWindow() {
             accessibilityLabel="权限状态"
           >
             <DialogTitle>权限状态</DialogTitle>
-            <PermissionsPanel onFinish={finishPermissionGuide} />
+            <PermissionPanel
+              permission={accessibilityPermission}
+              onFinish={finishPermissionGuide}
+            />
           </DialogContent>
         </Dialog>
       </If>

@@ -1,0 +1,308 @@
+import { expect, open, type OpenOptions, test } from 'nsh/test';
+
+import { provider, providerStorageWithKeys } from './fixtures/provider-config';
+
+const sseHeaders = { 'content-type': 'text/event-stream' };
+const translationBody = (text: string) =>
+  `data: {"choices":[{"delta":{"content":"${text}"}}]}\n\ndata: [DONE]\n\n`;
+
+type App = Awaited<ReturnType<typeof open>>;
+
+function events(app: App): string[] {
+  const text = app.texts().find((line) => line.startsWith('任务事件 '));
+  if (!text) throw new Error('未找到 OCR 任务事件');
+  return JSON.parse(text.slice('任务事件 '.length));
+}
+
+async function waitForEvent(app: App, event: string) {
+  await app.waitUntil(() => events(app).includes(event));
+}
+
+function clipboardStub(
+  writes: string[],
+  outcome: 'written' | 'requested' | 'failed' | 'throw',
+) {
+  return {
+    nsh: {
+      'Clipboard.writeText': (text: string) => {
+        writes.push(text);
+        if (outcome === 'throw') throw new Error('clipboard refused');
+        return outcome;
+      },
+    },
+  };
+}
+
+function ocrStorage(preserveLayout = true) {
+  const storage = providerStorageWithKeys(
+    provider('ready', '本轮服务', { model: ['model-a'] }),
+  );
+  const document = JSON.parse(storage['vadu.config']);
+  document.settings.ocr = { preserveLayout };
+  return { ...storage, 'vadu.config': JSON.stringify(document) };
+}
+
+async function openOcr(options: OpenOptions = {}) {
+  return open('./fixtures/OcrShortcuts.tsx', {
+    width: 1200,
+    height: 800,
+    platform: 'macos',
+    ...options,
+  });
+}
+
+function ocrShortcutStorage() {
+  const storage = providerStorageWithKeys(
+    provider('ready', '本轮服务', { model: ['model-a'] }),
+  );
+  const document = JSON.parse(storage['vadu.config']);
+  document.settings.shortcuts = document.settings.shortcuts.map(
+    (binding: { id: string; keystroke: string | null; enabled: boolean }) =>
+      binding.id === 'ocr-translate'
+        ? { ...binding, keystroke: 'alt+shift+t' }
+        : binding.id === 'ocr-copy'
+          ? { ...binding, keystroke: 'alt+shift+c' }
+          : binding,
+  );
+  return { ...storage, 'vadu.config': JSON.stringify(document) };
+}
+
+const pointerStub = {
+  'vadu-pointer': {
+    'Pointer.position': null,
+    'Pointer.accessibilityGranted': true,
+    'Pointer.requestAccessibility': true,
+  },
+};
+
+test('真实全局 OCR 翻译快捷键进入 Spatial OCR 和翻译流程', async () => {
+  const app = await open('./fixtures/Shortcuts.tsx', {
+    width: 1200,
+    height: 900,
+    platform: 'macos',
+    storage: ocrShortcutStorage(),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+    modules: pointerStub,
+  });
+  await app.host.send('press-shortcut', 'alt+shift+t');
+  await app.waitUntil(() => app.window('translate').state()?.visible === true);
+  await app.waitUntil(() => app.requests().length > 0);
+  expect(app.texts().join(' ')).toContain(
+    'OCR 事件 ["prepare","capture","recognize:spatial"]',
+  );
+  expect(
+    JSON.stringify(JSON.parse(app.requests()[0].body!).messages),
+  ).toContain('Hello OCR');
+});
+
+test('真实全局 OCR 复制快捷键不打开翻译窗', async () => {
+  const writes: string[] = [];
+  const app = await open('./fixtures/Shortcuts.tsx', {
+    width: 1200,
+    height: 900,
+    platform: 'macos',
+    storage: ocrShortcutStorage(),
+    modules: {
+      ...pointerStub,
+      nsh: {
+        'Clipboard.writeText': (text: string) => {
+          writes.push(text);
+          return 'written';
+        },
+      },
+    },
+  });
+  await app.host.send('press-shortcut', 'alt+shift+c');
+  await app.waitUntil(() => writes.length === 1);
+  expect(writes).toEqual(['Hello OCR']);
+  expect(app.window('translate').state()).toBeNull();
+  expect(app.texts().join(' ')).toContain(
+    'OCR 事件 ["prepare","capture","recognize:spatial"]',
+  );
+});
+
+test('先准备模型，再框选识别；Spatial 布局传入翻译 API', async () => {
+  const app = await openOcr({
+    storage: ocrStorage(),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  await app.press('id:ocr-translate');
+  await app.waitUntil(() => app.window('translate').state()?.visible === true);
+  await app.waitUntil(() => app.requests().length > 0);
+  expect(events(app).slice(0, 3)).toEqual([
+    'prepare',
+    'capture',
+    'recognize:spatial',
+  ]);
+  expect(app.value('id:translation-source-input')).toBe('Hello OCR');
+  const body = JSON.parse(app.requests()[0].body!);
+  expect(body.model).toBe('model-a');
+  expect(JSON.stringify(body.messages)).toContain('Hello OCR');
+  expect(body.messages[0].content).toContain(
+    'Preserve the spatial layout of the input',
+  );
+});
+
+test('关闭布局时识别为 text 并使用普通翻译提示', async () => {
+  const app = await openOcr({
+    storage: ocrStorage(false),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  await app.press('id:ocr-translate');
+  await app.waitUntil(() => app.requests().length > 0);
+  expect(events(app)).toContain('recognize:text');
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'Preserve Markdown structure and placeholders.',
+  );
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).not.toContain(
+    'spatial layout',
+  );
+});
+
+for (const outcome of ['written', 'requested'] as const) {
+  test(`复制 Spatial 识别结果（${outcome}）且不打开窗口`, async () => {
+    const writes: string[] = [];
+    const app = await openOcr({
+      modules: clipboardStub(writes, outcome),
+    });
+    await app.press('id:ocr-copy');
+    await app.waitUntil(() => writes.length === 1);
+    expect(writes).toEqual(['Hello OCR']);
+    expect(events(app).slice(0, 3)).toEqual([
+      'prepare',
+      'capture',
+      'recognize:spatial',
+    ]);
+    expect(app.window('translate').state()).toBeNull();
+  });
+}
+
+test('OCR 结束后立刻清零截图内存', async () => {
+  const writes: string[] = [];
+  const app = await openOcr({ modules: clipboardStub(writes, 'written') });
+  await app.press('id:ocr-copy');
+  await app.waitUntil(() => writes.length === 1);
+  await app.host.send('read-screenshot');
+  expect(app.texts().find((line) => line.startsWith('截图字节 '))).toBe(
+    '截图字节 [0,0,0]',
+  );
+});
+
+test('文本为空时安全通知且不交付', async () => {
+  const writes: string[] = [];
+  const app = await openOcr({ modules: clipboardStub(writes, 'written') });
+  await app.host.send('set-text', '   ');
+  await app.press('id:ocr-copy');
+  await waitForEvent(app, 'notify:ERR_VADU_OCR_EMPTY');
+  expect(writes).toEqual([]);
+  expect(app.window('translate').state()).toBeNull();
+});
+
+test('忙碌时忽略重复快捷键', async () => {
+  const writes: string[] = [];
+  const app = await openOcr({ modules: clipboardStub(writes, 'written') });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-copy');
+  await waitForEvent(app, 'recognize:spatial');
+  await app.press('id:ocr-copy');
+  await app.press('id:ocr-translate');
+  await app.host.send('release');
+  await app.waitUntil(() => writes.length === 1);
+  expect(events(app).filter((event) => event === 'capture')).toHaveLength(1);
+  expect(app.window('translate').state()).toBeNull();
+});
+
+test('取消后丢弃迟到 OCR 结果并清理截图', async () => {
+  const writes: string[] = [];
+  const app = await openOcr({ modules: clipboardStub(writes, 'written') });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-copy');
+  await waitForEvent(app, 'recognize:spatial');
+  await app.press('id:ocr-cancel');
+  await app.host.send('release');
+  await app.wait(50);
+  expect(writes).toEqual([]);
+  expect(events(app)).toContain('cancel-native');
+  await app.host.send('read-screenshot');
+  expect(app.texts().find((line) => line.startsWith('截图字节 '))).toBe(
+    '截图字节 [0,0,0]',
+  );
+});
+
+test('配置布局变更后丢弃迟到结果', async () => {
+  const writes: string[] = [];
+  const app = await openOcr({
+    storage: ocrStorage(),
+    modules: clipboardStub(writes, 'written'),
+  });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-copy');
+  await waitForEvent(app, 'recognize:spatial');
+  await app.host.send('set-layout', false);
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.ocr.preserveLayout ===
+      false,
+  );
+  await app.host.send('release');
+  await app.wait(50);
+  expect(writes).toEqual([]);
+});
+
+for (const outcome of ['failed', 'throw'] as const) {
+  test(`剪贴板失败（${outcome}）时通知且不打开翻译窗`, async () => {
+    const writes: string[] = [];
+    const app = await openOcr({ modules: clipboardStub(writes, outcome) });
+    await app.press('id:ocr-copy');
+    await waitForEvent(app, 'notify:ERR_VADU_OCR_CLIPBOARD');
+    expect(writes).toEqual(['Hello OCR']);
+    expect(app.window('translate').state()).toBeNull();
+  });
+}
+
+for (const [name, code] of [
+  ['未知错误', 'ERR_VADU_OCR_UNKNOWN'],
+  ['通知权限不可用', 'ERR_VADU_OCR_EMPTY'],
+] as const) {
+  test(`失败通知只暴露安全文案（${name}）`, async () => {
+    const shown: { id: string; title: string; body?: string | null }[] = [];
+    const app = await openOcr({
+      modules: {
+        nsh: {
+          'Notifications.show': (options: {
+            id: string;
+            title: string;
+            body?: string | null;
+          }) => {
+            shown.push(options);
+            return true;
+          },
+        },
+      },
+    });
+    await app.host.send(
+      'notify',
+      name === '未知错误'
+        ? { message: 'private /Users/x/model.rten' }
+        : { code },
+    );
+    await app.waitUntil(() => shown.length === 1);
+    expect(shown[0].id).toBe('vadu-ocr-failure');
+    expect(JSON.stringify(shown)).not.toContain('private');
+  });
+}

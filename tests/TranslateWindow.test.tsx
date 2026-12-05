@@ -62,10 +62,75 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   expect(app.storage()).toEqual(initialStorage);
 });
 
-test('源语言默认自动识别，可手动改选并写入翻译指令', async () => {
+function storageWithChineseSecondTarget() {
+  const storage = providerStorageWithKeys(readyProfile);
+  const document = JSON.parse(storage['vadu.config']);
+  document.settings.general.secondTargetLanguage = 'zh-Hans';
+  return { ...storage, 'vadu.config': JSON.stringify(document) };
+}
+
+test('手动提交按原文语种在第一和第二目标语言之间切换', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: providerStorageWithKeys(readyProfile),
+    storage: storageWithChineseSecondTarget(),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  const target = 'id:translation-language';
+
+  await app.paste(input, { text: 'Hello, I would like to order a coffee.' });
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1 && app.enabled(input));
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'from English to Simplified Chinese',
+  );
+  expect(app.shows(`${target} >> text:简体中文`)).toBe(true);
+
+  await app.clear(input);
+  await app.paste(input, {
+    text: 'Bonjour, je voudrais réserver une table pour deux personnes.',
+  });
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 2);
+  expect(JSON.parse(app.requests()[1].body!).messages[0].content).toContain(
+    'from French to English',
+  );
+  expect(app.shows(`${target} >> text:英语`)).toBe(true);
+});
+
+test('手动指定的目标语言优先于自动切换', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithChineseSecondTarget(),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  const target = 'id:translation-language';
+  await app.press(target);
+  await app.press(`${target}-popover >> text:日语`);
+  await app.paste(input, { text: 'Hello, I would like to order a coffee.' });
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'from English to Japanese',
+  );
+  expect(app.shows(`${target} >> text:日语`)).toBe(true);
+});
+
+test('源语言默认自动识别，手动改选后按所选语种决定目标语言', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithChineseSecondTarget(),
     network: {
       [completionRoute]: {
         headers: sseHeaders,
@@ -84,7 +149,7 @@ test('源语言默认自动识别，可手动改选并写入翻译指令', async
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
   const messages = JSON.parse(app.requests()[0].body!).messages;
-  expect(messages[0].content).toContain('from English to English');
+  expect(messages[0].content).toContain('from English to Simplified Chinese');
   await app.waitFor(`${result} >> text:译文`);
 });
 
@@ -92,7 +157,7 @@ test('延迟识别后会在提交时判断最新原文语种', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     clock: {},
-    storage: providerStorageWithKeys(readyProfile),
+    storage: storageWithChineseSecondTarget(),
     network: {
       [completionRoute]: {
         headers: sseHeaders,

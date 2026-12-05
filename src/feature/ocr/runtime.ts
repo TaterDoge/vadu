@@ -9,7 +9,10 @@ import { detectLanguage } from '../../language-detection';
 import { captureScreenRegion } from '../../windows/ocr/OcrCaptureOverlay';
 import { beginOcrTranslation } from '../../windows/translate/TranslateWindow';
 import { Settings } from '../settings';
-import { defaultGeneral } from '../settings/general/config';
+import {
+  defaultGeneral,
+  resolveAutomaticTarget,
+} from '../settings/general/config';
 import { defaultOcr } from '../settings/ocr/config';
 import { notifyOcrFailure } from './errors';
 
@@ -166,10 +169,7 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
 
     if (finishTranslation) {
       const general = Settings.current()?.general ?? defaultGeneral;
-      const target =
-        detectLanguage(text) === general.defaultTargetLanguage
-          ? general.secondTargetLanguage
-          : general.defaultTargetLanguage;
+      const target = resolveAutomaticTarget(detectLanguage(text), general);
       finishTranslation({ text, preserveLayout, target });
     } else await copyResult(text);
   } catch (cause) {

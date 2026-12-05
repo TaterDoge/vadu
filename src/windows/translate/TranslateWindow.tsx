@@ -27,7 +27,10 @@ import {
   settingsErrorMessage,
 } from '../../feature/settings';
 import '../../feature/settings/appearance/theme';
-import { defaultGeneral } from '../../feature/settings/general/config';
+import {
+  defaultGeneral,
+  resolveAutomaticTarget,
+} from '../../feature/settings/general/config';
 import { isLanguage, type LanguageCode, languages } from '../../languages';
 import { LanguagePicker } from './components/LanguagePicker';
 import { TranslateInput } from './components/TranslateInput';
@@ -94,6 +97,8 @@ export function TranslateWindow(
   let mounted = true;
   let wasVisible = false;
   let syncedDefaultTarget: LanguageCode | null = null;
+  // 上次自动选出的目标只用于显示，不能成为下一次提交的手动选择。
+  let selectedTarget: LanguageCode | null = null;
 
   function setLanguagePicker(side: LanguageSide, open: boolean) {
     if (open) languagePicker.set(side);
@@ -137,15 +142,20 @@ export function TranslateWindow(
     speech.stop();
     const selectedSource = detection.sourceLanguage();
     const from =
-      selectedSource === 'auto'
-        ? (detection.detect(text) ?? 'auto')
-        : selectedSource;
-    const language = targetOverride ?? target();
+      selectedSource === 'auto' ? detection.detect(text) : selectedSource;
+    const language =
+      targetOverride ??
+      selectedTarget ??
+      resolveAutomaticTarget(
+        from,
+        Settings.current()?.general ?? defaultGeneral,
+      );
     viewport.onWheel();
     batch(() => {
+      target.set(language);
       viewport.atBottom.set(true);
       for (const session of ready)
-        session.submit(from, language, text, preserveLayout);
+        session.submit(from ?? 'auto', language, text, preserveLayout);
     });
   }
 
@@ -158,11 +168,6 @@ export function TranslateWindow(
       }
     })
     .then(() => {
-      const settings = Settings.current();
-      if (settings) {
-        syncedDefaultTarget = settings.general.defaultTargetLanguage;
-        target.set(syncedDefaultTarget);
-      }
       if (mounted) settingsLoaded.set(true);
     });
 
@@ -170,6 +175,7 @@ export function TranslateWindow(
     const defaultTarget = Settings.current()?.general.defaultTargetLanguage;
     if (!defaultTarget || defaultTarget === syncedDefaultTarget) return;
     syncedDefaultTarget = defaultTarget;
+    selectedTarget = null;
     target.set(defaultTarget);
   });
 
@@ -187,7 +193,10 @@ export function TranslateWindow(
     if (request === null) return;
     untracked(() => {
       submission.set(null);
-      if (request.target) target.set(request.target);
+      if (request.target) {
+        selectedTarget = null;
+        target.set(request.target);
+      }
       updateSource(request.text, request.preserveLayout);
       translate(request.text, request.preserveLayout, request.target);
     });
@@ -369,7 +378,9 @@ export function TranslateWindow(
             items={languages}
             value={target()}
             onChange={(value) => {
-              if (isLanguage(value)) target.set(value);
+              if (!isLanguage(value)) return;
+              selectedTarget = value;
+              target.set(value);
             }}
             disabled={pending()}
             testID="translation-language"

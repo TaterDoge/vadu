@@ -23,7 +23,8 @@
 
 ### 已实现的 Settings
 
-- `Settings.read(): Promise<AppSettings>`：等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
+- `Settings.load(): Promise<AppSettings>` 共享首次配置加载，加载成功后复用已发布的响应式快照。失败后可再次调用。
+- `Settings.read(): Promise<AppSettings>` 等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
 - `Settings.setAppearance(patch: Partial<AppearanceSettings>): Promise<AppSettings>` 合并本次修改的显示模式、强调色或风格，校验后串行提交。
 - `Settings.setOcrPreserveLayout(preserveLayout: boolean)` 保存 OCR 输出格式偏好，默认启用 Spatial 布局。
 - `Settings.setShortcut(id: string, keystroke: string | null)` 校验并保存全局项的键位，`null` 表示未绑定。
@@ -32,7 +33,8 @@
 - `Settings.readProfile(id: string)` 等候已排队的写入并从最新配置读取指定 Profile。
 - `Settings.readProfileKey(id, baseUrl)` 在同一队列中核对已保存的 Profile 地址并读取匹配的密钥。缺少匹配密钥时返回 `null`。
 - `Settings.current(): AppSettings | null`：最近一次成功读取或保存的响应式快照，供外观主题、快捷键注册与翻译浮窗观察。启动前为 `null`。
-- `Settings.saveProfile(id, changes, create, key?)` 在队列内将字段修改合并到最新 Profile，返回校验后的 Profile。新建或更换地址必须提供新的 API Key，其他字段修改不读写密钥。配置和密钥均修改时，先写入密钥，再提交普通配置；普通配置写入失败时尝试恢复原来的密钥记录。删除、排序和凭据操作共用同一队列。
+- `Settings.saveProfile(id, changes, create, key?)` 在队列内将字段修改合并到最新 Profile，返回校验后的 Profile。新建或更换地址必须提供新的 API Key，其他字段修改不读写密钥。配置和密钥均修改时，先写入密钥，再提交普通配置；普通配置写入失败时尝试恢复原来的密钥记录。
+- `Settings.removeProfile(id)` 移除独立密钥并提交配置，配置提交失败时尝试恢复原密钥记录。删除、排序和凭据操作共用同一队列。
 - `captureShortcutKeys(): string[]`：生成录入临时组合表，排除 NSH 已知保留键及取消 / 移焦键。
 
 可预期错误以 `SettingsError` 拒绝，带安全的 `code` / `message`；错误码包括 `INVALID_CONFIG`、`SHORTCUT_CONFLICT` 和 `STORAGE_FULL`。页面仍捕获意外 Promise 拒绝，只显示通用安全提示。
@@ -43,7 +45,7 @@
 
 鼠标模式下确认缺权限时，翻译窗直接居中并在窗内提示，不打开设置或改写位置偏好。已授权但坐标不可用时居中，不显示缺权限提示。权限页在设置窗重新聚焦时刷新权限，并区分未授权、检测失败和请求失败。`nsh.json` 的 `openUrl` 仅允许 `x-apple.systempreferences`，用于打开对应系统设置。
 
-`nsh.Storage` 提供持久化，`nsh.keymap` 提供语法解析、平台标签及窗口内临时录入。`nsh/desktop.GlobalShortcut.register(shortcut, onPress): Promise<boolean>` 用于真正的系统全局注册；它不是配置存储或录入 API。`src/feature/settings/shortcuts/runtime.ts` 仅在全局项开启且有键位时注册翻译浮窗动作。系统返回 `false` 或拒绝 Promise 时展示失败，不把保存成功当作注册成功。录入期间暂停，关闭开关、换绑、清空键位和根组件卸载时通过 `unregister` 清理。同一模块通过 `nsh.keymap.bind` 绑定打开设置和固定窗口两个局内动作，仅可见且聚焦时启用，失焦、隐藏与关闭时清理；组合来自已校验的 `Settings.current()`，不使用 GlobalShortcut 注册。图钉和局内快捷键共用置顶动作，通过 `WindowRef.set({ level })` 切换窗口层级。存储格式、队列边界、后台写盘限制与后续备份设计见[配置存储](./storage.md)。
+`nsh.Storage` 提供持久化，`nsh.keymap` 提供语法解析、平台标签及窗口内临时录入。`nsh/desktop.GlobalShortcut.register(shortcut, onPress): Promise<boolean>` 用于真正的系统全局注册；它不是配置存储或录入 API。`src/feature/settings/shortcuts/runtime.ts` 仅在全局项开启且有键位时注册翻译浮窗动作。系统返回 `false` 或拒绝 Promise 时展示失败，不把保存成功当作注册成功。录入期间暂停，关闭开关、换绑、清空键位和根组件卸载时通过 `unregister` 清理。同一系统组合等待前一轮异步注册和清理结束后再绑定。同一模块通过 `nsh.keymap.bind` 绑定打开设置和固定窗口两个局内动作，仅可见且聚焦时启用，失焦、隐藏与关闭时清理；组合来自已校验的 `Settings.current()`，不使用 GlobalShortcut 注册。图钉和局内快捷键共用置顶动作，通过 `WindowRef.set({ level })` 切换窗口层级。存储格式、队列边界、后台写盘限制与后续备份设计见[配置存储](./storage.md)。
 
 ## 3. 结构化业务错误
 

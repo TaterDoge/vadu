@@ -6,7 +6,7 @@ import { currentTheme, feedback, press, surface } from '@/lib/ui/theme';
 
 import { themePreferences } from '../../src/feature/settings/appearance/theme';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
-import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
+import { openTranslateWindow } from '../../src/windows/translate/open';
 import { setupSettingsFixture } from './setup';
 
 function ThemeFixture() {

@@ -9,8 +9,7 @@ import { gunzipSync } from "node:zlib";
 import type { IconifySet } from "../src/iconify.ts";
 import { untgz } from "./tar.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
-export const bundledDir = join(here, "../../../crates/nsh-icons/data");
+const defaultBundle = join(dirname(fileURLToPath(import.meta.url)), "../../../crates/nsh-icons/data");
 
 export interface Loaded {
   set: IconifySet;
@@ -33,13 +32,6 @@ export interface ManifestEntry {
   bundled: boolean;
 }
 
-/** The pinned `@iconify/json` version and its manifest; nothing outside a checkout. */
-export async function bundledManifest(): Promise<{ version: string; entries: ManifestEntry[] }> {
-  const version = (await readFile(join(bundledDir, "VERSION"), "utf8")).trim();
-  const entries: ManifestEntry[] = JSON.parse(await readFile(join(bundledDir, "manifest.json"), "utf8"));
-  return { version, entries };
-}
-
 export interface Fetcher {
   (url: string): Promise<Uint8Array>;
 }
@@ -50,47 +42,59 @@ const fetchBytes: Fetcher = async (url) => {
   return new Uint8Array(await response.arrayBuffer());
 };
 
-function cacheDir(): string {
-  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "supernsh-icons");
-}
+export function createIconSource({
+  bundle = defaultBundle,
+  cache = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "supernsh-icons"),
+  fetcher = fetchBytes,
+}: { bundle?: string; cache?: string; fetcher?: Fetcher } = {}) {
+  const manifest = join(bundle, "manifest.json");
+  const readVersion = async () => (await readFile(join(bundle, "VERSION"), "utf8")).trim();
+  const readManifest = async (): Promise<ManifestEntry[]> => JSON.parse(await readFile(manifest, "utf8"));
 
-/** The set with this prefix, from the bundled data or npm. */
-export async function loadSet(prefix: string, fetcher: Fetcher = fetchBytes): Promise<Loaded> {
-  if (!/^[a-z0-9-]+$/.test(prefix)) throw new Error(`\`${prefix}\` is not an Iconify prefix`);
-  const bundled = join(bundledDir, "sets", `${prefix}.json.gz`);
-  if (existsSync(bundled)) {
-    const version = (await readFile(join(bundledDir, "VERSION"), "utf8")).trim();
-    return { set: JSON.parse(gunzipSync(await readFile(bundled)).toString("utf8")), source: `@iconify/json ${version}` };
+  async function bundledManifest() {
+    if (!existsSync(manifest)) throw new Error("gallery requires the bundled icon data from the supernsh-icons source checkout");
+    return { version: await readVersion(), entries: await readManifest() };
   }
-  const meta = JSON.parse(new TextDecoder().decode(await fetcher(`https://registry.npmjs.org/@iconify-json/${prefix}/latest`)));
-  const version: string = meta.version;
-  const cached = join(cacheDir(), `${prefix}@${version}.json`);
-  if (existsSync(cached)) return { set: JSON.parse(await readFile(cached, "utf8")), source: `@iconify-json/${prefix} ${version}` };
-  const files = untgz(await fetcher(meta.dist.tarball));
-  const json = files.get("package/icons.json");
-  if (!json) throw new Error(`@iconify-json/${prefix} ${version} has no icons.json`);
-  await mkdir(dirname(cached), { recursive: true });
-  await writeFile(cached, json);
-  return { set: JSON.parse(new TextDecoder().decode(json)), source: `@iconify-json/${prefix} ${version}` };
+
+  async function loadSet(prefix: string): Promise<Loaded> {
+    if (!/^[a-z0-9-]+$/.test(prefix)) throw new Error(`\`${prefix}\` is not an Iconify prefix`);
+    const bundled = join(bundle, "sets", `${prefix}.json.gz`);
+    if (existsSync(bundled)) {
+      const version = await readVersion();
+      return { set: JSON.parse(gunzipSync(await readFile(bundled)).toString("utf8")), source: `@iconify/json ${version}` };
+    }
+    const meta = JSON.parse(new TextDecoder().decode(await fetcher(`https://registry.npmjs.org/@iconify-json/${prefix}/latest`)));
+    const version: string = meta.version;
+    const source = `@iconify-json/${prefix} ${version}`;
+    const cached = join(cache, `${prefix}@${version}.json`);
+    if (existsSync(cached)) return { set: JSON.parse(await readFile(cached, "utf8")), source };
+    const json = untgz(await fetcher(meta.dist.tarball)).get("package/icons.json");
+    if (!json) throw new Error(`${source} has no icons.json`);
+    await mkdir(cache, { recursive: true });
+    await writeFile(cached, json);
+    return { set: JSON.parse(new TextDecoder().decode(json)), source };
+  }
+
+  async function listSets(): Promise<ManifestEntry[]> {
+    if (existsSync(manifest)) return readManifest();
+    const collections = JSON.parse(new TextDecoder().decode(await fetcher("https://raw.githubusercontent.com/iconify/icon-sets/master/collections.json")));
+    return Object.entries(collections as Record<string, { name: string; total?: number; license?: { spdx?: string; title?: string }; hidden?: boolean }>)
+      .filter(([, collection]) => !collection.hidden)
+      .map(([prefix, collection]) => ({
+        prefix,
+        name: collection.name,
+        total: collection.total ?? 0,
+        license: collection.license?.spdx ?? collection.license?.title ?? "unknown",
+        licenseUrl: "",
+        author: "",
+        multicolor: false,
+        category: "",
+        restrictive: false,
+        bundled: false,
+      }));
+  }
+
+  return { bundledManifest, loadSet, listSets };
 }
 
-/** Every Iconify set: the bundled manifest, else Iconify's own list. */
-export async function listSets(fetcher: Fetcher = fetchBytes): Promise<ManifestEntry[]> {
-  const manifest = join(bundledDir, "manifest.json");
-  if (existsSync(manifest)) return JSON.parse(await readFile(manifest, "utf8"));
-  const collections = JSON.parse(new TextDecoder().decode(await fetcher("https://raw.githubusercontent.com/iconify/icon-sets/master/collections.json")));
-  return Object.entries(collections as Record<string, { name: string; total?: number; license?: { spdx?: string; title?: string }; hidden?: boolean }>)
-    .filter(([, c]) => !c.hidden)
-    .map(([prefix, c]) => ({
-      prefix,
-      name: c.name,
-      total: c.total ?? 0,
-      license: c.license?.spdx ?? c.license?.title ?? "unknown",
-      licenseUrl: "",
-      author: "",
-      multicolor: false,
-      category: "",
-      restrictive: false,
-      bundled: false,
-    }));
-}
+export type IconSource = ReturnType<typeof createIconSource>;

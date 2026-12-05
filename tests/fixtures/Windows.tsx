@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 
 import { openSettings } from '../../src/windows/settings/open';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
-import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
+import { openTranslateWindow } from '../../src/windows/translate/open';
 import { setupSettingsFixture } from './setup';
 
 function Windows() {

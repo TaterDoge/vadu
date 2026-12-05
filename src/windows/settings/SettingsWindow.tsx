@@ -6,7 +6,7 @@ import {
   Settings as SettingsIcon,
   Shield,
 } from 'lucide';
-import { effect, Scroll, signal, Text, View } from 'nsh';
+import { effect, Scroll, signal, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
@@ -74,7 +74,7 @@ type SettingsRoute = (typeof settingsPages)[number];
 
 export function SettingsWindow() {
   const nav = createNavStack<SettingsRoute>([settingsPages[0]]);
-  const activeNav = () => nav.routes()[nav.routes().length - 1];
+  const activePage = () => nav.routes().at(-1);
   const window = currentWindow();
   const sidebarOpen = signal(true);
   let isNarrow = false;
@@ -104,7 +104,7 @@ export function SettingsWindow() {
       <SettingsSidebar
         pages={settingsPages}
         expanded={() => sidebarOpen()}
-        activeId={() => activeNav().id}
+        activeId={() => activePage()?.id ?? settingsPages[0].id}
         onSelect={(id) => {
           const page = settingsPages.find((candidate) => candidate.id === id);
           if (page) nav.replace(page);

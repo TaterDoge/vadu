@@ -7,15 +7,17 @@ import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../translation-session';
+import { useTranslationWorkspace } from '../translation-workspace';
 
 export function TranslationResultHeader(props: {
-  profile: TranslationSession['profile'];
   session: TranslationSession;
-  pending: boolean;
   trigger: JSX.Element;
 }) {
+  const { pending } = useTranslationWorkspace();
+  const { session } = props;
+  const { profile } = session;
   const canSelectModel = () =>
-    props.profile().model.length > 1 && !props.session.unavailable();
+    profile().model.length > 1 && !session.unavailable();
 
   return (
     <View class="min-w-0 flex-row items-center gap-2 bg-muted px-2 py-1">
@@ -28,21 +30,21 @@ export function TranslationResultHeader(props: {
             class="text-sm font-semibold text-foreground"
             style={{ numberOfLines: 1, textOverflow: 'ellipsis' }}
           >
-            {props.profile().name}
+            {profile().name}
           </Text>
         </View>
         <If
           when={canSelectModel()}
-          else={<SelectedModelLabel session={props.session} />}
+          else={<SelectedModelLabel session={session} />}
         >
           <Select
-            value={props.session.model() ?? null}
-            onChange={({ value }) => props.session.selectModel(value)}
-            disabled={props.pending}
+            value={session.model() ?? null}
+            onChange={({ value }) => session.selectModel(value)}
+            disabled={pending()}
           >
             <SelectTrigger
-              testID={`translation-model-${props.profile().id}`}
-              accessibilityLabel={props.profile().name + '模型'}
+              testID={`translation-model-${profile().id}`}
+              accessibilityLabel={profile().name + '模型'}
               style={{
                 minWidth: 0,
                 flex: 1,
@@ -51,7 +53,7 @@ export function TranslationResultHeader(props: {
               }}
             />
             <SelectContent
-              items={props.profile().model.map((value) => ({
+              items={profile().model.map((value) => ({
                 value,
                 title: value,
               }))}

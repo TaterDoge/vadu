@@ -12,7 +12,10 @@ const selection = {
 const icon = 'id:selection-translate';
 const input = 'id:translation-source-input';
 
-async function openSelectionApp(settings: Partial<GeneralSettings> = {}) {
+async function openSelectionApp(
+  settings: Partial<GeneralSettings> = {},
+  rejectTake = false,
+) {
   const storage = providerStorageWithKeys(provider('selection', '测试'));
   const config = JSON.parse(storage['vadu.config']);
   Object.assign(
@@ -32,7 +35,7 @@ async function openSelectionApp(settings: Partial<GeneralSettings> = {}) {
         'Selection.start': true,
         'Selection.stop': null,
         'Selection.current': selection,
-        'Selection.take': null,
+        'Selection.take': rejectTake ? null : selection,
       },
     },
   });
@@ -154,6 +157,14 @@ test('快捷键唤起带入划词内容并触发翻译', async () => {
   await app.host.send('open-translate');
   await app.waitUntil(() => app.value(input) === selection.text);
   await app.waitUntil(() => app.requests().length === 1);
+});
+
+test('快捷键取用选区时复核失败，打开空白浮窗且不发送原文', async () => {
+  const app = await openSelectionApp({ selectionTranslation: false }, true);
+  await app.host.send('open-translate');
+  await app.waitFor(input);
+  expect(app.value(input)).toBe('');
+  expect(app.requests()).toEqual([]);
 });
 
 test('关闭快捷键带入后不填充划词内容', async () => {

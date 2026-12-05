@@ -1,6 +1,6 @@
 import { cleanup, signal } from 'nsh';
 
-import { settingsErrorMessage } from '../../../feature/settings';
+import { Settings, settingsErrorMessage } from '../../../feature/settings';
 
 export function useSettingsPage(fallback = '无法访问配置，请稍后重试。') {
   const ready = signal(false);
@@ -15,11 +15,9 @@ export function useSettingsPage(fallback = '无法访问配置，请稍后重试
     if (mounted) error.set(settingsErrorMessage(cause, fallback));
   }
 
-  function load(action: () => Promise<unknown>) {
-    void action().then(() => {
-      if (mounted) ready.set(true);
-    }, report);
-  }
+  void Settings.load().then(() => {
+    if (mounted) ready.set(true);
+  }, report);
 
   async function run(action: () => Promise<unknown>) {
     try {
@@ -32,5 +30,5 @@ export function useSettingsPage(fallback = '无法访问配置，请稍后重试
     }
   }
 
-  return { ready, error, load, run };
+  return { ready, error, run };
 }

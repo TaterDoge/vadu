@@ -12,7 +12,7 @@ const screenshotBytes = signal<number[]>([]);
 let capturedScreenshot: Uint8Array | null = null;
 let recognizeText = 'Hello OCR';
 let hold = false;
-let release: (() => void) | null = null;
+const pendingRecognition: (() => void)[] = [];
 
 ocrRuntime.cacheDirectory = () => '/models';
 ocrRuntime.prepare = async () => {
@@ -32,7 +32,7 @@ ocrRuntime.recognize = async (_cacheDir, _png, preserveLayout) => {
   record(`recognize:${preserveLayout ? 'spatial' : 'text'}`);
   if (hold) {
     await new Promise<void>((resolve) => {
-      release = resolve;
+      pendingRecognition.push(resolve);
     });
   }
   return {
@@ -56,8 +56,7 @@ function OcrShortcutsFixture() {
     hold = value;
   });
   host.on('release', () => {
-    release?.();
-    release = null;
+    pendingRecognition.shift()?.();
   });
   host.on('hide-translate', () => Window.get('translate')?.hide());
   host.on<boolean>('set-layout', (preserveLayout) => {

@@ -12,9 +12,11 @@ import { provider } from './provider-config';
 function SettingsFixture() {
   const status = signal('{}');
 
-  async function read() {
+  async function reportSettings(
+    readSettings: () => ReturnType<typeof Settings.read>,
+  ) {
     try {
-      status.set(JSON.stringify({ settings: await Settings.read() }));
+      status.set(JSON.stringify({ settings: await readSettings() }));
     } catch (error) {
       status.set(
         JSON.stringify({
@@ -65,7 +67,7 @@ function SettingsFixture() {
       Settings.saveProfile('one', provider('one', '测试'), true, 'test-key'),
       Settings.setAppearance({ accent: 'blue' }),
     ]);
-    await read();
+    await reportSettings(Settings.read);
   }
 
   function checkCaptureKeys() {
@@ -91,8 +93,22 @@ function SettingsFixture() {
 
   return (
     <View>
-      <Button testID="read" onPress={read}>
+      <Button testID="read" onPress={() => reportSettings(Settings.read)}>
         读取配置
+      </Button>
+      <Button
+        testID="load-shared"
+        onPress={() =>
+          reportSettings(async () => {
+            const [settings] = await Promise.all([
+              Settings.load(),
+              Settings.load(),
+            ]);
+            return settings;
+          })
+        }
+      >
+        并发加载配置
       </Button>
       <Button testID="update" onPress={update}>
         同时保存两项

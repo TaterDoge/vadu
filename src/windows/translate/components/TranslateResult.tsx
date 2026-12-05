@@ -12,17 +12,15 @@ import { TextView, TextViewCaret } from '@/components/ui/text-view';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
-import type { TranslationSpeech } from '../hooks/use-translation-speech';
 import type { TranslationSession } from '../translation-session';
+import { useTranslationWorkspace } from '../translation-workspace';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 import { TranslationResultHeader } from './TranslationResultHeader';
 
-export function TranslateResult(props: {
-  session: TranslationSession;
-  pending: boolean;
-  speech: TranslationSpeech;
-}) {
-  const { session, speech } = props;
+export function TranslateResult(props: { session: TranslationSession }) {
+  // 卡片按 Profile ID 挂载；重排和保存时复用会话及其内部信号。
+  const session = props.session;
+  const { speech } = useTranslationWorkspace();
   const profile = session.profile;
   const id = profile().id;
   const summary = () =>
@@ -71,12 +69,7 @@ export function TranslateResult(props: {
         <CollapsibleContent
           panel={{ paddingBottom: 4 }}
           renderHeader={(trigger) => (
-            <TranslationResultHeader
-              profile={profile}
-              session={session}
-              pending={props.pending}
-              trigger={trigger}
-            />
+            <TranslationResultHeader session={session} trigger={trigger} />
           )}
         >
           <View class="gap-1 p-2">

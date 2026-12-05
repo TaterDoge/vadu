@@ -94,50 +94,63 @@ export function saveProfile(
       return profile;
     }
 
-    const storageKey = secretStorageKey(id);
-    const previousSecret = changed ? await Storage.getItem(storageKey) : null;
-    try {
-      await Storage.setItem(
-        storageKey,
-        JSON.stringify({ base_url: profile.baseUrl, key }),
-      );
-    } catch (cause) {
-      throw new SettingsError(
-        'CREDENTIAL_WRITE_FAILED',
-        isRecord(cause) && cause.code === 'ERR_NSH_QUOTA_EXCEEDED'
-          ? '本地存储空间不足，API Key 未保存。'
-          : '无法保存 API Key，请重新输入后再试。',
-      );
-    }
-    if (changed) {
-      try {
-        await commit();
-      } catch (cause) {
-        // 同一队列内恢复原凭据，避免地址提交失败后旧连接失去密钥。
-        try {
-          if (previousSecret === null) await Storage.removeItem(storageKey);
-          else await Storage.setItem(storageKey, previousSecret);
-        } catch {
-          throw new SettingsError(
-            'CREDENTIAL_ROLLBACK_FAILED',
-            '服务商配置未保存，无法恢复原 API Key，请检查本地存储后重试。',
-          );
-        }
-        throw cause;
-      }
-    }
+    const write = () => saveKey(id, profile.baseUrl, key);
+    if (changed) await commitWithKeyChange(id, write, commit);
+    else await write();
     return profile;
   });
 }
 
-export function removeProfile(id: string) {
-  return updateSettings(async (settings) => {
-    if (!settings.profiles.some((profile) => profile.id === id)) {
-      throw new SettingsError('INVALID_CONFIG', '服务商配置已不存在。');
+async function saveKey(id: string, baseUrl: string, key: string) {
+  try {
+    await Storage.setItem(
+      secretStorageKey(id),
+      JSON.stringify({ base_url: baseUrl, key }),
+    );
+  } catch (cause) {
+    throw new SettingsError(
+      'CREDENTIAL_WRITE_FAILED',
+      isRecord(cause) && cause.code === 'ERR_NSH_QUOTA_EXCEEDED'
+        ? '本地存储空间不足，API Key 未保存。'
+        : '无法保存 API Key，请重新输入后再试。',
+    );
+  }
+}
+
+async function commitWithKeyChange(
+  id: string,
+  changeKey: () => Promise<unknown>,
+  commit: () => Promise<void>,
+) {
+  const storageKey = secretStorageKey(id);
+  const previous = await Storage.getItem(storageKey);
+  await changeKey();
+  try {
+    await commit();
+  } catch (cause) {
+    // 在同一队列内恢复原始存储值，包括已有但损坏的凭据记录。
+    try {
+      if (previous === null) await Storage.removeItem(storageKey);
+      else await Storage.setItem(storageKey, previous);
+    } catch {
+      throw new SettingsError(
+        'CREDENTIAL_ROLLBACK_FAILED',
+        '服务商配置未保存，无法恢复原 API Key，请检查本地存储后重试。',
+      );
     }
-    await Storage.removeItem(secretStorageKey(id));
-    settings.profiles = settings.profiles.filter(
-      (profile) => profile.id !== id,
+    throw cause;
+  }
+}
+
+export function removeProfile(id: string) {
+  return withSettings(async ({ profiles }, commit) => {
+    const index = profiles.findIndex((profile) => profile.id === id);
+    if (index === -1) throw invalidConfig('服务商配置已不存在。');
+    profiles.splice(index, 1);
+    await commitWithKeyChange(
+      id,
+      () => Storage.removeItem(secretStorageKey(id)),
+      commit,
     );
   });
 }

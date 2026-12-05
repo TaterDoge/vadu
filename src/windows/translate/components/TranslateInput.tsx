@@ -3,25 +3,26 @@ import { type InputRef, View } from 'nsh';
 import { Input } from '@/components/ui/input';
 import { colors } from '@/lib/ui/theme';
 
-import type { SpeechControls } from '../hooks/use-translation-speech';
+import { useTranslationWorkspace } from '../translation-workspace';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 
-export function TranslateInput(props: {
-  inputRef: (node: InputRef) => void;
-  value: string;
-  readonly: boolean;
-  hasResults: boolean;
-  recognizing: boolean;
-  speech?: SpeechControls;
-  onChange: (value: string) => void;
-  onClear: () => void;
-  onSubmit: (text: string) => void;
-}) {
+export function TranslateInput() {
+  const {
+    setInputRef,
+    source,
+    pending,
+    hasResults,
+    recognizing,
+    sourceSpeech,
+    changeSource,
+    clearResults,
+    submit,
+  } = useTranslationWorkspace();
   let input: InputRef | undefined;
 
   function clearSource() {
-    props.onChange('');
-    props.onClear();
+    changeSource('');
+    clearResults();
     input?.focus();
   }
 
@@ -38,13 +39,13 @@ export function TranslateInput(props: {
         focusStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
         ref={(node) => {
           input = node;
-          props.inputRef(node);
+          setInputRef(node);
         }}
-        value={props.value}
-        onChange={({ value }) => props.onChange(value)}
+        value={source()}
+        onChange={({ value }) => changeSource(value)}
         submitBehavior="submit"
-        onSubmit={({ text }) => props.onSubmit(text)}
-        readonly={props.readonly}
+        onSubmit={({ text }) => submit(text)}
+        readonly={pending()}
         maxLength={50_000}
         testID="translation-source-input"
         accessibilityLabel="原文"
@@ -57,13 +58,12 @@ export function TranslateInput(props: {
         style={{ minHeight: 80, maxHeight: 400, outlineWidth: 0 }}
       />
       <TranslateTextToolbar
-        value={props.value}
+        value={source()}
         label="原文"
-        recognizing={props.recognizing}
-        speech={props.speech}
+        recognizing={recognizing()}
+        speech={sourceSpeech()}
         clear={{
-          disabled:
-            props.readonly || (!props.value.trim() && !props.hasResults),
+          disabled: pending() || (!source().trim() && !hasResults()),
           onPress: clearSource,
         }}
       />

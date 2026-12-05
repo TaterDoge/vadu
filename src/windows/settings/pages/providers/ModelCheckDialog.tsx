@@ -11,24 +11,16 @@ import {
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 
 import { hintClass, providerHeadingClass } from './providerStyles';
+import { useProviderModelStore } from './use-provider-models';
 
-export function ModelCheckDialog(props: {
-  open: boolean;
-  models: string[];
-  selectedId: string | null;
-  status: string;
-  busy: boolean;
-  loadingModels: boolean;
-  checking: boolean;
-  onSelect: (value: string | null) => void;
-  onClose: () => void;
-  onTest: () => void;
-}) {
+export function ModelCheckDialog() {
+  const model = useProviderModelStore();
+  const loadingModels = () => model.busy() && !model.checking();
   return (
     <Dialog
-      open={props.open}
+      open={model.modelCheckOpen()}
       onOpenChange={({ open }) => {
-        if (!open) props.onClose();
+        if (!open) model.closeModelCheck();
       }}
     >
       <DialogContent
@@ -44,16 +36,16 @@ export function ModelCheckDialog(props: {
               icon={X}
               size="sm"
               accessibilityLabel="关闭模型检测"
-              onPress={props.onClose}
+              onPress={model.closeModelCheck}
             />
           </View>
           <View class="gap-2">
             <Text class={providerHeadingClass}>选择模型</Text>
             <Select
-              value={props.selectedId}
+              value={model.checkModelId()}
               placeholder="暂无可检测的模型"
-              disabled={props.busy || props.models.length === 0}
-              onChange={({ value }) => props.onSelect(value)}
+              disabled={model.busy() || model.availableModels().length === 0}
+              onChange={({ value }) => model.selectCheckModel(value)}
             >
               <SelectTrigger
                 testID="provider-health-model"
@@ -61,14 +53,16 @@ export function ModelCheckDialog(props: {
                 style={{ width: '100%' }}
               />
               <SelectContent
-                items={props.models.map((id) => ({ value: id, title: id }))}
+                items={model
+                  .availableModels()
+                  .map((id) => ({ value: id, title: id }))}
                 cover={false}
               />
             </Select>
           </View>
-          <If when={props.status !== '' || props.loadingModels}>
+          <If when={model.checkStatus() !== '' || loadingModels()}>
             <Text class={hintClass} accessibilityLiveRegion="polite">
-              {props.loadingModels ? '正在获取模型…' : props.status}
+              {loadingModels() ? '正在获取模型…' : model.checkStatus()}
             </Text>
           </If>
         </View>
@@ -76,15 +70,15 @@ export function ModelCheckDialog(props: {
           <Button
             accessibilityLabel="取消"
             variant="secondary"
-            onPress={props.onClose}
+            onPress={model.closeModelCheck}
           >
             取消
           </Button>
           <Button
             accessibilityLabel="开始"
-            busy={props.checking}
-            disabled={props.loadingModels || props.selectedId === null}
-            onPress={props.onTest}
+            busy={model.checking()}
+            disabled={loadingModels() || model.checkModelId() === null}
+            onPress={model.testModel}
           >
             开始
           </Button>

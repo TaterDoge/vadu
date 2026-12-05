@@ -23,9 +23,8 @@ const languageOptions = languages.map(({ value, title }) => ({
 }));
 
 export function GeneralPage() {
-  const { ready, error, load, run } = useSettingsPage();
+  const { ready, error, run } = useSettingsPage();
   const preferences = () => Settings.current()?.general ?? defaultGeneral;
-  load(Settings.read);
 
   function save(translatePosition: GeneralSettings['translatePosition']) {
     void run(() => Settings.setGeneral({ translatePosition }));
@@ -35,12 +34,8 @@ export function GeneralPage() {
     field: 'defaultTargetLanguage' | 'secondTargetLanguage',
     value: string | null,
   ) {
-    if (!value || !isLanguage(value)) return;
-    void run(() =>
-      field === 'defaultTargetLanguage'
-        ? Settings.setGeneral({ defaultTargetLanguage: value })
-        : Settings.setGeneral({ secondTargetLanguage: value }),
-    );
+    if (value === null || !isLanguage(value)) return;
+    void run(() => Settings.setGeneral({ [field]: value }));
   }
 
   return (

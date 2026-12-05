@@ -15,6 +15,16 @@ type Status =
   | 'checkFailed'
   | 'requestFailed';
 
+const statusLabels: Record<Status, string> = {
+  checking: '正在检测',
+  granted: '已授权',
+  denied: '未授权',
+  requesting: '正在请求',
+  requested: '未授权',
+  checkFailed: '检测失败',
+  requestFailed: '请求失败',
+};
+
 export function PermissionPanel(props: { permission: PermissionDefinition }) {
   const permission = props.permission;
   const status = signal<Status>('checking');
@@ -73,24 +83,6 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     }
   };
 
-  const statusLabel = () => {
-    switch (status()) {
-      case 'checking':
-        return '正在检测';
-      case 'granted':
-        return '已授权';
-      case 'denied':
-      case 'requested':
-        return '未授权';
-      case 'requesting':
-        return '正在请求';
-      case 'checkFailed':
-        return '检测失败';
-      case 'requestFailed':
-        return '请求失败';
-    }
-  };
-
   return (
     <Card
       testID={`permission-${permission.id}`}
@@ -108,7 +100,7 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
             accessibilityLiveRegion="polite"
             class="text-sm text-foreground"
           >
-            {statusLabel()}
+            {statusLabels[status()]}
           </Text>
         </View>
         <If when={hint()}>

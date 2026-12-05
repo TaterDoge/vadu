@@ -12,15 +12,26 @@ import {
 } from './request';
 import { stream } from './stream';
 
+export type TranslationRequest = {
+  profileId: string;
+  model: string;
+  text: string;
+  source: LanguageCode | 'auto';
+  target: LanguageCode;
+  preserveLayout: boolean;
+};
+
 export async function streamTranslation(
-  profileId: string,
-  model: string,
-  text: string,
-  source: LanguageCode | 'auto',
-  target: LanguageCode,
+  {
+    profileId,
+    model,
+    text,
+    source,
+    target,
+    preserveLayout,
+  }: TranslationRequest,
   signal: AbortSignal,
   emit: (delta: string) => void,
-  preserveLayout = false,
 ) {
   const targetName = getLanguage(target).promptName;
   const sourceName = source === 'auto' ? null : getLanguage(source).promptName;

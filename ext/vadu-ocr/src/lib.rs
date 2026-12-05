@@ -1,8 +1,8 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, hash_map::Entry},
     path::Path,
     sync::{
-        Arc, Mutex, OnceLock,
+        Arc, LazyLock, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -12,6 +12,8 @@ use nsh_core::prelude::*;
 mod capture;
 mod recognize;
 mod sensitive;
+
+use sensitive::SensitiveBytes;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SafeError {
@@ -48,48 +50,49 @@ impl SafeError {
     }
 }
 
-static REQUESTS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
-
-fn requests() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
-    REQUESTS.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn register_request(request_id: &str) -> Result<Arc<AtomicBool>, SafeError> {
-    if request_id.is_empty() || request_id.len() > 128 {
-        return Err(SafeError::InvalidRequest);
-    }
-    let mut requests = requests().lock().unwrap_or_else(|error| error.into_inner());
-    if requests.contains_key(request_id) {
-        return Err(SafeError::Busy);
-    }
-    let cancelled = Arc::new(AtomicBool::new(false));
-    requests.insert(request_id.to_owned(), Arc::clone(&cancelled));
-    Ok(cancelled)
-}
-
-fn cancel_request(request_id: &str) -> bool {
-    let requests = requests().lock().unwrap_or_else(|error| error.into_inner());
-    requests.get(request_id).is_some_and(|cancelled| {
-        cancelled.store(true, Ordering::SeqCst);
-        true
-    })
-}
+static REQUESTS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 struct RequestGuard {
     request_id: String,
     cancelled: Arc<AtomicBool>,
 }
 
+impl RequestGuard {
+    fn register(request_id: String) -> Result<Self, SafeError> {
+        if request_id.is_empty() || request_id.len() > 128 {
+            return Err(SafeError::InvalidRequest);
+        }
+        let mut requests = REQUESTS.lock().unwrap_or_else(|error| error.into_inner());
+        let Entry::Vacant(entry) = requests.entry(request_id.clone()) else {
+            return Err(SafeError::Busy);
+        };
+        let cancelled = Arc::new(AtomicBool::new(false));
+        entry.insert(Arc::clone(&cancelled));
+        Ok(Self {
+            request_id,
+            cancelled,
+        })
+    }
+}
+
 impl Drop for RequestGuard {
     fn drop(&mut self) {
-        let mut requests = requests().lock().unwrap_or_else(|error| error.into_inner());
-        if requests
-            .get(&self.request_id)
-            .is_some_and(|current| Arc::ptr_eq(current, &self.cancelled))
-        {
-            requests.remove(&self.request_id);
-        }
+        // 同 ID 的新任务只能在当前 guard 释放后登记。
+        REQUESTS
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(&self.request_id);
     }
+}
+
+fn cancel_request(request_id: &str) -> bool {
+    let requests = REQUESTS.lock().unwrap_or_else(|error| error.into_inner());
+    let Some(cancelled) = requests.get(request_id) else {
+        return false;
+    };
+    cancelled.store(true, Ordering::SeqCst);
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, JsObject)]
@@ -128,15 +131,14 @@ impl Ocr {
 
     /// 初始化或下载默认模型；截图在模型准备完成后才会捕获。
     pub async fn prepare(cache_dir: String, request_id: String) -> Result<(), JsError> {
-        let cancelled = register_request(&request_id).map_err(SafeError::into_js)?;
-        let _guard = RequestGuard {
-            request_id,
-            cancelled: Arc::clone(&cancelled),
-        };
-        blocking(move || recognize::prepare(Path::new(&cache_dir), cancelled))
-            .await
-            .map_err(|_| SafeError::ModelsUnavailable.into_js())?
-            .map_err(SafeError::into_js)
+        let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
+        blocking(move || {
+            let guard = guard;
+            recognize::prepare(Path::new(&cache_dir), &guard.cancelled)
+        })
+        .await
+        .map_err(|_| SafeError::ModelsUnavailable.into_js())?
+        .map_err(SafeError::into_js)
     }
 
     /// 识别内存中的 PNG；截图不写入磁盘，模型缓存在应用数据目录。
@@ -146,24 +148,24 @@ impl Ocr {
         preserve_layout: bool,
         request_id: String,
     ) -> Result<OcrOutput, JsError> {
-        let cancelled = register_request(&request_id).map_err(SafeError::into_js)?;
-        let _guard = RequestGuard {
-            request_id,
-            cancelled: std::sync::Arc::clone(&cancelled),
-        };
-        let result = blocking(move || {
-            recognize::run(Path::new(&cache_dir), image_png, preserve_layout, cancelled)
+        let encoded = SensitiveBytes::new(image_png);
+        let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
+        let text = blocking(move || {
+            let guard = guard;
+            recognize::run(
+                Path::new(&cache_dir),
+                encoded,
+                preserve_layout,
+                &guard.cancelled,
+            )
         })
-        .await;
-        match result {
-            Ok(result) => result
-                .map(|text| OcrOutput {
-                    text,
-                    format: if preserve_layout { "spatial" } else { "text" }.to_owned(),
-                })
-                .map_err(SafeError::into_js),
-            Err(_) => Err(SafeError::InferenceFailed.into_js()),
-        }
+        .await
+        .map_err(|_| SafeError::InferenceFailed.into_js())?
+        .map_err(SafeError::into_js)?;
+        Ok(OcrOutput {
+            text,
+            format: if preserve_layout { "spatial" } else { "text" }.to_owned(),
+        })
     }
 }
 
@@ -211,14 +213,17 @@ impl ScreenCapture {
 
 #[cfg(test)]
 mod tests {
-    use super::{SafeError, cancel_request, register_request};
-    use std::sync::{Arc, atomic::Ordering};
+    use super::{RequestGuard, SafeError, cancel_request};
+    use std::sync::atomic::Ordering;
 
     #[test]
     fn request_ids_must_be_present_and_bounded() {
-        assert_eq!(register_request("").err(), Some(SafeError::InvalidRequest));
         assert_eq!(
-            register_request(&"x".repeat(129)).err(),
+            RequestGuard::register(String::new()).err(),
+            Some(SafeError::InvalidRequest)
+        );
+        assert_eq!(
+            RequestGuard::register("x".repeat(129)).err(),
             Some(SafeError::InvalidRequest)
         );
     }
@@ -226,20 +231,16 @@ mod tests {
     #[test]
     fn duplicate_request_is_busy_until_guard_drops() {
         let request_id = "vadu-ocr-test-duplicate";
-        let cancelled = register_request(request_id).expect("first request");
-        let guard = super::RequestGuard {
-            request_id: request_id.to_owned(),
-            cancelled: Arc::clone(&cancelled),
-        };
-        assert_eq!(register_request(request_id).err(), Some(SafeError::Busy));
+        let guard = RequestGuard::register(request_id.to_owned()).expect("first request");
+        assert_eq!(
+            RequestGuard::register(request_id.to_owned()).err(),
+            Some(SafeError::Busy)
+        );
         assert!(cancel_request(request_id));
-        assert!(cancelled.load(Ordering::SeqCst));
+        assert!(guard.cancelled.load(Ordering::SeqCst));
         drop(guard);
-        let second = register_request(request_id).expect("request id released");
-        drop(super::RequestGuard {
-            request_id: request_id.to_owned(),
-            cancelled: second,
-        });
+        let next = RequestGuard::register(request_id.to_owned()).expect("request id released");
+        assert!(!next.cancelled.load(Ordering::SeqCst));
     }
 
     #[test]

@@ -1,6 +1,5 @@
 import { expect, open, test } from 'nsh/test';
 
-import { providerStorageWithKeys } from './fixtures/provider-config';
 import { settingsDocument } from './fixtures/settings-config';
 
 const category = 'id:settings-providers';

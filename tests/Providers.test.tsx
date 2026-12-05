@@ -337,7 +337,6 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   const height = 800;
   const key = 'fake-first-save-key';
   const app = await openProviders({ height, storage: {} });
-  const initialStorage = app.storage();
   expect(app.shows(`${emptyList} >> text:暂无服务商`)).toBe(true);
   expect(app.shows('id:provider-editor-scroll >> text:选择或新增服务商')).toBe(
     true,
@@ -964,6 +963,39 @@ for (const failingKey of ['vadu.config', 'vadu.secret.1']) {
     });
   });
 }
+
+test('删除配置写入失败时恢复原密钥，重试后清除服务商及密钥', async () => {
+  const storage: Record<string, string> = { ...seededWithKeys };
+  let fail = true;
+  const app = await openProviders({
+    modules: {
+      nsh: {
+        'Storage.getItem': (key: string) => storage[key] ?? null,
+        'Storage.setItem': (key: string, value: string) => {
+          if (fail && key === 'vadu.config') throw new Error('private details');
+          storage[key] = value;
+        },
+        'Storage.removeItem': (key: string) => {
+          delete storage[key];
+        },
+      },
+    },
+  });
+  await app.press('label:删除');
+  await app.press('label:确认删除');
+  await app.waitFor(`${toast} >> text:操作失败，请重试。`);
+  expect(storage).toEqual(seededWithKeys);
+
+  fail = false;
+  await app.press('label:删除');
+  await app.press('label:确认删除');
+  expect(
+    JSON.parse(storage['vadu.config']).profiles.map(
+      (profile: { id: string }) => profile.id,
+    ),
+  ).not.toContain('1');
+  expect(storage['vadu.secret.1']).toBeUndefined();
+});
 
 test('损坏的密钥提示重新输入并保留存储内容', async () => {
   const storage = {

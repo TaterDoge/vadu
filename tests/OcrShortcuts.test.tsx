@@ -385,6 +385,29 @@ test('取消后丢弃迟到 OCR 结果并清理截图', async () => {
   );
 });
 
+test('已取消的 OCR 晚于新任务返回时不交付结果或释放新任务', async () => {
+  const writes: string[] = [];
+  const app = await openOcr({ modules: clipboardStub(writes, 'written') });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-copy');
+  await waitForEvent(app, 'recognize:spatial');
+  await app.press('id:ocr-cancel');
+  await app.press('id:ocr-copy');
+  const recognitionCount = () =>
+    events(app).filter((event) => event === 'recognize:spatial').length;
+  await app.waitUntil(() => recognitionCount() === 2);
+
+  await app.host.send('release');
+  await app.press('id:ocr-copy');
+  expect(writes).toEqual([]);
+  expect(recognitionCount()).toBe(2);
+
+  await app.host.send('set-text', '第二次识别');
+  await app.host.send('release');
+  await app.waitUntil(() => writes.length === 1);
+  expect(writes).toEqual(['第二次识别']);
+});
+
 test('配置布局变更后丢弃迟到结果', async () => {
   const writes: string[] = [];
   const app = await openOcr({

@@ -146,6 +146,18 @@ export function readSettings() {
   });
 }
 
+let loading: Promise<AppSettings> | undefined;
+
+// 页面共享同一次初始化。显式读取与写入仍通过队列访问最新文档。
+export function loadSettings(): Promise<AppSettings> {
+  const settings = current();
+  if (settings) return Promise.resolve(settings);
+  loading ??= readSettings().finally(() => {
+    loading = undefined;
+  });
+  return loading;
+}
+
 export function updateSettings(
   change: (settings: AppSettings) => void | Promise<void>,
 ) {

@@ -4,7 +4,7 @@ import type { TextSelection } from 'vadu-pointer';
 
 import { Settings } from '../../src/feature/settings';
 import { setupSelectionTranslation } from '../../src/windows/selection/SelectionIcon';
-import { openTranslateWindow } from '../../src/windows/translate/TranslateWindow';
+import { openTranslateWindow } from '../../src/windows/translate/open';
 
 function SelectionFixture() {
   let last: TextSelection | null = null;

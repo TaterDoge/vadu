@@ -12,8 +12,8 @@ import {
   type GeneralSettings,
 } from '../../feature/settings/general/config';
 import { detectLanguage } from '../../language-detection';
+import { openTranslationForSelection } from '../translate/open';
 import { atSelection } from '../translate/position';
-import { openTranslationForSelection } from '../translate/TranslateWindow';
 
 const size = { width: 32, height: 32 };
 

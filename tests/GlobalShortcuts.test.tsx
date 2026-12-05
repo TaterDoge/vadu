@@ -395,6 +395,26 @@ for (const registered of [true, false]) {
   });
 }
 
+test('迟到注册清理后才重新绑定同一全局快捷键', async () => {
+  const app = await openFixture({
+    host: { params: { registration: 'delayed' } },
+  });
+  await app.host.send('set-recording', true);
+  await app.host.send('set-recording', false);
+  expect(events(app)).toEqual([`register:${savedStroke}`]);
+
+  await app.host.send('resolve-first', true);
+  await app.waitFor('text:快捷键状态 已启用');
+  expect(events(app)).toEqual([
+    `register:${savedStroke}`,
+    `resolve:${savedStroke}:true`,
+    `unregister:${savedStroke}`,
+    `register:${savedStroke}`,
+  ]);
+  await pressShortcut(app, savedStroke);
+  expect(app.window('translate').state()).toMatchObject({ visible: true });
+});
+
 for (const raw of ['{', '{"settings":{}}']) {
   test(`配置不可用时按默认初始化且不注册默认键：${raw}`, async () => {
     const app = await openFixture({ storage: { 'vadu.config': raw } });

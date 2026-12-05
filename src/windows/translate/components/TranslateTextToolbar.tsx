@@ -23,7 +23,8 @@ export function TranslateTextToolbar(props: {
   const copyFailedFor = signal<string | null>(null);
   const copiedFor = signal<string | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
-  cleanup(() => clearTimeout(copiedTimer));
+  let copyVersion = 0;
+  cleanup(resetCopyFeedback);
   const copied = () => copiedFor() === props.value;
   const copyGlyph = iconButtonGlyph({ size: 'sm' });
   const hasText = () => !!props.value.trim();
@@ -34,17 +35,31 @@ export function TranslateTextToolbar(props: {
         ? '朗读' + props.label + '失败'
         : '';
 
+  function resetCopyFeedback() {
+    copyVersion++;
+    clearTimeout(copiedTimer);
+    copyFailedFor.set(null);
+    copiedFor.set(null);
+  }
+
   async function copy() {
+    const version = ++copyVersion;
     const text = props.value;
+    let outcome: Awaited<ReturnType<typeof Clipboard.writeText>>;
     try {
-      await Clipboard.writeText(text);
-      copyFailedFor.set(null);
-      copiedFor.set(text);
-      clearTimeout(copiedTimer);
-      copiedTimer = setTimeout(() => copiedFor.set(null), 1500);
+      outcome = await Clipboard.writeText(text);
     } catch {
+      outcome = 'failed';
+    }
+    if (version !== copyVersion) return;
+    clearTimeout(copiedTimer);
+    if (outcome === 'failed') {
       copyFailedFor.set(text);
       copiedFor.set(null);
+    } else {
+      copyFailedFor.set(null);
+      copiedFor.set(text);
+      copiedTimer = setTimeout(() => copiedFor.set(null), 1500);
     }
   }
 
@@ -101,8 +116,7 @@ export function TranslateTextToolbar(props: {
           hoverStyle={toolHoverStyle()}
           disabled={props.clear?.disabled}
           onPress={() => {
-            copyFailedFor.set(null);
-            copiedFor.set(null);
+            resetCopyFeedback();
             props.clear?.onPress();
           }}
         >

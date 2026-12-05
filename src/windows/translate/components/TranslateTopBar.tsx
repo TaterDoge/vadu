@@ -1,21 +1,16 @@
 import { Pin, Settings as SettingsIcon } from 'lucide';
-import { effect, signal, View } from 'nsh';
+import { effect, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { IconButton } from '@/components/ui/button';
 
 import { openSettings } from '../../settings/open';
+import { useTranslationWorkspace } from '../translation-workspace';
 
 export const toolbarHeight = 28;
 
-// 固定状态由当前翻译窗持有，关闭时重置。
-export const pinned = signal(false);
-
-export function toggleTranslatePin() {
-  pinned.set(!pinned());
-}
-
 export function TranslateTopBar() {
+  const { pinned, togglePin } = useTranslationWorkspace();
   const window = currentWindow();
 
   effect(() => window.set({ level: pinned() ? 'aboveDock' : 'normal' }));
@@ -32,7 +27,7 @@ export function TranslateTopBar() {
         icon={Pin}
         accessibilityLabel={pinned() ? '取消固定窗口' : '固定窗口'}
         selected={pinned()}
-        onPress={toggleTranslatePin}
+        onPress={togglePin}
       />
       <IconButton
         size="sm"

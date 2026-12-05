@@ -790,6 +790,25 @@ test('有原文时可朗读、完整复制并清空，空白时工具置灰禁�
   expect(app.value(input)).toBe('a');
 });
 
+test('系统拒绝复制时展示失败，重试成功后清除错误', async () => {
+  let attempts = 0;
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    modules: {
+      nsh: {
+        'Clipboard.writeText': () => (++attempts === 1 ? 'failed' : 'written'),
+      },
+    },
+  });
+  await app.type('id:translation-source-input', '待复制原文');
+  await app.press('label:复制原文');
+  expect(app.shows('text:复制原文失败')).toBe(true);
+  expect(app.shows('label:已复制原文')).toBe(false);
+  await app.press('label:复制原文');
+  await app.waitFor('label:已复制原文');
+  expect(app.shows('text:复制原文失败')).toBe(false);
+});
+
 test('Google 朗读分段保留代理对和查询参数中的特殊字符', () => {
   const first = '字'.repeat(179);
   const second = '😀&?=';

@@ -52,10 +52,7 @@ export function useTranslationScroll(
     setResultsRef: (value: ViewRef | undefined) => {
       resultsRef = value;
     },
-    onWheel: () => {
-      returningToTop = false;
-    },
-    onScrollDragStart: () => {
+    stopReturnToTop: () => {
       returningToTop = false;
     },
     onScroll,

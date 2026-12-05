@@ -7,7 +7,7 @@ import { type CaptureOutput, Ocr } from 'vadu-ocr';
 
 import { detectLanguage } from '../../language-detection';
 import { captureScreenRegion } from '../../windows/ocr/OcrCaptureOverlay';
-import { beginOcrTranslation } from '../../windows/translate/TranslateWindow';
+import { beginOcrTranslation } from '../../windows/translate/open';
 import { Settings } from '../settings';
 import { resolveAutomaticTarget } from '../settings/general/config';
 import { notifyOcrFailure } from './errors';

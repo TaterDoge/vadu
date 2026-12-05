@@ -4,7 +4,7 @@ import { Translation } from '../../src/api/translation-task';
 import {
   openTranslateWindow,
   translateText,
-} from '../../src/windows/translate/TranslateWindow';
+} from '../../src/windows/translate/open';
 
 function TranslationTasks() {
   const events = signal<string[]>([]);

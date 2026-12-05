@@ -2,8 +2,11 @@ import { cleanup, computed, effect, keymap, platform, signal } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
 import { openSettings } from '../../../windows/settings/open';
-import { toggleTranslatePin } from '../../../windows/translate/components/TranslateTopBar';
-import { openTranslateWindow } from '../../../windows/translate/TranslateWindow';
+import { openTranslateWindow } from '../../../windows/translate/open';
+import {
+  toggleTranslatePin,
+  translateWindowId,
+} from '../../../windows/translate/translate-window-store';
 import { cancelOcr, runOcrAction } from '../../ocr/runtime';
 import { type AppSettings, currentSettings } from '../store';
 import { SettingsError } from '../validation';
@@ -16,19 +19,19 @@ const shortcutActions = [
   },
   {
     id: 'open-settings',
-    scope: 'translate',
+    scope: translateWindowId,
     run: openSettings,
   },
   {
     id: 'pin-translate',
-    scope: 'translate',
+    scope: translateWindowId,
     run: toggleTranslatePin,
   },
   {
     id: 'hide-translate',
-    scope: 'translate',
+    scope: translateWindowId,
     keystroke: 'cmd+w',
-    run: () => Window.get('translate')?.hide(),
+    run: () => Window.get(translateWindowId)?.hide(),
   },
   {
     id: 'ocr-translate',
@@ -51,6 +54,50 @@ export const translateShortcutStatus = computed(
 
 function setStatus(id: string, text: string) {
   shortcutStatus.update((current) => ({ ...current, [id]: text }));
+}
+
+// 同一系统组合的上一轮注册必须结束，才能开始下一轮。迟到的注销按键位生效。
+const registering = new Map<string, Promise<void>>();
+
+function bindGlobalShortcut(id: string, shortcut: string, onPress: () => void) {
+  let active = true;
+  let registered = false;
+  cleanup(() => {
+    active = false;
+    if (registered) GlobalShortcut.unregister(shortcut);
+  });
+  setStatus(id, '正在注册…');
+
+  async function register() {
+    if (!active) return;
+    try {
+      const success = await GlobalShortcut.register(shortcut, () => {
+        if (active) onPress();
+      });
+      if (!active) {
+        if (success) GlobalShortcut.unregister(shortcut);
+        return;
+      }
+      registered = success;
+      setStatus(
+        id,
+        success
+          ? '已启用'
+          : '注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。',
+      );
+    } catch {
+      if (active) setStatus(id, '注册失败，请重新录入快捷键后重试。');
+    }
+  }
+
+  const key = keymap.label(shortcut);
+  const previous = registering.get(key);
+  const current = (previous ? previous.then(register) : register()).finally(
+    () => {
+      if (registering.get(key) === current) registering.delete(key);
+    },
+  );
+  registering.set(key, current);
 }
 
 export function setupShortcuts(loaded: Promise<AppSettings>) {
@@ -118,35 +165,7 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
         return keymap.bind(shortcut, action.run, { when: 'always' });
       }
 
-      let active = true;
-      let registered = false;
-      setStatus(action.id, '正在注册…');
-      cleanup(() => {
-        active = false;
-        if (registered) GlobalShortcut.unregister(shortcut);
-      });
-      void (async () => {
-        try {
-          registered = await GlobalShortcut.register(shortcut, () => {
-            if (active) action.run();
-          });
-          // 注册可能晚于清理完成；迟到成功后必须补一次注销。
-          if (!active) {
-            if (registered) GlobalShortcut.unregister(shortcut);
-            return;
-          }
-          setStatus(
-            action.id,
-            registered
-              ? '已启用'
-              : '注册失败：组合键可能已被占用，或当前平台不支持。请更换组合键。',
-          );
-        } catch {
-          if (active) {
-            setStatus(action.id, '注册失败，请重新录入快捷键后重试。');
-          }
-        }
-      })();
+      bindGlobalShortcut(action.id, shortcut, action.run);
     });
   }
 }

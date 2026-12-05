@@ -67,5 +67,5 @@ export function useTranslationSessions(speech: TranslationSpeech) {
     for (const session of sessions()) session.clear();
   }
 
-  return { sessions, available, pending, hasResults, cancel, stop, clear };
+  return { sessions, available, pending, hasResults, stop, clear };
 }

@@ -13,6 +13,7 @@ import {
   terminal,
   TERMINAL_GAP,
 } from '../../lib/ui/theme';
+import { joinClass, selectionClass } from '../../lib/ui/utils';
 
 /**
  * A card: a flat surface holding related content, the way shadcn/ui's `Card`
@@ -23,9 +24,22 @@ import {
 export type CardProps = ViewProps;
 
 /** The card's first block: its title, its description, and its action. */
-export type CardHeaderProps = ViewProps;
+export type CardHeaderProps = ViewProps & {
+  /** The title and the description are one selection (default `true`), in the brand's tint; the
+   * action is chrome and stays out of it. The card's body and footer hold the app's own content
+   * (fields, sliders, a draggable view), which a selection would take drags from: the app marks
+   * what in them selects.
+   * @default true
+   */
+  selectable?: boolean;
+};
 
-/** The card's title, drawn as text in the title's type. */
+/**
+ * The card's title, drawn as text in the title's type. It reads as a heading to assistive
+ * technologies (`role="header"` at `accessibilityLevel` 2): a card is a section of the page or the
+ * window, so a screen reader can jump to it. A `role` or an `accessibilityLevel` the app gives
+ * wins.
+ */
 export type CardTitleProps = TextProps;
 
 /** A quieter line under the title. */
@@ -68,19 +82,34 @@ export function Card(props: CardProps) {
 
 /** A card's header: `CardTitle`, `CardDescription` and `CardAction` inside it. */
 export function CardHeader(props: CardHeaderProps) {
-  const [, rest] = split(props, ['style', 'children']);
+  const [, rest] = split(props, ['selectable', 'style', 'children']);
   return (
-    <View {...rest} style={[cardLook.header, props.style ?? null]}>
+    <View
+      {...rest}
+      selectable={props.selectable ?? true}
+      class={joinClass(selectionClass, props.class)}
+      style={[cardLook.header, props.style ?? null]}
+    >
       {props.children}
     </View>
   );
 }
 
-/** A card's title. */
+/** A card's title, a heading at level 2 unless the app says otherwise. */
 export function CardTitle(props: CardTitleProps) {
-  const [, rest] = split(props, ['style', 'children']);
+  const [own, rest] = split(props, [
+    'role',
+    'accessibilityLevel',
+    'style',
+    'children',
+  ]);
   return (
-    <Text {...rest} style={[cardLook.title, props.style ?? null]}>
+    <Text
+      {...rest}
+      role={own.role ?? 'header'}
+      accessibilityLevel={own.accessibilityLevel ?? 2}
+      style={[cardLook.title, props.style ?? null]}
+    >
       {props.children}
     </Text>
   );
@@ -100,7 +129,10 @@ export function CardDescription(props: CardDescriptionProps) {
 export function CardAction(props: CardActionProps) {
   const [, rest] = split(props, ['style', 'children']);
   return (
-    <View {...rest} style={[cardLook.action, props.style ?? null]}>
+    <View
+      {...rest}
+      style={[cardLook.action, cardLook.chrome, props.style ?? null]}
+    >
       {props.children}
     </View>
   );
@@ -157,6 +189,8 @@ interface CardLook {
   readonly description: TextStyle;
   /** The control at the trailing edge, beside title and description. */
   readonly action: ViewStyle;
+  /** The action: a control, out of the header's selection. */
+  readonly chrome: ViewStyle;
   /** What the card is about: a column of parts a `gap` apart. */
   readonly content: ViewStyle;
   /** What goes under the content: a wrapping row, centred, `8` apart. */
@@ -164,7 +198,7 @@ interface CardLook {
 }
 
 /**
- * A card's look, after shadcn/ui's secondary card and the gallery's `Card`
+ * A card's look, after shadcn/ui's secondary card and NSH Gallery's `Card`
  * (`sectionSurface`): the theme's card finish — its ground, its edge where the
  * finish draws one, its shadow where one is stated — and the density's corners
  * (10 with a pointer, 16 on a touch screen); a column of parts a `gap` apart,
@@ -212,6 +246,10 @@ const cardLook: CardLook = {
       fontSize: density.body,
       color: colors.mutedForeground,
     };
+  },
+  /** The action takes presses; it is not part of a copy of the title and the description. */
+  get chrome(): ViewStyle {
+    return { userSelect: 'none' };
   },
   get action(): ViewStyle {
     return {

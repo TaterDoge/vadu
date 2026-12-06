@@ -7,6 +7,7 @@ import type { Theme, ViewStyle } from 'nsh';
 import {
   colorScheme,
   computed,
+  pixelRatio,
   platform,
   reduceMotion,
   setTheme,
@@ -61,16 +62,18 @@ export function currentTheme(): string | null {
 
 /**
  * Everything a derived theme value depends on besides the spec: the selected theme, the light/dark
- * scheme, and reduced motion. The epoch carries all three as one number, so a getter reads one
- * signal to stay subscribed and knows when its memo tables are stale. Deriving a theme value costs
- * a full surface compile plus color resolution; a committed tree reads thousands of them per
- * switch, so each is computed once per theme instead of once per read.
+ * scheme, reduced motion, and the screen's density (a stroke is resolved to whole device pixels, so
+ * moving the window to another screen redraws it). The epoch carries all four as one number, so a
+ * getter reads one signal to stay subscribed and knows when its memo tables are stale. Deriving a
+ * theme value costs a full surface compile plus color resolution; a committed tree reads thousands
+ * of them per switch, so each is computed once per theme instead of once per read.
  */
 let epochs = 0;
 const epoch = computed(() => {
   void selected();
   void colorScheme();
   void reduceMotion();
+  void pixelRatio();
   return ++epochs;
 });
 

@@ -62,6 +62,7 @@ export type SwitchProps = Omit<BaseSwitchProps, 'children'> & {
 export function Switch(props: SwitchProps) {
   const [, rest] = split(props, [
     'id',
+    'class',
     'size',
     'invalid',
     'checked',
@@ -115,6 +116,8 @@ export function Switch(props: SwitchProps) {
         return (
           <BaseSwitch
             {...rest}
+            // The switch is the knob's `group`: the pointer over the label grows it as over the track.
+            class={joinClass('group', props.class)}
             checked={checked()}
             onChange={change}
             disabled={field.disabled()}
@@ -222,9 +225,6 @@ interface SwitchLook {
   readonly disabledStyle: ViewStyle;
 }
 
-/** What a press does to a knob (`switch.feedback`): nothing, or a grow about its centre. */
-type KnobFeedback = 'none' | 'expand';
-
 /** A switch's geometry with every number its states need, resolved for this tier. */
 interface ResolvedSwitchGeometry extends SwitchGeometry {
   /** The knob's height, where a theme states one apart from its width. */
@@ -234,7 +234,10 @@ interface ResolvedSwitchGeometry extends SwitchGeometry {
   readonly onKnobHeight: number;
   readonly knobPressedWidth: number;
   readonly knobPressedHeight: number;
-  readonly knobFeedback: KnobFeedback;
+  readonly knobHoverWidth: number;
+  readonly knobHoverHeight: number;
+  /** The knob's opacity while held (1: it stays opaque). */
+  readonly knobPressedOpacity: number;
 }
 
 /**
@@ -264,7 +267,9 @@ function geometry(size: SwitchSize): ResolvedSwitchGeometry {
     onKnobHeight: look.knobOnHeight * ratioH,
     knobPressedWidth: look.knobPressedWidth * ratioW,
     knobPressedHeight: look.knobPressedHeight * ratioH,
-    knobFeedback: look.feedback,
+    knobHoverWidth: look.knobHoverWidth * ratioW,
+    knobHoverHeight: look.knobHoverHeight * ratioH,
+    knobPressedOpacity: look.knobPressedOpacity,
   };
 }
 
@@ -277,9 +282,11 @@ function knobLook(on: boolean): ViewStyle {
 }
 
 /**
- * The knob's size feedback, as transform classes: the knob's box never takes a new size, so a
- * press and the open state scale it about its centre — built from the geometry, so a family that
- * brings a recipe and the library's circle take the same path.
+ * The knob's feedback, as classes: the knob's box never takes a new size, so the open state, the
+ * pointer over the switch and a press scale it about its centre — built from the geometry, so a
+ * family that brings a recipe and the library's circle take the same path. A size the theme leaves
+ * at rest writes no class. A held knob may also turn clear (`pressedOpacity`), the lift of a
+ * Liquid Glass knob.
  * A press never moves the knob off its place: on a desktop the press's `active:` ends a frame or
  * more before the new value arrives, so a knob that reached toward the track's centre would spring
  * back before it travels — a stall. A grow about the centre leaves the travel one glide.
@@ -288,28 +295,33 @@ function knobFeedbackClasses(
   g: ResolvedSwitchGeometry,
   disabled: boolean,
 ): string[] {
-  if (g.knobFeedback === 'none') return [];
   /** A size as a scale of the knob's box, to four places (a whole number of points fits). */
   const of = (size: number) => Number((size / g.knob).toFixed(4));
   /** A height as a scale of the knob's box. */
   const ofH = (size: number) => Number((size / g.knobHeight).toFixed(4));
-  /** Both axes together as `scale`, apart as `scale-x` and `scale-y`. */
+  /** Both axes together as `scale`, apart as `scale-x` and `scale-y`; none at rest. */
   const scale = (w: number, h: number): string[] =>
-    of(w) === ofH(h)
-      ? [`scale-[${of(w)}]`]
-      : [`scale-x-[${of(w)}]`, `scale-y-[${ofH(h)}]`];
+    of(w) === 1 && ofH(h) === 1
+      ? []
+      : of(w) === ofH(h)
+        ? [`scale-[${of(w)}]`]
+        : [`scale-x-[${of(w)}]`, `scale-y-[${ofH(h)}]`];
   const under = (variant: string, utilities: string[]): string[] =>
     utilities.map((utility) => `${variant}:${utility}`);
-  return [
-    ...under('checked', scale(g.onKnobWidth, g.onKnobHeight)),
-    ...(disabled
-      ? []
-      : under('active', scale(g.knobPressedWidth, g.knobPressedHeight))),
-  ];
+  const live = disabled
+    ? []
+    : [
+        ...under('group-hover', scale(g.knobHoverWidth, g.knobHoverHeight)),
+        ...under('active', scale(g.knobPressedWidth, g.knobPressedHeight)),
+        ...(g.knobPressedOpacity === 1
+          ? []
+          : [`active:opacity-[${g.knobPressedOpacity}]`]),
+      ];
+  return [...under('checked', scale(g.onKnobWidth, g.onKnobHeight)), ...live];
 }
 
 /**
- * The gallery's switch, as the props of `Switch`'s parts (spread them:
+ * NSH Gallery's switch, as the props of `Switch`'s parts (spread them:
  * `<Switch {...switchLook(() => on())}>`): track, knob geometry, border, and
  * hover/press knob feedback come from the theme's `switch.*` slots (`geometry`). `on` is the
  * value the app owns: the knob follows it, from a press or from elsewhere.
@@ -412,7 +424,7 @@ function switchLook(
         borderRadius: Math.min(g.knob, g.knobHeight) / 2,
         ...knob,
         borderWidth: hasEdge ? stroke.control : 0,
-        transitionProperty: reduceMotion() ? 'none' : 'transform',
+        transitionProperty: reduceMotion() ? 'none' : 'transform, opacity',
         ...cssMotion(
           motion.indicatorGlide.timing,
           motion.indicatorGlide.spring,
@@ -460,6 +472,8 @@ function terminalGeometry(): ResolvedSwitchGeometry {
     onKnobHeight: TERMINAL_ROW,
     knobPressedWidth: TERMINAL_ROW,
     knobPressedHeight: TERMINAL_ROW,
-    knobFeedback: 'none',
+    knobHoverWidth: TERMINAL_ROW,
+    knobHoverHeight: TERMINAL_ROW,
+    knobPressedOpacity: 1,
   };
 }

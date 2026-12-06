@@ -7,7 +7,13 @@ import type { ViewStyle } from 'nsh';
 
 import type { ColorExpr, ControlsSpec, ModeOrFlat, SlotSize } from '../schema';
 import { colors, resolveColor, resolveTokenAliases, tints } from './colors';
-import { buttonCorner, resolveCorner, shape, stroke } from './metrics';
+import {
+  buttonCorner,
+  resolveCorner,
+  shape,
+  snapStroke,
+  stroke,
+} from './metrics';
 import { activeSpec, cache, readMode, readTiered } from './state';
 import {
   type EdgeSides,
@@ -204,7 +210,7 @@ const RESOLVERS: ResolverMap = {
       shadow:
         ch.shade === 'none' ? 'none' : (surfaceShadow(ch.shade) ?? 'none'),
       edge: {
-        width: edgeColor === null ? 0 : readTiered(ch.edge.width),
+        width: edgeColor === null ? 0 : snapStroke(readTiered(ch.edge.width)),
         color: edgeColor,
         disabledColor,
       },
@@ -235,7 +241,7 @@ const RESOLVERS: ResolverMap = {
       edge:
         dot.edge === undefined || edgeColor === null
           ? null
-          : { width: readTiered(dot.edge.width), color: edgeColor },
+          : { width: snapStroke(readTiered(dot.edge.width)), color: edgeColor },
       color: dot.color === undefined ? null : resolveColor(dot.color),
     };
   },
@@ -247,10 +253,7 @@ const RESOLVERS: ResolverMap = {
     const knob = resolveBoxSize(sw.knob.size);
     const knobOn = resolveBoxSize(sw.knob.on, knob);
     const knobPressed = resolveBoxSize(sw.knob.pressed, knob);
-    const [bw, bh] = knob;
-    const [pw, ph] = knobPressed;
-    const feedbackKind =
-      pw === bw && ph === bh ? ('none' as const) : ('expand' as const);
+    const knobHover = resolveBoxSize(sw.knob.hover ?? 'same', knob);
     const shadow = resolveShadow(sw.knob.shadow);
     const buildKnobStyle = (checked: boolean): ViewStyle => {
       const bg = resolveColor(
@@ -286,8 +289,8 @@ const RESOLVERS: ResolverMap = {
       smallHeight: smallTrack[1],
       trackOffFace: faceColor(sw.trackOffFace) ?? colors.muted,
       edge: {
-        off: readTiered(sw.edge.off),
-        on: readTiered(sw.edge.on),
+        off: snapStroke(readTiered(sw.edge.off)),
+        on: snapStroke(readTiered(sw.edge.on)),
         color: sw.edge.color === 'none' ? null : resolveColor(sw.edge.color),
       },
       knobWidth: knob[0],
@@ -298,7 +301,9 @@ const RESOLVERS: ResolverMap = {
       knobOnHeight: knobOn[1],
       knobPressedWidth: knobPressed[0],
       knobPressedHeight: knobPressed[1],
-      feedback: feedbackKind,
+      knobHoverWidth: knobHover[0],
+      knobHoverHeight: knobHover[1],
+      knobPressedOpacity: sw.knob.pressedOpacity ?? 1,
       knobStyle: (checked: boolean): ViewStyle =>
         checked ? onStyle : offStyle,
     };
@@ -334,6 +339,7 @@ const RESOLVERS: ResolverMap = {
       knobHeight: knob[1],
       knobPressedWidth: pressed[0],
       knobPressedHeight: pressed[1],
+      knobPressedOpacity: sl.knob.pressedOpacity ?? 1,
       knobStyle: {
         backgroundColor: resolveColor(sl.knob.background) ?? colors.card,
         ...(grad ? { backgroundImage: resolveTokenAliases(grad) } : {}),
@@ -373,6 +379,10 @@ const RESOLVERS: ResolverMap = {
       face: faceColor(tr.face),
       edge: tr.edge === 'none' ? null : resolveColor(tr.edge),
       corner: resolveCorner(tr.corner),
+      selectedWeight:
+        c.tabs.selectedWeight === undefined
+          ? null
+          : readTiered(c.tabs.selectedWeight),
     };
   },
   well(c) {
@@ -477,7 +487,11 @@ export interface ResolvedControlMap {
     readonly knobOnHeight: number;
     readonly knobPressedWidth: number;
     readonly knobPressedHeight: number;
-    readonly feedback: 'none' | 'expand';
+    /** The knob under the pointer; equals the resting knob when the theme sets none. */
+    readonly knobHoverWidth: number;
+    readonly knobHoverHeight: number;
+    /** The knob's opacity while held (1: it stays opaque). */
+    readonly knobPressedOpacity: number;
     readonly knobStyle: (checked: boolean) => ViewStyle;
   };
   rail: {
@@ -496,6 +510,8 @@ export interface ResolvedControlMap {
     readonly knobHeight: number;
     readonly knobPressedWidth: number;
     readonly knobPressedHeight: number;
+    /** The knob's opacity while dragged (1: it stays opaque). */
+    readonly knobPressedOpacity: number;
     readonly knobStyle: ViewStyle;
     readonly hasKnobEdge: boolean;
     readonly knobEdgeColor: string | null;
@@ -517,6 +533,8 @@ export interface ResolvedControlMap {
     readonly face: string | null;
     readonly edge: string | null;
     readonly corner: number;
+    /** The selected label's weight; `null`, the `label` weight. */
+    readonly selectedWeight: number | null;
   };
   well: { readonly edge: string | null };
 }

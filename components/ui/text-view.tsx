@@ -15,7 +15,12 @@ import {
 /** A node a document draws through `renderCustom`, from `nsh/base`. */
 export type { TextViewCustomNode } from 'nsh/base';
 
-import { joinClass, mergeClasses } from '../../lib/ui/utils';
+import {
+  joinClass,
+  mergeClasses,
+  partTestID,
+  selectionClass,
+} from '../../lib/ui/utils';
 
 /** Every prop of `nsh/base` TextView; `streamingCaret` also takes `true`, the library's caret. Parsing stays in base. */
 export type TextViewProps = Omit<BaseTextViewProps, 'streamingCaret'> & {
@@ -51,7 +56,7 @@ function TextViewRoot(props: TextViewProps) {
       classList={props.classList}
       style={props.style}
       classes={mergeClasses<TextViewClasses>(textViewClasses, props.classes)}
-      streamingCaret={drawnCaret(props.streamingCaret)}
+      streamingCaret={drawnCaret(props.streamingCaret, props.testID)}
     />
   );
 }
@@ -79,21 +84,29 @@ export function TextViewCaret(props: TextViewCaretProps) {
 
 // Private helpers & looks
 
-/** `streamingCaret`: `true` is the library's caret, an element is drawn as given, `false` or absent draws none. */
+/** `streamingCaret`: `true` is the library's caret (`<testID>-caret`), an element is drawn as given, `false` or absent draws none. */
 function drawnCaret(
   caret: TextViewProps['streamingCaret'],
+  testID: string | undefined,
 ): JSX.Element | undefined {
-  if (caret === true) return <TextViewCaret testID="text-view-caret" />;
+  if (caret === true)
+    return <TextViewCaret testID={partTestID(testID, 'caret')} />;
   return caret === false ? undefined : caret;
 }
 
-/** A `TextView`'s default classes: brand-colored links over a faint underline, and a `tableGrid` bordered with `border`. */
+/**
+ * A `TextView`'s default classes: brand-colored links over a faint underline, a `tableGrid`
+ * bordered with `border`, and the selection highlight every selectable surface of the library
+ * uses, so a copied passage looks the same here and in a `CodeBlock` or a field.
+ */
 const textViewClasses: TextViewClasses = {
   link: 'text-brand decoration-brand/40',
   tableGrid: 'border-t border-l border-border',
+  root: selectionClass,
 };
 
-/** A streaming `TextView`'s caret: a brand-colored block a line high that pulses. Its corner is
- * its own small fixed geometry (an 8-point-wide block), not a theme tier. */
+/** A streaming `TextView`'s caret: a brand-colored block a line high that pulses, standing still
+ * (the block itself, no pulse) when the user asks for less motion. Its corner is its own small
+ * fixed geometry (an 8-point-wide block), not a theme tier. */
 const textViewCaretClass =
-  'ml-0.5 h-4 w-2 animate-pulse rounded-[4px] bg-brand';
+  'ml-0.5 h-4 w-2 animate-pulse rounded-[4px] bg-brand motion-reduce:animate-none';

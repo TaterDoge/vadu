@@ -204,7 +204,11 @@ export function clearButtonLook(o?: ClearButtonOptions) {
 
 /** A row's least height: the title alone, and with a line under it; compact with a pointer (shadcn's
  * `SelectItem`, `py-1.5` around a 20-point line), a finger's target on a touch screen. A row grows
- * past it when its content (`detail`) needs the room, with `rowVerticalPad` around it. */
+ * past it when its content (`detail`) needs the room, with `rowVerticalPad` around it.
+ *
+ * density: 32 with a pointer is shadcn's `SelectItem` (`py-1.5` around a 20-point line), 44 on
+ * touch is a finger's target; the `detail` heights add the second line. No `metrics.height` step is
+ * 32/44 or 40/52. */
 const rowHeights = {
   pointer: { title: 32, detail: 40 },
   touch: { title: 44, detail: 52 },

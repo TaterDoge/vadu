@@ -195,6 +195,19 @@ export function TooltipContent(props: TooltipContentProps) {
   return null;
 }
 
+/**
+ * A one-line bubble for an element's `tooltip` prop, outside the parts:
+ * `tooltip={tooltipBubble("Match case")}`. The prop takes an element, never a string (a string floats
+ * as bare text). Unlike `TooltipContent`, it never feeds an enclosing `Tooltip`, so a component
+ * can name its own icon controls inside an app's tooltip.
+ */
+export function tooltipBubble(
+  label: string,
+  options?: { shortcut?: string },
+): JSX.Element {
+  return <Bubble shortcut={options?.shortcut}>{label}</Bubble>;
+}
+
 /** A row inside a `rich` bubble, after the title: an avatar or an icon, the label, and a note. */
 export function TooltipRow(props: TooltipRowProps) {
   const [, rest] = split(props, [

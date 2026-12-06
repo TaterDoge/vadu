@@ -50,7 +50,8 @@ export interface ListRowLook {
 /**
  * A row that is a control (a `Switch`, `Checkbox`, `RadioGroupItem` or an accordion's
  * trigger, its label included): spread it (`<Checkbox {...listRow()}>`).
- * At least `controlSize.row` high (40 with a pointer, 44 on a touch screen),
+ * At least `controlSize.row` high (the theme's tallest height: 32 with a pointer, 48 on a touch
+ * screen in NSH Gallery),
  * its items on one line. Under the pointer the theme's `accent` fills it,
  * reaching `ROW_BLEED` (8) past the content on both sides with rounded
  * corners, so the content stays where the section's padding puts it: put

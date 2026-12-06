@@ -1,5 +1,6 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
+import { llmResponses } from './fixtures/llm-responses';
 import {
   provider,
   providerStorage,
@@ -616,34 +617,56 @@ test('先填的草稿密钥可用于首次确认的地址，改址后须重新�
   expect(app.storage()).toEqual(initialStorage);
 });
 
-test('API 协议可切换并随服务商保存，未接入协议不发请求', async () => {
-  const selector = 'id:provider-protocol';
-  const app = await openProviders({ height: 940, storage: seededWithKeys });
-  expect(
-    app.shows(`${selector} >> text:Chat Completions (/chat/completions)`),
-  ).toBe(true);
-  await app.press(selector);
-  await app.press('text:Responses (/responses)');
-  await app.press(modelList);
-  expect(app.enabled(modelRefresh)).toBe(false);
-  await app.press(modelDone);
-  expect(app.requests()).toEqual([]);
-  expect(JSON.parse(app.storage()['vadu.config']).profiles[0].protocol).toBe(
-    'responses',
-  );
-
-  await app.press(selector);
-  await app.press('text:Anthropic Messages (/v1/messages)');
-  const reopened = await openProviders({ height: 940, storage: app.storage() });
-  expect(
-    reopened.shows(`${selector} >> text:Anthropic Messages (/v1/messages)`),
-  ).toBe(true);
-  expect(reopened.shows('text:该 API 协议尚未接入，可保存配置。')).toBe(true);
-  expect(reopened.enabled(modelCheck)).toBe(false);
-  await reopened.press(modelList);
-  expect(reopened.enabled(modelRefresh)).toBe(false);
-  expect(reopened.requests()).toEqual([]);
-});
+for (const api of llmResponses) {
+  test(`${api.title} 协议保存后可获取模型并检测连接`, async () => {
+    const selector = 'id:provider-protocol';
+    const anthropic = api.protocol === 'anthropic-messages';
+    const nextPage = `${api.modelsUrl}?after_id=z-other-model`;
+    const app = await openProviders({
+      height: 940,
+      storage: providerStorageWithKeys(
+        provider('1', '测试', {
+          model: [],
+          providerOptions: anthropic ? '{"max_tokens":512}' : '',
+        }),
+      ),
+      network: {
+        [api.modelsUrl]: {
+          body: anthropic
+            ? {
+                data: [{ id: 'z-other-model', display_name: 'Other' }],
+                has_more: true,
+                last_id: 'z-other-model',
+              }
+            : api.models,
+        },
+        [nextPage]: { body: api.models },
+        [api.completionRoute]: { body: api.completion },
+      },
+    });
+    await app.press(selector);
+    await app.press(`text:${api.title}`);
+    await app.waitUntil(() => app.enabled(modelCheck));
+    expect(JSON.parse(app.storage()['vadu.config']).profiles[0].protocol).toBe(
+      api.protocol,
+    );
+    await app.press(modelCheck);
+    await app.waitUntil(() => app.enabled(startCheck));
+    await app.press(startCheck);
+    await app.waitFor(`${checkDialog} >> text:模型 demo-model 可以正常对话。`);
+    const requests = app.requests();
+    expect(requests).toHaveLength(anthropic ? 3 : 2);
+    expect(requests[0].headers).toMatchObject(api.auth);
+    const check = requests.at(-1)!;
+    expect(check.headers).toMatchObject(api.auth);
+    const body = JSON.parse(check.body!);
+    expect(body.model).toBe('demo-model');
+    if (anthropic) {
+      expect(requests[1].url).toBe(nextPage);
+      expect(body.max_tokens).toBe(512);
+    }
+  });
+}
 
 test('检测弹窗可选择未启用的已获取模型并使用已保存的连接和密钥', async () => {
   const baseUrl = 'https://example.com/proxy/v1';

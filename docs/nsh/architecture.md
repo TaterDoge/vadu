@@ -1,6 +1,6 @@
 # NSH 架构
 
-> 当前桌面翻译通过 TypeScript 内置 Chat Completions 适配与 NSH `fetch` 访问服务商。第三方插件 VM 与授权桥为目标设计。实现进度见[迁移范围](../nsh-migration.md)。
+> 当前桌面翻译通过 Rig 与 NSH `fetch` 访问 Chat Completions、Responses 和 Anthropic Messages 服务商。第三方插件 VM 与授权桥为目标设计。实现进度见[迁移范围](../nsh-migration.md)。
 
 ## 1. 已确定的边界
 
@@ -40,12 +40,12 @@ macOS 鼠标模式缺少辅助功能权限时，翻译窗居中打开并显示�
 
 ## 3. 职责与调用方向
 
-模型查询和健康检测由 `src/api/models.ts` 发起，流式翻译由 `src/api/translation.ts` 发起。它们共用 `chat-completions.ts` 中的 Profile 和凭据读取逻辑，并用 `request.ts` 或 `stream.ts` 读取 JSON 或 SSE。底层统一限制重定向、期限和响应体积。`src/api/translation-task.ts` 按 `requestId` 分发事件并处理取消。下图描述后续的独立 JS 插件路径。
+模型查询和健康检测由 `src/api/models.ts` 发起，流式翻译由 `src/api/translation.ts` 发起。它们共用 `connection.ts` 读取 Profile 和绑定地址的凭据。`ext/vadu-llm` 使用 Rig 构造请求并解码 JSON 与 SSE。`request.ts` 通过 NSH `fetch` 向 Rig 提供响应字节，统一限制重定向、期限和响应体积。`src/api/translation-task.ts` 按 `requestId` 分发事件并处理取消。下图描述后续的独立 JS 插件路径。
 
 ```text
 设置中心 / 翻译工作台（NSH TSX，同一应用 engine）
     ├── 配置和密钥 → TS Settings → NSH Storage
-    ├── 内置请求与任务 → TypeScript → NSH fetch
+    ├── 内置请求与任务 → TypeScript → Rig → NSH fetch
     ▼
 插件宿主（目标设计）
     └── 受控 HTTP、凭据、日志与插件生命周期
@@ -63,7 +63,8 @@ macOS 鼠标模式缺少辅助功能权限时，翻译窗居中打开并显示�
 | ------------- | ------------------------------------- | ----------------------------------------------------- |
 | TSX 视图      | 输入、展示、页面草稿、按请求更新状态  | 厂商网络请求、直接读取 API Key 或写配置文件           |
 | TS 设置模块   | 配置与凭据的校验、串行存取            | 插件执行与授权                                        |
-| TS 请求与任务 | 内置请求、SSE 解析、事件与取消        | 持久化凭据、第三方插件执行                            |
+| TS 请求与任务 | 内置请求、HTTP 传输、事件与取消       | 持久化凭据、第三方插件执行                            |
+| `vadu-llm`    | Rig 协议选择、请求构造与响应解码      | 配置存储、窗口、第三方插件执行                        |
 | 插件宿主      | 未来插件的隔离、授权和生命周期        | 厂商请求、提示词与响应解析                            |
 | 插件          | 一次翻译 / OCR / TTS 调用与协议适配   | 自行读写配置、跨 Profile 取密钥、窗口、重试与缓存策略 |
 | 平台设施      | 窗口、快捷键、NSH Storage、文件选择等 | 复用 Electron API 或绕过业务校验                      |
@@ -83,7 +84,7 @@ macOS 鼠标模式缺少辅助功能权限时，翻译窗居中打开并显示�
 | 服务商增删改、编辑或查看凭据 | `ProviderEditor` 按 ID 管理草稿与删除确认。`ProviderKeyField` 按当前地址读取和遮罩凭据。Settings 在同一队列内提交凭据与配置                                                                                                                                                       | 失焦或切换时清除显示值，改址使旧读取失效。普通配置提交失败时恢复原密钥记录                                                 | Providers、Settings                                |
 | 选模型、刷新、健康检测       | `useProviderModels` 管理多选模型、候选列表与单模型检测。右侧抽屉与检测弹窗读取同一编辑器的状态。请求模块校验连接及凭据绑定                                                                                                                                                        | 关闭检测弹窗、隐藏或关闭窗口、卸载编辑器时中止相应请求                                                                     | Providers                                          |
 | 唤起浮窗、编辑、复制、固定   | `openTranslateWindow` 复用固定窗口 ID。`TranslateInput` 持有输入引用，`TranslateTextToolbar` 复制当前原文或译文，图钉更新窗口层级                                                                                                                                                 | 空输入禁用操作，复制失败显示提示，未固定失焦隐藏，关闭释放窗口状态                                                         | TranslateWindow、AppShortcuts、GlobalShortcuts     |
-| 提交翻译、收取增量、取消     | 浮窗按启用的 Profile 显示卡片，用卡片当前模型并行请求可用服务商。`translation-session.ts` 保存各卡活动 ID 与结果，`translation-task.ts` 按请求登记回调与中止控制器，`translation.ts` 从 `stream.ts` 读取 SSE                                                                      | 拒绝受理直接返回错误。受理后每个请求各有一个终态。取消、隐藏、关闭或卸载先使本窗 ID 失效，再中止请求，保留已显示的部分译文 | TranslationTask、TranslateWindow、AppShortcuts     |
+| 提交翻译、收取增量、取消     | 浮窗按启用的 Profile 显示卡片，用卡片当前模型并行请求可用服务商。`translation-session.ts` 保存各卡活动 ID 与结果，`translation-task.ts` 按请求登记回调与中止控制器，`translation.ts` 接收 Rig 解码后的文本增量                                                                    | 拒绝受理直接返回错误。受理后每个请求各有一个终态。取消、隐藏、关闭或卸载先使本窗 ID 失效，再中止请求，保留已显示的部分译文 | TranslationTask、TranslateWindow、AppShortcuts     |
 | OCR 快捷键、框选与识别       | `runOcrAction` 先准备 rusto-rs PP-OCRv6 Tiny FP32 基座与韩文、日文识别器，再打开非激活、不可聚焦的透明选择层。鼠标松开后关闭选择层，再用 xcap 截取选区；图片只在内存传递给 OCR，随后清零。OCR 翻译取图后立即开窗，原文工具栏显示识别状态；识别完才提交翻译，默认保留 Spatial 布局 | Esc、右键、零面积或显示器变化取消框选、不截图；取图后隐藏或关闭翻译窗会取消识别，不交付迟到结果；OCR 复制不打开翻译窗口    | OcrCapture、OcrShortcuts                           |
 
 快捷键页与服务商编辑器通过 shadcn-nsh 的 `toast` 更新各自的通知，卸载时按 ID 清除。设置窗口的 `Toaster` 统一呈现通知。`languages.ts` 是语言的唯一注册表：语言代码沿用 Google 翻译的 NMT 列表（188 项），同一项提供选择器标签、翻译指令名，以及 Google、百度、有道、Bing 和系统朗读的映射；朗读映射只登记实测可用的语言（Google 66、Bing 65、有道 36、百度 6），缺映射时浮窗禁用朗读。`language-detection.ts` 调用 `ext/vadu-language` 的 Rust nshm，使用 lingua [自动识别原文语种](./native-api.md#内置朗读)。新增自动识别语种时，需同时启用对应的 Cargo feature、添加 Rust 候选及代码映射，并确认该代码已登记。

@@ -1,12 +1,7 @@
+import type { FetchHead, FetchRequest } from 'vadu-llm';
+
 const jsonLimit = 1024 * 1024;
 const responseDeadline = 25_000;
-
-export type RequestOptions = {
-  url: string;
-  headers: Record<string, string>;
-  body?: object;
-  signal?: AbortSignal;
-};
 
 export class ProviderRequestError extends Error {
   constructor(
@@ -18,7 +13,7 @@ export class ProviderRequestError extends Error {
   }
 }
 
-export function invalidResponse() {
+function invalidResponse() {
   return new ProviderRequestError(
     'NETWORK',
     '服务商返回的响应格式无效或不完整。',
@@ -69,23 +64,20 @@ function checkStatus(response: Response) {
   }
 }
 
-function decode(decoder: TextDecoder, chunk?: Uint8Array) {
-  try {
-    return decoder.decode(chunk, { stream: chunk !== undefined });
-  } catch {
-    throw invalidResponse();
-  }
-}
-
-export async function* requestChunks(
-  { url, headers: requestHeaders, body, signal: cancellation }: RequestOptions,
-  accept: 'application/json' | 'text/event-stream',
-) {
-  const streaming = accept === 'text/event-stream';
+export async function withProviderFetch<T>(
+  customHeaders: string,
+  cancellation: AbortSignal | undefined,
+  run: (
+    open: (request: FetchRequest) => Promise<FetchHead>,
+    read: () => Promise<Uint8Array | null>,
+  ) => Promise<T>,
+  streaming = false,
+): Promise<T> {
   const controller = new AbortController();
   const signal = cancellation
     ? AbortSignal.any([cancellation, controller.signal])
     : controller.signal;
+  signal.throwIfAborted();
   const timeoutError = new ProviderRequestError(
     'TIMEOUT',
     '服务商响应超时，请重试。',
@@ -93,85 +85,99 @@ export async function* requestChunks(
   );
   const expire = () => controller.abort(timeoutError);
   const deadline = setTimeout(expire, streaming ? 120_000 : responseDeadline);
-  let idle: ReturnType<typeof setTimeout> | undefined;
-  try {
-    signal.throwIfAborted();
-    const headers = new Headers(requestHeaders);
-    headers.set('Accept', accept);
-    if (body) headers.set('Content-Type', 'application/json');
-    if (streaming) idle = setTimeout(expire, responseDeadline);
-    const response = await fetch(url, {
-      method: body ? 'POST' : 'GET',
-      body: body ? JSON.stringify(body) : undefined,
-      headers,
-      signal,
-      redirect: 'manual',
-      credentials: 'omit',
-    });
-    clearTimeout(idle);
-    signal.throwIfAborted();
-    checkStatus(response);
-    if (
-      !response.body ||
-      (streaming &&
-        response.headers
-          .get('content-type')
-          ?.split(';')[0]
-          .trim()
-          .toLowerCase() !== accept)
-    ) {
-      throw invalidResponse();
-    }
-    const reader = response.body.getReader();
+  const limit = streaming ? 2 * jsonLimit : jsonLimit;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let size = 0;
+  let failure: ProviderRequestError | undefined;
+
+  // NSH 回调只传输字节。由外层恢复安全的错误文案，避免暴露上游内容。
+  const runFetch = async <R>(action: () => Promise<R>): Promise<R> => {
+    const idle = streaming ? setTimeout(expire, responseDeadline) : undefined;
     try {
-      const decoder = new TextDecoder('utf-8', { fatal: true });
-      const limit = streaming ? 2 * jsonLimit : jsonLimit;
-      let size = 0;
-      for (;;) {
-        if (streaming) idle = setTimeout(expire, responseDeadline);
-        const { done, value } = await reader.read();
-        clearTimeout(idle);
-        signal.throwIfAborted();
-        if (done) break;
-        size += value.byteLength;
-        if (size > limit) throw invalidResponse();
-        yield decode(decoder, value);
-      }
-      yield decode(decoder);
+      signal.throwIfAborted();
+      const result = await action();
+      signal.throwIfAborted();
+      return result;
+    } catch (cause) {
+      failure =
+        controller.signal.reason === timeoutError
+          ? timeoutError
+          : cause instanceof ProviderRequestError
+            ? cause
+            : new ProviderRequestError(
+                'NETWORK',
+                '无法完成服务商请求，请检查地址和网络。',
+                true,
+              );
+      throw failure;
     } finally {
-      reader.releaseLock();
+      clearTimeout(idle);
     }
-  } catch (cause) {
-    if (cause instanceof ProviderRequestError) throw cause;
-    if (controller.signal.reason === timeoutError) throw timeoutError;
-    throw new ProviderRequestError(
-      'NETWORK',
-      '无法完成服务商请求，请检查地址和网络。',
-      true,
+  };
+
+  try {
+    const result = await run(
+      (request) =>
+        runFetch(async () => {
+          const headers = new Headers(JSON.parse(customHeaders || '{}'));
+          for (const { name, value } of request.headers) {
+            headers.set(name, value);
+          }
+          headers.set(
+            'Accept',
+            streaming ? 'text/event-stream' : 'application/json',
+          );
+          const response = await fetch(request.url, {
+            method: request.method,
+            headers,
+            body: request.body ?? undefined,
+            signal,
+            redirect: 'manual',
+            credentials: 'omit',
+          });
+          checkStatus(response);
+          const contentType = response.headers.get('content-type');
+          if (
+            !response.body ||
+            (streaming &&
+              contentType?.split(';')[0].trim().toLowerCase() !==
+                'text/event-stream')
+          ) {
+            throw invalidResponse();
+          }
+          reader = response.body.getReader();
+          return { status: response.status, contentType };
+        }),
+      () =>
+        runFetch(async () => {
+          if (!reader) return null;
+          const { done, value } = await reader.read();
+          if (done) {
+            reader.releaseLock();
+            reader = undefined;
+            return null;
+          }
+          size += value.byteLength;
+          if (size > limit) throw invalidResponse();
+          return value;
+        }),
     );
+    signal.throwIfAborted();
+    return result;
+  } catch (cause) {
+    signal.throwIfAborted();
+    if (failure) throw failure;
+    if (
+      cause instanceof Error &&
+      'code' in cause &&
+      typeof cause.code === 'string'
+    ) {
+      throw new ProviderRequestError(cause.code, cause.message);
+    }
+    throw invalidResponse();
   } finally {
     clearTimeout(deadline);
-    clearTimeout(idle);
-    // 提前遇到 [DONE]、坏响应或非 2xx 时也停止读取上游。
     controller.abort();
+    reader?.releaseLock();
   }
-}
-
-export function parseJSON(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw invalidResponse();
-  }
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export async function request(options: RequestOptions) {
-  let text = '';
-  for await (const chunk of requestChunks(options, 'application/json'))
-    text += chunk;
-  return parseJSON(text);
 }

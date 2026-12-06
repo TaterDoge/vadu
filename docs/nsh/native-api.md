@@ -4,20 +4,20 @@
 
 ## 1. 边界与类型来源
 
-`src/feature/settings/index.ts` 组合各设置模块的命令。`src/feature/settings/store.ts` 统一读写普通配置，`providers/` 管理 Profile 校验及独立的 API Key。`src/api/` 通过 NSH `fetch` 请求服务商并校验上游响应。
+`src/feature/settings/index.ts` 组合各设置模块的命令。`src/feature/settings/store.ts` 统一读写普通配置，`providers/` 管理 Profile 校验及独立的 API Key。`src/api/` 将 Profile 和业务请求交给 `ext/vadu-llm`。Rig 构造协议请求、解析 JSON 和 SSE，HTTP 传输由 NSH `fetch` 执行。
 
 ## 2. API 按职责分组
 
-| 模块              | 状态与调用语义                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Translation（TS） | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                       |
-| 服务商请求（TS）  | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。均使用 NSH `fetch` |
-| Settings（TS）    | 已实现。校验和保存外观、通用、快捷键、朗读、OCR 与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                   |
-| Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                |
-| Selection（nshm） | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                      |
-| Ocr（nshm）       | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                     |
-| Tts               | 设计。返回一次音频结果，支持取消                                                                                                   |
-| Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                           |
+| 模块              | 状态与调用语义                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Translation（TS） | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                                           |
+| 服务商请求（TS）  | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。三种协议均通过 Rig 与 NSH `fetch` 执行 |
+| Settings（TS）    | 已实现。校验和保存外观、通用、快捷键、朗读、OCR 与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                                       |
+| Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                                    |
+| Selection（nshm） | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                                          |
+| Ocr（nshm）       | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                                         |
+| Tts               | 设计。返回一次音频结果，支持取消                                                                                                                       |
+| Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                                               |
 
 窗口和快捷键调用 NSH 提供的平台接口。
 
@@ -59,7 +59,6 @@
 | TIMEOUT              | 宿主期限到达                       |
 | INVALID_CONFIG       | 输入、配置或 Profile 引用不合法    |
 | UNSUPPORTED_LANGUAGE | 能力不支持该语言                   |
-| UNSUPPORTED_PROTOCOL | Profile 的 API 协议尚未接入        |
 | PERMISSION_DENIED    | 插件、端点或系统能力未获授权       |
 | PLUGIN_LOAD_FAILED   | 插件校验或初始化失败               |
 | PLUGIN_CRASH         | 插件异常退出或资源超限             |
@@ -157,12 +156,14 @@ vadu 仅发布桌面版，内置服务商连接不再按操作系统分支。
 - 内置适配只请求已保存、或设置页当前输入且绑定了本次密钥的 HTTP(S) 地址，拒绝重定向。地址由用户自行填写，连接前不再弹窗确认。第三方插件的独立来源授权见[插件规范](./plugin-spec.md)。
 - 插件安装与备份文件选择由宿主控制；UI 不可传任意路径覆盖应用文件。安装包内容与路径仍需校验。
 - 设置页聚焦时通过 `Settings.readProfileKey(profileId, baseUrl)` 读取与当前接口地址匹配的 API Key，作为密码输入框的实际值。默认按字符掩码显示，眼睛按钮只切换掩码。API Key 必填。已有服务商的密钥在输入区域失焦时保存，空值会提示重新填写，不会删除旧密钥。更换地址与新密钥一起提交，确认删除服务商时清除其密钥。API Key 以明文存在 NSH Storage，与普通配置同一 `storage.json`，但使用独立键。
-- `listModelsDraft(baseUrl, key)` 仅使用本次输入的非空密钥查询模型。为某个地址输入的草稿密钥会在改址时清空。新建时也可先填密钥，再输入地址；首个使用该密钥的地址成为其边界。查询过程不写配置、密钥或日志。
+- `listModelsDraft(protocol, baseUrl, key)` 仅使用本次输入的非空密钥查询模型。为某个地址输入的草稿密钥会在改址时清空。新建时也可先填密钥，再输入地址；首个使用该密钥的地址成为其边界。查询过程不写配置、密钥或日志。
 - `checkModel(profileId, model)` 使用已保存 Profile 的地址和绑定凭据。检测弹窗每次检测一个模型，可从服务商返回的模型或草稿已选的模型中选择。关闭检测弹窗会中止当前请求，关闭模型抽屉会中止模型列表请求。设置窗口隐藏、关闭或编辑器卸载时也会中止模型请求。
+
+三种协议均查询 `/models`。Chat Completions 与 Responses 使用 Bearer 凭据和配置的 Base URL。Anthropic Messages 使用 `x-api-key` 和 `anthropic-version`，由 Rig 在根地址下生成 `/v1/models` 和 `/v1/messages`，并处理 Anthropic 模型列表分页。流式翻译只转发 Rig 的文本增量，按协议终态校验是否成功。
 
 ### NSH 网络行为
 
-- 翻译服务商请求使用 `redirect: "manual"`，拒绝 3xx。每次模型列表或健康检测请求的总期限为 25 秒，响应上限 1 MiB。翻译总期限 120 秒，等待响应头或下一块最多 25 秒，响应上限 2 MiB。连接建立由 NSH 后端管理，计入对应请求期限。
+- 翻译服务商请求使用 `redirect: "manual"`，拒绝 3xx。每次模型列表或健康检测请求的总期限为 25 秒，累计响应上限 1 MiB。翻译总期限 120 秒，等待响应头或下一块最多 25 秒，响应上限 2 MiB。连接建立由 NSH 后端管理，计入对应请求期限。
 - NSH 0.6.1 的 macOS 后端使用系统代理。发送请求时设置 `credentials: "omit"`，本地探针仍观察到 NSURLSession 复用同源 Cookie。Windows / Linux 后端读取环境代理，阻塞读取期间可能延后断连。取消后应用立即丢弃迟到数据。
 
 ## 7. 验证清单

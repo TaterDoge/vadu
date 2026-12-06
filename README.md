@@ -2,7 +2,7 @@
 
 ## NSH 重写中
 
-应用基于 NSH 0.8.0，界面使用 TSX，业务使用 TypeScript。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版已接入 OpenAI 兼容 Chat Completions，支持保存服务商、从接口获取模型、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR 通过 xcap 框选截图，并用 rusto-rs PP-OCRv6 Tiny FP32 基座加韩文、日文识别器本地识别；默认输出 Spatial 格式，布局可配置关闭。截图只在内存使用，识别后清零。TTS Profile、第三方插件与备份恢复仍在迁移中。
+应用基于 NSH，界面和业务流程使用 TypeScript，LLM 协议由 Rust 的 Rig 库处理。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版支持 OpenAI 兼容 Chat Completions、OpenAI Responses 和 Anthropic Messages，可获取模型、检测连接、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR 通过 xcap 框选截图，并用 rusto-rs PP-OCRv6 Tiny FP32 基座加韩文、日文识别器本地识别；默认输出 Spatial 格式，布局可配置关闭。截图只在内存使用，识别后清零。TTS Profile、第三方插件与备份恢复仍在迁移中。
 
 - 原 GitHub 仓库和提交历史继续保留，`main` 暂时保持 Electron 实现。
 - 重写前的 Electron 快照保存在 [`electron-final`](https://github.com/TaterDoge/vadu/tree/electron-final) Tag。
@@ -31,11 +31,12 @@ src/feature/settings/providers/          # Profile 结构、校验、保存排�
 src/tray.ts                              # 原生托盘菜单
 src/windows/translate/TranslateWindow.tsx # 翻译浮窗与唤起函数
 src/windows/translate/translation-session.ts # 当前窗口的活动请求、结果和取消
-src/api/request.ts                       # NSH fetch、HTTP 校验与 JSON 请求
-src/api/stream.ts                        # SSE 事件读取
+src/api/connection.ts                    # 读取 Profile 与地址绑定的凭据
+src/api/request.ts                       # Rig 的 NSH fetch 传输、期限与取消
 src/api/models.ts                        # 模型列表与健康检测
-src/api/translation.ts                   # 翻译请求与 Chat Completions 解析
+src/api/translation.ts                   # 翻译提示词与请求参数
 src/api/translation-task.ts              # 翻译事件、请求生命周期与取消
+ext/vadu-llm/                            # Rig 处理模型列表、请求和 SSE 响应
 ext/vadu-language/                       # 原文语种识别 nshm
 ext/vadu-pointer/                        # macOS 鼠标位置、划词选区和辅助功能权限 nshm
 ext/vadu-ocr/                            # xcap 区域截图与 rusto-rs PP-OCRv6 Tiny 基座加韩文、日文识别 nshm
@@ -63,7 +64,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 ## 配置并开始翻译
 
-1. 在**设置 → 服务商 → 翻译**中新增服务商。选择 **Chat Completions**，填写名称和含版本路径的 Base URL（如 `https://api.openai.com/v1`）。**Responses** 和 **Anthropic Messages** 可选择和保存，接入状态显示在协议下方。
+1. 在**设置 → 服务商 → 翻译**中新增服务商。按服务商选 **Chat Completions**、**Responses** 或 **Anthropic Messages**，填写名称与含版本路径的接口根地址。OpenAI 使用 `https://api.openai.com/v1`，Anthropic 使用 `https://api.anthropic.com/v1`。兼容网关使用其提供的 Base URL。
 2. 填写必填的 API Key，点击**新增服务商**。编辑已有服务商时，文本字段失焦后自动保存，启用开关、API 协议和模型选择立即保存。更换地址须填写新地址的 API Key；校验或保存失败会提示，后续请求继续使用上一次成功保存的配置。点击输入框右侧的眼睛可切换密钥显示。密钥绑定接口地址，以明文保存在本地 NSH Storage 的独立键（`vadu.secret.<profileId>`）中。
 3. 点击**选择模型**打开右侧抽屉，在列表中搜索、勾选或取消勾选多个模型，也可手动添加模型 ID。具备连接条件时自动加载模型列表，右上角可刷新。新建服务商时，可在提交前用本次输入的地址和 API Key 获取列表。点击完成后，已选模型逐行显示，高亮星标表示当前默认模型。点击其他模型的星标可将它移到首位。点击减号可逐项移除，移除默认模型后由首个剩余模型接替。翻译浮窗默认使用已启用服务商的首个模型。保存新的默认模型后，已打开的浮窗也会切换到该模型。点击**测试**打开模型检测弹窗，从已获取或已选的模型中选一个进行检测。请求使用已保存的服务商配置和 API Key，进度和结果显示在弹窗内。
 4. 首次使用时，在**设置 → 快捷键 → 唤起翻译浮窗**点击键帽，录入一个全局组合键。按该组合打开浮窗。每个已启用的服务商各有一张结果卡片，保存了多个模型的服务商可在卡片标题中切换模型。在原文输入框按 **Enter** 同时请求可用的服务商，按 **Shift+Enter** 换行。源语言默认自动识别；未手动指定目标语言时，原文与第一目标语言相同就用第二目标语言，否则用第一目标语言。自动识别当前覆盖中文、英语、日语、韩语、法语、德语和西班牙语，其余语言可在下拉框搜索后手动选择；中文识别统一按简体处理。点击**取消翻译**或隐藏、关闭浮窗会取消请求。结果卡片默认展开，点击标题右侧的箭头可收起或展开译文。卡片底部支持复制各自显示的译文。点击原文或译文的扬声器图标开始朗读，再点一次停止；当前朗读服务没有该语言时图标不可用。
@@ -78,7 +79,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 使用在线朗读时，点击扬声器才将当前文本发给所选服务。原文语种默认自动识别，也可在浮窗选择；译文按提交翻译时的目标语言朗读。音频随播随取，Bing 的临时音频在片段播完或停止时清理。
 
-模型列表、健康检测和 SSE 翻译使用 NSH `fetch`，代理与连接由平台网络栈管理。网络行为与取消语义见[平台 API](./docs/nsh/native-api.md)。
+Rig 负责三种协议的请求构造与响应解析，NSH `fetch` 按平台网络规则执行请求。Responses 默认发送 `store: false`。Anthropic 的服务商选项可用 `max_tokens` 指定输出上限，默认 8192。网络行为与取消语义见[平台 API](./docs/nsh/native-api.md)。
 
 ## macOS 划词翻译
 
@@ -116,7 +117,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 普通配置集中保存在 NSH Storage 的 `vadu.config`，文档包含 `settings` 和 `profiles`。只支持当前配置结构；缺失或不符合结构的数据会按默认配置初始化并写回，不自动迁移旧版格式。NSH 后台写盘，保存返回不等于已 fsync。后续整包备份复用业务文档，不复制底层 Storage，不含密钥；当前尚无导入 / 导出功能。格式、路径、扩展方式与恢复确认流程见 [配置存储设计](./docs/nsh/storage.md)。
 
-Settings 通过同一队列提交各模块的修改，翻译服务商密钥独立存储。`nsh` CLI 负责构建平台宿主和打包应用。
+Settings 通过同一队列提交各模块的修改，翻译服务商密钥独立存储。`nsh` CLI 负责构建平台宿主和打包应用。Rig 0.47.2 需要 Rust 1.97.1 或更新版本。[Rig 许可](./assets/licenses/Rig-LICENSE.txt)
 
 界面图标使用 `lucide` 和 shadcn-nsh 的 Icon。健康检测期间，按钮显示 Spinner，并遵循系统的减少动态效果设置。原生托盘使用 `src/icons.ts` 中的 Hugeicons 图标，由 `vendor/nsh-icons` 生成。许可见 [Hugeicons](./assets/licenses/Hugeicons-LICENSE.txt) 与 [Lucide](./assets/licenses/Lucide-LICENSE.txt)。
 

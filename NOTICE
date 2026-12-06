@@ -1,3 +1,7 @@
+Rig (rig-core and rig-http)
+Source: https://github.com/0xPlaygrounds/rig
+MIT License, see assets/licenses/Rig-LICENSE.txt.
+
 readmouse 0.2.1 (modified macOS mouse location error handling)
 Copyright (c) 2019 segeljakt. MIT License, see vendor/readmouse/LICENSE.
 

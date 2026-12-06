@@ -285,7 +285,6 @@ test('每个已启用的服务商显示一张卡片，不可用的卡片说明�
       provider('ready', '本轮服务'),
       provider('disabled', '停用配置', { enabled: false }),
       provider('no-model', '还没选模型', { model: [] }),
-      provider('future', 'Responses 配置', { protocol: 'responses' }),
     ),
     network: {
       [completionRoute]: {
@@ -305,19 +304,12 @@ test('每个已启用的服务商显示一张卡片，不可用的卡片说明�
   await app.press(readyDisclosure);
   const noModelDisclosure =
     'id:translation-result-no-model >> label:还没选模型翻译内容';
-  const futureDisclosure =
-    'id:translation-result-future >> label:Responses 配置翻译内容';
   expect(app.accessibility(noModelDisclosure)?.expanded).toBe(false);
-  expect(app.accessibility(futureDisclosure)?.expanded).toBe(false);
   await app.press(noModelDisclosure);
-  await app.press(futureDisclosure);
   expect(
     app.shows(
       'id:translation-result-no-model >> text:请在设置中为此服务商保存模型。',
     ),
-  ).toBe(true);
-  expect(
-    app.shows('id:translation-result-future >> text:该 API 协议尚未接入。'),
   ).toBe(true);
   for (const label of ['朗读译文', '复制译文']) {
     expect(app.enabled('id:translation-result-ready >> label:' + label)).toBe(

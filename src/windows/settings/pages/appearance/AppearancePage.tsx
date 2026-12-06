@@ -116,16 +116,9 @@ export function AppearancePage() {
                 onChange={() => save({ style: option().value })}
                 variant="tile"
                 indicator={false}
-                style={{ minWidth: 150, flex: 1, justifyContent: 'flex-start' }}
+                style={{ minWidth: 128, flexBasis: '30%', flexGrow: 1 }}
               >
-                <View>
-                  <Text class="text-sm font-semibold text-foreground">
-                    {option().label}
-                  </Text>
-                  <Text class="text-xs text-muted-foreground">
-                    {option().description}
-                  </Text>
-                </View>
+                {option().label}
               </RadioGroupItem>
             )}
           </Each>
@@ -136,7 +129,7 @@ export function AppearancePage() {
           <CardTitle testID="theme-preview-title" style={{ fontSize: 20 }}>
             Aa 0123456789 · 你好
           </CardTitle>
-          <CardDescription>字体、强调色与控件样式预览</CardDescription>
+          <CardDescription>控件与快捷键预览</CardDescription>
         </CardHeader>
         <CardContent
           style={{

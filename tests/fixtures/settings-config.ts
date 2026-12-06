@@ -1,7 +1,7 @@
 export const defaultAppearance = {
   mode: 'system',
   accent: 'neutral',
-  style: 'nova',
+  style: 'nsh-gallery',
 };
 
 export const defaultGeneral = {

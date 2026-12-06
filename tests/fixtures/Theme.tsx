@@ -2,7 +2,14 @@ import { colorScheme, mount, Text, token, View } from 'nsh';
 import { Window } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
-import { currentTheme, feedback, press, surface } from '@/lib/ui/theme';
+import {
+  buttonCorner,
+  currentTheme,
+  feedback,
+  shape,
+  surface,
+  surfaceIsTranslucent,
+} from '@/lib/ui/theme';
 
 import { themePreferences } from '../../src/feature/settings/appearance/theme';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
@@ -31,8 +38,10 @@ function ThemeFixture() {
             ...themePreferences(),
             scheme: colorScheme(),
             theme: currentTheme(),
-            pressScale: press.scale,
-            font: token('font-sans'),
+            background: token('background'),
+            buttonCorner: buttonCorner('default'),
+            modalRadius: shape.modal,
+            glassOverlay: surfaceIsTranslucent('overlay'),
             keyFont: token('font-key'),
             primary: token('primary'),
             brand: token('brand'),

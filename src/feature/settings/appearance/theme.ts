@@ -1,24 +1,29 @@
 import { computed, effect, setColorScheme } from 'nsh';
 
-import GeistMono from '@/assets/fonts/geist-mono/GeistMono.ttf';
-import JetBrainsMono from '@/assets/fonts/jetbrains-mono/JetBrainsMono.ttf';
 import { Scrollbar } from '@/components/ui/scrollbar';
 import { presetTheme } from '@/lib/ui/preset';
-import { defineTheme } from '@/lib/ui/schema';
+import { type AppTheme, defineTheme } from '@/lib/ui/schema';
 import { selectTheme } from '@/lib/ui/theme';
 import baseTheme from '@/theme.json';
+import apple from '@/themes/apple';
+import material from '@/themes/material';
+import shadcn from '@/themes/shadcn';
+import solidGlass from '@/themes/solid-glass';
+import winui from '@/themes/winui';
 
 import { currentSettings } from '../store';
 import { type AppearanceSettings, defaultAppearance } from './config';
 
-type ColorScheme = 'light' | 'dark';
-const accentTokens = {
-  blue: 'accent-blue',
-  emerald: 'accent-emerald',
-  amber: 'accent-amber',
-  rose: 'accent-rose',
-  violet: 'accent-violet',
-} as const;
+const themes = {
+  'nsh-gallery': presetTheme,
+  shadcn,
+  'solid-glass': solidGlass,
+  apple,
+  material,
+  winui,
+} satisfies Record<AppearanceSettings['style'], AppTheme>;
+
+type CustomAccent = Exclude<AppearanceSettings['accent'], 'neutral'>;
 
 export const themePreferences = () =>
   currentSettings()?.appearance ?? defaultAppearance;
@@ -31,52 +36,56 @@ export function setupTheme() {
   effect(() => applyTheme(preferences()));
 }
 
-function palette(next: AppearanceSettings, scheme: ColorScheme) {
-  const base = baseTheme.cssVars[scheme];
-  if (next.accent === 'neutral') return { brand: base.brand };
-
+function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
+  const palette = baseTheme.cssVars[scheme];
   return {
-    brand: base.brand,
-    primary: base[accentTokens[next.accent]],
+    brand: 'var(--primary)',
+    primary: palette[`accent-${accent}`],
     'primary-foreground':
-      next.accent === 'amber'
+      accent === 'amber'
         ? baseTheme.cssVars.theme['accent-amber-foreground']
-        : base['accent-color-foreground'],
+        : palette['accent-color-foreground'],
   };
 }
 
-function mergeCssVars<
-  Base extends { theme: object; light: object; dark: object },
-  Overlay extends { theme: object; light: object; dark: object },
->(base: Base, overlay: Overlay) {
-  return {
-    theme: { ...base.theme, ...overlay.theme },
-    light: { ...base.light, ...overlay.light },
-    dark: { ...base.dark, ...overlay.dark },
-  };
-}
-
-function applyTheme(next: AppearanceSettings) {
-  const font = next.style === 'lyra' ? JetBrainsMono : GeistMono;
-  const selected = defineTheme({
-    id: presetTheme.id,
-    label: presetTheme.label,
-    extends: presetTheme.spec,
-    tokens: {
-      font: { sans: font, mono: font },
-      light: palette(next, 'light'),
-      dark: palette(next, 'dark'),
-    },
-  });
+function applyTheme({ style, accent, mode }: AppearanceSettings) {
+  const preset = themes[style];
+  const selected =
+    accent === 'neutral'
+      ? preset
+      : defineTheme({
+          id: preset.id,
+          label: preset.label,
+          extends: preset.spec,
+          tokens: {
+            light: accentPalette(accent, 'light'),
+            dark: accentPalette(accent, 'dark'),
+          },
+        });
+  const baseVars = baseTheme.cssVars;
+  const selectedVars = selected.theme.cssVars;
+  const presetVars = preset.theme.cssVars;
   selectTheme({
     ...selected,
     theme: {
       ...selected.theme,
-      // Theme v5 只导出语义 token，应用的色样和键帽字体从构建主题补回。
-      cssVars: mergeCssVars(baseTheme.cssVars, selected.theme.cssVars),
+      // 补回应用自定义 token。默认色的色样始终显示预设主色。
+      cssVars: {
+        theme: { ...baseVars.theme, ...selectedVars.theme },
+        light: {
+          ...baseVars.light,
+          ...selectedVars.light,
+          'accent-neutral': presetVars.light.primary,
+        },
+        dark: {
+          ...baseVars.dark,
+          ...selectedVars.dark,
+          'accent-neutral': presetVars.dark.primary,
+        },
+      },
     },
   });
-  setColorScheme(next.mode);
+  setColorScheme(mode);
 }
 
 Scrollbar.setTheme();

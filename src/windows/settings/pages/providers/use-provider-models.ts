@@ -48,12 +48,10 @@ export function useProviderModels(options: ModelControllerOptions) {
     !options.draft().model.includes(manualModel().trim());
   const canFetchModels = computed(
     () =>
-      options.draft().protocol === 'chat-completions' &&
       !!options.draft().baseUrl.trim() &&
       (!!options.connection() || !!options.draftKey()?.trim()),
   );
-  const canCheckModels = () =>
-    options.connection()?.protocol === 'chat-completions';
+  const canCheckModels = () => !!options.connection();
 
   const window = currentWindow();
   let networkRequest: AbortController | undefined;
@@ -108,12 +106,13 @@ export function useProviderModels(options: ModelControllerOptions) {
     if (options.busy() || !canFetchModels()) return;
     const profile = options.connection();
     const key = fetchOptions.forCheck ? '' : (options.draftKey()?.trim() ?? '');
-    const address = options.draft().baseUrl.trim();
+    const { baseUrl, protocol } = options.draft();
+    const address = baseUrl.trim();
     const action = withNetworkRequest(async (signal) => {
       const found =
         profile && !key
           ? await listModels(profile.id, signal)
-          : await listModelsDraft(address, key, signal);
+          : await listModelsDraft(protocol, address, key, signal);
       if (signal.aborted) return;
       models.set(found);
       if (!fetchOptions.forCheck) {
@@ -179,11 +178,7 @@ export function useProviderModels(options: ModelControllerOptions) {
   function testModel() {
     const profile = options.connection();
     const model = checkModelId();
-    if (
-      options.busy() ||
-      profile?.protocol !== 'chat-completions' ||
-      model === null
-    ) {
+    if (options.busy() || !profile || model === null) {
       return;
     }
     void options.run(

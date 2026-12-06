@@ -55,6 +55,9 @@
     "vadu-language": {
       "path": "ext/vadu-language"
     },
+    "vadu-llm": {
+      "path": "ext/vadu-llm"
+    },
     "vadu-ocr": {
       "path": "ext/vadu-ocr"
     },

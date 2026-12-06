@@ -11,11 +11,7 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   const selectedModel = signal<string | null>(null);
   // 会话会跨设置同步 effect 的重跑复用，直接读取信号以免保留旧值。
   const model = () => selectedModel() ?? profile().model[0];
-  const unavailable = () => {
-    if (profile().protocol !== 'chat-completions')
-      return '该 API 协议尚未接入。';
-    return model() ? '' : '请在设置中为此服务商保存模型。';
-  };
+  const unavailable = () => (model() ? '' : '请在设置中为此服务商保存模型。');
   const language = signal<LanguageCode | null>(null);
   const requestId = signal<string | null>(null);
   const result = signal('');

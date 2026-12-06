@@ -6,7 +6,7 @@
 
 一个插件只提供一种能力：`translator`、`ocr` 或 `tts`。同一插件可以供多个 Profile 使用；每次调用独立，不自行处理配置持久化、自动重试、缓存、语言检测或窗口 UI。
 
-当前内置 OpenAI 兼容适配位于 `src/api/`，`models.ts` 负责模型列表与对话检测，`translation.ts` 负责 Chat Completions SSE 翻译。后续第三方 JS 插件通过独立 VM 和本规范的能力契约接入。厂商请求和协议解析留在能力适配内。
+内置 LLM 调用位于 `src/api/`。`models.ts` 发起模型列表查询与对话检测，`translation.ts` 构造翻译指令并接收文本增量，`ext/vadu-llm` 通过 Rig 处理 Chat Completions、Responses 和 Anthropic Messages。后续第三方 JS 插件通过独立 VM 和本规范的能力契约接入。厂商请求和协议解析留在能力适配内。
 
 ## 2. 分发与版本
 

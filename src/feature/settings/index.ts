@@ -2,6 +2,7 @@ import { setAppearance } from './appearance/commands';
 import { setGeneral } from './general/commands';
 import { setOcrPreserveLayout } from './ocr/commands';
 import {
+  duplicateProfile,
   orderProfiles,
   readProfile,
   readProfileKey,
@@ -39,6 +40,7 @@ export const Settings = {
   setSpeechProvider,
   setOcrPreserveLayout,
   checkProfile,
+  duplicateProfile,
   readProfile,
   readProfileKey,
   saveProfile,

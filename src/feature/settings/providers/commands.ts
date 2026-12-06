@@ -142,6 +142,37 @@ async function commitWithKeyChange(
   }
 }
 
+export function duplicateProfile(sourceId: string, id: string) {
+  return withSettings(async ({ profiles }, commit) => {
+    const source = profiles.find((profile) => profile.id === sourceId);
+    if (!source) {
+      throw new SettingsError('INVALID_CONFIG', '服务商配置不存在或已损坏。');
+    }
+    if (profiles.some((profile) => profile.id === id)) {
+      throw invalidConfig('服务商 ID 已存在。');
+    }
+
+    const suffix = '（副本）';
+    const name = `${[...source.name.trim()]
+      .slice(0, 100 - [...suffix].length)
+      .join('')}${suffix}`;
+    const { profile } = checkProfile({ ...source, id, name });
+    const key = await readBoundKey(source.id, source.baseUrl);
+    profiles.push(profile);
+    if (key === null) {
+      await commit();
+      return profile;
+    }
+
+    await commitWithKeyChange(
+      profile.id,
+      () => saveKey(profile.id, profile.baseUrl, key),
+      commit,
+    );
+    return profile;
+  });
+}
+
 export function removeProfile(id: string) {
   return withSettings(async ({ profiles }, commit) => {
     const index = profiles.findIndex((profile) => profile.id === id);

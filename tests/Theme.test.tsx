@@ -10,14 +10,23 @@ function status(app: App) {
 
 const viewport = { width: 960, height: 900, platform: 'macos' } as const;
 
+const themes = [
+  { id: 'nsh-gallery', label: 'NSH Gallery', radius: 14, glass: false },
+  { id: 'shadcn', label: 'shadcn/ui', radius: 14, glass: false },
+  { id: 'solid-glass', label: 'Solid Glass', radius: 20, glass: true },
+  { id: 'apple', label: 'Apple', radius: 16, glass: true },
+  { id: 'material', label: 'Material', radius: 28, glass: false },
+  { id: 'winui', label: 'WinUI 3', radius: 8, glass: true },
+];
+
 test('外观保存后重开，在进入外观页前应用已保存的主题', async () => {
   const app = await open('./fixtures/Theme.tsx', viewport);
   await app.press('id:settings-appearance');
   await app.press('id:appearance-dark');
   await app.press('id:accent-blue');
-  await app.press('id:style-lyra');
+  await app.press('id:style-material');
   const storage = app.storage();
-  const appearance = { mode: 'dark', accent: 'blue', style: 'lyra' };
+  const appearance = { mode: 'dark', accent: 'blue', style: 'material' };
   expect(JSON.parse(storage['vadu.config']).settings.appearance).toEqual(
     appearance,
   );
@@ -30,9 +39,8 @@ test('外观保存后重开，在进入外观页前应用已保存的主题', as
   expect(status(reopened)).toMatchObject({
     ...appearance,
     scheme: 'dark',
-    theme: 'nsh-gallery',
-    pressScale: 0.97,
-    font: 'JetBrains Mono',
+    theme: 'material',
+    buttonCorner: 999,
   });
   expect(status(reopened).primary).toBe(status(reopened).blue);
   expect(reopened.storage()).toEqual(storage);
@@ -58,13 +66,13 @@ test('外观保存失败时显示错误，保留原主题与配置，下一次�
     },
   });
   await app.press('id:settings-appearance');
-  await app.press('id:accent-blue');
+  await app.press('id:style-apple');
   expect(app.shows('text:无法访问配置，请稍后重试。')).toBe(true);
-  expect(status(app).accent).toBe('neutral');
+  expect(status(app).theme).toBe('nsh-gallery');
   expect(saved).toBe(original);
-  await app.press('id:accent-blue');
-  expect(status(app).accent).toBe('blue');
-  expect(JSON.parse(saved).settings.appearance.accent).toBe('blue');
+  await app.press('id:style-apple');
+  expect(status(app).theme).toBe('apple');
+  expect(JSON.parse(saved).settings.appearance.style).toBe('apple');
 });
 
 test('坏配置按默认初始化并可继续编辑外观', async () => {
@@ -77,6 +85,21 @@ test('坏配置按默认初始化并可继续编辑外观', async () => {
   expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
 });
 
+test('Nova 和 Lyra 旧配置按默认配置初始化', async () => {
+  for (const style of ['nova', 'lyra']) {
+    const legacy = settingsDocument();
+    legacy.settings.appearance = { mode: 'dark', accent: 'blue', style };
+    const app = await open('./fixtures/Theme.tsx', {
+      ...viewport,
+      storage: { 'vadu.config': JSON.stringify(legacy) },
+    });
+    expect(status(app)).toMatchObject({ style: 'nsh-gallery', mode: 'system' });
+    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
+      settingsDocument(),
+    );
+  }
+});
+
 test('主题默认跟随系统，手动选择优先，切回系统后继续响应', async () => {
   const app = await open('./fixtures/Theme.tsx', {
     ...viewport,
@@ -87,7 +110,7 @@ test('主题默认跟随系统，手动选择优先，切回系统后继续响�
     mode: 'system',
     scheme: 'dark',
     accent: 'neutral',
-    style: 'nova',
+    style: 'nsh-gallery',
   });
   expect(app.spanStyle('text:Aa 0123456789 · 你好').color).toBe('#eeeff1ff');
 
@@ -116,7 +139,6 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
     await app.setColorScheme(scheme);
     const preset = status(app);
     expect(preset.neutral).toBe(preset.primary);
-    expect(preset.brand).toBe(preset.primary);
     expect(preset.focus).toMatchObject({
       borderColor: preset.ring,
       outlineWidth: 3,
@@ -140,48 +162,68 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       primary: preset.primary,
       primaryForeground: preset.primaryForeground,
       brand: preset.brand,
-      accentSurface: preset.primary,
+      accentSurface: preset.accentSurface,
     });
   }
 });
 
-test('Nova 与 Lyra 切换字体但保持内置字号，导航卸载后保留并可恢复', async () => {
+test('六套风格随浅深显示模式切换，应用各自的主色、圆角与材质', async () => {
   const app = await open('./fixtures/Theme.tsx', viewport);
   await app.press('id:settings-appearance');
-  expect(status(app)).toMatchObject({
-    font: 'Geist Mono',
-    keyFont: 'Lucida Grande',
-  });
-  expect(app.spanStyle('text:Aa 0123456789 · 你好').fontSize).toBe(20);
-  expect(app.spanStyle('text:强调色预览').fontSize).toBe(14);
 
+  for (const scheme of ['light', 'dark'] as const) {
+    await app.setColorScheme(scheme);
+    const palettes = new Set<string>();
+    for (const { id, label, radius, glass } of themes) {
+      expect(app.shows('label:' + label)).toBe(true);
+      await app.press('id:style-' + id);
+      const selected = status(app);
+      expect(selected).toMatchObject({
+        style: id,
+        theme: id,
+        scheme,
+        modalRadius: radius,
+        glassOverlay: glass,
+        keyFont: 'Lucida Grande',
+      });
+      expect(selected.neutral).toBe(selected.primary);
+      palettes.add(JSON.stringify([selected.background, selected.primary]));
+    }
+    expect(palettes.size).toBe(6);
+  }
+
+  const winui = status(app);
   await app.press('id:accent-amber');
-  await app.press('id:style-lyra');
-  expect(status(app)).toMatchObject({
-    style: 'lyra',
-    accent: 'amber',
-    font: 'JetBrains Mono',
-    keyFont: 'Lucida Grande',
-  });
-  expect(app.spanStyle('text:Aa 0123456789 · 你好').fontSize).toBe(20);
-  expect(app.spanStyle('text:强调色预览').fontSize).toBe(14);
+  await app.press('id:style-material');
+  const material = status(app);
+  expect(material.accent).toBe('amber');
+  expect(material.primary).toBe(material.amber);
+  expect(material.neutral).not.toBe(winui.neutral);
+  expect(material.buttonCorner).toBe(999);
+  await app.press('id:accent-neutral');
+  expect(status(app).primary).toBe(material.neutral);
   await app.press('id:settings-shortcuts');
-  expect(app.spanStyle('text:全局快捷键').fontSize).toBe(14);
-  expect(app.spanStyle('text:唤起翻译浮窗').fontSize).toBe(14);
   expect(app.spanStyle('id:shortcut-open-settings >> text:⌘').fontSize).toBe(
     12,
   );
   await app.press('id:settings-appearance');
-  expect(status(app).style).toBe('lyra');
+  expect(status(app).style).toBe('material');
+});
 
-  await app.press('id:style-nova');
-  expect(status(app)).toMatchObject({
-    style: 'nova',
-    accent: 'amber',
-    font: 'Geist Mono',
-    keyFont: 'Lucida Grande',
-  });
-  expect(app.spanStyle('text:强调色预览').fontSize).toBe(14);
+test('界面风格在窄窗自动换列并支持方向键', async () => {
+  const app = await open('./fixtures/Theme.tsx', viewport);
+  for (let index = 0; index < 4; index++) await app.keyboard.press('tab');
+  await app.keyboard.press('enter');
+  const rows = () =>
+    new Set(themes.map(({ id }) => app.layout('id:style-' + id)!.y)).size;
+  expect(rows()).toBe(2);
+
+  await app.setViewport(424, 520);
+  expect(rows()).toBe(3);
+  // 越过侧栏剩余项目、折叠按钮、显示模式和主题色。
+  for (let index = 0; index < 6; index++) await app.keyboard.press('tab');
+  await app.keyboard.press('right');
+  expect(status(app).theme).toBe('shadcn');
 });
 
 test('外观单选组支持方向键，翻译窗口打开期间共享主题且重开不重置', async () => {
@@ -208,12 +250,16 @@ test('外观单选组支持方向键，翻译窗口打开期间共享主题且�
     }
   }
   await app.press('id:accent-blue');
-  await app.press('id:style-lyra');
+  await app.press('id:style-apple');
   expect(status(app)).toMatchObject({
     mode: 'dark',
     accent: 'blue',
-    style: 'lyra',
+    style: 'apple',
+    theme: 'apple',
   });
+  for (const region of ['settings-center', 'translation-workspace']) {
+    expect(app.viewStyle(`id:${region}`)?.backgroundColor).toBe('#000000ff');
+  }
   await app.press('id:close-translate');
   expect(app.window('translate').state()).toBeNull();
   await app.press('id:open-translate');
@@ -221,6 +267,10 @@ test('外观单选组支持方向键，翻译窗口打开期间共享主题且�
   expect(status(app)).toMatchObject({
     mode: 'dark',
     accent: 'blue',
-    style: 'lyra',
+    style: 'apple',
+    theme: 'apple',
   });
+  expect(app.viewStyle('id:translation-workspace')?.backgroundColor).toBe(
+    '#000000ff',
+  );
 });

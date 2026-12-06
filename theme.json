@@ -9,9 +9,9 @@
       "scrim": "oklch(0 0 0 / 0.45)",
       "media": "oklch(0.1869 0.0151 266.766)",
       "on-media": "oklch(1 0 0)",
-      "font-sans": "Geist Mono, monospace",
-      "font-mono": "Geist Mono, monospace",
-      "font-heading": "Geist Mono, monospace",
+      "font-sans": "system-ui",
+      "font-mono": "monospace",
+      "font-heading": "system-ui",
       "font-key": "Lucida Grande, Menlo, monospace",
       "accent-amber-foreground": "oklch(0.145 0 0)"
     },
@@ -44,7 +44,7 @@
       "accent-rose": "oklch(0.586 0.253 17.585)",
       "accent-violet": "oklch(0.541 0.281 293.009)",
       "accent-color-foreground": "oklch(0.985 0 0)",
-      "accent-neutral": "oklch(0.89637 0.16627 124.031)"
+      "accent-neutral": "var(--primary)"
     },
     "dark": {
       "background": "oklch(0.21297 0.01273 264.257)",
@@ -75,7 +75,7 @@
       "accent-rose": "oklch(0.702 0.194 13.428)",
       "accent-violet": "oklch(0.702 0.183 293.541)",
       "accent-color-foreground": "oklch(0.145 0 0)",
-      "accent-neutral": "oklch(0.88837 0.16324 123.959)"
+      "accent-neutral": "var(--primary)"
     }
   }
 }

@@ -16,12 +16,12 @@ export const accents = [
 ] as const;
 
 export const themeStyles = [
-  { value: 'nova', label: 'Nova', description: 'Geist Mono' },
-  {
-    value: 'lyra',
-    label: 'Lyra',
-    description: 'JetBrains Mono',
-  },
+  { value: 'nsh-gallery', label: 'NSH Gallery' },
+  { value: 'shadcn', label: 'shadcn/ui' },
+  { value: 'solid-glass', label: 'Solid Glass' },
+  { value: 'apple', label: 'Apple' },
+  { value: 'material', label: 'Material' },
+  { value: 'winui', label: 'WinUI 3' },
 ] as const;
 
 export type AppearanceSettings = {
@@ -33,7 +33,7 @@ export type AppearanceSettings = {
 export const defaultAppearance: AppearanceSettings = {
   mode: 'system',
   accent: 'neutral',
-  style: 'nova',
+  style: 'nsh-gallery',
 };
 
 export function decodeAppearance(value: unknown): AppearanceSettings {

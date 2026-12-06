@@ -104,7 +104,7 @@ type DisclosureChevronProps = {
  * (`group-aria-expanded:`, the trigger's `group` class); a collapsible's
  * turns by its own `open` (`rotate` in the style).
  */
-export function disclosureChevronClass(accordion = false): string {
+function disclosureChevronClass(accordion = false): string {
   const turn = motionClass('transform');
   return accordion ? `${turn} group-aria-expanded:rotate-180` : turn;
 }

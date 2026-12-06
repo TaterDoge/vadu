@@ -17,7 +17,11 @@ import {
   fieldEdgeClass,
 } from '../../lib/ui/field-edge';
 import { fieldLook as fieldWellLook, fieldSize } from '../../lib/ui/field-look';
-import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
+import {
+  controlAccessibilityState,
+  joinFieldState,
+  useFieldControl,
+} from '../../lib/ui/field-state';
 import {
   ChevronDown,
   ChevronUp,
@@ -71,6 +75,8 @@ export function NumberInput(props: NumberInputProps) {
     'decrementButton',
     'incrementButton',
     'accessibilityLabel',
+    'accessibilityDescribedBy',
+    'accessibilityState',
   ]);
   const focused = signal(false);
   const field = joinFieldState({
@@ -106,6 +112,7 @@ export function NumberInput(props: NumberInputProps) {
       disabled={field.disabled()}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
+      accessibilityState={controlAccessibilityState(field, props)}
       onFocus={() => {
         focused.set(true);
         props.onFocus?.();
@@ -270,6 +277,8 @@ function numberInputSteps(o: { kind: () => 'split' | 'pair' }) {
   if (terminal) return terminalNumberSteps();
   // Upstream's widths: a pair of chevrons sits in a narrower lane (`w-6` / `w-9`) than a − and
   // + either side of the field (`w-8` / `w-11`).
+  // density: NSH's `el-number-input` demo, 24 / 36 for a pair and 32 / 44 for − and +; no
+  // `metrics.height` step is 24/36 and the field's own step is 28/40.
   const width = () => {
     const lanes =
       o.kind() === 'pair'
@@ -299,17 +308,23 @@ function numberInputSteps(o: { kind: () => 'split' | 'pair' }) {
         : numberInputClasses.stepAfter(width());
     },
     get decrementButton() {
-      return o.kind() === 'pair' ? (
-        <NumberStep icon={ChevronDown} size={chevron()} />
-      ) : (
-        <NumberStep icon={Minus} size={glyphSize()} />
+      return (
+        <If
+          when={o.kind() === 'pair'}
+          else={<NumberStep icon={Minus} size={glyphSize()} />}
+        >
+          <NumberStep icon={ChevronDown} size={chevron()} />
+        </If>
       );
     },
     get incrementButton() {
-      return o.kind() === 'pair' ? (
-        <NumberStep icon={ChevronUp} size={chevron()} />
-      ) : (
-        <NumberStep icon={Plus} size={glyphSize()} />
+      return (
+        <If
+          when={o.kind() === 'pair'}
+          else={<NumberStep icon={Plus} size={glyphSize()} />}
+        >
+          <NumberStep icon={ChevronUp} size={chevron()} />
+        </If>
       );
     },
   };

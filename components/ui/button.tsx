@@ -18,7 +18,7 @@ import {
 } from 'nsh/base';
 
 import { disabledFade } from '../../lib/ui/feedback';
-import { Icon, IconLabel, type IconNode } from '../../lib/ui/icons';
+import { Icon, IconLabel, type IconSource } from '../../lib/ui/icons';
 import { pressTransition } from '../../lib/ui/motion';
 import {
   pressStretch,
@@ -66,11 +66,12 @@ export type ButtonProps = Omit<BaseButtonProps, 'children'> & {
    */
   size?: ButtonSize;
   /**
-   * The icon before the label (a lucide `IconNode`, such as `Plus`), sized and
-   * tinted by the variant, the size and the state (`buttonGlyph`). The terminal draws none.
-   * @note (lucide)
+   * The icon before the label (a lucide `IconNode`, such as `Plus`, or an image source, such as a
+   * set's SVG `data:` URI), sized and tinted by the variant, the size and the state
+   * (`buttonGlyph`). The terminal draws none.
+   * @note (`IconNode` or an image source)
    */
-  icon?: IconNode;
+  icon?: IconSource;
   /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed.
    * @default false
    */
@@ -176,12 +177,12 @@ export type IconButtonProps = Omit<
    */
   accessibilityLabel: string;
   /**
-   * The icon (a lucide node), in `iconButtonGlyph`'s size and tint: `button.selected.ink` while
-   * selected, the danger tone as `destructive`. In the terminal, which draws no icons,
-   * `accessibilityLabel` is its text.
-   * @note (lucide)
+   * The icon (a lucide `IconNode`, or an image source, such as a set's SVG `data:` URI), in
+   * `iconButtonGlyph`'s size and tint: `button.selected.ink` while selected, the danger tone as
+   * `destructive`. In the terminal, which draws no icons, `accessibilityLabel` is its text.
+   * @note (`IconNode` or an image source)
    */
-  icon?: IconNode;
+  icon?: IconSource;
   /** Drawn after `icon`, as given: an icon of your own, a badge. */
   children?: JSX.Element;
 };
@@ -228,11 +229,12 @@ export type RoundButtonProps = Omit<
   /** The diameter in points, over the scale. */
   diameter?: number;
   /**
-   * The icon (a lucide node), in `roundButtonGlyph`'s size and tint. In the terminal, which draws
-   * no icons, `accessibilityLabel` is its text.
-   * @note (lucide)
+   * The icon (a lucide `IconNode`, or an image source, such as a set's SVG `data:` URI), in
+   * `roundButtonGlyph`'s size and tint. In the terminal, which draws no icons,
+   * `accessibilityLabel` is its text.
+   * @note (`IconNode` or an image source)
    */
-  icon?: IconNode;
+  icon?: IconSource;
   /**
    * What screen readers say. Required: an icon alone has no text to name it, so there is no
    * name to derive.
@@ -469,6 +471,8 @@ const BUTTON_CONTENT: ViewStyle = {
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'center',
+  // density: the button's own icon-to-label gap, 6 with a pointer and 8 on touch; no `metrics.control.gap`
+  // step is 6/8 (it is 8/8, 8/12 in WinUI).
   gap: pointer ? 6 : 8,
 };
 
@@ -483,6 +487,10 @@ const ICON_CONTENT: ViewStyle = {
  * on a touch screen. The height is the theme's `size.height` and the icon its `icon.size` (read
  * where they are used, so they follow `selectTheme`); the label size and the padding are the
  * button's own (no type role has the 12 / 13 / 14 of a button's steps).
+ *
+ * density: the label is the button's own 12 / 13 / 14 with a pointer and 14 / 15 / 17 on touch —
+ * no type role has either tier's numbers (`caption` is 11/12, `detail` 12/13, `body` 13/15,
+ * `label` 14/15) — and so is the padding, marked at each step.
  */
 const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
   sm: {
@@ -493,6 +501,8 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
     get icon() {
       return iconSize.sm;
     },
+    // density: the button's own side padding, 8 with a pointer and 12 on touch; no `metrics` step
+    // is 8/12 (`control.padding` is 8/8).
     pad: pointer ? 8 : 12,
   },
   default: {
@@ -503,6 +513,7 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
     get icon() {
       return iconSize.md;
     },
+    // density: the button's own side padding, 12 with a pointer and 16 on touch.
     pad: pointer ? 12 : 16,
   },
   lg: {
@@ -513,6 +524,7 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
     get icon() {
       return iconSize.lg;
     },
+    // density: the button's own side padding, 16 with a pointer and 20 on touch.
     pad: pointer ? 16 : 20,
   },
 };
@@ -522,7 +534,8 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
  * on a `View` with `onPress`): its style and its states. One row, its label
  * centered, `shape.button` with continuous corners; 28 points tall with a
  * pointer, 40 on a touch screen (`sm` 24 / 36, `lg` 34 / 48), a hit
- * slop making a touch target 44 points. Under the pointer a raised button
+ * slop making a touch target 44 points. That height is a least one: a label the user's text size
+ * grows takes the button past it, so the glyphs are never cut. Under the pointer a raised button
  * lightens, a ghost gets a whisper of the text color, a filled one a touch
  * of transparency; pressed it sinks by the theme's `press.scale` (none with reduced motion) and
  * shades (a raised button's inner shade, a filled one dims). Keyboard
@@ -540,7 +553,8 @@ export function buttonLook(
       const dims = dimensions(o);
       const variant = v();
       return {
-        height: dims.height,
+        // The least height is the size's: a label the user's text size grows takes the button past it.
+        minHeight: dims.height,
         paddingHorizontal: terminal ? TERMINAL_COLUMN : dims.pad,
         ...rounded(buttonCorner(read(o?.size) ?? 'default')),
         borderWidth: stroke.control,
@@ -1077,6 +1091,10 @@ function ink(live: Live<ButtonVariant>, o?: ButtonLookOptions) {
  * An icon-only button's side and glyph size, by size: the side is the theme's control height at
  * that step (`xs` has no step of its own, so it sits 4 points under `sm`); the glyph is the
  * button's own, compact with a pointer and roomier on a touch screen.
+ *
+ * density: no `iconSize` step is 12/16, 13/16, 15/18 or 16/18 in both tiers (`sm` is 12/16 but
+ * `sm`'s button glyph is 13 on a pointer; `md` is 16/20, `lg` 20/24), so each glyph stays the
+ * button's own.
  */
 const iconButtonSizes: Record<
   IconButtonSize,

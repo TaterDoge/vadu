@@ -3,7 +3,7 @@
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
-import type { TextStyle, ViewStyle } from 'nsh';
+import { pixelRatio, type TextStyle, type ViewStyle } from 'nsh';
 
 import { CAPSULE_RADIUS } from '../corners';
 import { SHARED_TYPE_SCALE, type SlotCorner, type TypeRole } from '../schema';
@@ -79,13 +79,26 @@ export const font = {
   },
 };
 
-/** Stroke widths (`hairline`, `control`). */
+/**
+ * A stroke's width in points, on whole device pixels: a line the theme states under a point is the
+ * thinnest a screen draws, so it is exactly one device pixel at any density (`1 / pixelRatio()`);
+ * one point and wider round to the nearest whole device pixel, never below one. A stated `0` stays
+ * `0` (the slot draws no stroke).
+ */
+export function snapStroke(points: number): number {
+  if (!(points > 0)) return 0;
+  const ratio = pixelRatio();
+  if (points < 1) return 1 / ratio;
+  return Math.max(1, Math.round(points * ratio)) / ratio;
+}
+
+/** Stroke widths in points: `hairline`, the thinnest line, and `control`, a control's edge. */
 export const stroke = {
   get hairline() {
-    return activeSpec().metrics.stroke.hairline;
+    return snapStroke(activeSpec().metrics.stroke.hairline);
   },
   get control() {
-    return activeSpec().metrics.stroke.control;
+    return snapStroke(activeSpec().metrics.stroke.control);
   },
 };
 

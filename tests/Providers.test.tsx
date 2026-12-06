@@ -766,6 +766,7 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
     'model-b',
   ]);
   await app.press(modelList);
+  expect(app.value(modelSearch)).toBe('');
   expect(app.shows('label:model-b')).toBe(true);
   expect(lists).toBe(1);
   await app.press(modelRefresh);

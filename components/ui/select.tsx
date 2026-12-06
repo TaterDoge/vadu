@@ -2,7 +2,13 @@
 // `SelectTrigger`, `SelectContent`), which wear the shared listbox look.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, StyleProp, ViewRef, ViewStyle } from 'nsh';
+import type {
+  AccessibilityState,
+  JSX,
+  StyleProp,
+  ViewRef,
+  ViewStyle,
+} from 'nsh';
 import {
   cleanup,
   context,
@@ -19,9 +25,11 @@ import {
   type OpenChangeReason,
   Select as BaseSelect,
   type SelectEntry,
+  type SelectGroup,
   type SelectItem as SelectItemData,
   type SelectProps as BaseSelectProps,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import { disabledFade } from '../../lib/ui/feedback';
 import {
@@ -42,11 +50,12 @@ import {
   triggerIsButton,
 } from '../../lib/ui/field-look';
 import {
+  controlAccessibilityState,
   joinFieldState,
   useFieldControl,
   useFieldDescribedBy,
 } from '../../lib/ui/field-state';
-import { Icon, type IconNode } from '../../lib/ui/icons';
+import { Icon, type IconSource } from '../../lib/ui/icons';
 import {
   Chevron,
   clearButtonLook,
@@ -144,8 +153,9 @@ export type SelectTriggerProps = {
   id?: string;
   /** A `SelectValue` (its placeholder); a string is the placeholder itself. */
   children?: string | JSX.Element;
-  /** An icon before the title, in the muted color (none in the terminal). */
-  icon?: IconNode;
+  /** An icon before the title, in the muted color (none in the terminal): a lucide `IconNode`, or
+   * an image source, such as a set's SVG `data:` URI. */
+  icon?: IconSource;
   /** Content before the title (a flag, a status's dot). */
   lead?: JSX.Element;
   /** Edged in the danger tone. A wrapping `Field` is invalid too.
@@ -169,12 +179,15 @@ export type SelectTriggerProps = {
    * fill, the edge, the padding) stays on the trigger.
    */
   style?: StyleProp<ViewStyle>;
-  /** The id UI tests find the trigger by. */
+  /** The trigger's test id. */
   testID?: string;
   /** What screen readers call the trigger, when it should say more than the value. */
   accessibilityLabel?: string;
   /** The views that describe the trigger for screen readers, over its field's description and error. */
   accessibilityDescribedBy?: ViewRef;
+  /** What screen readers are told of the trigger's state (a rejected field's `invalid`), over the
+   * one its field gives it. */
+  accessibilityState?: AccessibilityState;
 };
 
 /** The chosen title, or the placeholder: set by `SelectValue`, else the root's `placeholder`. */
@@ -235,7 +248,8 @@ export function Select(props: SelectProps) {
         triggerLayout,
         value,
         change,
-        prompt: () => prompt() ?? props.placeholder ?? 'Select…',
+        prompt: () =>
+          prompt() ?? props.placeholder ?? t('ui.select.placeholder'),
         setPrompt: (next) => prompt.set(next),
         root: props,
       }}
@@ -290,6 +304,7 @@ export function SelectTrigger(props: SelectTriggerProps) {
       testID={props.testID}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
+      accessibilityState={controlAccessibilityState(field, props)}
     />,
   );
   // A string child is the placeholder, as `SelectValue` sets it; anything else is drawn where the
@@ -376,7 +391,7 @@ export function SelectContent(props: SelectContentProps) {
         renderGroup={
           props.renderGroup ?? ((group) => <ListboxHeader group={group} />)
         }
-        empty={props.empty ?? <ListboxEmpty label="No results" />}
+        empty={props.empty ?? <ListboxEmpty label={t('ui.noResults')} />}
         onChange={ctx.change}
         onOpenChange={({ open, reason }) => ctx.setOpen(open, reason)}
         onOpen={ctx.root.onOpen}
@@ -445,6 +460,64 @@ export function SelectItem(props: SelectItemProps) {
   return null;
 }
 
+// List parts
+// The rows, the group headers and the empty note: `renderItem`, `renderGroup` and `empty`, without
+// reaching `lib/`.
+
+/** The props of `SelectOption`: the fields of a row's content. */
+export type SelectOptionProps = {
+  /** The entry the list hands `renderItem`: its `title` is the row's label, bolder while
+   * chosen. */
+  item: SelectEntry;
+  /** A trailing note (a count, a shortcut), in the note's type and color. */
+  note?: string;
+  /** Drawn before the title: a flag, a dot, a face, an `Icon`. */
+  lead?: JSX.Element;
+  /** A second line under the title, the row taller for it. */
+  detail?: string;
+};
+
+/**
+ * A row of the list, as `renderItem` draws it by default: the title, bolder while chosen
+ * (`group-selected:`), `lead` before it, `detail` under it and `note` after it.
+ *
+ * ```tsx
+ * <SelectContent items={items} renderItem={(item) => <SelectOption item={item} detail={places[item.value]} />} />
+ * ```
+ */
+export function SelectOption(props: SelectOptionProps) {
+  return (
+    <OptionRow
+      item={props.item}
+      note={props.note}
+      lead={props.lead}
+      detail={props.detail}
+    />
+  );
+}
+
+/** The props of `SelectGroupLabel`. */
+export type SelectGroupLabelProps = {
+  /** The group the list hands `renderGroup`, named as `SelectLabel` named it. */
+  group: SelectGroup;
+};
+
+/** A group's header, as `renderGroup` draws it by default. */
+export function SelectGroupLabel(props: SelectGroupLabelProps) {
+  return <ListboxHeader group={props.group} />;
+}
+
+/** The props of `SelectEmpty`. */
+export type SelectEmptyProps = {
+  /** The note: what an empty list says. */
+  label: string;
+};
+
+/** The note an empty list or a search with no matches shows, as `empty` draws it by default. */
+export function SelectEmpty(props: SelectEmptyProps) {
+  return <ListboxEmpty label={props.label} />;
+}
+
 // Shared picker primitives
 // `date-picker`, `color-picker` and `listbox` wear `Picker`.
 
@@ -463,8 +536,9 @@ export interface PickerProps {
   /** The app's own clear button lies over the end: room for it. */
   clearSpace?: boolean;
   invalid?: boolean;
-  /** An icon before the title, in the muted color (none in the terminal). */
-  icon?: IconNode;
+  /** An icon before the title, in the muted color (none in the terminal): a lucide `IconNode`, or
+   * an image source, such as a set's SVG `data:` URI. */
+  icon?: IconSource;
   lead?: JSX.Element;
   /** The chevron at the end (the default); a date picker's trigger has none, its calendar says what opens. */
   chevron?: boolean;
@@ -476,7 +550,7 @@ export interface PickerProps {
   classList?: Record<string, boolean | null | undefined>;
   /** Its own style, over its look: where the app places it. */
   style?: StyleProp<ViewStyle>;
-  /** The id UI tests find the trigger by. */
+  /** The trigger's test id. */
   testID?: string;
   /** The underlying view's ref, so a label can focus the trigger. */
   ref?: ViewRef | ((view: ViewRef) => void);
@@ -484,6 +558,8 @@ export interface PickerProps {
   accessibilityLabel?: string;
   /** The views that describe the trigger for screen readers (its field's description or error). */
   accessibilityDescribedBy?: ViewRef;
+  /** What screen readers are told of the trigger's state (a rejected field's `invalid`). */
+  accessibilityState?: AccessibilityState;
 }
 
 /**
@@ -511,6 +587,7 @@ export function Picker(props: PickerProps) {
       accessibilityLabel={props.accessibilityLabel}
       accessibilityValue={{ text: props.title }}
       accessibilityDescribedBy={props.accessibilityDescribedBy}
+      accessibilityState={props.accessibilityState}
       ref={(view) => {
         if (typeof props.ref === 'function') props.ref(view);
       }}
@@ -558,7 +635,9 @@ const minTriggerWidth = 180; // fixed: a pointer's least width; touch has none
 /** The space between a trigger's icon, its title and the chevron. */
 const triggerGap = 8;
 
-/** The icon of a trigger: 16 points with a pointer (shadcn's `size-4`), 18 on a touch screen. */
+/** The icon of a trigger: 16 points with a pointer (shadcn's `size-4`), 18 on a touch screen.
+ *
+ * density: no `iconSize` step is 16/18 (`md` is 16/20); the pointer's 16 is shadcn's `size-4`. */
 const triggerIcon = pointer ? 16 : 18;
 
 /** Options of `pickerLook`. */
@@ -799,7 +878,7 @@ type SelectContextValue = OpenState & {
   triggerLayout: Slot<() => ViewStyle>;
   value: () => string | null;
   change: (event: { value: string | null }) => void;
-  /** The placeholder: `SelectValue`'s, else the root's, else "Select…". */
+  /** The placeholder: `SelectValue`'s, else the root's, else `ui.select.placeholder`. */
   prompt: () => string;
   setPrompt: (next: string | undefined) => void;
   root: SelectProps;
@@ -840,6 +919,7 @@ function triggerOf(ctx: SelectContextValue): JSX.Element {
       disabled={field.disabled()}
       invalid={field.invalid()}
       accessibilityDescribedBy={describedBy()}
+      accessibilityState={controlAccessibilityState(field, {})}
       // The clear button shows only while an item is chosen; until then the chevron stays.
       clearSpace={ctx.root.cleanable && ctx.value() != null}
     />

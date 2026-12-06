@@ -81,10 +81,11 @@ export function ProviderEditor(props: { profileId: string }) {
   };
   const toastId = 'provider-toast';
   function showToast(message: string) {
-    if (mounted) toast(message, { id: toastId, duration: 3000 });
+    if (mounted)
+      toast(message, { id: toastId, testID: toastId, duration: 3000 });
   }
   function showError(message: string) {
-    toast.error(message, { id: toastId, duration: 5000 });
+    toast.error(message, { id: toastId, testID: toastId, duration: 5000 });
   }
   function showSaveError(cause: unknown) {
     showError(settingsErrorMessage(cause, '服务商修改未保存，请重试。'));

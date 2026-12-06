@@ -3,7 +3,7 @@
 // here as a label target: the actions it offers a `Label` while mounted, and the name the label
 // gives it for screen readers.
 
-import type { JSX, ViewRef } from 'nsh';
+import type { AccessibilityState, JSX, ViewRef } from 'nsh';
 import { cleanup, context, effect, signal, untracked } from 'nsh';
 
 import type { Live } from './utils';
@@ -137,6 +137,22 @@ export function joinFieldState(own: {
     target: field.target,
     describes: field.describes,
   };
+}
+
+/**
+ * What a control reports of itself to assistive technologies: its field's state (a rejected field's
+ * control says it is invalid, ARIA's `aria-invalid`), with the app's own `accessibilityState` over
+ * it — the app's answer wins where both say something.
+ *
+ * The control puts it on the node it is, where a screen reader lands, not on a frame around it.
+ * `AccessibilityState` has no `required`, so a required field is not among the states (see
+ * `docs/component-authoring.md`).
+ */
+export function controlAccessibilityState(
+  field: { invalid: () => boolean },
+  props: { accessibilityState?: AccessibilityState },
+): AccessibilityState {
+  return { invalid: field.invalid(), ...props.accessibilityState };
 }
 
 /**

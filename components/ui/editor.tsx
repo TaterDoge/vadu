@@ -10,6 +10,7 @@ import {
   type EditorSearch,
   type EditorSearchResult,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import {
   fieldCorners,
@@ -41,6 +42,7 @@ import {
   InputGroupInput,
 } from './input-group';
 import { Toggle } from './toggle';
+import { tooltipBubble } from './tooltip';
 
 /**
  * Every prop of `nsh/base` Editor: the text model, the highlighting, the editing keys, folding,
@@ -189,7 +191,7 @@ export function EditorFindBar(props: EditorFindBarProps) {
     const replaces = replaced();
     return replaces === null
       ? matchLabel(search(), props.result)
-      : `Replaced ${replaces}`;
+      : t('ui.editor.replaced', { count: replaces });
   };
   const glyph = buttonGlyph('ghost', { size: 'sm' });
   return (
@@ -214,8 +216,10 @@ export function EditorFindBar(props: EditorFindBarProps) {
           onChange={({ value }) => set({ query: value })}
           onSubmit={() => props.editor?.run('findNext')}
           submitBehavior="submit"
-          placeholder="Find"
-          accessibilityLabel="Find"
+          placeholder={t('ui.editor.find')}
+          accessibilityLabel={t('ui.editor.find')}
+          // A find box is a search: the keyboard says Search, and a query is not a sentence.
+          returnKeyType="search"
           autoCapitalize="none"
           autoCorrect={false}
         />
@@ -237,7 +241,8 @@ export function EditorFindBar(props: EditorFindBarProps) {
             onChange={() => set({ caseSensitive: !search().caseSensitive })}
             text
             size="sm"
-            accessibilityLabel="Match case"
+            accessibilityLabel={t('ui.editor.matchCase')}
+            tooltip={tooltipBubble(t('ui.editor.matchCase'))}
           >
             Aa
           </Toggle>
@@ -246,7 +251,8 @@ export function EditorFindBar(props: EditorFindBarProps) {
             onChange={() => set({ wholeWord: !search().wholeWord })}
             text
             size="sm"
-            accessibilityLabel="Whole word"
+            accessibilityLabel={t('ui.editor.wholeWord')}
+            tooltip={tooltipBubble(t('ui.editor.wholeWord'))}
           >
             W
           </Toggle>
@@ -255,27 +261,28 @@ export function EditorFindBar(props: EditorFindBarProps) {
             onChange={() => set({ regex: !search().regex })}
             text
             size="sm"
-            accessibilityLabel="Regular expression"
+            accessibilityLabel={t('ui.editor.regex')}
+            tooltip={tooltipBubble(t('ui.editor.regex'))}
           >
             .*
           </Toggle>
           <InputGroupButton
             size="icon-xs"
-            accessibilityLabel="Previous match"
+            accessibilityLabel={t('ui.editor.previous')}
             onPress={() => props.editor?.run('findPrevious')}
           >
             <Icon icon={ArrowUp} {...glyph} />
           </InputGroupButton>
           <InputGroupButton
             size="icon-xs"
-            accessibilityLabel="Next match"
+            accessibilityLabel={t('ui.editor.next')}
             onPress={() => props.editor?.run('findNext')}
           >
             <Icon icon={ArrowDown} {...glyph} />
           </InputGroupButton>
           <InputGroupButton
             size="icon-xs"
-            accessibilityLabel="Close the find bar"
+            accessibilityLabel={t('ui.editor.close')}
             onPress={() => props.onClose?.()}
           >
             <Icon icon={X} {...glyph} />
@@ -288,22 +295,24 @@ export function EditorFindBar(props: EditorFindBarProps) {
           onChange={({ value }) => replacement.set(value)}
           onSubmit={replace}
           submitBehavior="submit"
-          placeholder="Replace"
-          accessibilityLabel="Replace"
+          placeholder={t('ui.editor.replace')}
+          accessibilityLabel={t('ui.editor.replace')}
           autoCapitalize="none"
           autoCorrect={false}
         />
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             size="icon-xs"
-            accessibilityLabel="Replace this match"
+            accessibilityLabel={t('ui.editor.replaceThis')}
+            tooltip={tooltipBubble(t('ui.editor.replaceThis'))}
             onPress={replace}
           >
             <Icon icon={Replace} {...glyph} />
           </InputGroupButton>
           <InputGroupButton
             size="icon-xs"
-            accessibilityLabel="Replace all matches"
+            accessibilityLabel={t('ui.editor.replaceAll')}
+            tooltip={tooltipBubble(t('ui.editor.replaceAll'))}
             onPress={replaceAll}
           >
             <Icon icon={ReplaceAll} {...glyph} />
@@ -328,13 +337,13 @@ function matchLabel(
   result: EditorSearchResult | null | undefined,
 ): string {
   if (!search.query) return '';
-  if (result?.error) return 'Invalid pattern';
+  if (result?.error) return t('ui.editor.invalidPattern');
   const count = result?.count ?? 0;
-  if (count === 0) return 'No results';
+  if (count === 0) return t('ui.noResults');
   const current = result?.current;
   return current === undefined || current === null
-    ? `${count} matches`
-    : `${current + 1} of ${count}`;
+    ? t('ui.editor.matches', { count })
+    : t('ui.editor.position', { current: current + 1, total: count });
 }
 
 /**

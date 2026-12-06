@@ -12,7 +12,7 @@ import {
   shape,
   stroke,
 } from '../../lib/ui/theme';
-import { AsText } from '../../lib/ui/utils';
+import { AsText, joinClass, selectionClass } from '../../lib/ui/utils';
 
 /** An alert's variants: `default`, the card's surface in the text color; `destructive`, the danger tone's ink. */
 export type AlertVariant = 'default' | 'destructive';
@@ -27,6 +27,10 @@ export type AlertProps = ViewProps & {
    * @default "default"
    */
   variant?: AlertVariant;
+  /** Its texts are selected and copied together (default `true`); `false` leaves them to the platform, as a notice that reads as a control's label does.
+   * @default true
+   */
+  selectable?: boolean;
 };
 
 /** An alert's title: one line, in the notice's ink. */
@@ -44,10 +48,15 @@ export const ALERT_ICON = 16;
  * `variant="destructive"` says the notice is about a failure, and the parts under it wear the
  * danger tone. Write the icon first (an `Icon` of `ALERT_ICON` points in the notice's ink; the
  * terminal draws no icons), then `AlertTitle` and `AlertDescription`.
+ *
+ * The notice is one selection: a drag or Select All takes its title and its note together, in the
+ * brand's tint (`selectionClass`), and `selectable={false}` leaves the texts to the platform. An
+ * icon and anything else the app draws are not text, so they never join it.
  */
 export function Alert(props: AlertProps) {
   const [, rest] = split(props, [
     'variant',
+    'selectable',
     'children',
     'class',
     'classList',
@@ -58,7 +67,8 @@ export function Alert(props: AlertProps) {
       <View
         {...rest}
         role="alert"
-        class={props.class}
+        selectable={props.selectable ?? true}
+        class={joinClass(selectionClass, props.class)}
         classList={props.classList}
         style={[alertLook.root(), props.style ?? null]}
       >

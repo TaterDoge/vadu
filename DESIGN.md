@@ -212,7 +212,7 @@ NSH Gallery: graphite dark and paper light surfaces with citrus lime (`#c6ef6a`)
 
 ## Typography
 
-- NSH Gallery defaults to `font-sans: system-ui` and `font-mono: monospace`. vadu sets both to `Geist Mono, monospace` in `theme.json`.
+- The active theme sets the UI font. NSH Gallery uses `font-sans: system-ui` and `font-mono: monospace`. vadu defines the shortcut key font with `font-key` in `theme.json`.
 - **`caption`**: 11px / 16px, weight 400, letter-spacing 0px
 - **`detail`**: 12px / 16px, weight 400, letter-spacing 0px
 - **`body`**: 13px / 20px, weight 400, letter-spacing 0px

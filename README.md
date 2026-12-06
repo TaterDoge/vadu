@@ -56,11 +56,10 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 ## 原生主题
 
-设置 → 外观可选择浅色、深色或跟随系统，支持默认色、蓝色、翠绿、琥珀、玫红、紫色六种强调色，以及 Nova / Lyra 两种风格。默认跟随系统、使用预设的黄绿色和 Nova。切换即时作用于设置与翻译窗口，启动时从 `vadu.config` 恢复已保存的选择。
+设置 → 外观提供 shadcn-nsh v0.16.1 的六种界面风格：NSH Gallery、shadcn/ui、Solid Glass、Apple、Material 和 WinUI 3。默认使用 NSH Gallery，显示模式跟随系统。风格切换即时应用于设置窗口和翻译浮窗，启动时从 `vadu.config` 恢复选择。
 
-- NSH Gallery 预设来自 shadcn-nsh v0.16.1 的 `init --theme nsh-gallery`。`lib/ui/preset.ts` 导出 Theme v5 预设，`theme.json` 提供构建时配色与应用自定义 token。外观设置通过 `defineTheme` 和 `selectTheme` 应用强调色和字体，通过 `setColorScheme` 应用显示模式。琥珀色使用深色前景。
-- Nova 使用 Geist Mono，Lyra 使用 JetBrains Mono。两种字体随应用打包，来源与 OFL 许可证见 `assets/fonts/`。键帽修饰键符号使用 Lucida Grande。
-- 组件采用 Gallery 的圆角、渐变和阴影，按钮的键盘焦点沿用 Gallery 预设，使用 `ring` 色边框和 3 点半透明光环。普通输入框的焦点边框使用当前强调色。滚动条沿用 NSH 原生实现，窗口拖拽使用 `desktop.windowDrag`。
+- 显示模式和主题色可独立设置。默认色使用当前风格的预设主色，可另选蓝色、翠绿、琥珀、玫红或紫色。琥珀色使用深色前景。
+- NSH Gallery 是构建预设，另外五套来自 `themes/`。组件从所选主题读取圆角、材质、字体和焦点反馈。键帽修饰键符号使用 Lucida Grande。Apple 与 WinUI 3 的原生材质由宿主平台决定。
 
 ## 配置并开始翻译
 

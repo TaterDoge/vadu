@@ -94,7 +94,7 @@ function ModelPickerSheet() {
       open={model.modelPickerOpen()}
       onOpenChange={({ open }) => model.changeModelPicker(open)}
     >
-      <SheetContent side="right" accessibilityLabel="管理模型">
+      <SheetContent side="right" scroll={false} accessibilityLabel="管理模型">
         <SheetHeader>
           <SheetTitle>选择模型</SheetTitle>
           <SheetDescription>点击模型切换启用状态</SheetDescription>

@@ -285,7 +285,14 @@ function sliderLook(o: SliderLookOptions) {
           .filter(Boolean)
           .join(' ');
       }
-      return ['rounded-full', fade(), pressMod, ring].filter(Boolean).join(' ');
+      // A glass knob turns clear while it is held (`pressedOpacity`), so the rail shows through it.
+      const lift =
+        h.knobPressedOpacity === 1
+          ? ''
+          : `data-dragging:opacity-[${h.knobPressedOpacity}]`;
+      return ['rounded-full', fade(), pressMod, lift, ring]
+        .filter(Boolean)
+        .join(' ');
     },
     get thumbStyle(): ViewStyle {
       const h = slots();

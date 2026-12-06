@@ -170,7 +170,7 @@ const focusLine = {
 } as const;
 
 /** The line class a state draws: `field.focus.width` wide, never assembled. */
-export function fieldFocusLine(state: EdgeFocus): string {
+function fieldFocusLine(state: EdgeFocus): string {
   const width = fieldDrawn(control('field')).focusWidth;
   const line = focusLine[state][width as 1 | 2 | 3];
   if (line === undefined) {

@@ -104,7 +104,7 @@ function classRadius(value: string): number | undefined {
  * (`hover:rounded-*`) states no resting corner. `style` still wins over these: a frame lays this
  * before its own style.
  */
-export function classCornerStyle(
+function classCornerStyle(
   className?: string,
   classList?: Record<string, boolean | null | undefined>,
 ): ViewStyle | undefined {
@@ -154,7 +154,7 @@ export interface SurfaceFrameProps {
   readonly classList?: Record<string, boolean | null | undefined>;
   /** The view's style; a caller that wants the surface's own style too puts it first. */
   readonly style?: StyleProp<ViewStyle>;
-  /** The id UI tests find the view by. */
+  /** The view's test id. */
   readonly testID?: string;
   /** Content drawn in the surface. Read once. */
   readonly children?: JSX.Element;
@@ -258,7 +258,7 @@ export interface ThemedSurfaceProps {
   readonly classList?: Record<string, boolean | null | undefined>;
   /** Style laid over the surface's own style. */
   readonly style?: StyleProp<ViewStyle>;
-  /** The id UI tests find the view by. */
+  /** The view's test id. */
   readonly testID?: string;
   /** Content drawn in the surface. Read once and passed to whichever view paints it. */
   readonly children?: JSX.Element;
@@ -329,7 +329,7 @@ function progressiveBlurStyle(options?: ProgressiveBlurOptions): ViewStyle {
 export interface ProgressiveBlurProps extends ProgressiveBlurOptions {
   readonly class?: string;
   readonly style?: StyleProp<ViewStyle>;
-  /** The id UI tests find the band by. */
+  /** The band's test id. */
   readonly testID?: string;
 }
 

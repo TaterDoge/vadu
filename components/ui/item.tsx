@@ -14,6 +14,7 @@ import {
   surface,
   terminal,
 } from '../../lib/ui/theme';
+import { joinClass, selectionClass } from '../../lib/ui/utils';
 
 /**
  * An item's surface: `default` (nothing around it, for a list of rows with a separator),
@@ -32,7 +33,12 @@ export type ItemSize = 'default' | 'sm';
  */
 export type ItemMediaVariant = 'default' | 'icon' | 'image';
 
-/** A list of items: a column with `role="list"`. */
+/**
+ * A list of items: a column with `role="list"`, drawn as `ul` on the web (`web={{ element }}`
+ * overrides it), its rows there `li`. A row only counts as one of its items when it is a direct
+ * child of the group: a list that wraps its rows in something else keeps `role="list"` and reads
+ * as a list on the screens that take it, but the web sees a `ul` of that other thing.
+ */
 export type ItemGroupProps = ViewProps;
 
 /** A hairline between items. */
@@ -48,6 +54,12 @@ export type ItemProps = ViewProps & {
    * @default "default"
    */
   size?: ItemSize;
+  /** The row's words — its title and its description — are selected and copied together (default
+   * `true`), in the brand's tint; `false` leaves them to the platform, as a row that is itself
+   * pressable needs (its drag is the press).
+   * @default true
+   */
+  selectable?: boolean;
 };
 
 /** What sits before an item's content: an avatar, an icon's tile, a clipping frame. */
@@ -61,7 +73,10 @@ export type ItemMediaProps = ViewProps & {
 /** An item's title and description, beside its media and its actions. */
 export type ItemContentProps = ViewProps;
 
-/** An item's title. */
+/**
+ * An item's title. It is a row's label, not a section heading: a list of 200 rows would give a
+ * reader 200 headings to jump through. Give it `role="header"` when a row is a section of its own.
+ */
 export type ItemTitleProps = TextProps;
 
 /** A quieter line under an item's title, wrapping to two lines. */
@@ -76,13 +91,20 @@ export type ItemHeaderProps = ViewProps;
 /** A line across the whole row under its content. */
 export type ItemFooterProps = ViewProps;
 
-/** A list of items. */
+/** A list of items, a `ul` on the web. */
 export function ItemGroup(props: ItemGroupProps) {
-  const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
+  const [own, rest] = split(props, [
+    'web',
+    'class',
+    'classList',
+    'style',
+    'children',
+  ]);
   return (
     <View
       {...rest}
       role="list"
+      web={{ element: 'ul', ...own.web }}
       class={props.class}
       classList={props.classList}
       style={[itemLook.group, props.style ?? null]}
@@ -92,12 +114,17 @@ export function ItemGroup(props: ItemGroupProps) {
   );
 }
 
-/** A hairline between items. */
+/**
+ * A hairline between items. On the web it is a `li` with `role="none"`: a list's children are
+ * `li`s, and a separator is none of its items.
+ */
 export function ItemSeparator(props: ItemSeparatorProps) {
-  const [, rest] = split(props, ['class', 'classList', 'style']);
+  const [own, rest] = split(props, ['web', 'class', 'classList', 'style']);
   return (
     <View
       {...rest}
+      role="none"
+      web={{ element: 'li', ...own.web }}
       class={props.class}
       classList={props.classList}
       style={[itemLook.separator, props.style ?? null]}
@@ -105,11 +132,13 @@ export function ItemSeparator(props: ItemSeparatorProps) {
   );
 }
 
-/** One row, `variant="default"` and `size="default"` unless told otherwise. */
+/** One row, `variant="default"` and `size="default"` unless told otherwise; a `li` on the web. */
 export function Item(props: ItemProps) {
-  const [, rest] = split(props, [
+  const [own, rest] = split(props, [
     'variant',
     'size',
+    'selectable',
+    'web',
     'class',
     'classList',
     'style',
@@ -118,7 +147,9 @@ export function Item(props: ItemProps) {
   return (
     <View
       {...rest}
-      class={props.class}
+      selectable={props.selectable ?? true}
+      web={{ element: 'li', ...own.web }}
+      class={joinClass(selectionClass, props.class)}
       classList={props.classList}
       style={[
         itemLook.item(props.variant ?? 'default', props.size ?? 'default'),
@@ -251,13 +282,14 @@ interface ItemLook {
   readonly separator: ViewStyle;
   /** A row: `variant` picks its surface, `size` its padding and gaps. */
   item(variant: ItemVariant, size: ItemSize): ViewStyle;
-  /** What sits before the content: the icon's tile or the image's frame. */
+  /** What sits before the content: the icon's tile or the image's frame, out of the row's
+   * selection (art and an icon say nothing a copy needs). */
   media(variant: ItemMediaVariant): ViewStyle;
   /** The title and its description: a column that takes the room the row leaves. */
   readonly content: ViewStyle;
   readonly title: TextStyle;
   readonly description: TextStyle;
-  /** The controls at the row's end. */
+  /** The controls at the row's end: a button or a menu, out of the row's selection. */
   readonly actions: ViewStyle;
   /** A line across the row before its content (a title and a trailing word). */
   readonly full: ViewStyle;
@@ -321,11 +353,13 @@ const itemLook: ItemLook = {
     };
   },
   get actions(): ViewStyle {
+    // A row of controls: they take presses, not part of a copy of the row.
     return {
       flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      userSelect: 'none',
     };
   },
   get full(): ViewStyle {
@@ -390,7 +424,12 @@ function pointerItem(variant: ItemVariant, size: ItemSize): ViewStyle {
 
 /** Media with no tile: the app's own avatar or dot, never shrunk. */
 function plainMedia(): ViewStyle {
-  return { flexShrink: 0, alignItems: 'center', justifyContent: 'center' };
+  return {
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    userSelect: 'none',
+  };
 }
 
 /** An icon's tile: a square well with a hairline edge. */
@@ -405,6 +444,7 @@ function iconMedia(side: number): ViewStyle {
     borderWidth: stroke.hairline,
     borderColor: colors.border,
     backgroundColor: surface('inset').style.backgroundColor,
+    userSelect: 'none',
   };
 }
 
@@ -419,6 +459,7 @@ function imageMedia(side: number): ViewStyle {
     overflow: 'hidden',
     ...rounded(shape.control),
     backgroundColor: surface('inset').style.backgroundColor,
+    userSelect: 'none',
   };
 }
 

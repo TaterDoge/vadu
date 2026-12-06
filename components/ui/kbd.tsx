@@ -3,6 +3,7 @@
 import type { JSX, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, token, View } from 'nsh';
 
+import { BAR_TEXT_CAP, capsuleHeight } from '../../lib/ui/sizes';
 import {
   colors,
   font,
@@ -39,7 +40,9 @@ export function Kbd(props: KbdProps) {
       classList={props.classList}
       style={[look.kbd, { pointerEvents: 'none' }, props.style ?? null]}
     >
-      <AsText style={look.text}>{props.children}</AsText>
+      <AsText style={look.text} maxFontSizeMultiplier={BAR_TEXT_CAP}>
+        {props.children}
+      </AsText>
     </View>
   );
 }
@@ -77,8 +80,9 @@ const side = 24;
 /**
  * A key's look, after shadcn/ui's `Kbd`: 24 points with a pointer (one Cell row in the terminal), as wide as its name with a padding either side and at least a square, the theme's
  * small corners, a hairline edge and the `muted` fill, the name small (12 points), medium and in
- * the muted ink. The terminal draws no fill and no edge, its keys standing in the row as their
- * names in the monospaced face.
+ * the muted ink. Its name and cap scale up to `BAR_TEXT_CAP`. The terminal draws no fill and no
+ * edge, its keys standing in the row as their names in the
+ * monospaced face.
  */
 const kbdLook: KbdLook = {
   get kbd(): ViewStyle {
@@ -92,11 +96,12 @@ const kbdLook: KbdLook = {
   },
 };
 
-/** The cap on a pointer or a touch screen: 20 points, a hairline, the muted fill. */
+/** The cap on a pointer or a touch screen: a hairline and the muted fill. */
 function cap(): ViewStyle {
+  const size = capsuleHeight(side, BAR_TEXT_CAP);
   return {
-    height: side,
-    minWidth: side,
+    height: size,
+    minWidth: size,
     paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',

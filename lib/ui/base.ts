@@ -365,7 +365,7 @@ export const baseSpec: ThemeSpec = {
       knob: {
         size: { pointer: 16, touch: 20 },
         on: 'same',
-        pressed: 'same',
+        pressed: { pointer: 18, touch: 22 },
         background: {
           light: 'oklch(1 0 0)',
           dark: 'oklch(0.92199 0.00419 271.367)',
@@ -403,7 +403,7 @@ export const baseSpec: ThemeSpec = {
       band: { pointer: 20, touch: 32 },
       knob: {
         size: { pointer: 14, touch: 20 },
-        pressed: { pointer: 14, touch: 32 },
+        pressed: { pointer: 16, touch: 32 },
         background: {
           light: 'oklch(1 0 0)',
           dark: 'oklch(0.92199 0.00419 271.367)',

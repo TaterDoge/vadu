@@ -15,6 +15,7 @@ import {
 import { disabledFade } from '../../lib/ui/feedback';
 import { joinFieldState } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
+import { Icon, type IconSource } from '../../lib/ui/icons';
 import { pressSink, pressTransition } from '../../lib/ui/motion';
 import {
   pressStretch,
@@ -93,6 +94,11 @@ export type ToggleProps = Omit<BaseToggleProps, 'children'> & {
    * children say it here.
    */
   text?: boolean;
+  /** An icon before the label (or alone): a lucide `IconNode`, or an image source, such as a set's
+   * SVG `data:` URI. Drawn in `toggleGlyph`'s size and ink, the label's color while on. The
+   * terminal draws no icon: a toggle with no label there shows its `accessibilityLabel` instead,
+   * or nothing. */
+  icon?: IconSource;
   /** A string is the label, in `toggleLabel`'s type; anything else is drawn as given. A string
    * label is also the toggle's name for screen readers, unless `accessibilityLabel` says otherwise. */
   children?: string | JSX.Element;
@@ -120,6 +126,7 @@ export function Toggle(props: ToggleProps) {
     'variant',
     'size',
     'text',
+    'icon',
     'children',
     'style',
     'hoverStyle',
@@ -149,12 +156,7 @@ export function Toggle(props: ToggleProps) {
   };
   const look = toggleLook(options);
   const stretch = pressStretch({ compact: true });
-  const content =
-    typeof kids === 'string' ? (
-      <Text style={toggleLabel(() => props.pressed, options)}>{kids}</Text>
-    ) : (
-      kids
-    );
+  const content = toggleContent(props, options);
   return (
     <BaseToggle
       {...rest}
@@ -197,6 +199,43 @@ export function ToggleGroup(props: ToggleGroupProps) {
 /** The tier the theme measures at: a pointer's compact padding, a touch screen's roomier one. */
 const pointer = platform.desktop;
 
+/**
+ * What a toggle draws: its icon (`toggleGlyph`), its string label (`toggleLabel`) or both, in the
+ * row `TOGGLE_CONTENT` lays out. Custom children are drawn as given, after the icon.
+ *
+ * The terminal draws no icons: an icon-only toggle shows its `accessibilityLabel` there, in the
+ * label's type, or nothing when it has no name.
+ */
+function toggleContent(props: ToggleProps, options: ToggleLookOptions) {
+  // Read once, here where the content is made (the look's `options` read the props live).
+  const kids = props.children;
+  const icon = props.icon;
+  if (terminal && icon && typeof kids !== 'string') {
+    return props.accessibilityLabel ? (
+      <Text style={toggleLabel(() => props.pressed, options)}>
+        {props.accessibilityLabel}
+      </Text>
+    ) : null;
+  }
+  const glyph = icon ? (
+    <Icon icon={icon} {...toggleGlyph(() => props.pressed, options)} />
+  ) : null;
+  if (typeof kids === 'string') {
+    return (
+      <>
+        {glyph}
+        <Text style={toggleLabel(() => props.pressed, options)}>{kids}</Text>
+      </>
+    );
+  }
+  return (
+    <>
+      {glyph}
+      {kids}
+    </>
+  );
+}
+
 /** The row a toggle's icon and label sit in: the look's own layout, and the stretch's counter-scale's. */
 const TOGGLE_CONTENT: ViewStyle = {
   flexDirection: 'row',
@@ -211,8 +250,13 @@ const TOGGLE_CONTENT: ViewStyle = {
  * type role, all read where they are used so they follow `selectTheme`; the padding is the
  * toggle's own (no scale has a step for it).
  *
+ * density: the padding is the toggle's own 8 / 10 / 12 with a pointer and 10 / 12 / 14 on touch;
+ * no `metrics.control.padding` step has a second tier (`8/8`, and 6/8 in WinUI) and no
+ * `metrics.density.pad` one is 8/10.
+ *
  * Exported for a container that measures its tools itself (`Toolbar` budgets its folding by the
- * default side); a demo reads the theme's roles instead, so it follows `selectTheme`.
+ * default side); a view that only sizes itself to a toggle reads the theme's roles instead, so it follows
+ * `selectTheme`.
  */
 export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
   sm: {

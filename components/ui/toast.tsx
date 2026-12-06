@@ -10,6 +10,7 @@ import {
   type ToastProps as BaseToastProps,
   ToastStack,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import {
   CircleCheck,
@@ -33,7 +34,7 @@ import {
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
-import { joinClass } from '../../lib/ui/utils';
+import { joinClass, partTestID } from '../../lib/ui/utils';
 import { Button } from './button';
 import { Spinner } from './spinner';
 
@@ -71,12 +72,17 @@ export interface ToastOptions {
   duration?: number;
   type?: ToastType;
   action?: ToastActionOptions;
-  /** `true` is a close button labelled "Close"; a string is that button's accessible label. */
+  /**
+   * `true` is a close button labelled with `ui.close` (`Close`, in the app's language); a string
+   * is that button's accessible label.
+   */
   closeButton?: boolean | string;
   /** A bar under the text, 0 to 1. `null` clears it. */
   progress?: number | null;
   /** Called once the toast is gone. The action's label when that closed it, otherwise `null`. */
   onDismiss?: (reason: string | null) => void;
+  /** The toast's test id; its mark is `<testID>-spinner` while loading, `<testID>-icon` after. */
+  testID?: string;
 }
 
 /** A change `toast.update` applies in place. `null` clears `description`, `action` or `progress`. */
@@ -138,7 +144,12 @@ export type ToastActionProps = {
 
 /**
  * The action button of a toast (an Undo, a Retry): the theme's primary `Button`, sized by the
- * toast — 28 points tall with a pointer, 36 on a touch screen, its hit slop making 44.
+ * toast — the default step with a pointer, the small one on a touch screen (`sm`'s height, a hit
+ * slop making the target 44).
+ *
+ * density: the pointer takes the button's `default` step with 10 points of side padding, the touch
+ * screen its `sm` one; no `metrics.height` step is that pair (`sm` is 24/32, `md` 28/40, `lg`
+ * 32/48).
  */
 export function ToastAction(props: ToastActionProps) {
   return (
@@ -328,9 +339,12 @@ function toastText(): TextStyle {
 }
 
 /**
- * The size of a toast's action: 28 points tall with a pointer, 10 points of padding at its sides
- * (the default button has 12); `small` on a touch screen (36, a hit slop making 44), so the toast
- * stays a compact row.
+ * The size of a toast's action: 10 points of padding at its sides with a pointer (the `default`
+ * button has 12); `small` on a touch screen (the theme's small height, a hit slop making the
+ * target 44), so the toast stays a compact row.
+ *
+ * density: the same step `ToastAction` takes (the `default` button with a pointer, `sm` on touch);
+ * no `metrics.height` step is that pair.
  */
 const toastActionInset: ViewStyle = { paddingHorizontal: 10 };
 
@@ -373,6 +387,7 @@ interface ToastRecord {
   closeButton?: boolean | string;
   progress?: number;
   onDismiss?: (reason: string | null) => void;
+  testID?: string;
 }
 
 const kinds: Record<
@@ -470,7 +485,11 @@ function raise(title: string, options?: ToastOptions): string {
   }
   if (terminal)
     for (const entry of shown()) if (entry.id !== id) manager.dismiss(entry.id);
-  const record: ToastRecord = { title, onDismiss: options?.onDismiss };
+  const record: ToastRecord = {
+    title,
+    onDismiss: options?.onDismiss,
+    testID: options?.testID,
+  };
   if (options?.description) record.description = options.description;
   if (options?.type) record.type = options.type;
   if (options?.action) record.action = options.action;
@@ -489,13 +508,14 @@ function choose(id: string, label: string) {
   toast.dismiss(id);
 }
 
+/** The close button's accessible label: the app's own words first, then `ui.close`. */
 function closeLabel(value: boolean | string | undefined): string | undefined {
   if (!value) return undefined;
-  return typeof value === 'string' ? value : 'Close';
+  return typeof value === 'string' ? value : t('ui.close');
 }
 
 /** The mark of a type: a spinner while loading, a lucide glyph otherwise. */
-function KindMark(props: { type: ToastType }) {
+function KindMark(props: { type: ToastType; testID?: string }) {
   const spec = () => (props.type === 'loading' ? undefined : kinds[props.type]);
   return (
     <If
@@ -503,7 +523,10 @@ function KindMark(props: { type: ToastType }) {
       else={
         <If when={spec()}>
           {(entry) => (
-            <View testID={`toast-mark-${props.type}`} style={{ flexShrink: 0 }}>
+            <View
+              testID={partTestID(props.testID, 'icon')}
+              style={{ flexShrink: 0 }}
+            >
               <Icon icon={entry().icon} size={18} tint={entry().tint()} />
             </View>
           )}
@@ -511,7 +534,7 @@ function KindMark(props: { type: ToastType }) {
       }
     >
       <Spinner
-        testID="toast-spinner"
+        testID={partTestID(props.testID, 'spinner')}
         diameter={18}
         tint={surface('overlay').ink}
       />
@@ -528,7 +551,7 @@ function ToastItem(props: { entry: ToastEntry }) {
   const close = () => closeLabel(record().closeButton);
   return (
     <Toast
-      testID={props.entry.id}
+      testID={record().testID}
       transitionStatus={props.entry.status}
       accessibilityLabel={[record().title, record().description]
         .filter(Boolean)
@@ -540,7 +563,7 @@ function ToastItem(props: { entry: ToastEntry }) {
       swipingClass="transition-none"
     >
       <If when={type()}>
-        <KindMark type={type()!} />
+        <KindMark type={type()!} testID={record().testID} />
       </If>
       <View style={toastTextColumn}>
         <Text style={toastTitle()}>{record().title}</Text>

@@ -147,9 +147,9 @@ export function compactSinkClass(
  * It returns the style to call where the field draws it (`style={shake.style()}`): a component's
  * body runs once, so only the style an expression builds is read again when the shake starts and
  * ends. At rest it is `null`, so a quiet field has no transform at all. `playing()` says whether
- * it is under way, for a control that holds its press until the field has answered; `plays()` is
- * how many it has played, for a test, which cannot time one — the shake can start and end inside
- * the step that pressed.
+ * it is under way, for a control that holds its press until the field has answered. `plays()` is
+ * how many shakes the tick has started: the shake can begin and end inside the step that pressed,
+ * so a control that reports the rejection reads the count rather than the transform.
  */
 export function createRejectShake(tick: () => number | undefined): {
   style: () => ViewStyle | null;

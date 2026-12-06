@@ -10,6 +10,7 @@ import {
   NavStack as BaseNavStack,
   type NavStackProps as BaseNavStackProps,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import { ChevronLeft, Icon } from '../../lib/ui/icons';
 import {
@@ -127,7 +128,10 @@ export function PageHeader(props: PageHeaderProps) {
       style={[look.header(), props.style ?? null]}
     >
       <If when={props.above()}>
-        <IconButton accessibilityLabel="Back" onPress={() => props.back?.()}>
+        <IconButton
+          accessibilityLabel={t('ui.navStack.back')}
+          onPress={() => props.back?.()}
+        >
           <Icon
             icon={ChevronLeft}
             size={look.backGlyph().size}
@@ -261,6 +265,8 @@ const navPageSize = {
     return Math.max(controlHeight.lg, HEADER);
   },
   get padding() {
+    // density: shadcn's `px-3` with a pointer and the touch screen's 16; no theme states 12/16 as
+    // `metrics.density.pad` (NSH Gallery's is 12/12, the platform themes' 16/16).
     return pointer ? 12 : 16;
   },
   gap: 8,

@@ -22,7 +22,11 @@ export function useShortcutSettings() {
 
   function showToast(text: string, persistent = false) {
     persistentToast = persistent;
-    toast(text, { id: toastId, duration: persistent ? Infinity : 3000 });
+    toast(text, {
+      id: toastId,
+      testID: toastId,
+      duration: persistent ? Infinity : 3000,
+    });
   }
 
   function dismissPersistent() {

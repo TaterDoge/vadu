@@ -25,10 +25,10 @@ import type {
   SurfaceSpec,
 } from '../schema';
 import { colors, resolveColor, resolveTokenAliases } from './colors';
-import { stroke } from './metrics';
+import { snapStroke, stroke } from './metrics';
 import { activeSpec, cache, isDark, readMode, terminal } from './state';
 
-/** Default hairline edge width in points used by rail/knob edge shadow helpers. */
+/** Default edge width in points for the rail/knob edge shadow helpers: one point, on whole device pixels. */
 export const EDGE_WIDTH = 1;
 
 export type ElevationLevel = 'sm' | 'md' | 'lg' | 'xl';
@@ -313,7 +313,7 @@ function edgeShadow(
 ): string {
   const line =
     borderColor && borderColor !== 'transparent'
-      ? `${inset ? 'inset ' : ''}0 0 0 ${width}px ${borderColor}`
+      ? `${inset ? 'inset ' : ''}0 0 0 ${snapStroke(width)}px ${borderColor}`
       : undefined;
   const shade = boxShadow && boxShadow !== 'none' ? boxShadow : undefined;
   const parts = [line, shade].filter((p): p is string => p !== undefined);

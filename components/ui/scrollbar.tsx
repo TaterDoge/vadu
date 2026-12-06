@@ -66,7 +66,7 @@ Scrollbar.setTheme = (theme?: ScrollbarTheme | null) => {
 /** The colors of a scrollbar's parts (`theme`), from `nsh/base`. */
 export type { ScrollbarTheme };
 
-// Shared scrollbar primitives. Gallery and the showcase spread `scrollbarTheme`.
+// Shared scrollbar primitives
 
 /**
  * The scroll bars every scroll view and list wears, in place of the
@@ -94,16 +94,21 @@ export const scrollbarTheme: ScrollbarTheme = {
   // are the theme's `state.rest-opacity` and `state.pressed-opacity`, written into the string.
   get vertical() {
     return {
+      // density: the indicator's inset, 4 points with a pointer and 2 on touch; no `metrics` step
+      // is 2/4.
       class: `absolute inset-y-0 right-0 w-4 items-end ${touch ? 'p-0.5' : 'p-1'}`,
       // Grows inward from the bar's right edge, the one it sits on: `origin-right`, so a press and
       // a hover widen it toward the content instead of off the view's edge.
+      // density: `thickness`, 6 points with a pointer and 3 on touch.
       thumbClass: `${touch ? 'w-[3px]' : 'w-1.5'} rounded-full origin-right hover:scale-x-[${engagement}] active:scale-x-[${engagement}] ${thumbFill()}`,
       thumbStyle: thumbMotion(),
     };
   },
   get horizontal() {
     return {
+      // density: the indicator's inset, 4 points with a pointer and 2 on touch (`vertical`'s).
       class: `absolute inset-x-0 bottom-0 h-4 items-end ${touch ? 'p-0.5' : 'p-1'}`,
+      // density: `thickness`, 6 points with a pointer and 3 on touch.
       thumbClass: `${touch ? 'h-[3px]' : 'h-1.5'} rounded-full origin-bottom hover:scale-y-[${engagement}] active:scale-y-[${engagement}] ${thumbFill()}`,
       thumbStyle: thumbMotion(),
     };
@@ -115,7 +120,10 @@ export const scrollbarTheme: ScrollbarTheme = {
 /** Whether the screen is a finger's, which takes a thinner bar and its smaller inset. */
 const touch = !platform.desktop;
 
-/** The thumb's thickness at rest: 6 points, or 3, the system's indicator, on a touch screen. */
+/** The thumb's thickness at rest: 6 points, or 3, the system's indicator, on a touch screen.
+ *
+ * density: the platform's own scroll indicator — 6 points with a pointer, 3 on a touch screen, as
+ * macOS, iOS and Android draw them; no `metrics` step is 3/6. */
 const thickness = touch ? 3 : 6;
 
 /** The thumb's thickness under the pointer or while dragged: 8 points. It is reached by a scale

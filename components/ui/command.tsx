@@ -1,5 +1,5 @@
-// Command: the palette's parts (`CommandRow`, `CommandHeading`, `CommandEmpty`, `CommandKeys`)
-// and the `Command` that wears its look.
+// Command: the palette's parts (`CommandRow`, `CommandHeading`, `CommandEmpty`) and the `Command`
+// that wears its look.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, StyleProp, TextStyle, ViewStyle } from 'nsh';
@@ -12,9 +12,10 @@ import {
   type CommandProps as BaseCommandProps,
   type CommandRef,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import { disabledClass, pressedClass } from '../../lib/ui/feedback';
-import { Check, Icon, type IconNode, Search } from '../../lib/ui/icons';
+import { Check, Icon, type IconSource, Search } from '../../lib/ui/icons';
 import { motionClass } from '../../lib/ui/motion';
 import {
   itemRadius,
@@ -44,7 +45,7 @@ export type { CommandGroup };
 export type { CommandRef };
 
 /** A shortcut's keys, as hints show them here (`entry.shortcutLabel`): the library's one keycap, `kbd`'s. */
-export function CommandKeys(props: {
+function CommandKeys(props: {
   label: string;
   /** Tailwind classes on the key, after `Kbd`. */
   class?: string;
@@ -99,7 +100,8 @@ export function CommandHeading(props: {
  */
 export function CommandRow(props: {
   entry: CommandEntry;
-  icon?: IconNode;
+  /** The row's icon: a lucide `IconNode`, or an image source, such as a set's SVG `data:` URI. */
+  icon?: IconSource;
   detail?: string;
   note?: string;
   /** Tailwind classes on the row, after its layout. */
@@ -254,7 +256,7 @@ export function Command(props: CommandProps) {
       groupStyle={over(commandStyles.group, props.groupStyle)}
       separatorClass={joinClass(commandClasses.separator, props.separatorClass)}
       separatorStyle={over(commandStyles.separator, props.separatorStyle)}
-      placeholder={props.placeholder ?? 'Type a command or search…'}
+      placeholder={props.placeholder ?? t('ui.command.placeholder')}
       searchPrefix={
         props.searchPrefix === undefined ? (
           <Icon icon={Search} size={16} tint={colors.mutedForeground} />
@@ -274,7 +276,7 @@ export function Command(props: CommandProps) {
       }
       empty={
         props.empty === undefined ? (
-          <CommandEmpty label="No results." />
+          <CommandEmpty label={t('ui.noResults')} />
         ) : (
           props.empty
         )
@@ -312,7 +314,13 @@ const commandClasses = {
    * its own padding sets its text where theirs starts.
    */
   searchBar: `flex-row flex-nowrap items-center gap-2 border-b border-border ${terminal ? '' : 'px-3'}`,
-  /** The search field. */
+  /**
+   * The search field: shadcn/ui's `h-11` and `text-sm` with a pointer (44 and 14), NSH Gallery's
+   * taller 48 and 16 on a touch screen.
+   *
+   * density: 44/48 with 14/16 text; no `metrics.height` step is 44/48 and no type role is 14/16
+   * (`label` is 14/15).
+   */
   search: `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11 text-sm' : 'h-12 text-base'} text-foreground placeholder:text-muted-foreground`,
   /** A section's header: its sides are the group's padding. */
   group: 'pt-2.5 pb-1',
@@ -337,14 +345,17 @@ function commandOverlayStyle(): ViewStyle {
 // Private helpers & looks
 
 /**
- * A palette row's sizes: the theme's tallest control height, 32 with a pointer, and the theme's
- * detail type size. Read where the row is drawn, so a theme switch redraws them.
+ * A palette row's sizes: the theme's tallest control height, and the theme's detail type size. Read
+ * where the row is drawn, so a theme switch redraws them.
  */
 const size = {
   get row() {
     return controlSize.row;
   },
   get rowSm() {
+    // density: NSH Gallery's palette row, 32 with a pointer and the theme's tallest height on
+    // touch; `controlHeight.lg` is not 32/48 in every theme (Material 40/56, WinUI 40/48), so the
+    // pointer value stays a literal.
     return desktop ? 32 : controlSize.row;
   },
   get detail() {

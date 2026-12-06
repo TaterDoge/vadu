@@ -5,7 +5,18 @@
 import type { JSX, TextProps } from 'nsh';
 import { split, Text } from 'nsh';
 
-/** A part's classes by name (`RichEditorClasses`'s `nodes`, `marks`): a node type's, a mark's. */
+/**
+ * A selection's highlight as a class on the view around the text (`selection:bg-*`): the brand at
+ * 25%, the tint `editorClasses.selection` gives a chosen passage and the one every field hands its
+ * text (`fieldText`'s `selectionColor`). A view wears it whether or not it is `selectable`: the
+ * texts inside a selectable view, and the ones that select on their own (`userSelect: "text"`),
+ * take the nearest view's color.
+ */
+export const selectionClass = 'selection:bg-brand/25';
+
+/** A part's classes by name (`RichEditorClasses`'s `nodes`, `marks`): a node type's, a mark's. The
+ * map an app writes to restyle one node or mark and keep the look's others, through
+ * `mergeClasses`. */
 export type PartMap = { [name: string]: string | null | undefined };
 
 /** A part's classes: the classes themselves, or a map of them by name, as a rich document has. */
@@ -57,6 +68,17 @@ function mergePartMap(base: PartMap | undefined, consumer: PartMap): PartMap {
     merged[name] = prior ? `${prior} ${classes}` : classes;
   }
   return merged;
+}
+
+/**
+ * The test id of a part a component draws itself, derived from the one the app gave the component:
+ * `<testID>-<part>`, and none when the app gave none. A component never names a part on its own.
+ */
+export function partTestID(
+  testID: string | undefined,
+  part: string,
+): string | undefined {
+  return testID ? `${testID}-${part}` : undefined;
 }
 
 /**

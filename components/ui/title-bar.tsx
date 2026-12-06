@@ -2,7 +2,7 @@
 // title bar is hidden, the window buttons of a frameless window, and the edges that resize it.
 
 import type { StyleProp, ViewProps, ViewStyle } from 'nsh';
-import { reduceMotion, signal, split, View } from 'nsh';
+import { reduceMotion, split, View } from 'nsh';
 import {
   TitleBar as BaseTitleBar,
   type TitleBarProps as BaseTitleBarProps,
@@ -14,6 +14,7 @@ import {
   type WindowControl,
   type WindowRef,
 } from 'nsh/desktop';
+import { t } from 'nsh/i18n';
 
 import { Icon, Plus, X } from '../../lib/ui/icons';
 import { cssMotion } from '../../lib/ui/motion';
@@ -25,16 +26,15 @@ import {
   surface,
   tints,
 } from '../../lib/ui/theme';
-import { type Live, read } from '../../lib/ui/utils';
 
 /** How tall a title bar is when the window reports no height of its own. */
 export const TITLE_BAR_HEIGHT = 40;
 
-/** The side of a traffic light. */
-export const TRAFFIC_LIGHT = 12;
+/** The side of a traffic light: the window controls' own geometry, private to this bar. */
+const TRAFFIC_LIGHT = 12;
 
-/** How wide a caption button is: the bar's height, a little wider. */
-export const CAPTION_BUTTON = 46;
+/** How wide a caption button is: the bar's height, a little wider; private to this bar. */
+const CAPTION_BUTTON = 46;
 
 /** A window's controls as the platform draws them: `traffic-lights`, macOS's three discs at the
  * leading end of the bar; `caption`, Windows' and Linux's cells at its trailing end. */
@@ -96,9 +96,6 @@ export type WindowControlsProps = ViewProps & {
  */
 export function WindowControls(props: WindowControlsProps) {
   const [, rest] = split(props, ['variant', 'style']);
-  // The glyphs show while the pointer is over the lights, as the system's do: one signal for the
-  // three of them, so moving along the group keeps them in.
-  const over = signal(false);
   if ((props.variant ?? 'traffic-lights') === 'caption')
     return (
       <View
@@ -113,13 +110,14 @@ export function WindowControls(props: WindowControlsProps) {
   return (
     <View
       {...rest}
-      onMouseEnter={() => over.set(true)}
-      onMouseLeave={() => over.set(false)}
+      // The glyphs show while the pointer is over the lights, as the system's do: the row is the
+      // hover group, so moving along it keeps all three in.
+      class="group"
       style={[titleBarLook.controls('traffic-lights'), props.style ?? null]}
     >
-      <Light control="close" shown={over} />
-      <Light control="minimize" shown={over} />
-      <Light control="maximize" shown={over} />
+      <Light control="close" />
+      <Light control="minimize" />
+      <Light control="maximize" />
     </View>
   );
 }
@@ -189,19 +187,31 @@ const resizeBoxes: Record<ResizeEdge, ViewStyle> = {
   },
 };
 
-/** The words assistive technologies read for a window button: macOS's names for the traffic
- * lights, Windows' and Linux's for the caption buttons. */
-const lightLabel: Record<WindowControl, string> = {
-  close: 'Close',
-  minimize: 'Minimize',
-  maximize: 'Zoom',
-};
+/** The words assistive technologies read for a traffic light: macOS's names, `Zoom` for the
+ * green one. Read where the light draws it, so a language change lands. */
+function lightLabel(control: WindowControl): string {
+  switch (control) {
+    case 'close':
+      return t('ui.titleBar.close');
+    case 'minimize':
+      return t('ui.titleBar.minimize');
+    case 'maximize':
+      return t('ui.titleBar.zoom');
+  }
+}
 
-const cellLabel: Record<WindowControl, string> = {
-  close: 'Close',
-  minimize: 'Minimize',
-  maximize: 'Maximize',
-};
+/** The words assistive technologies read for a caption button: Windows' and Linux's names,
+ * `Maximize` for the one macOS calls `Zoom`. */
+function cellLabel(control: WindowControl): string {
+  switch (control) {
+    case 'close':
+      return t('ui.titleBar.close');
+    case 'minimize':
+      return t('ui.titleBar.minimize');
+    case 'maximize':
+      return t('ui.titleBar.maximize');
+  }
+}
 
 /**
  * The traffic lights' hues: macOS's own, fixed whatever the theme (they say which system the window
@@ -231,8 +241,8 @@ interface TitleBarLook {
   controls(variant: WindowControlsVariant): ViewStyle;
   /** A traffic light: a disc in its tone, grey while the window is in the background. */
   light(control: WindowControl, active: boolean): ViewStyle;
-  /** The box a traffic light's glyph is drawn in, shown while the pointer is over the lights. */
-  glyph(shown: boolean): ViewStyle;
+  /** The box a traffic light's glyph is drawn in; `glyphClass` shows it while the pointer is over the lights. */
+  glyph(): ViewStyle;
   /** A caption button's cell, which fills the bar's height. */
   cell(): ViewStyle;
   /** A resize strip, at the edge or corner of the window it is in. */
@@ -292,10 +302,9 @@ const titleBarLook: TitleBarLook = {
       : 'background-color, border-color',
     ...cssMotion(motion.state),
   }),
-  glyph: (shown: boolean): ViewStyle => ({
+  glyph: (): ViewStyle => ({
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: shown ? 1 : 0,
     transitionProperty: reduceMotion() ? 'none' : 'opacity',
     ...cssMotion(motion.state),
   }),
@@ -325,21 +334,24 @@ const edges: ResizeEdge[] = [
   'bottomRight',
 ];
 
+/** A traffic light's glyph: hidden until the pointer is over the lights' row (its hover group). */
+const glyphClass = 'opacity-0 group-hover:opacity-100';
+
 /** A traffic light: its disc, the window's own button, and the glyph shown while the pointer is
  * over the lights. */
-function Light(props: { control: WindowControl; shown: Live<boolean> }) {
+function Light(props: { control: WindowControl }) {
   const look = titleBarLook;
   const win = activeWindow();
   return (
     <View
       desktop={{ windowControl: props.control }}
       role="button"
-      accessibilityLabel={lightLabel[props.control]}
+      accessibilityLabel={lightLabel(props.control)}
       style={[
         look.light(props.control, win ? (win.state()?.focused ?? true) : true),
       ]}
     >
-      <View style={[look.glyph(read(props.shown) === true)]}>
+      <View class={glyphClass} style={look.glyph()}>
         {lightGlyph(props.control)}
       </View>
     </View>
@@ -353,7 +365,7 @@ function Cell(props: { control: WindowControl }) {
     <View
       desktop={{ windowControl: props.control }}
       role="button"
-      accessibilityLabel={cellLabel[props.control]}
+      accessibilityLabel={cellLabel(props.control)}
       hoverStyle={{
         backgroundColor:
           props.control === 'close'

@@ -6,6 +6,7 @@ import type { JSX, Signal, TextProps, ViewProps, ViewStyle } from 'nsh';
 import {
   cleanup,
   context,
+  keyboardFrame,
   platform,
   safeArea,
   Scroll,
@@ -93,7 +94,14 @@ export type DialogCloseProps = DialogTriggerProps & {
   onPress?: () => void;
 };
 
-/** A text part of the card (`DialogTitle`, `DialogDescription`). An element child is drawn as given, so the text props do not reach it. */
+/**
+ * A text part of the card (`DialogTitle`, `DialogDescription`). An element child is drawn as given,
+ * so the text props do not reach it.
+ *
+ * `DialogTitle` reads as a heading to assistive technologies (`role="header"` at
+ * `accessibilityLevel` 2, the card being one region of the window); a `role` or an
+ * `accessibilityLevel` the app gives wins.
+ */
 export type DialogTextProps = Omit<TextProps, 'children'> & {
   children?: string | JSX.Element;
 };
@@ -196,9 +204,12 @@ export function DialogContent(props: DialogContentProps) {
       {props.scroll === false ? (
         <View style={{ flexGrow: 1, flexShrink: 1 }}>{body}</View>
       ) : (
+        // A drag on the body puts the keyboard away (a form's fields come and go in a dialog; the
+        // body is where a finger lands when the reader wants to see what is under it).
         <Scroll
           style={{ flexGrow: 1, flexShrink: 1 }}
           contentStyle={{ gap: 12 }}
+          keyboardDismissMode="on-drag"
         >
           {body}
         </Scroll>
@@ -208,12 +219,21 @@ export function DialogContent(props: DialogContentProps) {
   );
 }
 
-/** The card's title; a string child takes `dialogTitle`'s type, anything else is drawn as given. */
+/** The card's title, a heading at level 2 unless the app says otherwise; a string child takes `dialogTitle`'s type, anything else is drawn as given. */
 export function DialogTitle(props: DialogTextProps) {
-  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  const [own, rest] = split(props, [
+    'role',
+    'accessibilityLevel',
+    'children',
+    'class',
+    'classList',
+    'style',
+  ]);
   return (
     <AsText
       {...rest}
+      role={own.role ?? 'header'}
+      accessibilityLevel={own.accessibilityLevel ?? 2}
       class={props.class}
       classList={props.classList}
       style={[dialogTitle(), props.style ?? null]}
@@ -304,10 +324,13 @@ export function dialogPage(): ViewStyle {
 
 // Private helpers
 
+/** Whether the screen has a pointer: a dialog's footer sits at the trailing edge with one, and its
+ * card is drawn across a narrower width than a touch screen's. */
 const pointer = platform.desktop;
 
 /** A card's width where the app gives none: 360 points with a pointer, 320 on a touch screen
- * (upstream's dialog demo, `el-dialog`; never wider than 90% of the window). */
+ * (upstream's dialog demo, `el-dialog`; never wider than 90% of the window).
+ * density: upstream's `el-dialog`, 360 with a pointer and 320 on touch; no theme step has either. */
 const cardWidth = pointer ? 360 : 320;
 
 /**
@@ -321,7 +344,10 @@ const cardWidth = pointer ? 360 : 320;
  *
  * It is never taller than the window holds inside the safe areas, 24 points
  * clear of either edge (`DialogContent` scrolls its body under that cap): a
- * card that outgrows the window scrolls instead of running off it.
+ * card that outgrows the window scrolls instead of running off it. While the
+ * software keyboard is up the cap is what it leaves, whichever of the home
+ * indicator and the keyboard is taller, so a dialog with a field keeps its
+ * title and its footer in sight.
  */
 function dialogCard(width?: number): ViewStyle {
   const modal = surface('modal').style;
@@ -339,7 +365,14 @@ function dialogCard(width?: number): ViewStyle {
       : surfaceBorderWidth(modal.borderColor as string | undefined),
     padding: 20,
     gap: 12,
-    maxHeight: windowSize().height - safeArea().top - safeArea().bottom - 48,
+    // Above the software keyboard, which the fields in a dialog's body raise: the cap is what the
+    // keyboard leaves, read as a frame so it follows the height as it animates (a `calc()` of it
+    // could not be combined with the safe areas in one value).
+    maxHeight:
+      windowSize().height -
+      safeArea().top -
+      Math.max(safeArea().bottom, keyboardFrame().height) -
+      48,
     ...(terminal
       ? { borderColor: colors.border }
       : {

@@ -7,6 +7,7 @@ import {
   context,
   keyboardFrame,
   safeArea,
+  Scroll,
   signal,
   split,
   View,
@@ -17,6 +18,7 @@ import {
   Sheet as BaseSheet,
   type SheetProps as BaseSheetProps,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 /** A height the sheet rests at (`detents`, `detent`), from `nsh/base`. */
 export type { SheetDetent } from 'nsh/base';
@@ -73,6 +75,12 @@ export type SheetContentProps = Omit<
    * @default side === "bottom"
    */
   closeOnSwipe?: boolean;
+  /** The body scrolls inside the panel, and a drag on it puts the keyboard away (a form's fields
+   * come and go in a sheet: the body is where a finger lands to see what is under it). Give
+   * `scroll={false}` for a body that fits, or one that scrolls itself.
+   * @default true
+   */
+  scroll?: boolean;
   children?: JSX.Element;
 };
 
@@ -106,7 +114,8 @@ export type SheetFooterProps = Omit<ViewProps, 'children'> & {
  * A sheet's title, in `DialogTitle`'s type: 17 points with a pointer, 20 on a touch screen. A
  * string title also names the sheet's dialog for screen readers, unless `SheetContent` has an
  * `accessibilityLabel` of its own. An element child is drawn as given, so the text props do not
- * reach it.
+ * reach it. It reads as a heading (`role="header"` at `accessibilityLevel` 2, the panel being one
+ * region of the window); a `role` or an `accessibilityLevel` the app gives wins.
  */
 export type SheetTitleProps = Omit<TextProps, 'children'> & {
   children?: string | JSX.Element;
@@ -175,7 +184,8 @@ export function SheetClose(props: SheetCloseProps) {
 }
 
 /**
- * The panel that slides in from `side`, over the theme's scrim. A bottom one shows the grabber
+ * The panel that slides in from `side`, over the theme's scrim. Its body scrolls (`scroll`), a
+ * drag on it putting the keyboard away. A bottom one shows the grabber
  * `nsh/base` gives it (`grabber`, default on), in the grabber's look; give `grabber={false}`
  * for a sheet the app drags by something of its own. A bottom one also closes on a downward
  * swipe (`closeOnSwipe`, default on); the other sides do not follow a drag.
@@ -185,6 +195,7 @@ export function SheetContent(props: SheetContentProps) {
   const [, rest] = split(props, [
     'side',
     'closeOnSwipe',
+    'scroll',
     'children',
     'popupStyle',
     'backdropStyle',
@@ -197,7 +208,9 @@ export function SheetContent(props: SheetContentProps) {
       side={side()}
       closeOnSwipe={props.closeOnSwipe ?? side() === 'bottom'}
       grabber={props.grabber ?? side() === 'bottom'}
-      grabberAccessibilityLabel={props.grabberAccessibilityLabel ?? 'Sheet'}
+      grabberAccessibilityLabel={
+        props.grabberAccessibilityLabel ?? t('ui.sheet.grabber')
+      }
       grabberStyle={[sheetGrabber(), props.grabberStyle ?? null]}
       accessibilityLabel={props.accessibilityLabel ?? ctx.title() ?? undefined}
       open={ctx.open()}
@@ -208,7 +221,18 @@ export function SheetContent(props: SheetContentProps) {
       backdropStyle={[backdrop(), props.backdropStyle ?? null]}
       popupStyle={[sheetPanel(side()), props.popupStyle ?? null]}
     >
-      {props.children}
+      {/* 随面板开合创建内容，避免重新打开时保留旧搜索词。 */}
+      {props.scroll === false ? (
+        props.children
+      ) : (
+        <Scroll
+          style={{ flexGrow: 1, flexShrink: 1 }}
+          contentStyle={{ gap: 14 }}
+          keyboardDismissMode="on-drag"
+        >
+          {props.children}
+        </Scroll>
+      )}
     </BaseSheet>
   );
 }
@@ -247,18 +271,28 @@ export function SheetFooter(props: SheetFooterProps) {
 }
 
 /**
- * A sheet's title, in `DialogTitle`'s type. A string title also names the sheet's dialog for
- * screen readers, unless `SheetContent` has an `accessibilityLabel` of its own.
+ * A sheet's title, in `DialogTitle`'s type, a heading at level 2 unless the app says otherwise. A
+ * string title also names the sheet's dialog for screen readers, unless `SheetContent` has an
+ * `accessibilityLabel` of its own.
  */
 export function SheetTitle(props: SheetTitleProps) {
   const ctx = useSheet();
-  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  const [own, rest] = split(props, [
+    'role',
+    'accessibilityLevel',
+    'children',
+    'class',
+    'classList',
+    'style',
+  ]);
   const kids = props.children;
   const text = typeof kids === 'string' ? kids : null;
   if (ctx.title() !== text) ctx.setTitle(text);
   return (
     <AsText
       {...rest}
+      role={own.role ?? 'header'}
+      accessibilityLevel={own.accessibilityLevel ?? 2}
       class={joinClass(undefined, props.class)}
       classList={props.classList}
       style={[dialogTitle(), props.style ?? null]}
@@ -284,7 +318,7 @@ export function SheetDescription(props: SheetDescriptionProps) {
 }
 
 // Shared sheet primitives
-// `sheetPanel` is the panel's look, for a panel drawn without `SheetContent` (the gallery's frames).
+// `sheetPanel` is the panel's look, for a panel drawn without `SheetContent` (a frame that shows a sheet in place).
 
 /**
  * A sheet's panel (`nsh/base`'s `Sheet`'s `popupStyle`): the modal surface's

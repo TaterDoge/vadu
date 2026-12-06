@@ -13,7 +13,7 @@ import {
 
 import { disabledStyle } from '../../lib/ui/feedback';
 import { selectionHaptic } from '../../lib/ui/haptics';
-import { Icon, type IconNode } from '../../lib/ui/icons';
+import { Icon, type IconSource } from '../../lib/ui/icons';
 import { controlSize } from '../../lib/ui/sizes';
 import {
   CAPSULE_RADIUS,
@@ -31,7 +31,7 @@ import {
   surfaceShadow,
   terminal,
 } from '../../lib/ui/theme';
-import { joinClass, type Live, read } from '../../lib/ui/utils';
+import { joinClass, type Live, partTestID, read } from '../../lib/ui/utils';
 
 /** Pill track (`default`) or underlined (`line`) tab list. */
 export type TabsListVariant = 'default' | 'line';
@@ -194,7 +194,7 @@ export function TabsList(props: TabsListProps) {
     <If when={variant() === 'line'} else={list}>
       <View style={{ alignSelf: 'stretch' }}>
         <View
-          testID="tabs-rule"
+          testID={partTestID(props.testID, 'rule')}
           style={underlineTabsLook({ orientation }).rule}
         />
         {list}
@@ -223,6 +223,7 @@ export function TabsTrigger(props: TabsTriggerProps) {
     'focusVisibleStyle',
     'disabledStyle',
     'selectedStyle',
+    'hitSlop',
     'onPress',
   ]);
   const orientation = (): 'horizontal' | 'vertical' =>
@@ -257,6 +258,7 @@ export function TabsTrigger(props: TabsTriggerProps) {
       ]}
       disabledStyle={[tab().disabledStyle, props.disabledStyle ?? null]}
       selectedStyle={props.selectedStyle}
+      hitSlop={props.hitSlop ?? tab().hitSlop}
     >
       {typeof kids === 'string' ? (
         <TabTitle name={kids} count={props.count} selected={selected()} />
@@ -312,7 +314,9 @@ export function TabTitle(props: {
   name: string;
   selected: boolean;
   count?: number;
-  icon?: IconNode;
+  /** The icon before the name, in the muted color: a lucide `IconNode`, or an image source, such as
+   * a set's SVG `data:` URI. */
+  icon?: IconSource;
   underline?: boolean;
   onWidth?: (bare: number) => void;
   /** Tailwind classes on the label row. The look is style, so these stand alone. */
@@ -365,7 +369,10 @@ export function TabTitle(props: {
           // No type role has this size: a tab's label is 13 in both tiers (`label` is 14 / 15), 12 on
           // a small strip.
           fontSize: size() === 'sm' ? 12 : 13,
-          fontWeight: font.weight('label'),
+          // A theme may set the selected label heavier (iOS's semibold segment title).
+          fontWeight:
+            (props.selected && control('tabs').selectedWeight) ||
+            font.weight('label'),
           color: on.interpolate({
             inputRange: [0, 1],
             outputRange: [colors.mutedForeground, chosenInk()],
@@ -425,12 +432,13 @@ interface TabLook {
   readonly activeStyle?: ViewStyle;
   readonly focusVisibleStyle: ViewStyle;
   readonly disabledStyle: ViewStyle;
+  readonly hitSlop?: { top: number; bottom: number };
 }
 
 /** Options of `tabsLook`. */
 interface TabsLookOptions {
   /**
-   * `default`: `controlSize.tabs` (the theme's tallest control); `sm`: `controlHeight.sm`.
+   * `default`: `controlSize.tabs` (the theme's medium control height); `sm`: `controlHeight.sm`.
    * Read where it is drawn.
    */
   size?: Live<TabsSize>;
@@ -460,6 +468,8 @@ function tabsLook(o?: TabsLookOptions) {
   // The track's corner, and the plate's one step inside it — concentric: `tabs.track.corner`
   // (`full` snaps to half the strip's height), with the curve the theme states for corners.
   const height = () => (small() ? controlHeight.sm : controlSize.tabs);
+  const pill = () => control('tabs').corner === CAPSULE_RADIUS;
+  const plateHeight = () => height() - inset() * 2;
   const radius = () => {
     const c = control('tabs').corner;
     return c === CAPSULE_RADIUS ? height() / 2 : c;
@@ -523,10 +533,26 @@ function tabsLook(o?: TabsLookOptions) {
                   height: height(),
                   paddingHorizontal: 8,
                 }
-              : spread()
-                ? { flex: 1, paddingHorizontal: 7 }
-                : { flexShrink: 0, paddingHorizontal: 8 }),
+              : {
+                  ...(spread() ? { flex: 1 } : { flexShrink: 0 }),
+                  // Concentric with a capsule track: a segment's plate is never narrower than it is
+                  // tall, so a short label ("10", "1") stays a round or horizontal capsule instead
+                  // of standing on end against the track's semicircle.
+                  ...(pill() ? { minWidth: plateHeight() } : {}),
+                  paddingHorizontal: pill()
+                    ? small()
+                      ? 10
+                      : 12
+                    : spread()
+                      ? 8
+                      : 10,
+                }),
           };
+        },
+        get hitSlop() {
+          if (vertical()) return undefined;
+          const slop = feedback.touchSlop(height());
+          return slop === undefined ? undefined : { top: slop, bottom: slop };
         },
         get hoverStyle() {
           return hoverOf(state);

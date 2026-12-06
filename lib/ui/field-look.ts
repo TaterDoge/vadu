@@ -2,7 +2,7 @@
 // text and multiline sizes, and the time field's well.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { InputStyle, ViewStyle } from 'nsh';
+import type { InputStyle, KeyboardAppearance, ViewStyle } from 'nsh';
 import { platform, reduceMotion } from 'nsh';
 
 import { disabledFace, disabledFade } from './feedback';
@@ -29,6 +29,7 @@ import {
   controlHeight,
   feedback,
   font,
+  isDark,
   motion,
   rounded,
   shape,
@@ -88,7 +89,7 @@ export const fieldSize = terminal
       get font() {
         return font.size('label');
       },
-      // density: the gallery's field text, 10 points in with a pointer and 14 on touch; no
+      // density: NSH Gallery's field text, 10 points in with a pointer and 14 on touch; no
       // `metrics.control` padding is 10/14.
       pad: pointer ? 10 : 14,
     };
@@ -282,6 +283,16 @@ export interface FieldTextOptions {
 }
 
 /**
+ * The look of a software keyboard over a field: the theme's appearance, so a light app never raises
+ * a dark keyboard. Read where the field is drawn, so a theme switch (or the system's light and
+ * dark) redraws it. iOS only: Android's keyboards follow the system's theme, and the desktops show
+ * none.
+ */
+export function keyboardAppearance(): KeyboardAppearance {
+  return isDark() ? 'dark' : 'light';
+}
+
+/**
  * An input's text in a field: the field's size and padding, the text color
  * (read-only too: the flat well tells it apart, and disabled dims to the theme's content opacity),
  * the placeholder in the muted color (shadcn's `muted-foreground`), the
@@ -307,7 +318,7 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
       ? pointer
         ? {
             minHeight: fieldSize.height - edge,
-            // density: the gallery's multiline room, 7 points above and below with a pointer (a
+            // density: NSH Gallery's multiline room, 7 points above and below with a pointer (a
             // field's text sits 10 in).
             paddingTop: 7 - edge / 2,
             paddingBottom: 7 - edge / 2,
@@ -343,7 +354,7 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
 export function timeFieldClass(): string {
   const field = control('field');
   return [
-    // density: the gallery's time well, 32 points high and 8 in with a pointer, 44 and 12 on touch;
+    // density: NSH Gallery's time well, 32 points high and 8 in with a pointer, 44 and 12 on touch;
     // the terminal's is one character row, two columns in.
     terminal ? 'h-4 px-2' : pointer ? 'h-8 px-2' : 'h-11 px-3',
     fieldCornerClass(field),

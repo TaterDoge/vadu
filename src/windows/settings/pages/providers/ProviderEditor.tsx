@@ -293,9 +293,6 @@ export function ProviderEditor(props: { profileId: string }) {
           />
           <SelectContent items={protocols} cover={false} />
         </Select>
-        <If when={draft().protocol !== 'chat-completions'}>
-          <Text class={hintClass}>该 API 协议尚未接入，可保存配置。</Text>
-        </If>
       </View>
       <View class="gap-1.5">
         <Text class={providerHeadingClass}>
@@ -304,7 +301,12 @@ export function ProviderEditor(props: { profileId: string }) {
         <Input
           testID="provider-base-url"
           accessibilityLabel="接口地址（Base URL，必填）"
-          placeholder="https://api.openai.com/v1"
+          placeholder={
+            draft().protocol === 'anthropic-messages'
+              ? 'https://api.anthropic.com/v1'
+              : 'https://api.openai.com/v1'
+          }
+
           maxLength={2000}
           readonly={busy()}
           value={draft().baseUrl}

@@ -80,6 +80,65 @@ test('已有服务商失焦保存文本，开关和协议即时保存，重开�
   );
 });
 
+test('可复制服务商配置，副本独立保存并保留绑定 API Key', async () => {
+  const source = provider('copy-source', '测试服务商', {
+    protocol: 'responses',
+    baseUrl: 'https://source.example/v1',
+    model: ['model-a', 'model-b'],
+    enabled: false,
+    temperature: 0.8,
+    providerOptions: '{"max_tokens":512}',
+    headers: '{"X-Client":"source"}',
+  });
+  const storage: Record<string, string> = providerStorageWithKeys(source);
+  const app = await openProviders({ height: 940, storage });
+  const copyButton = 'label:复制';
+  const deleteButton = 'label:删除';
+  expect(app.shows(copyButton)).toBe(true);
+  const copyLayout = app.layout(copyButton)!;
+  const deleteLayout = app.layout(deleteButton)!;
+  expect(copyLayout.y).toBe(deleteLayout.y);
+  expect(copyLayout.x).toBeLessThan(deleteLayout.x);
+
+  await app.press(copyButton);
+  await app.waitFor('label:测试服务商（副本），已停用');
+  await app.waitUntil(() => app.enabled('label:显示密钥'));
+  expect(app.value(name)).toBe('测试服务商（副本）');
+
+  const profiles = JSON.parse(app.storage()['vadu.config']).profiles;
+  expect(profiles).toHaveLength(2);
+  const duplicate = profiles.find(
+    (profile: { id: string }) => profile.id !== source.id,
+  );
+  expect(duplicate).toMatchObject({
+    ...source,
+    id: duplicate.id,
+    name: '测试服务商（副本）',
+  });
+  expect(typeof duplicate.id).toBe('string');
+  expect(duplicate.id).not.toBe('');
+  expect(duplicate.id).not.toBe(source.id);
+  expect(app.storage()[`vadu.secret.${duplicate.id}`]).toBe(
+    storage['vadu.secret.copy-source'],
+  );
+
+  await app.clear(name);
+  await app.type(name, '独立副本');
+  await app.keyboard.press('tab');
+  await app.waitUntil(() => {
+    const savedProfiles = JSON.parse(app.storage()['vadu.config']).profiles;
+    return savedProfiles.some(
+      (profile: { id: string; name: string }) =>
+        profile.id === duplicate.id && profile.name === '独立副本',
+    );
+  });
+  const updatedProfiles = JSON.parse(app.storage()['vadu.config']).profiles;
+  expect(
+    updatedProfiles.find((profile: { id: string }) => profile.id === source.id)
+      .name,
+  ).toBe(source.name);
+});
+
 test('切换服务商时先保存失焦字段，且只更新原服务商', async () => {
   const app = await openProviders({ storage: seededWithKeys });
   await app.type(name, ' 已修改');

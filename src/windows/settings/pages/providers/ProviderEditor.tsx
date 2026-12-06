@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+
 import { cleanup, computed, signal, Text, View } from 'nsh';
 
 import { Button } from '@/components/ui/button';
@@ -228,6 +230,20 @@ export function ProviderEditor(props: { profileId: string }) {
     });
   }
 
+  function requestDuplicate() {
+    const profile = saved();
+    if (!profile || busy()) return;
+    void run(async () => {
+      const duplicate = await Settings.duplicateProfile(
+        profile.id,
+        randomUUID(),
+      );
+      if (!mounted) return;
+      workspace.clearFilters();
+      workspace.selectedId.set(duplicate.id);
+    });
+  }
+
   function requestDelete() {
     const profile = saved();
     if (!profile || busy()) return;
@@ -338,17 +354,30 @@ export function ProviderEditor(props: { profileId: string }) {
         onChange={patchDraft}
         onBlur={saveField}
       />
-      <View class="flex-row gap-2">
+      <View class="flex-row items-center justify-between gap-2">
+        <If when={draft().id !== undefined}>
+          <Button
+            testID="provider-copy"
+            accessibilityLabel="复制"
+            disabled={busy()}
+            onPress={requestDuplicate}
+            variant="outline"
+          >
+            复制
+          </Button>
+        </If>
         <If
           when={draft().id !== undefined}
           else={
-            <Button
-              accessibilityLabel="新增服务商"
-              disabled={busy()}
-              onPress={requestCreate}
-            >
-              新增服务商
-            </Button>
+            <View class="flex-1 items-end">
+              <Button
+                accessibilityLabel="新增服务商"
+                disabled={busy()}
+                onPress={requestCreate}
+              >
+                新增服务商
+              </Button>
+            </View>
           }
         >
           <Button

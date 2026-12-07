@@ -57,12 +57,17 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     else if (languagePicker() === side) languagePicker.set(null);
   }
 
-  function stopActivity() {
+  function clearTransientState() {
     viewport.stopReturnToTop();
     languagePicker.set(null);
     submission.set(null);
     ocr()?.();
-    translation.stop();
+    speech.stop();
+  }
+
+  function closeWorkspace() {
+    translation.cancel();
+    clearTransientState();
   }
 
   function updateSource(text: string) {
@@ -138,11 +143,11 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     target.set(defaultTarget);
   });
 
-  // 等浮窗显示且配置加载后再处理请求，隐藏时丢弃未处理的请求。
+  // 隐藏时只丢弃尚未处理的提交，已启动的翻译继续接收结果。
   effect(() => {
     const visible = window.state()?.visible === true;
     if (!visible && wasVisible) {
-      untracked(stopActivity);
+      untracked(clearTransientState);
     }
     wasVisible = visible;
     if (!visible || !settingsLoaded()) return;
@@ -160,10 +165,10 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     });
   });
 
-  cleanup(window.on('close', stopActivity));
+  cleanup(window.on('close', closeWorkspace));
   cleanup(() => {
     mounted = false;
-    stopActivity();
+    closeWorkspace();
     pinned.set(false);
   });
 

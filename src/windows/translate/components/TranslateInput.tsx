@@ -63,7 +63,7 @@ export function TranslateInput() {
         recognizing={recognizing()}
         speech={sourceSpeech()}
         clear={{
-          disabled: pending() || (!source().trim() && !hasResults()),
+          disabled: !source().trim() && !hasResults(),
           onPress: clearSource,
         }}
       />

@@ -221,7 +221,7 @@ test('界面风格在窄窗自动换列并支持方向键', async () => {
   await app.setViewport(424, 520);
   expect(rows()).toBe(3);
   // 越过侧栏剩余项目、折叠按钮、显示模式和主题色。
-  for (let index = 0; index < 6; index++) await app.keyboard.press('tab');
+  for (let index = 0; index < 7; index++) await app.keyboard.press('tab');
   await app.keyboard.press('right');
   expect(status(app).theme).toBe('shadcn');
 });
@@ -230,8 +230,8 @@ test('外观单选组支持方向键，翻译窗口打开期间共享主题且�
   const app = await open('./fixtures/Theme.tsx', viewport);
   for (let index = 0; index < 4; index++) await app.keyboard.press('tab');
   await app.keyboard.press('enter');
-  // 越过剩余两个分类及侧栏折叠按钮，聚焦显示模式。
-  for (let index = 0; index < 4; index++) await app.keyboard.press('tab');
+  // 越过剩余三个分类及侧栏折叠按钮，聚焦显示模式。
+  for (let index = 0; index < 5; index++) await app.keyboard.press('tab');
   await app.keyboard.press('right');
   expect(status(app).mode).toBe('light');
   await app.keyboard.press('right');

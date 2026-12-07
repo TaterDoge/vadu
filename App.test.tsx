@@ -1,6 +1,6 @@
 import { expect, open, test } from 'nsh/test';
 
-test('侧栏显示品牌与六个分类，切换时不显示公共标题与说明', async () => {
+test('侧栏显示品牌与七个分类，切换时不显示公共标题与说明', async () => {
   const app = await open('./App.tsx', {
     width: 960,
     height: 620,
@@ -24,6 +24,7 @@ test('侧栏显示品牌与六个分类，切换时不显示公共标题与说�
     ['providers', '服务商'],
     ['appearance', '外观'],
     ['shortcuts', '快捷键'],
+    ['prompts', '提示词'],
     ['backup', '备份恢复'],
   ]) {
     expect(app.count(`id:settings-${id}`)).toBe(1);
@@ -40,6 +41,7 @@ test('侧栏显示品牌与六个分类，切换时不显示公共标题与说�
     ['providers', '服务商'],
     ['appearance', '外观'],
     ['shortcuts', '快捷键'],
+    ['prompts', '提示词'],
     ['backup', '备份恢复'],
     ['general', '通用'],
   ]) {
@@ -151,6 +153,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
       ['providers', '服务商'],
       ['appearance', '外观'],
       ['shortcuts', '快捷键'],
+      ['prompts', '提示词'],
       ['backup', '备份恢复'],
     ]) {
       const selector = `id:settings-${id}`;
@@ -230,6 +233,11 @@ test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
   await app.keyboard.press('space');
   expect(app.count('label:外观')).toBe(2);
   expect(app.count('label:服务商')).toBe(1);
+  await app.keyboard.press('tab');
+  await app.keyboard.press('tab');
+  await app.keyboard.press('enter');
+  expect(app.count('label:提示词')).toBe(2);
+  expect(app.shows('id:settings-prompts-page')).toBe(true);
 });
 
 for (const reducedMotion of [false, true]) {
@@ -249,6 +257,7 @@ for (const reducedMotion of [false, true]) {
       'providers',
       'appearance',
       'shortcuts',
+      'prompts',
       'backup',
     ]) {
       await app.hover(`id:settings-${id}`);

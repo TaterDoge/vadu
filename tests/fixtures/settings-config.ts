@@ -35,6 +35,11 @@ export const defaultOcr = {
   preserveLayout: true,
 };
 
+export const defaultTranslationPrompts = {
+  activeId: 'standard',
+  custom: [],
+};
+
 export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
   return {
     settings: {
@@ -43,6 +48,7 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
       general: defaultGeneral,
       speechProvider: 'youdao',
       ocr: defaultOcr,
+      translationPrompts: defaultTranslationPrompts,
     },
     profiles: [],
   };

@@ -1,13 +1,26 @@
 import { expect, open, test } from 'nsh/test';
 
 import { Translation } from '../src/api/translation-task';
+import type { TranslationPrompt } from '../src/feature/settings/prompts/config';
 import { llmResponses } from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
-function openTasks() {
+function withPrompts(
+  storage: Record<string, string>,
+  ...custom: TranslationPrompt[]
+) {
+  const document = JSON.parse(storage['vadu.config']);
+  document.settings.translationPrompts = { activeId: 'standard', custom };
+  return { ...storage, 'vadu.config': JSON.stringify(document) };
+}
+
+function openTasks(...custom: TranslationPrompt[]) {
   return open('./fixtures/TranslationTasks.tsx', {
     platform: 'macos',
-    storage: providerStorageWithKeys(provider('ready', '测试服务商')),
+    storage: withPrompts(
+      providerStorageWithKeys(provider('ready', '测试服务商')),
+      ...custom,
+    ),
     clock: {},
     host: {},
     network: {
@@ -57,7 +70,7 @@ test('重复 ID 拒绝受理，取消只结束对应请求一次，其他请求�
   ]);
 });
 
-test('程序提交唤起浮窗，直接翻译原文并可再次提交', async () => {
+test('程序提交唤起浮窗，使用默认模板翻译并可再次提交', async () => {
   const app = await openTasks();
   const input = 'id:translation-source-input';
   const window = app.window('translate');
@@ -75,9 +88,88 @@ test('程序提交唤起浮窗，直接翻译原文并可再次提交', async ()
   await app.host.send('translate-text', next);
   await app.waitFor('id:translation-result-ready >> text:译文');
   expect(app.value(input)).toBe(next);
+  const [system] = JSON.parse(app.requests()[0].body!).messages;
+  expect(system.role).toBe('system');
+  expect(system.content).toContain(
+    'You are a professional English native translator who needs to fluently translate text into English.',
+  );
+  expect(system.content).toContain('## Translation Rules');
+  expect(system.content).toContain('Omit the text used to frame it.');
   expect(
     app.requests().map(({ body }) => JSON.parse(body!).messages[1].content),
-  ).toEqual([first, next]);
+  ).toEqual([
+    'Translate to English:\n\n\n' + first,
+    'Translate to English:\n\n\n' + next,
+  ]);
+});
+
+test('同一会话切换提示词后只使用选中的模板，变量只替换一次', async () => {
+  const app = await openTasks(
+    {
+      id: 'formal',
+      name: '正式',
+      systemPrompt: 'Formal {{sourceLanguage}} → {{targetLanguage}}.',
+      prompt: 'Original:\n{{input}}',
+    },
+    {
+      id: 'casual',
+      name: '日常',
+      systemPrompt: 'Conversational.',
+      prompt: '{{input}}',
+    },
+  );
+  const original = 'Source with {{targetLanguage}} and $&';
+  const systemMessages: string[] = [];
+  for (const [index, id] of (
+    ['formal', 'casual', 'standard', 'natural'] as const
+  ).entries()) {
+    await app.host.send('select-prompt', id);
+    await app.waitUntil(
+      () =>
+        JSON.parse(app.storage()['vadu.config']).settings.translationPrompts
+          .activeId === id,
+    );
+    await app.host.send('start', {
+      id: 'prompt-' + index,
+      text: original,
+      source: 'en',
+    });
+    await app.waitUntil(() => app.requests().length === index + 1);
+    const [system, user] = JSON.parse(app.requests()[index].body!).messages;
+    expect(system.role).toBe('system');
+    expect(user).toMatchObject({
+      role: 'user',
+      content: {
+        formal: 'Original:\n' + original,
+        casual: original,
+        standard: 'Translate to Japanese:\n\n\n' + original,
+        natural: 'Translate to Japanese:\n\n\n' + original,
+      }[id],
+    });
+    expect(system.content).toContain(
+      "Translate the user's text from English to Japanese.",
+    );
+    expect(system.content).toContain(
+      'Preserve Markdown structure and placeholders.',
+    );
+    expect(system.content).not.toContain(original);
+    systemMessages.push(system.content);
+  }
+  expect(systemMessages[0]).toContain(
+    'Translate only the source passage in the user message.',
+  );
+  expect(systemMessages[0]).toContain('Formal English → Japanese.');
+  expect(systemMessages[1]).not.toContain('Omit the text used to frame it.');
+  expect(systemMessages[1]).toContain('Conversational.');
+  expect(systemMessages[1]).not.toContain('Formal English');
+  expect(systemMessages[2]).toContain(
+    'professional Japanese native translator',
+  );
+  expect(systemMessages[2]).not.toContain('Formal English');
+  expect(systemMessages[2]).not.toContain('Conversational.');
+  expect(systemMessages[3]).toContain(
+    'Use idiomatic wording and natural sentence structure in Japanese.',
+  );
 });
 
 test('关闭进行中翻译的浮窗立即取消任务，重开后旧响应不进入新窗口', async () => {
@@ -102,10 +194,19 @@ test('关闭进行中翻译的浮窗立即取消任务，重开后旧响应不�
 for (const api of llmResponses) {
   test(`${api.title} 分段交付译文，协议失败保留已收到的文本`, async () => {
     let failed = false;
+    const instruction = 'Use a technical writing style.';
     const app = await open('./fixtures/TranslationTasks.tsx', {
       platform: 'macos',
-      storage: providerStorageWithKeys(
-        provider('ready', '测试服务商', { protocol: api.protocol }),
+      storage: withPrompts(
+        providerStorageWithKeys(
+          provider('ready', '测试服务商', { protocol: api.protocol }),
+        ),
+        {
+          id: 'technical',
+          name: '技术',
+          systemPrompt: instruction,
+          prompt: '{{input}}',
+        },
       ),
       host: {},
       network: {
@@ -117,6 +218,12 @@ for (const api of llmResponses) {
     });
     const input = 'id:translation-source-input';
     const card = 'id:translation-result-ready';
+    await app.host.send('select-prompt', 'technical');
+    await app.waitUntil(
+      () =>
+        JSON.parse(app.storage()['vadu.config']).settings.translationPrompts
+          .activeId === 'technical',
+    );
     await app.host.send('translate-text', '示例原文');
     await app.waitUntil(() => events(app).at(-1)?.endsWith(':done') === true);
     expect(events(app).map((event) => event.split(':')[1])).toEqual([
@@ -132,10 +239,12 @@ for (const api of llmResponses) {
     if (api.protocol === 'responses') {
       expect(body.store).toBe(false);
       expect(JSON.stringify(body.input)).toContain('示例原文');
+      expect(body.instructions).toContain(instruction);
     } else {
       expect(body.max_tokens).toBeGreaterThan(0);
       expect(JSON.stringify(body.messages)).toContain('示例原文');
       expect(JSON.stringify(body.system)).toContain('Translate');
+      expect(JSON.stringify(body.system)).toContain(instruction);
     }
 
     failed = true;

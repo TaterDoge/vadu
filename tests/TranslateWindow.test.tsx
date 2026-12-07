@@ -605,7 +605,10 @@ test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安
     stream: true,
   });
   expect(body.messages[0].content).toContain('English');
-  expect(body.messages[1]).toEqual({ role: 'user', content: 'Fake source' });
+  expect(body.messages[1]).toEqual({
+    role: 'user',
+    content: 'Translate to English:\n\n\nFake source',
+  });
 
   incomplete = true;
   await app.submit('id:translation-source-input');

@@ -6,7 +6,6 @@ export const translateWindowId = 'translate';
 
 export type TranslationSubmission = {
   text: string;
-  preserveLayout: boolean;
   target?: LanguageCode;
 };
 

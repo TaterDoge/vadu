@@ -10,7 +10,6 @@ type TranslateInput = {
   text: string;
   source?: string;
   target: string;
-  preserveLayout?: boolean;
 };
 
 type ApiError = Pick<ProviderRequestError, 'code' | 'message' | 'retryable'>;
@@ -27,15 +26,7 @@ function start(
   input: TranslateInput,
   onEvent: (event: TranslateEvent) => void,
 ): ApiError | null {
-  const {
-    requestId,
-    profileId,
-    model,
-    text,
-    source = 'auto',
-    target,
-    preserveLayout = false,
-  } = input;
+  const { requestId, profileId, model, text, source = 'auto', target } = input;
   if (!isLanguage(target)) {
     return new ProviderRequestError(
       'UNSUPPORTED_LANGUAGE',
@@ -70,7 +61,7 @@ function start(
   // 终态回调抛错时，请求也已离开登记表。
   void runTranslation(
     requestId,
-    { profileId, model, text, source, target, preserveLayout },
+    { profileId, model, text, source, target },
     controller.signal,
     onEvent,
   ).catch(() => {});

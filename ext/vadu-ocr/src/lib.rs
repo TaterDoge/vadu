@@ -95,12 +95,6 @@ fn cancel_request(request_id: &str) -> bool {
     true
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, JsObject)]
-pub struct OcrOutput {
-    pub text: String,
-    pub format: String,
-}
-
 fn capture_error(error: capture::CaptureError) -> JsError {
     let (code, message) = match error {
         capture::CaptureError::InvalidRegion => {
@@ -141,31 +135,21 @@ impl Ocr {
         .map_err(SafeError::into_js)
     }
 
-    /// 识别内存中的 PNG；截图不写入磁盘，模型缓存在应用数据目录。
+    /// 识别内存中的 PNG；结果按 Spatial 格式返回，截图不写入磁盘。
     pub async fn recognize(
         cache_dir: String,
         image_png: Vec<u8>,
-        preserve_layout: bool,
         request_id: String,
-    ) -> Result<OcrOutput, JsError> {
+    ) -> Result<String, JsError> {
         let encoded = SensitiveBytes::new(image_png);
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
-        let text = blocking(move || {
+        blocking(move || {
             let guard = guard;
-            recognize::run(
-                Path::new(&cache_dir),
-                encoded,
-                preserve_layout,
-                &guard.cancelled,
-            )
+            recognize::run(Path::new(&cache_dir), encoded, &guard.cancelled)
         })
         .await
         .map_err(|_| SafeError::InferenceFailed.into_js())?
-        .map_err(SafeError::into_js)?;
-        Ok(OcrOutput {
-            text,
-            format: if preserve_layout { "spatial" } else { "text" }.to_owned(),
-        })
+        .map_err(SafeError::into_js)
     }
 }
 

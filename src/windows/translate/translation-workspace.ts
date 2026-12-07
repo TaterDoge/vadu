@@ -29,7 +29,6 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   let inputRef: InputRef | undefined;
   const focusInput = () => inputRef?.focus();
   const source = signal('');
-  const sourcePreserveLayout = signal(false);
   const target = signal<LanguageCode>(defaultGeneral.defaultTargetLanguage);
   const languagePicker = signal<LanguageSide | null>(null);
   const detection = useLanguageDetection(() => source());
@@ -65,15 +64,11 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     translation.stop();
   }
 
-  function updateSource(text: string, preserveLayout = false) {
-    if (text === source()) {
-      sourcePreserveLayout.set(preserveLayout);
-      return;
-    }
+  function updateSource(text: string) {
+    if (text === source()) return;
     speech.stop(sourceSpeechId);
     batch(() => {
       source.set(text);
-      sourcePreserveLayout.set(preserveLayout);
       detection.schedule(text);
     });
   }
@@ -83,11 +78,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     translation.clear();
   }
 
-  function translate(
-    text: string,
-    preserveLayout = false,
-    targetOverride?: LanguageCode,
-  ) {
+  function translate(text: string, targetOverride?: LanguageCode) {
     const ready = available();
     if (configError() || !ready.length) return;
     languagePicker.set(null);
@@ -107,7 +98,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       target.set(language);
       viewport.atBottom.set(true);
       for (const session of ready)
-        session.submit(from ?? 'auto', language, text, preserveLayout);
+        session.submit(from ?? 'auto', language, text);
     });
   }
 
@@ -148,8 +139,8 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
         selectedTarget = null;
         target.set(request.target);
       }
-      updateSource(request.text, request.preserveLayout);
-      translate(request.text, request.preserveLayout, request.target);
+      updateSource(request.text);
+      translate(request.text, request.target);
     });
   });
 
@@ -194,7 +185,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     submit(text: string) {
       if (pending() || !text.trim()) return;
       ocr()?.();
-      submission.set({ text, preserveLayout: sourcePreserveLayout() });
+      submission.set({ text });
     },
     languagePicker,
     setLanguagePicker,

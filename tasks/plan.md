@@ -7,7 +7,7 @@ Status: implementation complete; headless suites pass, native platform verificat
 1. Use `xcap` for selected-region screenshots.
 2. Use `rusto-rs` with default PP-OCRv6 Tiny FP32 model.
 3. Never persist screenshot images. Prepare model before opening selector; clear PNG/RGB buffers immediately after OCR.
-4. Default to Spatial OCR output. `settings.ocr.preserveLayout` defaults to `true`; `false` returns line text and uses ordinary translation prompt.
+4. Always return Spatial OCR output and use it directly; no user preference or text-only translation path.
 5. Keep OCR copy independent of translation windows. Use a non-activating, non-focusable overlay only for mouse drag selection.
 
 ## Design

@@ -150,7 +150,7 @@ test('同一会话切换提示词后只使用选中的模板，变量只替换�
       "Translate the user's text from English to Japanese.",
     );
     expect(system.content).toContain(
-      'Preserve Markdown structure and placeholders.',
+      'Preserve the spatial layout of the input',
     );
     expect(system.content).not.toContain(original);
     systemMessages.push(system.content);

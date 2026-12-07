@@ -7,7 +7,7 @@ export const defaultAppearance = {
 export const defaultGeneral = {
   translatePosition: 'center',
   selectionTranslation: true,
-  selectionExcludedLanguage: 'zh-Hans',
+  selectionExcludedLanguage: 'en',
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,

@@ -13,7 +13,7 @@ export function TranslationResultHeader(props: {
   session: TranslationSession;
   trigger: JSX.Element;
 }) {
-  const { pending } = useTranslationWorkspace();
+  const { pending, selectModel } = useTranslationWorkspace();
   const { session } = props;
   const { profile } = session;
   const canSelectModel = () =>
@@ -39,7 +39,7 @@ export function TranslationResultHeader(props: {
         >
           <Select
             value={session.model() ?? null}
-            onChange={({ value }) => session.selectModel(value)}
+            onChange={({ value }) => selectModel(session, value)}
             disabled={pending()}
           >
             <SelectTrigger

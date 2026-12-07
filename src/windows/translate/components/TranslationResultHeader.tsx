@@ -1,7 +1,8 @@
-import { Server } from 'lucide';
+import { Server, SquareStop } from 'lucide';
 import type { JSX } from 'nsh';
 import { Text, View } from 'nsh';
 
+import { IconButton } from '@/components/ui/button';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
@@ -62,6 +63,15 @@ export function TranslationResultHeader(props: {
           </Select>
         </If>
       </View>
+      <If when={session.pending()}>
+        <IconButton
+          size="sm"
+          variant="destructive"
+          accessibilityLabel="停止翻译"
+          icon={SquareStop}
+          onPress={() => session.cancel()}
+        />
+      </If>
       {props.trigger}
     </View>
   );

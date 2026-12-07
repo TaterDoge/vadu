@@ -341,11 +341,58 @@ test('结果卡片折叠按钮悬停时箭头居中', async () => {
   const trigger = result + ' >> label:本轮服务翻译内容';
   const chevron = trigger + ' >> id:disclosure-chevron';
 
+  expect(app.shows(result + ' >> label:停止翻译')).toBe(false);
   await app.hover(trigger);
   const button = app.layout(trigger)!;
   const arrow = app.layout(chevron)!;
   expect(arrow.x + arrow.width / 2).toBe(button.x + button.width / 2);
   expect(arrow.y + arrow.height / 2).toBe(button.y + button.height / 2);
+});
+
+test('结果卡可单独停止服务商翻译，其他请求继续并可重新翻译', async () => {
+  const other = provider('other', '第二个服务', {
+    baseUrl: 'https://second.example.com/v1',
+  });
+  const otherResult = 'id:translation-result-other';
+  const input = 'id:translation-source-input';
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    clock: {},
+    storage: providerStorageWithKeys(readyProfile, other),
+    network: {
+      [completionRoute]: () => ({
+        headers: sseHeaders,
+        body: translationBody('本轮服务译文'),
+        delay: 1200,
+      }),
+      [`POST ${other.baseUrl}/chat/completions`]: () => ({
+        headers: sseHeaders,
+        body: translationBody('第二服务译文'),
+        delay: 1200,
+      }),
+    },
+  });
+
+  await app.type(input, '示例');
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 2);
+  const stopReady = `${result} >> label:停止翻译`;
+  const stopOther = `${otherResult} >> label:停止翻译`;
+  expect(app.shows(stopReady)).toBe(true);
+  expect(app.shows(stopOther)).toBe(true);
+
+  await app.press(stopReady);
+  await app.waitFor(`${result} >> text:已取消翻译`);
+  expect(app.shows(stopReady)).toBe(false);
+  expect(app.shows(stopOther)).toBe(true);
+  expect(app.enabled(input)).toBe(false);
+
+  await app.waitFor(`${otherResult} >> text:第二服务译文`);
+  await app.waitUntil(() => app.enabled(input));
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 4);
+  await app.waitFor(`${result} >> text:本轮服务译文`);
+  expect(app.shows(`${result} >> text:已取消翻译`)).toBe(false);
 });
 
 test('并行翻译、折叠及复制互不串卡，重新展开可查看译文', async () => {

@@ -84,6 +84,28 @@ test('先打开翻译浮窗，默认宽度的设置侧栏仍展开', async () =>
   expect(app.shows('id:settings-general >> text:通用')).toBe(true);
 });
 
+test('设置窗口失焦后隐藏，重新打开保留当前分类', async () => {
+  const app = await open('./tests/fixtures/SettingsSidebar.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+  });
+  const settings = app.window('main');
+  await app.waitFor('id:translation-toolbar >> label:打开设置');
+  await app.press('id:translation-toolbar >> label:打开设置');
+  await app.waitFor('id:settings-sidebar');
+  await app.press('id:settings-shortcuts');
+  expect(settings.state()).toMatchObject({ visible: true, focused: true });
+
+  await app.host.send('open-translate');
+  await app.waitUntil(() => settings.state()?.visible === false);
+  expect(settings.state()).toMatchObject({ focused: false, minimized: false });
+
+  await app.reopen();
+  expect(settings.state()).toMatchObject({ visible: true, focused: true });
+  expect(app.shows('id:settings-shortcuts-page')).toBe(true);
+});
+
 test('快捷键分类挂载独立页面，切换后不残留内容', async () => {
   const app = await open('./App.tsx', {
     width: 1200,

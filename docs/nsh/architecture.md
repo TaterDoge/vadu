@@ -12,7 +12,7 @@
 
 ## 2. 窗口与运行时
 
-主窗口通过 `src/tray.ts` 使用 `nsh/desktop` 的原生托盘，不新增 Rust 桥接。启动不显示设置窗口；托盘、Dock reopen 或浮内快捷键通过 `openSettings()` 打开并聚焦，关闭主窗口只隐藏，隐藏不卸载视图。NSH window model v2 中，启动可见性由根组件的受控 `open` 信号决定。生命周期配置见 [菜单栏托盘](../../README.md#菜单栏托盘)。
+主窗口通过 `src/tray.ts` 使用 `nsh/desktop` 的原生托盘，不新增 Rust 桥接。启动不显示设置窗口；托盘、Dock reopen 或浮内快捷键通过 `openSettings()` 打开并聚焦，关闭或失焦（含切换桌面 Space）只隐藏，隐藏不卸载视图，切回原 Space 不自动显示。NSH window model v2 中，启动可见性由根组件的受控 `open` 信号决定。生命周期配置见 [菜单栏托盘](../../README.md#菜单栏托盘)。
 
 应用启动、设置页和翻译窗通过 `Settings.load()` 等待同一次初始化，并从 `Settings.current()` 响应式读取已提交的配置。修改通过 Settings 命令校验并保存。
 

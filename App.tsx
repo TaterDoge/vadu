@@ -29,6 +29,9 @@ function App() {
       titleBar={{ style: 'hidden', height: 52 }}
       closeOnPress={false}
       onClosePress={hideSettings}
+      onFocusChange={({ focused }) => {
+        if (!focused) hideSettings();
+      }}
     >
       <SettingsWindow />
     </Window>

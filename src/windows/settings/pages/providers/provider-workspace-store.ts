@@ -9,7 +9,7 @@ export function createProviderWorkspaceStore() {
   const query = signal('');
   const filter = signal('all');
   const selectedId = signal(profiles()[0]?.id ?? '');
-  const filtered = () => Boolean(query().trim()) || filter() !== 'all';
+  const hasProfiles = computed(() => profiles().length > 0);
   const visibleProfiles = computed(() => {
     const name = query().trim().toLowerCase();
     const status = filter();
@@ -38,7 +38,7 @@ export function createProviderWorkspaceStore() {
   return {
     query,
     filter,
-    filtered,
+    hasProfiles,
     selectedId,
     visibleProfiles,
     add,

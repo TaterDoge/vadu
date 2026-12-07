@@ -57,15 +57,10 @@ export function useTranslationSessions(speech: TranslationSpeech) {
     });
   }
 
-  function stop() {
-    cancel();
-    speech.stop();
-  }
-
   function clear() {
     speech.stop();
     for (const session of sessions()) session.clear();
   }
 
-  return { sessions, available, pending, hasResults, stop, clear };
+  return { sessions, available, pending, hasResults, cancel, clear };
 }

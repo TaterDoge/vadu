@@ -726,48 +726,87 @@ test('翻译缺少 API Key 时不请求，后续请求使用设置中最新保�
   expect(app.texts().join(' ')).not.toContain('fake upstream details');
 });
 
-test('隐藏浮窗取消翻译后丢弃迟到的响应，并可重试同一服务商', async () => {
-  const chunk = 'data: {"choices":[{"delta":{"content":"译文"}}]}\n\n';
+test('浮窗失焦隐藏时继续翻译，再次唤起显示同一请求的进度和结果', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
     host: {},
     clock: {},
-    storage: {
-      ...providerStorage(readyProfile),
-      'vadu.secret.ready': JSON.stringify({
-        base_url: readyProfile.baseUrl,
-        key: translationKey,
-      }),
-    },
+    storage: providerStorageWithKeys(readyProfile),
     network: {
       [completionRoute]: {
         headers: sseHeaders,
-        body: chunk + 'data: [DONE]\n\n',
-        delay: 500,
+        body: translationBody('后台完成的译文'),
+        delay: 3000,
       },
     },
   });
   const input = 'id:translation-source-input';
+  const caret = `${result} >> id:translation-result-caret-ready`;
+  const settings = 'id:translation-toolbar >> label:打开设置';
+  const window = app.window('translate');
+
   await app.host.send('open-translate');
   await app.type(input, 'Fake source');
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
-  await app.host.send('hide-translate');
-  expect(app.window('translate').state()?.visible).toBe(false);
-  await app.wait(600);
+
+  await app.press(settings);
+  expect(app.window('main').state()?.focused).toBe(true);
+  expect(window.state()?.visible).toBe(false);
   await app.host.send('open-translate');
-  expect(app.shows(`${result} >> text:已取消翻译`)).toBe(true);
-  expect(app.shows(`${result} >> text:译文`)).toBe(false);
+  expect(app.shows(caret)).toBe(true);
+  expect(app.value(input)).toBe('Fake source');
+
+  await app.press(settings);
+  await app.wait(3100);
+  expect(window.state()?.visible).toBe(false);
+  await app.host.send('open-translate');
+  await app.waitFor(`${result} >> text:后台完成的译文`);
+  expect(app.shows(caret)).toBe(false);
+  expect(app.requests()).toHaveLength(1);
+});
+
+test('隐藏浮窗后继续接收流式译文增量', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    width: 1200,
+    height: 800,
+    platform: 'macos',
+    host: {},
+    storage: providerStorageWithKeys(readyProfile),
+  });
+  const input = 'id:translation-source-input';
+  const settings = 'id:translation-toolbar >> label:打开设置';
+  const window = app.window('translate');
+  await app.host.send('control-translation-events');
+  await app.host.send('open-translate');
+  await app.type(input, 'Fake source');
+  await app.submit(input);
+  await app.waitFor(`${result} >> id:translation-result-caret-ready`);
+
+  await app.host.send('translation-delta', '后台首段');
+  await app.waitUntil(() =>
+    app.texts().some((text) => text.includes('后台首段')),
+  );
+  await app.press(settings);
+  expect(window.state()?.visible).toBe(false);
+  await app.host.send('translation-delta', '后台续段');
+  await app.host.send('open-translate');
+  await app.waitUntil(() =>
+    app.texts().some((text) => text.includes('后台首段后台续段')),
+  );
+  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
+    true,
+  );
+
+  await app.press(settings);
+  await app.host.send('translation-done', '完整后台译文');
+  await app.host.send('open-translate');
+  await app.waitFor(`${result} >> text:完整后台译文`);
   expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
     false,
   );
-
-  await app.submit(input);
-  await app.waitFor(`${result} >> text:译文`);
-  expect(app.requests()).toHaveLength(2);
-  expect(app.shows(`${result} >> text:已取消翻译`)).toBe(false);
 });
 
 test('清空原文同时清除译文并收起结果卡片', async () => {

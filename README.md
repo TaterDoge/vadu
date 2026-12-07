@@ -52,7 +52,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 ## 菜单栏托盘
 
-启动不显示设置窗口，只通过 NSH `Tray` 显示 `hugeicons:translate` 托盘图标（macOS 为菜单栏图标）。点击图标展开「打开设置 / 退出 Vadu」菜单；「打开设置」、macOS Dock 的 reopen 事件或翻译浮窗的「打开设置」会创建并聚焦设置窗口。关闭设置窗口只隐藏，不退出应用，重新打开保留当前分类与运行期外观。「退出 Vadu」使用原生 `quit` 角色结束应用。Dock 图标保持不变，未添加开机自启。
+启动不显示设置窗口，只通过 NSH `Tray` 显示 Hugeicons `Translate` 托盘图标（macOS 为菜单栏图标）。点击图标展开「打开设置 / 退出 Vadu」菜单；「打开设置」、macOS Dock 的 reopen 事件或翻译浮窗的「打开设置」会创建并聚焦设置窗口。关闭设置窗口只隐藏，不退出应用，重新打开保留当前分类与运行期外观。「退出 Vadu」使用原生 `quit` 角色结束应用。Dock 图标保持不变，未添加开机自启。
 
 根组件 `App.tsx` 通过受控窗口实现静默启动。设置窗口声明为 `<Window id="main" open={settingsOpen()} closeOnPress={false} onClosePress={hideSettings}>`，`settingsOpen` 初始为 `false`，首次打开前不挂载设置页内容。托盘、主题与快捷键都在根组件初始化，因此设置窗口未打开时全局快捷键也已可用；根组件同时设置 `Application.setQuitMode('explicit')` 并监听 `reopen`，避免没有窗口时退出。`tests/Tray.test.tsx` 覆盖启动无窗口、reopen 打开、重复关闭隐藏与分类保留；原生菜单栏图标和菜单行为仍需 macOS 实测，headless 不提供托盘菜单驱动。
 
@@ -124,7 +124,7 @@ OCR 使用 Spatial 布局，翻译请求会提示模型保留换行、缩进及�
 
 Settings 通过同一队列提交各模块的修改，翻译服务商密钥独立存储。`nsh` CLI 负责构建平台宿主和打包应用。Rig 0.47.2 需要 Rust 1.97.1 或更新版本。[Rig 许可](./assets/licenses/Rig-LICENSE.txt)
 
-界面图标使用 `lucide` 和 shadcn-nsh 的 Icon。健康检测期间，按钮显示 Spinner，并遵循系统的减少动态效果设置。原生托盘使用 `src/icons.ts` 中的 Hugeicons 图标，由 `vendor/nsh-icons` 生成。许可见 [Hugeicons](./assets/licenses/Hugeicons-LICENSE.txt) 与 [Lucide](./assets/licenses/Lucide-LICENSE.txt)。
+界面图标使用 `lucide` 和 shadcn-nsh 的 Icon。健康检测期间，按钮显示 Spinner，并遵循系统的减少动态效果设置。原生托盘直接加载 [Hugeicons Translate SVG](./assets/tray-translate.svg)，无需图标生成器。许可见 [Lucide](./assets/licenses/Lucide-LICENSE.txt) 与 [Hugeicons](./assets/licenses/Hugeicons-LICENSE.txt)。
 
 ```sh
 bun install --frozen-lockfile # 安装依赖

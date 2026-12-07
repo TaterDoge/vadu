@@ -20,7 +20,6 @@ nsh package --target macos    # 默认输出到 .nsh/out/
 
 - 代码改动先跑 `nsh check`，再跑 `nsh test`。非平凡逻辑补对应回归。NSH 交互测试在 `App.test.tsx` 和 `tests/`，用 `nsh/test`、`id:` / `label:` 定位，专用入口放 `tests/fixtures/`。
 - 侧栏布局改动覆盖矮窗口滚动、缩放和键盘导航。测试 macOS 原生快捷键录入用 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground`，会占用前台焦点。真实托盘、跨应用热键、磁盘恢复和上游取消需要平台或发布构建验证。
-- 图标 CLI 通过 `bun test "vendor/nsh-icons/cli"` 单独验证；测试自带图标数据，不依赖上游源码或联网。
 - 根 `tsconfig.json` 继承 `.nsh/tsconfig.json`。首次检出缺少类型时先跑 `nsh check`。`.nsh/` 由工具生成，不手改、不提交。
 
 ## 按任务找入口

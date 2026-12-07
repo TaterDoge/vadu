@@ -1,11 +1,7 @@
 {
   "private": true,
-  "scripts": {
-    "icons:add": "bun node_modules/supernsh-icons/cli/nsh-icons.ts add"
-  },
   "dependencies": {
-    "lucide": "^1.66.0",
-    "supernsh-icons": "file:vendor/nsh-icons"
+    "lucide": "^1.66.0"
   },
   "devDependencies": {
     "tailwindcss": "^4.3.5"

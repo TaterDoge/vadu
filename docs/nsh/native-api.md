@@ -8,18 +8,21 @@
 
 ## 2. API 按职责分组
 
-| 模块              | 状态与调用语义                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Translation（TS） | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                                           |
-| 服务商请求（TS）  | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。三种协议均通过 Rig 与 NSH `fetch` 执行 |
-| Settings（TS）    | 已实现。校验和保存外观、通用、快捷键、朗读、OCR 与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                                       |
-| Pointer（nshm）   | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                                    |
-| Selection（nshm） | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                                          |
-| Ocr（nshm）       | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                                         |
-| Tts               | 设计。返回一次音频结果，支持取消                                                                                                                       |
-| Plugins           | 设计。安装用户插件、确认权限、启停与卸载                                                                                                               |
+| 模块                 | 状态与调用语义                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Translation（TS）    | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                                           |
+| 服务商请求（TS）     | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。三种协议均通过 Rig 与 NSH `fetch` 执行 |
+| Settings（TS）       | 已实现。校验和保存外观、通用、快捷键、朗读、OCR、提示词与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                                |
+| Pointer（nshm）      | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                                    |
+| Selection（nshm）    | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                                          |
+| Ocr（nshm）          | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                                         |
+| PromptExport（nshm） | 已实现。将提示词 JSON 安全写入系统下载目录，不接受目标路径，已有文件不覆盖                                                                             |
+| Tts                  | 设计。返回一次音频结果，支持取消                                                                                                                       |
+| Plugins              | 设计。安装用户插件、确认权限、启停与卸载                                                                                                               |
 
 窗口和快捷键调用 NSH 提供的平台接口。
+
+- `PromptExport.write(json): Promise<string>` 将提示词 JSON 写入系统默认下载目录并返回文件名。目标文件已存在时加序号生成新文件，不覆盖已有文件；下载目录不可用或保存失败时拒绝。
 
 ### 已实现的 Settings
 
@@ -27,6 +30,7 @@
 - `Settings.read(): Promise<AppSettings>` 等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
 - `Settings.setAppearance(patch: Partial<AppearanceSettings>): Promise<AppSettings>` 合并本次修改的显示模式、强调色或风格，校验后串行提交。
 - `Settings.setOcrPreserveLayout(preserveLayout: boolean)` 保存 OCR 输出格式偏好，默认启用 Spatial 布局。
+- `Settings.saveTranslationPrompt(draft, id?)` 保存或更新自定义模板。`selectTranslationPrompt(id)` 指定当前模板；`removeTranslationPrompt(id)` 删除自定义模板，若它正在使用则同时恢复标准翻译。`importTranslationPrompts(json)` 校验整批文本后追加模板。提示词页使用 NSH 原生文件选择器选取单个 `.json` 导入；导出将全部自定义模板写入系统默认下载目录，文件名冲突时自动添加序号且不覆盖。校验或存储失败时继续使用上次保存的设置。
 - `Settings.setShortcut(id: string, keystroke: string | null)` 校验并保存全局项的键位，`null` 表示未绑定。
 - `Settings.resetShortcut(id)` 清空全局键位，保留开关状态。
 - `Settings.setShortcutEnabled(id, enabled)` 保存全局项的开关，开启前检查冲突。这三个命令均返回 `Promise<AppSettings>`，修改局内项会以 `INVALID_CONFIG` 拒绝。
@@ -69,7 +73,7 @@
 
 ## 4. 翻译：受理、增量、终态
 
-`start` 接收 `requestId`、`profileId`、所选模型 ID `model`、`text`、可选的源语言 `source` 和目标语言 `target`。`source` 省略或为 `auto` 时由翻译指令按原文处理；显式传入时使用同一语言代码。内置适配直接翻译原文，语言代码与 Google 翻译的 NMT 列表一致（`languages.ts` 共 188 项，含 `zh-Hans`、`zh-Hant`），源语言另支持 `auto`。回调按 `requestId` 接收增量及终态。
+`start` 接收 `requestId`、`profileId`、所选模型 ID `model`、`text`、可选的源语言 `source` 和目标语言 `target`。`source` 省略或为 `auto` 时由翻译指令按原文处理；显式传入时使用同一语言代码。翻译请求使用所选模板渲染原文，语言代码与 Google 翻译的 NMT 列表一致（`languages.ts` 共 188 项，含 `zh-Hans`、`zh-Hant`），源语言另支持 `auto`。回调按 `requestId` 接收增量及终态。
 
 ### 开始
 
@@ -78,6 +82,8 @@
 3. 任务异步读取 Profile，确认已启用且包含请求指定的模型 ID，再读取绑定该地址的最新已保存密钥。缺少密钥时返回 `AUTH_FAILED` 并中止请求。每次翻译携带该密钥，由服务端认证。增量和终态由该请求的回调发送。
 
 活动请求 ID 不得重复；重复请求返回 `INVALID_CONFIG`，不覆盖原任务。UI 不复用历史 ID。核心不得在调用期间重新选择 Profile 或让其他页面草稿替换本次配置。
+
+每次翻译开始时取当前已保存的提示词。「标准翻译」使用陪读蛙的系统指令和用户消息模板，系统指令要求仅输出译文、保留段落数和格式、按译文语序安置 HTML 标签，并原样保留无需翻译的内容。「自然表达」沿用同一用户消息模板和翻译规则，并要求按目标语言的习惯调整措辞和语序，保留原意、语气和术语。模板预览与请求渲染使用同一份定义。Vadu 的共用系统指令指定目标语言、要求仅翻译原文并输出译文，普通翻译保留 Markdown 结构和占位符，OCR Spatial 翻译保留行列、缩进和空白。所选模板的系统指令放在这些规则之后。系统指令和用户消息均可使用 `{{sourceLanguage}}`、`{{targetLanguage}}`；源语言未知时前者替换为 `auto-detected language`。用户消息必须包含一次 `{{input}}`，替换时按字面插入原文。用户消息模板围绕原文添加文字时，系统指令要求仅翻译原文段落。模板编辑与切换从下一次翻译起生效。
 
 ### 事件
 

@@ -1,4 +1,4 @@
-import { Server, SquareStop } from 'lucide';
+import { CirclePause, Server } from 'lucide';
 import type { JSX } from 'nsh';
 import { Text, View } from 'nsh';
 
@@ -68,7 +68,7 @@ export function TranslationResultHeader(props: {
           size="sm"
           variant="destructive"
           accessibilityLabel="停止翻译"
-          icon={SquareStop}
+          icon={CirclePause}
           onPress={() => session.cancel()}
         />
       </If>

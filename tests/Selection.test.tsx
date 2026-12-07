@@ -20,7 +20,7 @@ async function openSelectionApp(
   const config = JSON.parse(storage['vadu.config']);
   Object.assign(
     config.settings.general,
-    { selectionTranslation: true },
+    { selectionTranslation: true, selectionExcludedLanguage: 'zh-Hans' },
     settings,
   );
   storage['vadu.config'] = JSON.stringify(config);

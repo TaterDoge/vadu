@@ -17,6 +17,7 @@ test('通用页保存划词开关、排除语言、最小长度和点击模式',
             ...config.settings.general,
             translatePosition: 'pointer',
             selectionTranslation: false,
+            selectionExcludedLanguage: 'zh-Hans',
           },
         },
       }),
@@ -66,12 +67,18 @@ test('通用页保存划词开关、排除语言、最小长度和点击模式',
   });
 });
 
-test('通用页保存默认和第二目标语言', async () => {
+test('切换默认目标语言同步排除语言，第二目标语言单独保存', async () => {
+  const config = settingsDocument();
+  config.settings.general = {
+    ...config.settings.general,
+    defaultTargetLanguage: 'zh-Hans',
+    selectionExcludedLanguage: 'zh-Hans',
+  };
   const app = await open('../App.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
-    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+    storage: { 'vadu.config': JSON.stringify(config) },
   });
   const general = () =>
     JSON.parse(app.storage()['vadu.config']).settings.general;
@@ -80,12 +87,16 @@ test('通用页保存默认和第二目标语言', async () => {
   await app.press('id:default-target-language');
   await app.press('text:日语');
   await app.waitUntil(() => general().defaultTargetLanguage === 'ja');
+  expect(general().selectionExcludedLanguage).toBe('ja');
+  await app.waitFor('id:selection-excluded-language >> text:日语');
+
   await app.press('id:second-target-language');
   await app.press('text:韩语');
   await app.waitUntil(() => general().secondTargetLanguage === 'ko');
   expect(general()).toMatchObject({
     defaultTargetLanguage: 'ja',
     secondTargetLanguage: 'ko',
+    selectionExcludedLanguage: 'ja',
   });
 });
 
@@ -122,6 +133,8 @@ test('通用页语言列表可搜索、键盘选择和空状态', async () => {
   await app.type(search, '阿塞拜疆');
   await app.keyboard.press('enter');
   await app.waitUntil(() => general().defaultTargetLanguage === 'az');
+  expect(general().selectionExcludedLanguage).toBeNull();
+  await app.waitFor('id:selection-excluded-language >> text:不过滤');
   expect(app.shows(`${trigger} >> text:阿塞拜疆语`)).toBe(true);
 
   // 无匹配项显示空状态，Esc 关闭且不改变已保存语言。

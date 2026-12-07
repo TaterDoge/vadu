@@ -267,9 +267,23 @@ test('推理时编辑原文会取消 OCR 并保留手动输入', async () => {
   expect(app.requests()).toHaveLength(0);
 });
 
-test('先准备模型，再框选识别；Spatial 布局传入翻译 API', async () => {
+test('先准备模型，再框选识别；Spatial 布局要求可与自定义指令同时发送', async () => {
+  const storage = ocrStorage();
+  const document = JSON.parse(storage['vadu.config']);
+  const instruction = 'Use a formal tone.';
+  document.settings.translationPrompts = {
+    activeId: 'ocr',
+    custom: [
+      {
+        id: 'ocr',
+        name: '截图',
+        systemPrompt: instruction,
+        prompt: '{{input}}',
+      },
+    ],
+  };
   const app = await openOcr({
-    storage: ocrStorage(),
+    storage: { ...storage, 'vadu.config': JSON.stringify(document) },
     network: {
       'POST https://example.com/v1/chat/completions': {
         headers: sseHeaders,
@@ -292,6 +306,8 @@ test('先准备模型，再框选识别；Spatial 布局传入翻译 API', async
   expect(body.messages[0].content).toContain(
     'Preserve the spatial layout of the input',
   );
+  expect(body.messages[0].content).toContain(instruction);
+  expect(body.messages[1].content).toBe('Hello OCR');
 });
 
 test('关闭布局时识别为 text 并使用普通翻译提示', async () => {

@@ -10,6 +10,7 @@ import {
   defaultGeneral,
   defaultOcr,
   defaultShortcuts as defaults,
+  defaultTranslationPrompts,
   incompleteShortcuts,
   settingsDocument as config,
 } from './fixtures/settings-config';
@@ -114,6 +115,7 @@ function defaultSettings() {
     shortcuts: snapshot(defaults),
     speechProvider: 'youdao',
     ocr: defaultOcr,
+    translationPrompts: defaultTranslationPrompts,
     profiles: [],
   };
 }
@@ -130,6 +132,43 @@ async function expectInitialized(
 }
 
 const invalidDocuments = [
+  ...[
+    ['当前提示词不存在', { activeId: 'unavailable', custom: [] }],
+    [
+      '自定义提示词占用内置 ID',
+      {
+        activeId: 'standard',
+        custom: [
+          {
+            id: 'standard',
+            name: '测试',
+            systemPrompt: '',
+            prompt: '{{input}}',
+          },
+        ],
+      },
+    ],
+    [
+      '用户消息缺少原文',
+      {
+        activeId: 'one',
+        custom: [
+          {
+            id: 'one',
+            name: '测试',
+            systemPrompt: '',
+            prompt: '{{targetLanguage}}',
+          },
+        ],
+      },
+    ],
+  ].map(([name, translationPrompts]) => ({
+    name,
+    value: {
+      ...config(),
+      settings: { ...config().settings, translationPrompts },
+    },
+  })),
   {
     name: '缺少识别设置',
     value: (() => {
@@ -372,6 +411,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         general: defaultGeneral,
         speechProvider: 'youdao',
         ocr: defaultOcr,
+        translationPrompts: defaultTranslationPrompts,
         profiles: [],
       },
     });
@@ -553,7 +593,7 @@ test('并发加载只读一次，失败可重试，成功后复用配置快照',
   expect(reads).toBe(2);
 });
 
-test('外观、快捷键、朗读服务与翻译服务商并发保存，各项保留且密钥独立', async () => {
+test('外观、快捷键、朗读、提示词与服务商并发保存，各项保留且密钥独立', async () => {
   const app = await open('fixtures/Settings.tsx', { platform: 'macos' });
   await app.press('id:update-modules');
   const appearance = { ...defaultAppearance, mode: 'dark', accent: 'blue' };
@@ -565,6 +605,7 @@ test('外观、快捷键、朗读服务与翻译服务商并发保存，各项�
     shortcuts,
     speechProvider: 'bing',
     ocr: defaultOcr,
+    translationPrompts: { activeId: 'natural', custom: [] },
   };
   expect(status(app).settings).toEqual({
     ...settings,
@@ -644,6 +685,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
       ]),
       speechProvider: 'youdao',
       ocr: defaultOcr,
+      translationPrompts: defaultTranslationPrompts,
       profiles: [],
     },
   });

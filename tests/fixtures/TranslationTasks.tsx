@@ -1,6 +1,7 @@
 import { cleanup, host, mount, signal, Text } from 'nsh';
 
 import { Translation } from '../../src/api/translation-task';
+import { Settings } from '../../src/feature/settings';
 import {
   openTranslateWindow,
   translateText,
@@ -19,16 +20,23 @@ function TranslationTasks() {
     Translation.start = start;
   });
 
+  host.on<string>('select-prompt', async (id) => {
+    await Settings.selectTranslationPrompt(id);
+  });
   host.on('open-translate', openTranslateWindow);
   host.on<string>('translate-text', translateText);
-  host.on<string | { id: string; cancelOnDelta: boolean }>('start', (input) => {
+  host.on<
+    | string
+    | { id: string; cancelOnDelta?: boolean; text?: string; source?: string }
+  >('start', (input) => {
     const id = typeof input === 'string' ? input : input.id;
     const failure = Translation.start(
       {
         requestId: id,
         profileId: 'ready',
         model: 'demo-model',
-        text: '示例',
+        text: (typeof input === 'string' ? undefined : input.text) ?? '示例',
+        source: typeof input === 'string' ? undefined : input.source,
         target: 'ja',
       },
       (event) => {

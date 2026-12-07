@@ -1,4 +1,5 @@
 import {
+  FileText,
   History,
   Keyboard,
   Palette,
@@ -18,6 +19,7 @@ import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
 import { GeneralPage } from './pages/general/GeneralPage';
 import { PermissionsPage } from './pages/permissions/PermissionsPage';
+import { PromptsPage } from './pages/prompts/PromptsPage';
 import { ProvidersPage } from './pages/providers/ProvidersPage';
 import { ShortcutsPage } from './pages/shortcuts/ShortcutsPage';
 import {
@@ -59,6 +61,13 @@ const settingsPages = [
     label: '快捷键',
     icon: Keyboard,
     render: () => <ShortcutsPage />,
+    scroll: true,
+  },
+  {
+    id: 'prompts',
+    label: '提示词',
+    icon: FileText,
+    render: () => <PromptsPage />,
     scroll: true,
   },
   {

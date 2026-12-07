@@ -24,6 +24,12 @@
       "version": "0.1.0",
       "path": "ext/vadu-pointer",
       "module": "vadu-pointer"
+    },
+    {
+      "name": "vadu-prompt-export",
+      "version": "0.1.0",
+      "path": "ext/vadu-prompt-export",
+      "module": "vadu-prompt-export"
     }
   ]
 }

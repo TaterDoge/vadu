@@ -11,6 +11,11 @@ import {
   type GeneralSettings,
 } from './general/config';
 import { decodeOcr, defaultOcr, type OcrSettings } from './ocr/config';
+import {
+  decodeTranslationPrompts,
+  defaultTranslationPrompts,
+  type TranslationPromptSettings,
+} from './prompts/config';
 import { decodeProfiles, type ProviderProfile } from './providers/config';
 import {
   decodeShortcuts,
@@ -32,6 +37,7 @@ export type AppSettings = {
   shortcuts: ShortcutBinding[];
   speechProvider: SpeechProvider;
   ocr: OcrSettings;
+  translationPrompts: TranslationPromptSettings;
   profiles: ProviderProfile[];
 };
 
@@ -53,6 +59,7 @@ function decode(saved: string | null): AppSettings | null {
         'shortcuts',
         'speechProvider',
         'ocr',
+        'translationPrompts',
       ])
     ) {
       return null;
@@ -63,6 +70,7 @@ function decode(saved: string | null): AppSettings | null {
       shortcuts: decodeShortcuts(settings.shortcuts),
       speechProvider: decodeSpeechProvider(settings.speechProvider),
       ocr: decodeOcr(settings.ocr),
+      translationPrompts: decodeTranslationPrompts(settings.translationPrompts),
       profiles: decodeProfiles(value.profiles),
     };
   } catch (cause) {
@@ -79,6 +87,7 @@ function defaults(): AppSettings {
     shortcuts: defaultShortcuts(),
     speechProvider: defaultSpeechProvider,
     ocr: { ...defaultOcr },
+    translationPrompts: { ...defaultTranslationPrompts, custom: [] },
     profiles: [],
   };
 }
@@ -87,8 +96,15 @@ const current = signal<AppSettings | null>(null);
 export const currentSettings = () => current();
 
 async function persist(settings: AppSettings) {
-  const { appearance, general, shortcuts, speechProvider, ocr, profiles } =
-    settings;
+  const {
+    appearance,
+    general,
+    shortcuts,
+    speechProvider,
+    ocr,
+    translationPrompts,
+    profiles,
+  } = settings;
   try {
     await Storage.setItem(
       CONFIG_KEY,
@@ -104,6 +120,7 @@ async function persist(settings: AppSettings) {
           })),
           speechProvider,
           ocr,
+          translationPrompts,
         },
         profiles,
       }),

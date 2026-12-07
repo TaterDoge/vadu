@@ -2,6 +2,12 @@ import { setAppearance } from './appearance/commands';
 import { setGeneral } from './general/commands';
 import { setOcrPreserveLayout } from './ocr/commands';
 import {
+  importTranslationPrompts,
+  removeTranslationPrompt,
+  saveTranslationPrompt,
+  selectTranslationPrompt,
+} from './prompts/commands';
+import {
   duplicateProfile,
   orderProfiles,
   readProfile,
@@ -39,6 +45,10 @@ export const Settings = {
   setShortcutEnabled,
   setSpeechProvider,
   setOcrPreserveLayout,
+  saveTranslationPrompt,
+  selectTranslationPrompt,
+  removeTranslationPrompt,
+  importTranslationPrompts,
   checkProfile,
   duplicateProfile,
   readProfile,

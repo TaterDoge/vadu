@@ -31,6 +31,7 @@
     "notifications": true,
     "application": true,
     "clipboard": true,
+    "picker": true,
     "openUrl": {
       "schemes": ["x-apple.systempreferences"]
     }
@@ -63,6 +64,9 @@
     },
     "vadu-pointer": {
       "path": "ext/vadu-pointer"
+    },
+    "vadu-prompt-export": {
+      "path": "ext/vadu-prompt-export"
     }
   }
 }

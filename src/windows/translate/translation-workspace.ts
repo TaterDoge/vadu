@@ -20,6 +20,7 @@ import { useTranslationScroll } from './hooks/use-translation-scroll';
 import { useTranslationSessions } from './hooks/use-translation-sessions';
 import { useTranslationSpeech } from './hooks/use-translation-speech';
 import type { TranslateWindowStore } from './translate-window-store';
+import type { TranslationSession } from './translation-session';
 
 const sourceSpeechId = Symbol('source-speech');
 type LanguageSide = 'source' | 'target';
@@ -78,14 +79,29 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     translation.clear();
   }
 
+  function resolveSourceLanguage(text: string) {
+    const selected = detection.sourceLanguage();
+    return selected === 'auto' ? detection.detect(text) : selected;
+  }
+
+  function selectModel(session: TranslationSession, value: string | null) {
+    session.selectModel(value, () => {
+      const text = source();
+      if (!text.trim()) return;
+      return {
+        source: resolveSourceLanguage(text) ?? 'auto',
+        target: target(),
+        text,
+      };
+    });
+  }
+
   function translate(text: string, targetOverride?: LanguageCode) {
     const ready = available();
     if (configError() || !ready.length) return;
     languagePicker.set(null);
     speech.stop();
-    const selectedSource = detection.sourceLanguage();
-    const from =
-      selectedSource === 'auto' ? detection.detect(text) : selectedSource;
+    const from = resolveSourceLanguage(text);
     const language =
       targetOverride ??
       selectedTarget ??
@@ -98,7 +114,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       target.set(language);
       viewport.atBottom.set(true);
       for (const session of ready)
-        session.submit(from ?? 'auto', language, text);
+        session.submit({ source: from ?? 'auto', target: language, text });
     });
   }
 
@@ -182,6 +198,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       updateSource(text);
     },
     clearResults,
+    selectModel,
     submit(text: string) {
       if (pending() || !text.trim()) return;
       ocr()?.();

@@ -413,6 +413,61 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
   ]);
 });
 
+test('结果卡片切换模型后只为该卡重新翻译当前原文', async () => {
+  const other = provider('other', '第二个服务', {
+    baseUrl: 'https://second.example.com/v1',
+  });
+  const otherTranslation = 'id:translation-result-other >> text:第二张译文';
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 520,
+    reducedMotion: true,
+    storage: providerStorageWithKeys(
+      { ...readyProfile, model: ['model-a', 'model-b'] },
+      other,
+    ),
+    network: {
+      [completionRoute]: ({ body }) => ({
+        headers: sseHeaders,
+        body: translationBody(
+          JSON.parse(body!).model === 'model-b' ? '新模型译文' : '原模型译文',
+        ),
+      }),
+      [`POST ${other.baseUrl}/chat/completions`]: {
+        headers: sseHeaders,
+        body: translationBody('第二张译文'),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  await app.type(input, '初次提交');
+  await app.submit(input);
+  await app.waitFor(`${result} >> text:原模型译文`);
+  await app.waitFor(otherTranslation);
+  await app.waitUntil(() => app.enabled(input));
+
+  const text = '新的待翻译原文';
+  await app.clear(input);
+  await app.paste(input, { text });
+  await app.press('id:translation-source-language');
+  await app.press('id:translation-source-language-popover >> text:英语');
+  await app.press('id:translation-language');
+  await app.press('id:translation-language-popover >> text:日语');
+  await app.press('id:translation-model-ready');
+  await app.press('text:model-b');
+
+  await app.waitFor(`${result} >> text:新模型译文`);
+  expect(app.shows(otherTranslation)).toBe(true);
+  const requests = app.requests();
+  expect(requests).toHaveLength(3);
+  const request = requests[2];
+  expect(request.url).toBe(`${readyProfile.baseUrl}/chat/completions`);
+  const { model, messages } = JSON.parse(request.body!);
+  expect(model).toBe('model-b');
+  expect(messages[0].content).toContain('from English to Japanese');
+  expect(messages[1].content).toContain(text);
+});
+
 const readyProfile = provider('ready', '本轮服务', {
   headers: '{"X-Profile":"ready"}',
   providerOptions: '{"max_tokens":40}',

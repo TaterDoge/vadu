@@ -2,9 +2,12 @@ import { randomUUID } from 'crypto';
 
 import { batch, signal } from 'nsh';
 
+import type { TranslationRequest } from '../../api/translation';
 import { Translation } from '../../api/translation-task';
 import type { ProviderProfile } from '../../feature/settings/providers/config';
 import type { LanguageCode } from '../../languages';
+
+type TranslationInput = Pick<TranslationRequest, 'source' | 'target' | 'text'>;
 
 export function createTranslationSession(initialProfile: ProviderProfile) {
   const profile = signal(initialProfile);
@@ -50,19 +53,20 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     }
   }
 
-  function selectModel(value: string | null) {
+  function selectModel(
+    value: string | null,
+    currentInput: () => TranslationInput | undefined,
+  ) {
     if (!value || value === model() || !profile().model.includes(value)) return;
     batch(() => {
-      reset();
+      const input = result() ? currentInput() : undefined;
       selectedModel.set(value);
+      if (input) submit(input);
+      else reset();
     });
   }
 
-  function submit(
-    source: LanguageCode | 'auto',
-    target: LanguageCode,
-    text: string,
-  ) {
+  function submit({ source, target, text }: TranslationInput) {
     const chosen = model();
     if (!chosen || unavailable()) return;
     const id = randomUUID();

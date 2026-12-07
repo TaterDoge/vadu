@@ -191,6 +191,37 @@ test('关闭进行中翻译的浮窗立即取消任务，重开后旧响应不�
   expect(events(app)).toHaveLength(1);
 });
 
+test('翻译进行中不显示工具栏终止按钮', async () => {
+  const app = await openTasks();
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.type(input, '示例');
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+
+  expect(app.window('translate').state()?.visible).toBe(true);
+  expect(app.value(input)).toBe('示例');
+  expect(app.enabled(input)).toBe(false);
+  expect(app.shows('label:取消翻译')).toBe(false);
+});
+
+test('翻译中清空原文会取消请求并收起结果', async () => {
+  const app = await openTasks();
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.type(input, '示例');
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+
+  await app.press('label:清空原文');
+  expect(events(app).map((event) => event.split(':')[1])).toEqual([
+    'cancelled',
+  ]);
+  expect(app.value(input)).toBe('');
+  const disclosure = 'id:translation-result-ready >> label:测试服务商翻译内容';
+  expect(app.accessibility(disclosure)?.expanded).toBe(false);
+});
+
 for (const api of llmResponses) {
   test(`${api.title} 分段交付译文，协议失败保留已收到的文本`, async () => {
     let failed = false;

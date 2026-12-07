@@ -204,7 +204,7 @@ test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输�
   expect(app.value('id:translation-source-input')).toBe('ab');
 });
 
-test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响应', async () => {
+test('Command + W 隐藏窗口不取消翻译，重新唤起后显示结果', async () => {
   const app = await openWindows({
     storage: providerStorageWithKeys(provider('ready', '本轮服务')),
     clock: {},
@@ -216,20 +216,23 @@ test('隐藏浮窗取消进行中的翻译，重新唤起后忽略迟到的响�
       },
     },
   });
+  const input = 'id:translation-source-input';
+  const result = 'id:translation-result-ready';
+  const caret = `${result} >> id:translation-result-caret-ready`;
   await app.host.send('open-translate');
-  await app.type('id:translation-source-input', 'Fake source');
-  await app.submit('id:translation-source-input');
+  await app.type(input, 'Fake source');
+  await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
-  await app.host.send('hide-translate');
+  await app.keyboard.press('cmd+w');
   expect(app.window('translate').state()?.visible).toBe(false);
 
-  await app.wait(3000);
+  await app.wait(500);
   await app.host.send('open-translate');
-  expect(app.shows('id:translation-result-ready >> text:已取消翻译')).toBe(
-    true,
-  );
-  expect(app.shows('id:translation-result-ready >> text:迟到译文')).toBe(false);
-  expect(app.enabled('id:translation-source-input')).toBe(true);
+  expect(app.shows(caret)).toBe(true);
+  await app.waitFor(`${result} >> text:迟到译文`);
+  expect(app.shows(`${result} >> text:已取消翻译`)).toBe(false);
+  expect(app.enabled(input)).toBe(true);
+  expect(app.requests()).toHaveLength(1);
 });
 
 test('设置窗口录入不触发翻译窗口动作，浮窗隐藏或关闭后解绑', async () => {

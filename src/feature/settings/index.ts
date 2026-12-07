@@ -1,6 +1,5 @@
 import { setAppearance } from './appearance/commands';
 import { setGeneral } from './general/commands';
-import { setOcrPreserveLayout } from './ocr/commands';
 import {
   importTranslationPrompts,
   removeTranslationPrompt,
@@ -24,11 +23,10 @@ import {
 import { setSpeechProvider } from './speech/commands';
 import { currentSettings, loadSettings, readSettings } from './store';
 
-export { defaultOcr, type OcrSettings } from './ocr/config';
 export {
+  type ShortcutBinding,
   captureShortcutKeys,
   isGlobalShortcut,
-  type ShortcutBinding,
 } from './shortcuts/config';
 export { type SpeechProvider, systemSpeechSupported } from './speech/config';
 export type { AppSettings } from './store';
@@ -44,7 +42,6 @@ export const Settings = {
   resetShortcut,
   setShortcutEnabled,
   setSpeechProvider,
-  setOcrPreserveLayout,
   saveTranslationPrompt,
   selectTranslationPrompt,
   removeTranslationPrompt,

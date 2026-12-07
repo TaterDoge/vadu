@@ -13,7 +13,6 @@ import { resolveAutomaticTarget } from '../settings/general/config';
 import { notifyOcrFailure } from './errors';
 
 export type OcrAction = 'ocr-translate' | 'ocr-copy';
-type OcrResult = Awaited<ReturnType<typeof Ocr.recognize>>;
 
 class OcrFailure extends Error {
   constructor(readonly code: string) {
@@ -32,10 +31,8 @@ export const ocrRuntime = {
   recognize: (
     cacheDir: string,
     png: Uint8Array,
-    preserveLayout: boolean,
     requestId: string,
-  ): Promise<OcrResult> =>
-    Ocr.recognize(cacheDir, png, preserveLayout, requestId),
+  ): Promise<string> => Ocr.recognize(cacheDir, png, requestId),
   cancelNative: (requestId: string) => Ocr.cancel(requestId),
   copy: (text: string) => Clipboard.writeText(text),
   notify: notifyOcrFailure as (cause: unknown) => Promise<void>,
@@ -105,23 +102,17 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
   };
   activeRun = run;
   run.detachQuit = watchQuit();
-  let preserveLayout: boolean | undefined;
   let failure: unknown = null;
   let screenshot: Uint8Array | undefined;
   let finishTranslation: ReturnType<typeof beginOcrTranslation> | undefined;
 
   function stale() {
-    return (
-      signal.aborted ||
-      (preserveLayout !== undefined &&
-        Settings.current()?.ocr.preserveLayout !== preserveLayout)
-    );
+    return signal.aborted;
   }
 
   try {
     const settings = await loadOcrSettings();
     if (stale()) return;
-    preserveLayout = settings.ocr.preserveLayout;
     const cacheDir = ocrRuntime.cacheDirectory();
     // 模型下载与初始化先完成，避免等待期间持有任何截图。
     run.nativePending = true;
@@ -140,29 +131,23 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       if (stale()) return;
     }
 
-    let result: OcrResult;
+    let result: string;
     run.nativePending = true;
     try {
-      result = await ocrRuntime.recognize(
-        cacheDir,
-        screenshot,
-        preserveLayout,
-        run.requestId,
-      );
+      result = await ocrRuntime.recognize(cacheDir, screenshot, run.requestId);
     } finally {
       run.nativePending = false;
       screenshot.fill(0);
       screenshot = undefined;
     }
     if (stale()) return;
-    const text = preserveLayout ? result.text : result.text.trim();
-    if (!text.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
+    if (!result.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
 
     if (finishTranslation) {
       const general = Settings.current()?.general ?? settings.general;
-      const target = resolveAutomaticTarget(detectLanguage(text), general);
-      finishTranslation({ text, preserveLayout, target });
-    } else await copyResult(text);
+      const target = resolveAutomaticTarget(detectLanguage(result), general);
+      finishTranslation({ text: result, target });
+    } else await copyResult(result);
   } catch (cause) {
     if (!stale()) failure = cause;
   } finally {

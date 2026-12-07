@@ -8,7 +8,6 @@ import { provider } from './fixtures/provider-config';
 import {
   defaultAppearance,
   defaultGeneral,
-  defaultOcr,
   defaultShortcuts as defaults,
   defaultTranslationPrompts,
   incompleteShortcuts,
@@ -114,7 +113,6 @@ function defaultSettings() {
     general: defaultGeneral,
     shortcuts: snapshot(defaults),
     speechProvider: 'youdao',
-    ocr: defaultOcr,
     translationPrompts: defaultTranslationPrompts,
     profiles: [],
   };
@@ -169,14 +167,6 @@ const invalidDocuments = [
       settings: { ...config().settings, translationPrompts },
     },
   })),
-  {
-    name: '缺少识别设置',
-    value: (() => {
-      const document = config();
-      delete (document.settings as { ocr?: unknown }).ocr;
-      return document;
-    })(),
-  },
   {
     name: '服务商温度不是数字',
     value: {
@@ -410,7 +400,6 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         appearance: defaultAppearance,
         general: defaultGeneral,
         speechProvider: 'youdao',
-        ocr: defaultOcr,
         translationPrompts: defaultTranslationPrompts,
         profiles: [],
       },
@@ -604,7 +593,6 @@ test('外观、快捷键、朗读、提示词与服务商并发保存，各项�
     general: defaultGeneral,
     shortcuts,
     speechProvider: 'bing',
-    ocr: defaultOcr,
     translationPrompts: { activeId: 'natural', custom: [] },
   };
   expect(status(app).settings).toEqual({
@@ -684,7 +672,6 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
         ...defaults.slice(1),
       ]),
       speechProvider: 'youdao',
-      ocr: defaultOcr,
       translationPrompts: defaultTranslationPrompts,
       profiles: [],
     },

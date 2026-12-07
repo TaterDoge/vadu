@@ -10,7 +10,6 @@ import {
   defaultGeneral,
   type GeneralSettings,
 } from './general/config';
-import { decodeOcr, defaultOcr, type OcrSettings } from './ocr/config';
 import {
   decodeTranslationPrompts,
   defaultTranslationPrompts,
@@ -36,7 +35,6 @@ export type AppSettings = {
   general: GeneralSettings;
   shortcuts: ShortcutBinding[];
   speechProvider: SpeechProvider;
-  ocr: OcrSettings;
   translationPrompts: TranslationPromptSettings;
   profiles: ProviderProfile[];
 };
@@ -58,7 +56,6 @@ function decode(saved: string | null): AppSettings | null {
         'general',
         'shortcuts',
         'speechProvider',
-        'ocr',
         'translationPrompts',
       ])
     ) {
@@ -69,7 +66,6 @@ function decode(saved: string | null): AppSettings | null {
       general: decodeGeneral(settings.general),
       shortcuts: decodeShortcuts(settings.shortcuts),
       speechProvider: decodeSpeechProvider(settings.speechProvider),
-      ocr: decodeOcr(settings.ocr),
       translationPrompts: decodeTranslationPrompts(settings.translationPrompts),
       profiles: decodeProfiles(value.profiles),
     };
@@ -86,7 +82,6 @@ function defaults(): AppSettings {
     general: { ...defaultGeneral },
     shortcuts: defaultShortcuts(),
     speechProvider: defaultSpeechProvider,
-    ocr: { ...defaultOcr },
     translationPrompts: { ...defaultTranslationPrompts, custom: [] },
     profiles: [],
   };
@@ -101,7 +96,6 @@ async function persist(settings: AppSettings) {
     general,
     shortcuts,
     speechProvider,
-    ocr,
     translationPrompts,
     profiles,
   } = settings;
@@ -119,7 +113,6 @@ async function persist(settings: AppSettings) {
             enabled,
           })),
           speechProvider,
-          ocr,
           translationPrompts,
         },
         profiles,

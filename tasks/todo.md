@@ -5,7 +5,7 @@ Status: headless implementation and tests complete; native platform verification
 - [x] Use rusto-rs default PP-OCRv6 Tiny FP32 and remove obsolete model manifest/download pipeline.
 - [x] Use xcap after selection; remove frozen full-screen snapshots and disk screenshot caching.
 - [x] Use non-activating, non-focusable selection overlays and close them before capture.
-- [x] Add `preserveLayout` setting, default enabled; route Spatial/text choice through translation API.
+- [x] Return Spatial OCR text directly; remove the `preserveLayout` setting and text-mode path.
 - [x] Clear captured PNG bytes immediately after native OCR returns.
 - [x] Remove cloud OCR and obsolete profile/model-selection UI.
 - [x] Update OCR tests, app documentation, native API contract, storage format and NOTICE.

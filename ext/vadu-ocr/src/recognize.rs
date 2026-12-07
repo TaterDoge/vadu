@@ -250,7 +250,6 @@ pub(crate) fn prepare(cache_dir: &Path, cancelled: &AtomicBool) -> Result<(), Sa
 pub(crate) fn run(
     cache_dir: &Path,
     encoded: SensitiveBytes,
-    preserve_layout: bool,
     cancelled: &AtomicBool,
 ) -> Result<String, SafeError> {
     check_cancelled(cancelled)?;
@@ -286,22 +285,12 @@ pub(crate) fn run(
     drop(image);
     let winner = choose(engines, &crops, &boxes, cancelled)?;
     check_cancelled(cancelled)?;
-    if preserve_layout {
-        Ok(to_spatial_text(
-            &winner.boxes,
-            &winner.texts,
-            engines.global.y_threshold_multiplier,
-            engines.global.x_threshold_multiplier,
-        ))
-    } else {
-        Ok(winner
-            .lines
-            .iter()
-            .map(|line| line.text.trim())
-            .filter(|text| !text.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n"))
-    }
+    Ok(to_spatial_text(
+        &winner.boxes,
+        &winner.texts,
+        engines.global.y_threshold_multiplier,
+        engines.global.x_threshold_multiplier,
+    ))
 }
 
 #[cfg(test)]

@@ -89,6 +89,50 @@ test('通用页保存默认和第二目标语言', async () => {
   });
 });
 
+test('通用页语言列表可搜索、键盘选择和空状态', async () => {
+  const app = await open('../App.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  const general = () =>
+    JSON.parse(app.storage()['vadu.config']).settings.general;
+  const trigger = 'id:default-target-language';
+  const popup = `${trigger}-popover`;
+  const search = 'label:搜索语言';
+
+  await app.reopen();
+  await app.press(trigger);
+  await app.waitFor(search);
+  const button = app.layout(trigger)!;
+  const panel = app.layout(popup)!;
+  expect(button.width).toBe(200);
+  expect(panel.x).toBe(button.x);
+  expect(panel.width).toBe(button.width);
+  expect(app.layout(search)?.clipped).toBe(false);
+
+  // 当前目标语言高亮，方向键移到下一项后回车确认。
+  await app.keyboard.press('down');
+  await app.keyboard.press('enter');
+  await app.waitUntil(() => general().defaultTargetLanguage === 'ja');
+  expect(app.shows(`${trigger} >> text:日语`)).toBe(true);
+
+  await app.press(trigger);
+  await app.type(search, '阿塞拜疆');
+  await app.keyboard.press('enter');
+  await app.waitUntil(() => general().defaultTargetLanguage === 'az');
+  expect(app.shows(`${trigger} >> text:阿塞拜疆语`)).toBe(true);
+
+  // 无匹配项显示空状态，Esc 关闭且不改变已保存语言。
+  await app.press(trigger);
+  await app.type(search, '没有这种语言');
+  await app.waitFor('text:没有匹配的语言');
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows(popup));
+  expect(general().defaultTargetLanguage).toBe('az');
+});
+
 test('通用页保存浮窗位置', async () => {
   const app = await open('../App.tsx', {
     width: 960,

@@ -1,11 +1,11 @@
 import { signal, Text, View } from 'nsh';
 
 import { Card, CardContent } from '@/components/ui/card';
-import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 
+import { LanguagePicker } from '../../../../components/LanguagePicker';
 import {
   type GeneralSettings,
   maxSelectionMinLength,
@@ -64,28 +64,26 @@ export function SelectionSettings(props: {
           <Separator />
           <View class="flex-row items-center justify-between">
             <Text class="text-sm text-foreground">排除语言</Text>
-            <Select
-              value={props.settings.selectionExcludedLanguage ?? noFilter}
-              disabled={disabled()}
-              onChange={({ value }) => {
-                if (value === noFilter) {
-                  void props.save({ selectionExcludedLanguage: null });
-                } else {
-                  const language = detectableLanguages.find(
-                    (code) => code === value,
-                  );
-                  if (language)
-                    void props.save({ selectionExcludedLanguage: language });
-                }
-              }}
-            >
-              <SelectTrigger
-                testID="selection-excluded-language"
+            <View style={{ width: 200 }}>
+              <LanguagePicker
+                items={languageOptions}
+                value={props.settings.selectionExcludedLanguage ?? noFilter}
+                disabled={disabled()}
+                onChange={(value) => {
+                  if (value === noFilter) {
+                    void props.save({ selectionExcludedLanguage: null });
+                  } else {
+                    const language = detectableLanguages.find(
+                      (code) => code === value,
+                    );
+                    if (language)
+                      void props.save({ selectionExcludedLanguage: language });
+                  }
+                }}
                 accessibilityLabel="排除语言"
-                style={{ minWidth: 136 }}
+                testID="selection-excluded-language"
               />
-              <SelectContent items={languageOptions} cover={false} />
-            </Select>
+            </View>
           </View>
           <Separator />
           <View class="flex-row items-center justify-between">

@@ -397,11 +397,12 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   const height = 800;
   const key = 'fake-first-save-key';
   const app = await openProviders({ height, storage: {} });
-  expect(app.shows(`${emptyList} >> text:暂无服务商`)).toBe(true);
-  expect(app.shows('id:provider-editor-scroll >> text:选择或新增服务商')).toBe(
-    true,
-  );
-  await app.press('label:新增翻译服务商');
+  expect(app.shows('id:providers-empty >> text:暂无翻译服务商')).toBe(true);
+  expect(app.shows('label:服务商搜索与筛选')).toBe(false);
+  expect(app.shows('id:provider-editor-scroll')).toBe(false);
+  await app.press('id:providers-empty >> label:新增翻译服务商');
+  expect(app.shows('id:providers-empty')).toBe(false);
+  expect(app.shows('label:服务商搜索与筛选')).toBe(false);
   await app.press('label:新增服务商');
   expect(app.shows('text:请填写名称和接口地址。')).toBe(true);
   await app.press(modelList);
@@ -420,6 +421,7 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   expect(app.value(name)).toBe('新服务商');
   expect(app.shows(`${model} >> text:未选择模型`)).toBe(true);
   expect(app.enabled(modelList)).toBe(true);
+  expect(app.shows('label:服务商搜索与筛选')).toBe(true);
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(true);
 
   await app.press('id:provider-enabled');
@@ -451,7 +453,10 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   expect(reopened.storage()).toEqual(storage);
   await reopened.press('label:删除');
   await reopened.press('label:确认删除');
-  expect(reopened.shows('text:暂无服务商')).toBe(true);
+  expect(reopened.shows('id:providers-empty >> text:暂无翻译服务商')).toBe(
+    true,
+  );
+  expect(reopened.shows('label:服务商搜索与筛选')).toBe(false);
   expect(Object.hasOwn(reopened.storage(), credential)).toBe(false);
   expect(JSON.parse(reopened.storage()['vadu.config']).profiles).toEqual([]);
 });

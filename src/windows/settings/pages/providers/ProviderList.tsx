@@ -24,7 +24,7 @@ const filters = [
 ];
 
 export function ProviderList(props: { compact: boolean }) {
-  const { visibleProfiles, filtered, query, filter, selectedId, add } =
+  const { visibleProfiles, query, filter, selectedId, add } =
     useProviderWorkspace();
   const scrollY = signal(0);
   const pointerY = signal(0);
@@ -125,9 +125,7 @@ export function ProviderList(props: { compact: boolean }) {
         else={
           <Empty testID="providers-list-empty" style={{ padding: 8, gap: 4 }}>
             <Icon icon={Inbox} size={18} tint={colors.mutedForeground} />
-            <EmptyDescription>
-              {filtered() ? '没有匹配的服务商' : '暂无服务商'}
-            </EmptyDescription>
+            <EmptyDescription>没有匹配的服务商</EmptyDescription>
           </Empty>
         }
       >

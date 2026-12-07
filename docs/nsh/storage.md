@@ -1,11 +1,11 @@
 # NSH 配置存储与备份恢复
 
-> 当前保存外观、通用、快捷键、朗读服务、OCR 布局偏好与翻译服务商配置。API Key 保存在 NSH Storage 的独立键中（明文）。整包导出与恢复仍为设计。
+> 当前保存外观、通用、快捷键、朗读服务、OCR 布局偏好、翻译提示词与翻译服务商配置。API Key 保存在 NSH Storage 的独立键中（明文）。整包导出与恢复仍为设计。
 
 ## 1. 一条写入路径
 
 ```text
-外观 / 通用 / 快捷键 / 服务商页提交修改意图
+外观 / 通用 / 快捷键 / 提示词 / 服务商页提交修改意图
     → src/feature/settings/index.ts 的 Settings
     → 对应模块的命令通过 feature/settings/store.ts 读取最新文档、校验并修改单项
     → NSH Storage["vadu.config"]（完整 JSON）
@@ -14,7 +14,7 @@
 
 选 NSH 自带存储，不引入数据库、前端 localStorage 封装、通用 KV API 或新的文件线程。所有普通配置共用一个业务文档。后续备份复用该文档，不需要分别收集各页面的 signal。
 
-- **按业务模块管理规则**。`src/feature/settings/` 下的 `appearance/`、`general/`、`shortcuts/`、`speech/`、`ocr/`、`providers/` 各自提供配置类型、严格校验与修改命令。`store.ts` 负责模块组合、读写队列和快照。`index.ts` 对外提供统一的 Settings 入口。
+- **按业务模块管理规则**。`src/feature/settings/` 下的 `appearance/`、`general/`、`shortcuts/`、`speech/`、`ocr/`、`prompts/`、`providers/` 各自提供配置类型、严格校验与修改命令。`store.ts` 负责模块组合、读写队列和快照。`index.ts` 对外提供统一的 Settings 入口。
 - **UI 只提交意图**：如修改某个快捷键，不把旧的整包配置传回保存。每次操作读取最新值后更新单项。
 - **整段读改写串行**：Storage 只保证单次调用有序，设置模块用 Promise 队列协调同一应用 engine 内的更新，避免两个异步读改写丢失修改；失败不阻塞后续操作。显式调用 `Settings.read()` 时等待此前排队的写入。队列作用域为当前应用 engine。
 - **共享配置快照**。`Settings.load()` 合并并发初始化，成功后复用 `Settings.current()` 的值，失败后可重试。应用启动、设置页与翻译窗共用这条加载路径。
@@ -47,6 +47,7 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
     },
     "speechProvider": "youdao",
     "ocr": { "preserveLayout": true },
+    "translationPrompts": { "activeId": "standard", "custom": [] },
     "shortcuts": [
       { "id": "toggle-translate", "keystroke": null, "enabled": true },
       { "id": "open-settings", "keystroke": "mod+,", "enabled": true },
@@ -66,6 +67,7 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 - `general` 必须包含全部八个字段。`defaultTargetLanguage` 默认取 NSH `localeSettings().languages[0]` 的 BCP 47 语言代码，映射到应用语言表；无法映射时回退英语。`secondTargetLanguage` 默认英语。两者必须是应用支持的语言代码。OCR 和手动输入提交翻译时，原文语言与第一目标语言一致则使用第二目标语言，否则（含无法识别）使用第一目标语言。手动输入以浮窗所选源语言为准（默认自动检测）；手动选定的目标语言优先于自动选择。`selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。
 - 快捷键列表必须恰好包含这五个动作，每项恰好含 `id`、`keystroke`、`enabled`。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。三个全局动作默认不预设键位。
 - `ocr.preserveLayout` 是布尔值，默认 `true`：开启时原生 OCR 返回 rusto-rs 的 Spatial 排版文本，并提示翻译 API 尽量保留行列布局；关闭时返回逐行 text。
+- `translationPrompts.activeId` 引用一个内置或自定义提示词，默认 `standard`。`custom` 默认空数组，最多 50 条，每条含唯一 `id` 和 `name`、`systemPrompt`、`prompt`。名称长度为 1–80 个 UTF-16 代码单元，系统指令和用户消息各最多 4,000；保存时去除首尾空白。删除当前项会在同一次写入中将选择切回 `standard`。
 - `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`，默认 `youdao`。
 - `profiles` 按列表顺序存放用户配置，每项记录唯一 ID、API 协议与规范化 Base URL。`temperature` 保存为 0 到 1 之间的 JSON 数字，含两端，默认 `0.3`。未知或非法字段、重复服务商 ID 均拒绝。
 - Profile 的 `model` 保存为有序字符串数组，例如 `["model-a", "model-b"]`。首个模型是该服务商的默认模型，设置默认模型即把它移到首位。允许空数组，每个 ID 必须非空、唯一、不含控制字符且最多 300 个 Unicode 码点。
@@ -104,7 +106,7 @@ NSH Storage 上限为所有 KV 合计 **5 MiB**。`setItem` 接受内存更新�
 
 ## 4. 后续配置如何接入
 
-当前文档保存 `settings` 下的外观、通用、快捷键、朗读与 OCR 偏好，以及 `profiles`。其他集合随对应业务接入。
+当前文档保存 `settings` 下的外观、通用、快捷键、朗读、OCR 与翻译提示词偏好，以及 `profiles`。其他集合随对应业务接入。
 
 | 数据                                           | 持久化位置 / 整包备份策略                                                                 |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -118,6 +120,8 @@ NSH Storage 上限为所有 KV 合计 **5 MiB**。`setItem` 接受内存更新�
 新增配置时，在 `src/feature/settings/<模块>/` 定义类型、默认值、解码校验与修改命令，在 `store.ts` 显式接入文档，再由 `index.ts` 暴露需要的操作。变更文档结构时同步更新校验、测试数据与文档示例。
 
 API Key 以明文存放在 NSH Storage 的 `vadu.secret.<profileId>` 键中，格式为 `{ "base_url": "…", "key": "…" }`，与普通配置同处一个 `storage.json`。每个 Profile 只存一条。读取时在同一队列内核对调用方、已保存配置和密钥记录的完整 Base URL。已有服务商按字段合并最新配置；无关字段的修改不读写密钥。换地址必须提供新密钥，不会把旧密钥发送到新地址。显式清空密钥会报错，不会删除已保存密钥。涉及地址和密钥的修改先校验，再写入新密钥，最后提交普通配置；密钥写入失败不提交配置，配置写入失败则在同一队列内尝试恢复原密钥。两个独立键没有跨键事务，若恢复也失败则单独提示。确认删除服务商会先清除对应密钥，再保存剩余配置。
+
+提示词页单独分享自定义模板，导出为含 `name`、`systemPrompt`、`prompt` 的 JSON 数组。导入通过 NSH 文件选择器选取 JSON 文件，会校验整批模板，生成新 ID 后一次追加，当前选择保持原值。导出使用操作系统返回的默认下载目录；相同文件名已存在时自动改用带序号的新名称，保留已有文件。
 
 ## 5. 整包导出 / 导入设计（尚未实现）
 
@@ -139,6 +143,7 @@ API Key 以明文存放在 NSH Storage 的 `vadu.secret.<profileId>` 键中，�
         "style": "nsh-gallery"
       },
       "speechProvider": "system",
+      "translationPrompts": { "activeId": "standard", "custom": [] },
       "shortcuts": [
         { "id": "toggle-translate", "keystroke": null, "enabled": true },
         { "id": "open-settings", "keystroke": "mod+,", "enabled": true },

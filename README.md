@@ -28,15 +28,17 @@ src/feature/settings/general/            # 翻译窗口位置等通用设置
 src/feature/permissions/                 # 辅助功能与屏幕录制权限状态及系统设置入口
 src/feature/settings/shortcuts/          # 默认组合、冲突校验、保存重置与全局 / 局内绑定
 src/feature/settings/providers/          # Profile 结构、校验、保存排序与地址绑定的密钥
+src/feature/settings/prompts/            # 内置规则、模板管理与翻译消息生成
 src/tray.ts                              # 原生托盘菜单
 src/windows/translate/TranslateWindow.tsx # 翻译浮窗与唤起函数
 src/windows/translate/translation-session.ts # 当前窗口的活动请求、结果和取消
 src/api/connection.ts                    # 读取 Profile 与地址绑定的凭据
 src/api/request.ts                       # Rig 的 NSH fetch 传输、期限与取消
 src/api/models.ts                        # 模型列表与健康检测
-src/api/translation.ts                   # 翻译提示词与请求参数
+src/api/translation.ts                   # 注入翻译消息与发送请求
 src/api/translation-task.ts              # 翻译事件、请求生命周期与取消
 ext/vadu-llm/                            # Rig 处理模型列表、请求和 SSE 响应
+ext/vadu-prompt-export/                   # 系统下载目录中的提示词 JSON 文件导出 nshm
 ext/vadu-language/                       # 原文语种识别 nshm
 ext/vadu-pointer/                        # macOS 鼠标位置、划词选区和辅助功能权限 nshm
 ext/vadu-ocr/                            # xcap 区域截图与 rusto-rs PP-OCRv6 Tiny 基座加韩文、日文识别 nshm
@@ -44,7 +46,7 @@ src/feature/ocr/                         # OCR 任务生命周期、结果交付
 src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 ```
 
-设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、权限、服务商、外观、快捷键、备份恢复六个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗；开启「快捷键唤起时带入划词内容」后会把当前选区填入原文并翻译。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。鼠标模式缺少辅助功能权限时，翻译窗直接居中打开并在窗内提示，不弹出设置，也不修改位置偏好。辅助功能与屏幕录制权限统一在权限页检测、请求和打开系统设置。
+设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、权限、服务商、外观、快捷键、提示词、备份恢复七个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗；开启「快捷键唤起时带入划词内容」后会把当前选区填入原文并翻译。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。鼠标模式缺少辅助功能权限时，翻译窗直接居中打开并在窗内提示，不弹出设置，也不修改位置偏好。辅助功能与屏幕录制权限统一在权限页检测、请求和打开系统设置。
 
 组件源码由 CLI 写入项目，registry 固定在 v0.16.1。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.16.1 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
 
@@ -69,6 +71,10 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 4. 首次使用时，在**设置 → 快捷键 → 唤起翻译浮窗**点击键帽，录入一个全局组合键。按该组合打开浮窗。每个已启用的服务商各有一张结果卡片，保存了多个模型的服务商可在卡片标题中切换模型。在原文输入框按 **Enter** 同时请求可用的服务商，按 **Shift+Enter** 换行。源语言默认自动识别；未手动指定目标语言时，原文与第一目标语言相同就用第二目标语言，否则用第一目标语言。自动识别当前覆盖中文、英语、日语、韩语、法语、德语和西班牙语，其余语言可在下拉框搜索后手动选择；中文识别统一按简体处理。点击**取消翻译**或隐藏、关闭浮窗会取消请求。结果卡片默认展开，点击标题右侧的箭头可收起或展开译文。卡片底部支持复制各自显示的译文。点击原文或译文的扬声器图标开始朗读，再点一次停止；当前朗读服务没有该语言时图标不可用。
 
 翻译浮窗尚未配置翻译服务时，结果区会显示配置说明。点击**前往设置**后，选择**服务商 → 翻译**完成配置。
+
+在**设置 → 提示词**选择标准翻译、自然表达，或**新建提示词**。也可在只读表单中查看完整的内置提示词，点**复制并编辑**创建可修改的副本。提示词查看、编辑和删除确认在右侧面板中完成，矮窗口中可滚动正文，标题和操作按钮留在原位。点击蒙层可关闭面板并丢弃未保存的草稿，操作进行时面板保持打开。在附加系统指令中填写语气或术语偏好，例如「将 workspace 统一译为『工作区』」。用户消息默认只有 `{{input}}`，它会替换为原文。自定义用户消息时须保留一次 `{{input}}`，两个字段都可使用 `{{sourceLanguage}}` 和 `{{targetLanguage}}`。
+
+保存后点击**使用**。下一次手动、划词或 OCR 翻译会采用选中的模板。删除当前提示词时会切回标准翻译。**导出 JSON**会把全部自定义模板保存为 JSON 文件到系统默认下载目录；若文件已存在，会使用带序号的新文件名，不覆盖旧文件。**导入 JSON**会打开系统文件选择器，选择 `.json` 文件后校验并添加模板。
 
 在**设置 → 服务商 → 朗读**中为原文和译文选择同一个朗读服务。切换服务时停止当前播放。
 

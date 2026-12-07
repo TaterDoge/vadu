@@ -2,7 +2,7 @@
 
 ## NSH 重写中
 
-应用基于 NSH，界面和业务流程使用 TypeScript，LLM 协议由 Rust 的 Rig 库处理。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版支持 OpenAI 兼容 Chat Completions、OpenAI Responses 和 Anthropic Messages，可获取模型、检测连接、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR 通过 xcap 框选截图，并用 rusto-rs PP-OCRv6 Tiny FP32 基座加韩文、日文识别器本地识别；默认输出 Spatial 格式，布局可配置关闭。截图只在内存使用，识别后清零。TTS Profile、第三方插件与备份恢复仍在迁移中。
+应用基于 NSH，界面和业务流程使用 TypeScript，LLM 协议由 Rust 的 Rig 库处理。设置主窗口和独立翻译浮窗共享应用状态，浮窗通过全局快捷键唤起。桌面版支持 OpenAI 兼容 Chat Completions、OpenAI Responses 和 Anthropic Messages，可获取模型、检测连接、流式翻译和取消。外观支持主题切换与重启恢复，快捷键支持录入、校验、持久化与单项重置。OCR 通过 xcap 框选截图，并用 rusto-rs PP-OCRv6 Tiny FP32 基座加韩文、日文识别器本地识别并输出 Spatial 格式。截图只在内存使用，识别后清零。TTS Profile、第三方插件与备份恢复仍在迁移中。
 
 - 原 GitHub 仓库和提交历史继续保留，`main` 暂时保持 Electron 实现。
 - 重写前的 Electron 快照保存在 [`electron-final`](https://github.com/TaterDoge/vadu/tree/electron-final) Tag。
@@ -98,7 +98,7 @@ Rig 负责三种协议的请求构造与响应解析，NSH `fetch` 按平台网�
 
 本地 OCR 使用 rusto-rs **PP-OCRv6 Tiny FP32** 基座识别中、英与拉丁文字，并按需加载韩文（PP-OCRv5 Korean）与日文（PP-OCRv4 Japan）识别器。首次识别时需联网下载模型（合计约 30 MB）并缓存至应用数据目录；准备模型发生在截图前，所以下载期间不会持有截图。识别截图只在内存中传递，完成后立即清零，不生成图片缓存或文件。
 
-默认保留 Spatial 布局，翻译请求会提示模型保留换行、缩进及列间空白。关闭**设置 → 服务商 → 识别 → 保留 OCR 布局**后，OCR 返回逐行 text，翻译使用普通文本提示。macOS 屏幕录制授权在**设置 → 权限**中管理；Linux Wayland 的 portal 支持取决于桌面环境。
+OCR 使用 Spatial 布局，翻译请求会提示模型保留换行、缩进及列间空白。macOS 屏幕录制授权在**设置 → 权限**中管理；Linux Wayland 的 portal 支持取决于桌面环境。
 
 ## 快捷键与配置存储
 

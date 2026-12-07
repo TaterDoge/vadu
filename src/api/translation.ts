@@ -12,18 +12,10 @@ export type TranslationRequest = {
   text: string;
   source: LanguageCode | 'auto';
   target: LanguageCode;
-  preserveLayout: boolean;
 };
 
 export async function streamTranslation(
-  {
-    profileId,
-    model,
-    text,
-    source,
-    target,
-    preserveLayout,
-  }: TranslationRequest,
+  { profileId, model, text, source, target }: TranslationRequest,
   signal: AbortSignal,
   emit: (delta: string) => void,
 ) {
@@ -31,7 +23,7 @@ export async function streamTranslation(
   signal.throwIfAborted();
   const { userMessage, systemMessage } = buildTranslationMessages(
     translationPrompts,
-    { text, source, target, preserveLayout },
+    { text, source, target },
   );
   const profile = await savedConnection(profileId, signal);
   if (!profile.enabled || !profile.model.includes(model)) {

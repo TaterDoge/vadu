@@ -136,13 +136,10 @@ ocrRuntime.capture = async () => {
   recordOcr('capture');
   return { png: new Uint8Array([1, 2, 3]), width: 2, height: 2, scale: 1 };
 };
-ocrRuntime.recognize = async (_cacheDir, _png, preserveLayout) => {
-  recordOcr(`recognize:${preserveLayout ? 'spatial' : 'text'}`);
+ocrRuntime.recognize = async () => {
+  recordOcr('recognize:spatial');
   const text = host.params.ocrText;
-  return {
-    text: typeof text === 'string' ? text : 'Hello OCR',
-    format: preserveLayout ? 'spatial' : 'text',
-  };
+  return typeof text === 'string' ? text : 'Hello OCR';
 };
 ocrRuntime.cancelNative = () => {
   recordOcr('cancel-native');

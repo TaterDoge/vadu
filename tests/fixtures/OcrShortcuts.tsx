@@ -4,7 +4,6 @@ import { Window } from 'nsh/desktop';
 import { Button } from '@/components/ui/button';
 import { notifyOcrFailure, ocrErrorCode } from '@/src/feature/ocr/errors';
 import { cancelOcr, ocrRuntime, runOcrAction } from '@/src/feature/ocr/runtime';
-import { Settings } from '@/src/feature/settings';
 
 const events = signal<string[]>([]);
 const record = (event: string) => events.set([...events(), event]);
@@ -28,17 +27,14 @@ ocrRuntime.capture = async () => {
     scale: 1,
   };
 };
-ocrRuntime.recognize = async (_cacheDir, _png, preserveLayout) => {
-  record(`recognize:${preserveLayout ? 'spatial' : 'text'}`);
+ocrRuntime.recognize = async () => {
+  record('recognize:spatial');
   if (hold) {
     await new Promise<void>((resolve) => {
       pendingRecognition.push(resolve);
     });
   }
-  return {
-    text: recognizeText,
-    format: preserveLayout ? 'spatial' : 'text',
-  };
+  return recognizeText;
 };
 ocrRuntime.cancelNative = () => {
   record('cancel-native');
@@ -59,9 +55,6 @@ function OcrShortcutsFixture() {
     pendingRecognition.shift()?.();
   });
   host.on('hide-translate', () => Window.get('translate')?.hide());
-  host.on<boolean>('set-layout', (preserveLayout) => {
-    void Settings.setOcrPreserveLayout(preserveLayout);
-  });
   host.on('read-screenshot', () => {
     screenshotBytes.set(Array.from(capturedScreenshot ?? []));
   });

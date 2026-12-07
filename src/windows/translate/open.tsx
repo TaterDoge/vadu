@@ -21,7 +21,6 @@ const { submission, ocr, pointerPermissionMissing } = desktopTranslation;
 function launchTranslation(
   text?: string,
   placement?: Point | 'center',
-  preserveLayout = false,
   target?: LanguageCode,
 ) {
   if (text !== undefined) ocr()?.();
@@ -74,7 +73,7 @@ function launchTranslation(
       },
     );
   window.focus();
-  if (text !== undefined) submission.set({ text, preserveLayout, target });
+  if (text !== undefined) submission.set({ text, target });
   return window;
 }
 
@@ -91,12 +90,8 @@ function shortcutSelectionText() {
   if (taken?.text.trim()) return taken.text;
 }
 
-export function translateText(
-  text: string,
-  preserveLayout = false,
-  target?: LanguageCode,
-) {
-  if (text.trim()) launchTranslation(text, undefined, preserveLayout, target);
+export function translateText(text: string, target?: LanguageCode) {
+  if (text.trim()) launchTranslation(text, undefined, target);
 }
 
 // 截图到手后立即开窗；只给仍在等待这次识别的窗口交付结果。

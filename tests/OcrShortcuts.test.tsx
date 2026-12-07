@@ -33,13 +33,10 @@ function clipboardStub(
   };
 }
 
-function ocrStorage(preserveLayout = true) {
-  const storage = providerStorageWithKeys(
+function ocrStorage() {
+  return providerStorageWithKeys(
     provider('ready', '本轮服务', { model: ['model-a'] }),
   );
-  const document = JSON.parse(storage['vadu.config']);
-  document.settings.ocr = { preserveLayout };
-  return { ...storage, 'vadu.config': JSON.stringify(document) };
 }
 
 async function openOcr(options: OpenOptions = {}) {
@@ -310,27 +307,6 @@ test('先准备模型，再框选识别；Spatial 布局要求可与自定义指
   expect(body.messages[1].content).toBe('Hello OCR');
 });
 
-test('关闭布局时识别为 text 并使用普通翻译提示', async () => {
-  const app = await openOcr({
-    storage: ocrStorage(false),
-    network: {
-      'POST https://example.com/v1/chat/completions': {
-        headers: sseHeaders,
-        body: translationBody('译文'),
-      },
-    },
-  });
-  await app.press('id:ocr-translate');
-  await app.waitUntil(() => app.requests().length > 0);
-  expect(events(app)).toContain('recognize:text');
-  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
-    'Preserve Markdown structure and placeholders.',
-  );
-  expect(JSON.parse(app.requests()[0].body!).messages[0].content).not.toContain(
-    'spatial layout',
-  );
-});
-
 for (const outcome of ['written', 'requested'] as const) {
   test(`复制 Spatial 识别结果（${outcome}）且不打开窗口`, async () => {
     const writes: string[] = [];
@@ -422,26 +398,6 @@ test('已取消的 OCR 晚于新任务返回时不交付结果或释放新任务
   await app.host.send('release');
   await app.waitUntil(() => writes.length === 1);
   expect(writes).toEqual(['第二次识别']);
-});
-
-test('配置布局变更后丢弃迟到结果', async () => {
-  const writes: string[] = [];
-  const app = await openOcr({
-    storage: ocrStorage(),
-    modules: clipboardStub(writes, 'written'),
-  });
-  await app.host.send('set-hold', true);
-  await app.press('id:ocr-copy');
-  await waitForEvent(app, 'recognize:spatial');
-  await app.host.send('set-layout', false);
-  await app.waitUntil(
-    () =>
-      JSON.parse(app.storage()['vadu.config']).settings.ocr.preserveLayout ===
-      false,
-  );
-  await app.host.send('release');
-  await app.wait(50);
-  expect(writes).toEqual([]);
 });
 
 for (const outcome of ['failed', 'throw'] as const) {

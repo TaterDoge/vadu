@@ -12,10 +12,10 @@
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Translation（TS）    | 已实现。`start(input, onEvent)` 受理并登记回调，`cancel(requestId)` 取消翻译                                                                           |
 | 服务商请求（TS）     | 已实现。`listModels` 查询已保存服务商，`listModelsDraft` 查询已确认的草稿地址，`checkModel` 对当前模型发起对话。三种协议均通过 Rig 与 NSH `fetch` 执行 |
-| Settings（TS）       | 已实现。校验和保存外观、通用、快捷键、朗读、OCR、提示词与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                                |
+| Settings（TS）       | 已实现。校验和保存外观、通用、快捷键、朗读、提示词与服务商 Profile，通过同一队列读取、保存与清除地址绑定的 API Key                                     |
 | Pointer（nshm）      | 已实现。读取 macOS 鼠标位置，检测并请求辅助功能权限                                                                                                    |
 | Selection（nshm）    | 已实现。返回 macOS 前台应用的有效选区、末字符范围和鼠标松开点                                                                                          |
-| Ocr（nshm）          | 已实现。xcap 区域截图与 rusto-rs Spatial / text OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                                         |
+| Ocr（nshm）          | 已实现。xcap 区域截图与 rusto-rs Spatial OCR；PP-OCRv6 Tiny FP32 基座加韩文、日文识别器                                                                |
 | PromptExport（nshm） | 已实现。将提示词 JSON 安全写入系统下载目录，不接受目标路径，已有文件不覆盖                                                                             |
 | Tts                  | 设计。返回一次音频结果，支持取消                                                                                                                       |
 | Plugins              | 设计。安装用户插件、确认权限、启停与卸载                                                                                                               |
@@ -29,7 +29,6 @@
 - `Settings.load(): Promise<AppSettings>` 共享首次配置加载，加载成功后复用已发布的响应式快照。失败后可再次调用。
 - `Settings.read(): Promise<AppSettings>` 等候已排队的更新后读取。缺键时先保存各模块的默认配置，再发布快照。已有配置直接校验读取。
 - `Settings.setAppearance(patch: Partial<AppearanceSettings>): Promise<AppSettings>` 合并本次修改的显示模式、强调色或风格，校验后串行提交。
-- `Settings.setOcrPreserveLayout(preserveLayout: boolean)` 保存 OCR 输出格式偏好，默认启用 Spatial 布局。
 - `Settings.saveTranslationPrompt(draft, id?)` 保存或更新自定义模板。`selectTranslationPrompt(id)` 指定当前模板；`removeTranslationPrompt(id)` 删除自定义模板，若它正在使用则同时恢复标准翻译。`importTranslationPrompts(json)` 校验整批文本后追加模板。提示词页使用 NSH 原生文件选择器选取单个 `.json` 导入；导出将全部自定义模板写入系统默认下载目录，文件名冲突时自动添加序号且不覆盖。校验或存储失败时继续使用上次保存的设置。
 - `Settings.setShortcut(id: string, keystroke: string | null)` 校验并保存全局项的键位，`null` 表示未绑定。
 - `Settings.resetShortcut(id)` 清空全局键位，保留开关状态。
@@ -83,7 +82,7 @@
 
 活动请求 ID 不得重复；重复请求返回 `INVALID_CONFIG`，不覆盖原任务。UI 不复用历史 ID。核心不得在调用期间重新选择 Profile 或让其他页面草稿替换本次配置。
 
-每次翻译开始时取当前已保存的提示词。「标准翻译」使用陪读蛙的系统指令和用户消息模板，系统指令要求仅输出译文、保留段落数和格式、按译文语序安置 HTML 标签，并原样保留无需翻译的内容。「自然表达」沿用同一用户消息模板和翻译规则，并要求按目标语言的习惯调整措辞和语序，保留原意、语气和术语。模板预览与请求渲染使用同一份定义。Vadu 的共用系统指令指定目标语言、要求仅翻译原文并输出译文，普通翻译保留 Markdown 结构和占位符，OCR Spatial 翻译保留行列、缩进和空白。所选模板的系统指令放在这些规则之后。系统指令和用户消息均可使用 `{{sourceLanguage}}`、`{{targetLanguage}}`；源语言未知时前者替换为 `auto-detected language`。用户消息必须包含一次 `{{input}}`，替换时按字面插入原文。用户消息模板围绕原文添加文字时，系统指令要求仅翻译原文段落。模板编辑与切换从下一次翻译起生效。
+每次翻译开始时取当前已保存的提示词。「标准翻译」使用陪读蛙的系统指令和用户消息模板，系统指令要求仅输出译文、保留段落数和格式、按译文语序安置 HTML 标签，并原样保留无需翻译的内容。「自然表达」沿用同一用户消息模板和翻译规则，并要求按目标语言的习惯调整措辞和语序，保留原意、语气和术语。模板预览与请求渲染使用同一份定义。Vadu 的共用系统指令指定目标语言、要求仅翻译原文并输出译文，并保留输入的空间排版（换行、缩进与列间空白）。所选模板的系统指令放在这些规则之后。系统指令和用户消息均可使用 `{{sourceLanguage}}`、`{{targetLanguage}}`；源语言未知时前者替换为 `auto-detected language`。用户消息必须包含一次 `{{input}}`，替换时按字面插入原文。用户消息模板围绕原文添加文字时，系统指令要求仅翻译原文段落。模板编辑与切换从下一次翻译起生效。
 
 ### 事件
 
@@ -122,21 +121,21 @@ OCR 已实现：本地使用 xcap 截取选区，rusto-rs PP-OCRv6 Tiny FP32 基
 
 ### 已实现：本地 OCR（`ext/vadu-ocr`）
 
-| 入口         | 签名                                                                                                          | 契约                                                                                                                                                                                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 模型准备     | `Ocr.prepare(cacheDir, requestId): Promise<void>`                                                             | 准备 PP-OCRv6 Tiny FP32 基座与韩文、日文识别器；首次使用自动下载模型并缓存到应用数据目录。准备模型先于截图，避免等待下载时持有截图。                                                                                                                                                                                             |
-| 识别         | `Ocr.recognize(cacheDir, imagePng, preserveLayout, requestId): Promise<{ text: string; format: string }>`     | 内存 PNG 解码为 RGB 后送入 rusto-rs；每张图检测、裁切一次，各识别器复用裁图。基座结果没有汉字时直接采用，否则依次尝试韩文、日文识别器，出现置信度不低于 0.9 的谚文或假名时采用对应识别器；语言识别器不可用时退回基座。默认将胜出的结果排为 Spatial，关闭布局偏好时返回逐行 text，不重复推理。PNG 与 RGB 缓冲区清零，不写入磁盘。 |
-| 取消         | `Ocr.cancel(requestId): boolean`                                                                              | 任务存在时置位取消标记并返回 `true`；推理中的迟到结果由 TS 任务代际检查丢弃。初始化下载期间无法中断底层下载，取消后不再开始截图。                                                                                                                                                                                                |
-| 截图         | `ScreenCapture.captureRegion(region): Promise<CaptureOutput>`                                                 | 坐标为屏幕点；选择层关闭后调用 xcap 捕获选区，不保存全屏快照或截图文件。多屏区域按显示器交集合成，超过 40,000,000 像素或 32 MiB PNG 时拒绝。                                                                                                                                                                                     |
-| 屏幕录制权限 | `ScreenCapture.screenRecordingGranted(): boolean`、`ScreenCapture.requestScreenRecording(): Promise<boolean>` | macOS 使用 `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`；其他平台恒为 `true`。                                                                                                                                                                                                                              |
+| 入口         | 签名                                                                                                          | 契约                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 模型准备     | `Ocr.prepare(cacheDir, requestId): Promise<void>`                                                             | 准备 PP-OCRv6 Tiny FP32 基座与韩文、日文识别器；首次使用自动下载模型并缓存到应用数据目录。准备模型先于截图，避免等待下载时持有截图。                                                                                                                                                                   |
+| 识别         | `Ocr.recognize(cacheDir, imagePng, requestId): Promise<string>`                                               | 内存 PNG 解码为 RGB 后送入 rusto-rs；每张图检测、裁切一次，各识别器复用裁图。基座结果没有汉字时直接采用，否则依次尝试韩文、日文识别器，出现置信度不低于 0.9 的谚文或假名时采用对应识别器；语言识别器不可用时退回基座。胜出结果排为 Spatial 文本后返回，不重复推理。PNG 与 RGB 缓冲区清零，不写入磁盘。 |
+| 取消         | `Ocr.cancel(requestId): boolean`                                                                              | 任务存在时置位取消标记并返回 `true`；推理中的迟到结果由 TS 任务代际检查丢弃。初始化下载期间无法中断底层下载，取消后不再开始截图。                                                                                                                                                                      |
+| 截图         | `ScreenCapture.captureRegion(region): Promise<CaptureOutput>`                                                 | 坐标为屏幕点；选择层关闭后调用 xcap 捕获选区，不保存全屏快照或截图文件。多屏区域按显示器交集合成，超过 40,000,000 像素或 32 MiB PNG 时拒绝。                                                                                                                                                           |
+| 屏幕录制权限 | `ScreenCapture.screenRecordingGranted(): boolean`、`ScreenCapture.requestScreenRecording(): Promise<boolean>` | macOS 使用 `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`；其他平台恒为 `true`。                                                                                                                                                                                                    |
 
-`settings.ocr.preserveLayout` 默认 `true`。开启时结果按 Spatial 格式传入翻译窗口，翻译 API 收到布局提示，尽量保留行列、缩进和空白；关闭时结果按 text 格式返回。复制动作同样交付当前格式。
+OCR 始终按 Spatial 格式交付识别文本。翻译窗口收到布局提示，尽量保留行列、缩进和空白；复制动作同样交付该文本。
 
 错误只返回安全文案与稳定错误码，不含模型路径、截图或 OCR 文本：`ERR_VADU_OCR_CANCELLED`、`ERR_VADU_OCR_BUSY`、`ERR_VADU_OCR_INVALID_REQUEST`、`ERR_VADU_OCR_MODELS_UNAVAILABLE`、`ERR_VADU_OCR_INVALID_IMAGE`、`ERR_VADU_OCR_INFERENCE_FAILED`、`ERR_VADU_OCR_CAPTURE_*`。
 
 ### 编排与授权
 
-`src/feature/ocr/runtime.ts` 先读取布局偏好并等待模型准备，再隐藏 Vadu 的可见窗口并打开选择层。选择层是透明、非激活、不可聚焦的 overlay。鼠标松开后先关闭 overlay，确认 Vadu 的窗口均已隐藏，再截图并识别。截图成功、取消或失败后，设置窗口保持隐藏，其他窗口仅恢复本次为取图而隐藏的窗口。模型只缓存于 `${dataDir}/ocr-models/rusto/`；截图字节只在内存持有，识别完成即清零。忙碌时重复触发忽略；取消、配置变更、应用退出或推理完成后释放图像与任务状态。OCR 翻译取图后先打开固定翻译窗口并显示识别状态，再在识别成功后交付结果和布局偏好；关闭、隐藏窗口或编辑原文都会取消识别。
+`src/feature/ocr/runtime.ts` 先读取翻译目标配置并等待模型准备，再隐藏 Vadu 的可见窗口并打开选择层。选择层是透明、非激活、不可聚焦的 overlay。鼠标松开后先关闭 overlay，确认 Vadu 的窗口均已隐藏，再截图并识别。截图成功、取消或失败后，设置窗口保持隐藏，其他窗口仅恢复本次为取图而隐藏的窗口。模型只缓存于 `${dataDir}/ocr-models/rusto/`；截图字节只在内存持有，识别完成即清零。忙碌时重复触发忽略；取消、应用退出或推理完成后释放图像与任务状态。OCR 翻译取图后先打开固定翻译窗口并显示识别状态，再在识别成功后交付识别结果；关闭、隐藏窗口或编辑原文都会取消识别。
 
 macOS 屏幕录制权限与辅助功能权限相互独立；设置 → 权限页提供权限检测、请求与系统设置入口。Linux X11 由 xcap 截图；Wayland 依赖桌面 portal，具体支持范围仍待实机验证。rusto-rs 模型首次使用时需要联网下载，缓存后可离线运行。OCR 截图不会上传云端。
 

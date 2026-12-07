@@ -62,7 +62,6 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     source: LanguageCode | 'auto',
     target: LanguageCode,
     text: string,
-    preserveLayout = false,
   ) {
     const chosen = model();
     if (!chosen || unavailable()) return;
@@ -79,7 +78,6 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
           source,
           target,
           text,
-          preserveLayout,
         },
         (event) => {
           if (event.requestId !== requestId()) return;

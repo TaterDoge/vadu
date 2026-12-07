@@ -63,7 +63,8 @@ NSH 的外层文件是 KV 字典。普通配置使用 `vadu.config`，其字符�
 - 首次读取发现 `vadu.config` 缺失时，在同一队列内保存各模块的默认配置，包括五项快捷键绑定。后续读取沿用已保存的配置。已保存的配置必须包含完整的外观字段。`mode`、`accent`、`style` 只接受应用提供的选项。`style` 接受 `nsh-gallery`、`shadcn`、`solid-glass`、`apple`、`material` 和 `winui`。
 - `general.translatePosition` 接受 `center` 或 `pointer`，默认配置采用 `center`。`pointer` 只在 macOS 生效。缺权限时自动居中，不改写 `pointer` 偏好。
 - 初始化配置时，`general.selectionTranslation` 默认开启（划词后显示翻译图标）。已保存的开关值保持不变。
-- `general` 必须包含全部八个字段。`defaultTargetLanguage` 默认取 NSH `localeSettings().languages[0]` 的 BCP 47 语言代码，映射到应用语言表；无法映射时回退英语。`secondTargetLanguage` 默认英语。两者必须是应用支持的语言代码。OCR 和手动输入提交翻译时，原文语言与第一目标语言一致则使用第二目标语言，否则（含无法识别）使用第一目标语言。手动输入以浮窗所选源语言为准（默认自动检测）；手动选定的目标语言优先于自动选择。`selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤），`selectionMinLength` 接受 0–50 的整数。
+- `general` 必须包含全部八个字段。`defaultTargetLanguage` 默认取 NSH `localeSettings().languages[0]` 的 BCP 47 语言代码，映射到应用语言表；无法映射时回退英语。`secondTargetLanguage` 默认英语。两者必须是应用支持的语言代码。OCR 和手动输入提交翻译时，原文语言与第一目标语言一致则使用第二目标语言，否则（含无法识别）使用第一目标语言。手动输入以浮窗所选源语言为准（默认自动检测）；手动选定的目标语言优先于自动选择。
+- `selectionTranslation`、`selectionClickOnly` 和 `selectionShortcutPrefill` 接受布尔值，`selectionMinLength` 接受 0–50 的整数。`selectionExcludedLanguage` 接受识别器支持的语言代码或 `null`（不过滤）。初始化或切换默认目标语言时，排除语言同步设为默认目标语言，识别器不支持时设为 `null`。手动选择排除语言时保存所选值。
 - 快捷键列表必须恰好包含这五个动作，每项恰好含 `id`、`keystroke`、`enabled`。`enabled` 是布尔值，`keystroke` 仅全局项可为 `null`（未绑定）。已启用动作的组合必须互不相同。三个全局动作默认不预设键位。
 - `translationPrompts.activeId` 引用一个内置或自定义提示词，默认 `standard`。`custom` 默认空数组，最多 50 条，每条含唯一 `id` 和 `name`、`systemPrompt`、`prompt`。名称长度为 1–80 个 UTF-16 代码单元，系统指令和用户消息各最多 4,000；保存时去除首尾空白。删除当前项会在同一次写入中将选择切回 `standard`。
 - `speechProvider` 接受 `youdao`、`google`、`bing`、`baidu`、`system`，默认 `youdao`。

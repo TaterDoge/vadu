@@ -467,17 +467,24 @@ test('保存时按别名检查冲突', async () => {
   ).toBeNull();
 });
 
-test('首次配置默认目标语言取系统 locale', async () => {
-  const app = await open('fixtures/Settings.tsx', {
-    platform: 'macos',
-    locale: 'zh-Hans-CN',
+for (const [locale, target, excluded] of [
+  ['zh-Hans-CN', 'zh-Hans', 'zh-Hans'],
+  ['ja-JP', 'ja', 'ja'],
+  ['zh-TW', 'zh-Hant', null],
+] as const) {
+  test(`首次配置按系统语言 ${locale} 初始化目标语言和排除语言`, async () => {
+    const app = await open('fixtures/Settings.tsx', {
+      platform: 'macos',
+      locale,
+    });
+    await app.press('id:read');
+    expect(status(app).settings.general).toMatchObject({
+      defaultTargetLanguage: target,
+      secondTargetLanguage: 'en',
+      selectionExcludedLanguage: excluded,
+    });
   });
-  await app.press('id:read');
-  expect(status(app).settings.general).toMatchObject({
-    defaultTargetLanguage: 'zh-Hans',
-    secondTargetLanguage: 'en',
-  });
-});
+}
 
 test('全局动作默认不预设键位', async () => {
   const app = await open('fixtures/Settings.tsx', { platform: 'macos' });

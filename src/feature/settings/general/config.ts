@@ -45,14 +45,22 @@ export type GeneralSettings = {
   secondTargetLanguage: LanguageCode;
 };
 
+export function excludedLanguageForTarget(
+  target: LanguageCode,
+): LanguageCode | null {
+  return detectableLanguages.includes(target) ? target : null;
+}
+
+const defaultTargetLanguage = systemTargetLanguage();
+
 export const defaultGeneral: GeneralSettings = {
   translatePosition: 'center',
   selectionTranslation: true,
-  selectionExcludedLanguage: 'zh-Hans',
+  selectionExcludedLanguage: excludedLanguageForTarget(defaultTargetLanguage),
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
-  defaultTargetLanguage: systemTargetLanguage(),
+  defaultTargetLanguage,
   secondTargetLanguage: 'en',
 };
 

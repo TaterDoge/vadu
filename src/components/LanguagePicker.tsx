@@ -19,8 +19,9 @@ type LanguagePickerProps = {
   items: { value: string; title: string }[];
   value: string;
   onChange: (value: string) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** 受控开合；省略时组件自己维护。 */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   disabled: boolean;
   accessibilityLabel: string;
   testID: string;
@@ -29,7 +30,14 @@ type LanguagePickerProps = {
 export function LanguagePicker(props: LanguagePickerProps) {
   const width = signal<number>();
   const availableHeight = signal<number>();
+  const uncontrolledOpen = signal(false);
   let command: CommandRef | undefined;
+  const open = () => props.open ?? uncontrolledOpen();
+
+  function changeOpen(next: boolean) {
+    if (props.open === undefined) uncontrolledOpen.set(next);
+    props.onOpenChange?.(next);
+  }
 
   return (
     <View
@@ -37,8 +45,8 @@ export function LanguagePicker(props: LanguagePickerProps) {
       onLayout={({ bounds }) => width.set(bounds.size.width)}
     >
       <Popover
-        open={props.open && !props.disabled}
-        onOpenChange={({ open }) => props.onOpenChange(open)}
+        open={open() && !props.disabled}
+        onOpenChange={({ open }) => changeOpen(open)}
         onOpen={() => {
           command?.highlight(props.value);
           command?.focus();
@@ -51,7 +59,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
               props.items.find((item) => item.value === props.value)?.title ??
               props.value
             }
-            open={props.open && !props.disabled}
+            open={open() && !props.disabled}
             disabled={props.disabled}
             accessibilityLabel={props.accessibilityLabel}
             testID={props.testID}
@@ -76,7 +84,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
           style={{ padding: 0, flexShrink: 1, minHeight: 0 }}
         >
           {/* 立即卸载列表，避免它在弹层关闭后继续接管回车。 */}
-          <If when={props.open && !props.disabled}>
+          <If when={open() && !props.disabled}>
             <Command
               ref={(node) => {
                 command = node;
@@ -93,9 +101,9 @@ export function LanguagePicker(props: LanguagePickerProps) {
               style={{ flexShrink: 1, minHeight: 0 }}
               searchStyle={{ height: 36 }}
               empty={<CommandEmpty label="没有匹配的语言" />}
-              onCancel={() => props.onOpenChange(false)}
+              onCancel={() => changeOpen(false)}
               onSelect={({ id }) => {
-                props.onOpenChange(false);
+                changeOpen(false);
                 props.onChange(id);
               }}
             />

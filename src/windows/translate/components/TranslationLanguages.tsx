@@ -4,9 +4,9 @@ import { View } from 'nsh';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
+import { LanguagePicker } from '../../../components/LanguagePicker';
 import { isLanguage, languages } from '../../../languages';
 import { useTranslationWorkspace } from '../translation-workspace';
-import { LanguagePicker } from './LanguagePicker';
 
 export function TranslationLanguages() {
   const {

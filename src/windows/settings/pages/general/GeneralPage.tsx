@@ -3,9 +3,9 @@ import { Text, View } from 'nsh';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 
+import { LanguagePicker } from '../../../../components/LanguagePicker';
 import { accessibilitySupported } from '../../../../feature/permissions/accessibility';
 import { Settings } from '../../../../feature/settings';
 import {
@@ -96,38 +96,34 @@ export function GeneralPage() {
           <CardContent class="gap-2">
             <View class="flex-row items-center justify-between">
               <Text class="text-sm text-foreground">默认目标语言</Text>
-              <Select
-                value={preferences().defaultTargetLanguage}
-                disabled={!ready()}
-                onChange={({ value }) =>
-                  saveLanguage('defaultTargetLanguage', value)
-                }
-              >
-                <SelectTrigger
-                  testID="default-target-language"
+              <View style={{ width: 200 }}>
+                <LanguagePicker
+                  items={languageOptions}
+                  value={preferences().defaultTargetLanguage}
+                  disabled={!ready()}
+                  onChange={(value) =>
+                    saveLanguage('defaultTargetLanguage', value)
+                  }
                   accessibilityLabel="默认目标语言"
-                  style={{ minWidth: 136 }}
+                  testID="default-target-language"
                 />
-                <SelectContent items={languageOptions} cover={false} />
-              </Select>
+              </View>
             </View>
             <Separator />
             <View class="flex-row items-center justify-between">
               <Text class="text-sm text-foreground">第二目标语言</Text>
-              <Select
-                value={preferences().secondTargetLanguage}
-                disabled={!ready()}
-                onChange={({ value }) =>
-                  saveLanguage('secondTargetLanguage', value)
-                }
-              >
-                <SelectTrigger
-                  testID="second-target-language"
+              <View style={{ width: 200 }}>
+                <LanguagePicker
+                  items={languageOptions}
+                  value={preferences().secondTargetLanguage}
+                  disabled={!ready()}
+                  onChange={(value) =>
+                    saveLanguage('secondTargetLanguage', value)
+                  }
                   accessibilityLabel="第二目标语言"
-                  style={{ minWidth: 136 }}
+                  testID="second-target-language"
                 />
-                <SelectContent items={languageOptions} cover={false} />
-              </Select>
+              </View>
             </View>
           </CardContent>
         </Card>

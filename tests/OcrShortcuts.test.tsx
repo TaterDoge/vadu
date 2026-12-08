@@ -167,7 +167,7 @@ test('真实全局 OCR 翻译快捷键进入 Spatial OCR 和翻译流程', async
   await app.waitUntil(() => app.window('translate').state()?.visible === true);
   await app.waitUntil(() => app.requests().length > 0);
   expect(app.texts().join(' ')).toContain(
-    'OCR 事件 ["prepare","capture","recognize:spatial"]',
+    'OCR 事件 ["capture","prepare","recognize:spatial"]',
   );
   expect(
     JSON.stringify(JSON.parse(app.requests()[0].body!).messages),
@@ -196,8 +196,34 @@ test('真实全局 OCR 复制快捷键不打开翻译窗', async () => {
   expect(writes).toEqual(['Hello OCR']);
   expect(app.window('translate').state()).toBeNull();
   expect(app.texts().join(' ')).toContain(
-    'OCR 事件 ["prepare","capture","recognize:spatial"]',
+    'OCR 事件 ["capture","prepare","recognize:spatial"]',
   );
+});
+
+test('慢截图期间先显示翻译窗和识别状态', async () => {
+  const app = await openOcr({ storage: ocrStorage() });
+  await app.host.send('set-hold-capture', true);
+  await app.press('id:ocr-translate');
+  await waitForEvent(app, 'capture');
+  expect(app.window('translate').state()?.visible).toBe(true);
+  await app.waitFor('text:正在识别…');
+  expect(events(app)).not.toContain('recognize:spatial');
+  await app.host.send('release-capture');
+  await waitForEvent(app, 'recognize:spatial');
+});
+
+test('模型准备期间翻译窗保持可见并显示识别状态', async () => {
+  const app = await openOcr({ storage: ocrStorage() });
+  await app.host.send('set-hold-prepare', true);
+  await app.press('id:ocr-translate');
+  await waitForEvent(app, 'prepare');
+  expect(app.window('translate').state()?.visible).toBe(true);
+  await app.waitFor('text:正在识别…');
+  expect(events(app)).not.toContain('recognize:spatial');
+  expect(events(app)).not.toContain('capture-ready');
+  await app.host.send('release-prepare');
+  await waitForEvent(app, 'capture-ready');
+  await waitForEvent(app, 'recognize:spatial');
 });
 
 test('截图完成就显示翻译窗和进度，识别完成才提交翻译', async () => {
@@ -220,6 +246,25 @@ test('截图完成就显示翻译窗和进度，识别完成才提交翻译', as
   await app.waitUntil(() => app.requests().length === 1);
   expect(app.value('id:translation-source-input')).toBe('Hello OCR');
   expect(app.shows('text:正在识别…')).toBe(false);
+});
+
+test('截图进行中隐藏翻译窗会丢弃迟到的截图', async () => {
+  const app = await openOcr({ storage: ocrStorage() });
+  await app.host.send('set-hold-capture', true);
+  await app.press('id:ocr-translate');
+  await waitForEvent(app, 'capture');
+  await app.waitFor('text:正在识别…');
+  await app.host.send('hide-translate');
+  await app.host.send('release-capture');
+  await app.wait(50);
+  expect(app.window('translate').state()?.visible).toBe(false);
+  expect(app.shows('text:正在识别…')).toBe(false);
+  expect(events(app)).not.toContain('recognize:spatial');
+  expect(app.requests()).toHaveLength(0);
+  await app.host.send('read-screenshot');
+  expect(app.texts().find((line) => line.startsWith('截图字节 '))).toBe(
+    '截图字节 [0,0,0]',
+  );
 });
 
 test('推理时隐藏翻译窗会取消 OCR，不提交迟到的结果', async () => {
@@ -264,7 +309,7 @@ test('推理时编辑原文会取消 OCR 并保留手动输入', async () => {
   expect(app.requests()).toHaveLength(0);
 });
 
-test('先准备模型，再框选识别；Spatial 布局要求可与自定义指令同时发送', async () => {
+test('模型准备与框选并行；Spatial 布局要求可与自定义指令同时发送', async () => {
   const storage = ocrStorage();
   const document = JSON.parse(storage['vadu.config']);
   const instruction = 'Use a formal tone.';
@@ -291,9 +336,10 @@ test('先准备模型，再框选识别；Spatial 布局要求可与自定义指
   await app.press('id:ocr-translate');
   await app.waitUntil(() => app.window('translate').state()?.visible === true);
   await app.waitUntil(() => app.requests().length > 0);
-  expect(events(app).slice(0, 3)).toEqual([
-    'prepare',
+  expect(events(app).slice(0, 4)).toEqual([
     'capture',
+    'prepare',
+    'capture-ready',
     'recognize:spatial',
   ]);
   expect(app.value('id:translation-source-input')).toBe('Hello OCR');
@@ -316,9 +362,10 @@ for (const outcome of ['written', 'requested'] as const) {
     await app.press('id:ocr-copy');
     await app.waitUntil(() => writes.length === 1);
     expect(writes).toEqual(['Hello OCR']);
-    expect(events(app).slice(0, 3)).toEqual([
-      'prepare',
+    expect(events(app).slice(0, 4)).toEqual([
       'capture',
+      'prepare',
+      'capture-ready',
       'recognize:spatial',
     ]);
     expect(app.window('translate').state()).toBeNull();

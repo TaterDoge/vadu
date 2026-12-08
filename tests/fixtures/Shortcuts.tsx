@@ -132,8 +132,9 @@ ocrRuntime.cacheDirectory = () => '/models';
 ocrRuntime.prepare = async () => {
   recordOcr('prepare');
 };
-ocrRuntime.capture = async () => {
+ocrRuntime.capture = async (_signal, onCaptureStarted) => {
   recordOcr('capture');
+  await onCaptureStarted?.();
   return { png: new Uint8Array([1, 2, 3]), width: 2, height: 2, scale: 1 };
 };
 ocrRuntime.recognize = async () => {

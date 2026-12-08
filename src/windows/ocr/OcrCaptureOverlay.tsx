@@ -337,6 +337,7 @@ async function hideAppWindows(
 
 export async function captureScreenRegion(
   signal?: AbortSignal,
+  onCaptureStarted?: () => void | Promise<void>,
 ): Promise<CaptureOutput | null> {
   if (captureActive || signal?.aborted) return null;
   const available = displays();
@@ -389,7 +390,10 @@ export async function captureScreenRegion(
     // 框选期间可能重新打开窗口。关闭选择层后，取图前再确认一次。
     await hideAppWindows(restoreWindows, () => signal?.aborted === true);
     if (signal?.aborted) return null;
-    const output = await ScreenCapture.captureRegion(result.region);
+    const output = await ScreenCapture.captureRegion(
+      result.region,
+      onCaptureStarted,
+    );
     if (!signal?.aborted) {
       try {
         showCaptureCompletion(result);

@@ -24,6 +24,7 @@ class OcrFailure extends Error {
 export const ocrRuntime = {
   capture: captureScreenRegion as (
     signal?: AbortSignal,
+    onCaptureStarted?: () => void | Promise<void>,
   ) => Promise<CaptureOutput | null>,
   cacheDirectory: modelCacheDirectory,
   prepare: (cacheDir: string, requestId: string) =>
@@ -111,45 +112,72 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
   }
 
   try {
-    const settings = await loadOcrSettings();
-    if (stale()) return;
-    const cacheDir = ocrRuntime.cacheDirectory();
-    // 模型下载与初始化先完成，避免等待期间持有任何截图。
-    run.nativePending = true;
-    try {
-      await ocrRuntime.prepare(cacheDir, run.requestId);
-    } finally {
-      run.nativePending = false;
-    }
-    if (stale()) return;
+    const preparation = (async () => {
+      const settings = await loadOcrSettings();
+      if (stale()) return null;
+      const cacheDir = ocrRuntime.cacheDirectory();
+      // 模型准备与框选并行，截图前等待模型就绪，避免长时间持有截图。
+      run.nativePending = true;
+      try {
+        await ocrRuntime.prepare(cacheDir, run.requestId);
+      } finally {
+        run.nativePending = false;
+      }
+      return { settings, cacheDir };
+    })();
+    const onCaptureStarted = async () => {
+      if (action === 'ocr-translate' && !stale()) {
+        finishTranslation = beginOcrTranslation(signal, cancelOcr);
+      }
+      await preparation;
+    };
+    const capture = ocrRuntime
+      .capture(signal, onCaptureStarted)
+      .then((shot) => {
+        if (!shot) {
+          if (!stale()) cancelOcr();
+          return null;
+        }
+        if (stale()) {
+          shot.png.fill(0);
+          return null;
+        }
+        screenshot = shot.png;
+        return shot;
+      });
 
-    const shot = await ocrRuntime.capture(signal);
-    screenshot = shot?.png;
-    if (!screenshot || stale()) return;
-    if (action === 'ocr-translate') {
-      finishTranslation = beginOcrTranslation(signal, cancelOcr);
-      if (stale()) return;
-    }
+    const [shot, prepared] = await Promise.all([capture, preparation]);
+    if (!shot || stale() || !prepared) return;
+    const png = shot.png;
+    screenshot = png;
 
     let result: string;
     run.nativePending = true;
     try {
-      result = await ocrRuntime.recognize(cacheDir, screenshot, run.requestId);
+      result = await ocrRuntime.recognize(
+        prepared.cacheDir,
+        png,
+        run.requestId,
+      );
     } finally {
       run.nativePending = false;
-      screenshot.fill(0);
+      png.fill(0);
       screenshot = undefined;
     }
     if (stale()) return;
     if (!result.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
 
     if (finishTranslation) {
-      const general = Settings.current()?.general ?? settings.general;
+      const general = Settings.current()?.general ?? prepared.settings.general;
       const target = resolveAutomaticTarget(detectLanguage(result), general);
       finishTranslation({ text: result, target });
     } else await copyResult(result);
   } catch (cause) {
-    if (!stale()) failure = cause;
+    if (!stale()) {
+      failure = cause;
+      controller.abort();
+      if (run.nativePending) ocrRuntime.cancelNative(run.requestId);
+    }
   } finally {
     finishTranslation?.();
     screenshot?.fill(0);

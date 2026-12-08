@@ -11,14 +11,30 @@ const screenshotBytes = signal<number[]>([]);
 let capturedScreenshot: Uint8Array | null = null;
 let recognizeText = 'Hello OCR';
 let hold = false;
+let holdCapture = false;
+let holdPrepare = false;
 const pendingRecognition: (() => void)[] = [];
+const pendingCapture: (() => void)[] = [];
+const pendingPrepare: (() => void)[] = [];
 
 ocrRuntime.cacheDirectory = () => '/models';
 ocrRuntime.prepare = async () => {
   record('prepare');
+  if (holdPrepare) {
+    await new Promise<void>((resolve) => {
+      pendingPrepare.push(resolve);
+    });
+  }
 };
-ocrRuntime.capture = async () => {
+ocrRuntime.capture = async (_signal, onCaptureStarted) => {
   record('capture');
+  await onCaptureStarted?.();
+  record('capture-ready');
+  if (holdCapture) {
+    await new Promise<void>((resolve) => {
+      pendingCapture.push(resolve);
+    });
+  }
   capturedScreenshot = new Uint8Array([1, 2, 3]);
   return {
     png: capturedScreenshot,
@@ -50,6 +66,18 @@ function OcrShortcutsFixture() {
   });
   host.on<boolean>('set-hold', (value) => {
     hold = value;
+  });
+  host.on<boolean>('set-hold-capture', (value) => {
+    holdCapture = value;
+  });
+  host.on<boolean>('set-hold-prepare', (value) => {
+    holdPrepare = value;
+  });
+  host.on('release-capture', () => {
+    pendingCapture.shift()?.();
+  });
+  host.on('release-prepare', () => {
+    pendingPrepare.shift()?.();
   });
   host.on('release', () => {
     pendingRecognition.shift()?.();

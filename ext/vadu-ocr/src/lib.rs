@@ -163,16 +163,74 @@ fn native(registry: &mut Registry) {
 #[module]
 pub struct ScreenCapture;
 
+/// CGWindowListCreateImage 不支持按应用排除窗口；截图期间临时关闭共享，之后恢复原值。
+#[cfg(target_os = "macos")]
+fn exclude_app_windows_from_capture() -> Vec<(isize, objc2_app_kit::NSWindowSharingType)> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSWindowSharingType};
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    NSApplication::sharedApplication(mtm)
+        .windows()
+        .iter()
+        .map(|window| {
+            let sharing_type = window.sharingType();
+            window.setSharingType(NSWindowSharingType::None);
+            (window.windowNumber(), sharing_type)
+        })
+        .collect()
+}
+
+#[cfg(target_os = "macos")]
+fn restore_app_window_sharing(previous: Vec<(isize, objc2_app_kit::NSWindowSharingType)>) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    for window in NSApplication::sharedApplication(mtm).windows().iter() {
+        if let Some((_, sharing_type)) = previous
+            .iter()
+            .find(|(number, _)| *number == window.windowNumber())
+        {
+            window.setSharingType(*sharing_type);
+        }
+    }
+}
+
 #[module]
 impl ScreenCapture {
     /// 截取屏幕点坐标中的区域，返回物理像素 PNG。
     pub async fn capture_region(
         region: capture::ScreenRegion,
+        on_capture_started: Option<Callback<()>>,
     ) -> Result<capture::CaptureOutput, JsError> {
-        blocking(move || capture::capture_region(region))
+        if let Some(callback) = on_capture_started {
+            callback
+                .call_async(())
+                .await
+                .map_err(|_| capture_error(capture::CaptureError::Failed))?;
+        }
+
+        #[cfg(target_os = "macos")]
+        let previous_sharing = run_on_main_thread(exclude_app_windows_from_capture)
+            .await
+            .map_err(|_| capture_error(capture::CaptureError::Failed))?;
+
+        let captured = blocking(move || capture::capture_region(region))
             .await
             .map_err(|_| capture_error(capture::CaptureError::Failed))?
-            .map_err(capture_error)
+            .map_err(capture_error);
+
+        #[cfg(target_os = "macos")]
+        run_on_main_thread(move || restore_app_window_sharing(previous_sharing))
+            .await
+            .map_err(|_| capture_error(capture::CaptureError::Failed))?;
+
+        captured
     }
 
     /// 屏幕录制权限是否已授予；非 macOS 恒为 true。

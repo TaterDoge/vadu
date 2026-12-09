@@ -22,6 +22,7 @@ function App() {
   let openingLink = false;
 
   // NSH 打开链接时也会投递 reopen，两个事件的顺序因平台而异。
+  // 登录项启动属于首次启动，不派发 reopen，因此无需额外区分来源。
   // shortcut: 被 NSH 拒绝的链接只剩 reopen，待上游提供事件来源后按来源区分。
   cleanup(
     Application.on('reopen', () => {

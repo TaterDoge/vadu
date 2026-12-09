@@ -4,6 +4,7 @@ import {
   builtinPrompts,
   promptJsonLimit,
 } from '../src/feature/settings/prompts/config';
+import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
 
 const category = 'id:settings-prompts';
@@ -20,7 +21,7 @@ async function openPrompts(options: Parameters<typeof open>[1] = {}) {
     height: 620,
     ...options,
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.press(category);
   await app.waitFor(add);
   return app;

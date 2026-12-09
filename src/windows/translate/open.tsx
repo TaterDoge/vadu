@@ -19,11 +19,10 @@ const windowDefaultSize = { width: 480, height: 320 };
 const { submission, ocr, pointerPermissionMissing } = desktopTranslation;
 
 function launchTranslation(
-  text?: string,
+  request?: TranslationSubmission,
   placement?: Point | 'center',
-  target?: LanguageCode,
 ) {
-  if (text !== undefined) ocr()?.();
+  if (request) ocr()?.();
   const existing = Window.get(translateWindowId);
   const state = existing?.state();
   const usePointer =
@@ -73,12 +72,13 @@ function launchTranslation(
       },
     );
   window.focus();
-  if (text !== undefined) submission.set({ text, target });
+  if (request) submission.set(request);
   return window;
 }
 
 export function openTranslateWindow() {
-  return launchTranslation(shortcutSelectionText());
+  const text = shortcutSelectionText();
+  return launchTranslation(text ? { text } : undefined);
 }
 
 // 快捷键唤起时取走当前选区，避免隐藏后再次唤起覆盖新草稿。
@@ -91,7 +91,8 @@ function shortcutSelectionText() {
 }
 
 export function translateText(text: string, target?: LanguageCode) {
-  if (text.trim()) launchTranslation(text, undefined, target);
+  if (text.trim())
+    launchTranslation({ text, target, automaticLanguages: true });
 }
 
 // 截图到手后立即开窗；只给仍在等待这次识别的窗口交付结果。
@@ -121,7 +122,7 @@ export function openTranslationForSelection(text: string, anchor: Point) {
   if (!text.trim()) return;
   // 浮标锚点只决定指针模式的位置，居中模式仍按设置居中。
   const position = generalSettings().translatePosition;
-  launchTranslation(text, position === 'pointer' ? anchor : 'center');
+  launchTranslation({ text }, position === 'pointer' ? anchor : 'center');
 }
 
 function generalSettings() {

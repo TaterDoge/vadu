@@ -1,5 +1,6 @@
 use std::io::{self, Write};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use image::{ExtendedColorType, ImageEncoder, RgbaImage, codecs::png::PngEncoder, imageops};
 use nsh_core::prelude::*;
 
@@ -31,6 +32,31 @@ pub struct CaptureOutput {
     pub width: u32,
     pub height: u32,
     pub scale: f64,
+}
+
+/// 冻结画面中的一块显示器图片，`src` 直接供框选遮罩显示。
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct FrozenDisplay {
+    pub src: String,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+    pub x: f64,
+    pub y: f64,
+    pub point_width: f64,
+    pub point_height: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct FrozenCapture {
+    pub id: String,
+    pub displays: Vec<FrozenDisplay>,
+}
+
+/// 原生侧保留的冻结像素；裁切后立即释放并清零。
+pub(crate) struct FrozenSnapshot {
+    displays: Vec<DisplayInfo>,
+    images: Vec<Option<SensitiveRgbaImage>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -343,39 +369,11 @@ pub(crate) fn request_screen_recording() -> bool {
     }
 }
 
-pub(crate) fn capture_region(region: ScreenRegion) -> Result<CaptureOutput, CaptureError> {
-    if !screen_recording_granted() {
-        return Err(CaptureError::PermissionDenied);
-    }
-    let monitors = xcap::Monitor::all().map_err(|_| CaptureError::Failed)?;
-    let displays = monitors
-        .iter()
-        .map(|monitor| {
-            Ok(DisplayInfo {
-                x: f64::from(monitor.x().map_err(|_| CaptureError::Failed)?),
-                y: f64::from(monitor.y().map_err(|_| CaptureError::Failed)?),
-                width: f64::from(monitor.width().map_err(|_| CaptureError::Failed)?),
-                height: f64::from(monitor.height().map_err(|_| CaptureError::Failed)?),
-                scale: f64::from(monitor.scale_factor().map_err(|_| CaptureError::Failed)?),
-            })
-        })
-        .collect::<Result<Vec<_>, CaptureError>>()?;
-    let plan = plan_capture(region, &displays)?;
-    let mut images = (0..displays.len())
-        .map(|_| None)
-        .collect::<Vec<Option<SensitiveRgbaImage>>>();
-    for piece in &plan.pieces {
-        if images[piece.display_index].is_none() {
-            images[piece.display_index] = Some(SensitiveRgbaImage::new(
-                monitors[piece.display_index]
-                    .capture_image()
-                    .map_err(|_| CaptureError::Failed)?,
-            ));
-        }
-    }
-    let output = compose_images(&plan, &displays, &images);
-    drop(images);
-
+fn encode_png(
+    image: &SensitiveRgbaImage,
+    width: u32,
+    height: u32,
+) -> Result<SensitiveBytes, CaptureError> {
     let mut png = SensitiveBytes::new(Vec::new());
     let mut exceeded_limit = false;
     let encoded = PngEncoder::new(BoundedWriter {
@@ -384,26 +382,104 @@ pub(crate) fn capture_region(region: ScreenRegion) -> Result<CaptureOutput, Capt
         exceeded_limit: &mut exceeded_limit,
     })
     .write_image(
-        output.image().as_raw(),
-        plan.width,
-        plan.height,
+        image.image().as_raw(),
+        width,
+        height,
         ExtendedColorType::Rgba8,
     );
     if exceeded_limit {
         return Err(CaptureError::TooLarge);
     }
     encoded.map_err(|_| CaptureError::Failed)?;
+    Ok(png)
+}
+
+fn render_capture(
+    image: &SensitiveRgbaImage,
+    width: u32,
+    height: u32,
+    scale: f64,
+) -> Result<CaptureOutput, CaptureError> {
+    let png = encode_png(image, width, height)?;
     Ok(CaptureOutput {
         png: png.into_inner(),
-        width: plan.width,
-        height: plan.height,
-        scale: plan.scale,
+        width,
+        height,
+        scale,
     })
+}
+
+/// 快捷键按下时立即冻结所有显示器，返回遮罩图片与可裁切的原生像素。
+pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), CaptureError> {
+    if !screen_recording_granted() {
+        return Err(CaptureError::PermissionDenied);
+    }
+    let monitors = xcap::Monitor::all().map_err(|_| CaptureError::Failed)?;
+    let mut displays = Vec::with_capacity(monitors.len());
+    let mut images = Vec::with_capacity(monitors.len());
+
+    // 先抓完全部显示器，再编码；避免多屏之间因 PNG 编码产生时间差。
+    for monitor in &monitors {
+        let display = DisplayInfo {
+            x: f64::from(monitor.x().map_err(|_| CaptureError::Failed)?),
+            y: f64::from(monitor.y().map_err(|_| CaptureError::Failed)?),
+            width: f64::from(monitor.width().map_err(|_| CaptureError::Failed)?),
+            height: f64::from(monitor.height().map_err(|_| CaptureError::Failed)?),
+            scale: f64::from(monitor.scale_factor().map_err(|_| CaptureError::Failed)?),
+        };
+        let image =
+            SensitiveRgbaImage::new(monitor.capture_image().map_err(|_| CaptureError::Failed)?);
+        let width = image.image().width();
+        let height = image.image().height();
+        if width == 0 || height == 0 {
+            return Err(CaptureError::Failed);
+        }
+        if u64::from(width) * u64::from(height) > MAX_CAPTURE_PIXELS {
+            return Err(CaptureError::TooLarge);
+        }
+        displays.push(display);
+        images.push(Some(image));
+    }
+
+    if displays.is_empty() {
+        return Err(CaptureError::Failed);
+    }
+
+    let mut frozen = Vec::with_capacity(displays.len());
+    for (display, image) in displays.iter().zip(&images) {
+        let image = image.as_ref().ok_or(CaptureError::Failed)?;
+        let width = image.image().width();
+        let height = image.image().height();
+        let png = encode_png(image, width, height)?;
+        frozen.push(FrozenDisplay {
+            src: format!("data:image/png;base64,{}", STANDARD.encode(png.as_slice())),
+            width,
+            height,
+            scale: display.scale,
+            x: display.x,
+            y: display.y,
+            point_width: display.width,
+            point_height: display.height,
+        });
+    }
+
+    Ok((frozen, FrozenSnapshot { displays, images }))
+}
+
+/// 从冻结像素裁切并合成选区，不读取当前屏幕。
+pub(crate) fn crop_frozen(
+    snapshot: FrozenSnapshot,
+    region: ScreenRegion,
+) -> Result<CaptureOutput, CaptureError> {
+    let plan = plan_capture(region, &snapshot.displays)?;
+    let output = compose_images(&plan, &snapshot.displays, &snapshot.images);
+    render_capture(&output, plan.width, plan.height, plan.scale)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::GenericImageView;
 
     fn display(x: f64, y: f64, width: f64, height: f64, scale: f64) -> DisplayInfo {
         DisplayInfo {
@@ -540,16 +616,33 @@ mod tests {
     }
 
     #[test]
+    fn frozen_snapshot_crops_pixels_without_recapturing() {
+        let displays = [display(0.0, 0.0, 100.0, 100.0, 1.0)];
+        let mut image = RgbaImage::new(100, 100);
+        image
+            .pixels_mut()
+            .for_each(|pixel| *pixel = image::Rgba([0, 0, 255, 255]));
+        let snapshot = FrozenSnapshot {
+            displays: displays.to_vec(),
+            images: vec![Some(SensitiveRgbaImage::new(image))],
+        };
+        let output = crop_frozen(snapshot, region(20.0, 30.0, 10.0, 10.0)).unwrap();
+        let decoded = image::load_from_memory(&output.png).unwrap();
+        assert_eq!(decoded.dimensions(), (10, 10));
+        assert_eq!(
+            decoded.to_rgba8().get_pixel(0, 0),
+            &image::Rgba([0, 0, 255, 255])
+        );
+    }
+
+    #[test]
     #[ignore = "requires screen recording permission on the native host"]
-    fn real_capture_smoke_returns_png() {
-        let monitors = xcap::Monitor::all().unwrap();
-        assert!(!monitors.is_empty());
-        let monitor = &monitors[0];
-        let width = f64::from(monitor.width().unwrap());
-        let height = f64::from(monitor.height().unwrap());
-        let side = width.min(height).min(100.0);
-        let region = region((width - side) / 2.0, (height - side) / 2.0, side, side);
-        let output = capture_region(region).unwrap();
+    fn real_freeze_and_crop_smoke_returns_png() {
+        let (frozen, snapshot) = freeze_displays().unwrap();
+        assert!(!frozen.is_empty());
+        let display = &frozen[0];
+        let side = display.point_width.min(display.point_height).min(100.0);
+        let output = crop_frozen(snapshot, region(display.x, display.y, side, side)).unwrap();
         let decoded = image::load_from_memory(&output.png).unwrap();
         assert_eq!(decoded.width(), output.width);
         assert_eq!(decoded.height(), output.height);

@@ -24,7 +24,7 @@ class OcrFailure extends Error {
 export const ocrRuntime = {
   capture: captureScreenRegion as (
     signal?: AbortSignal,
-    onCaptureStarted?: () => void | Promise<void>,
+    onCaptureReady?: () => void | Promise<void>,
   ) => Promise<CaptureOutput | null>,
   cacheDirectory: modelCacheDirectory,
   prepare: (cacheDir: string, requestId: string) =>
@@ -125,26 +125,24 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       }
       return { settings, cacheDir };
     })();
-    const onCaptureStarted = async () => {
+    const onCaptureReady = async () => {
       if (action === 'ocr-translate' && !stale()) {
         finishTranslation = beginOcrTranslation(signal, cancelOcr);
       }
       await preparation;
     };
-    const capture = ocrRuntime
-      .capture(signal, onCaptureStarted)
-      .then((shot) => {
-        if (!shot) {
-          if (!stale()) cancelOcr();
-          return null;
-        }
-        if (stale()) {
-          shot.png.fill(0);
-          return null;
-        }
-        screenshot = shot.png;
-        return shot;
-      });
+    const capture = ocrRuntime.capture(signal, onCaptureReady).then((shot) => {
+      if (!shot) {
+        if (!stale()) cancelOcr();
+        return null;
+      }
+      if (stale()) {
+        shot.png.fill(0);
+        return null;
+      }
+      screenshot = shot.png;
+      return shot;
+    });
 
     const [shot, prepared] = await Promise.all([capture, preparation]);
     if (!shot || stale() || !prepared) return;

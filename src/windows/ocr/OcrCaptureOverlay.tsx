@@ -2,6 +2,7 @@ import {
   cleanup,
   computed,
   effect,
+  Image,
   keymap,
   type Point,
   signal,
@@ -17,7 +18,13 @@ import {
   type WindowRef,
   windows,
 } from 'nsh/desktop';
-import { type CaptureOutput, ScreenCapture, type ScreenRegion } from 'vadu-ocr';
+import {
+  type CaptureOutput,
+  type FrozenCapture,
+  type FrozenDisplay,
+  ScreenCapture,
+  type ScreenRegion,
+} from 'vadu-ocr';
 
 import { Check, Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
@@ -42,6 +49,21 @@ function displayRect(display: Display): RegionRect {
     width: display.bounds.size.width,
     height: display.bounds.size.height,
   };
+}
+
+function findFrozenDisplay(
+  display: Display,
+  frozen: FrozenDisplay[],
+): FrozenDisplay | undefined {
+  const { origin, size } = display.bounds;
+  return frozen.find(
+    (item) =>
+      Math.abs(item.x - origin.x) < 1 &&
+      Math.abs(item.y - origin.y) < 1 &&
+      Math.abs(item.pointWidth - size.width) < 1 &&
+      Math.abs(item.pointHeight - size.height) < 1 &&
+      Math.abs(item.scale - display.scaleFactor) < 0.01,
+  );
 }
 
 export function selectionRegion(origin: Point, current: Point): RegionRect {
@@ -131,10 +153,11 @@ function createSelection() {
 
 function OcrCaptureOverlay(props: {
   display: Display;
+  snapshot: FrozenDisplay;
   selection: ReturnType<typeof createSelection>;
 }) {
   // 每个覆盖层只服务于创建时的屏幕与框选会话；屏幕变化会取消整次框选。
-  const { display, selection } = props;
+  const { display, snapshot, selection } = props;
   const selectionStyle = computed(() => {
     const local = selection.localRegion(display);
     if (!local) return { display: 'none' as const };
@@ -173,7 +196,7 @@ function OcrCaptureOverlay(props: {
       testID="ocr-overlay"
       accessibilityLabel={`OCR 截图框选 ${display.id}`}
       class="flex-1"
-      style={{ cursor: 'crosshair', backgroundColor: '#00000033' }}
+      style={{ cursor: 'crosshair' }}
       captureKeys={['escape']}
       onPanStart={(event) => selection.start(display, event.origin, 'pan')}
       onPanEnd={(event) => {
@@ -206,6 +229,30 @@ function OcrCaptureOverlay(props: {
         if (event.key === 'Escape') selection.cancel();
       }}
     >
+      <Image
+        testID="ocr-snapshot"
+        src={snapshot.src}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: display.bounds.size.width,
+          height: display.bounds.size.height,
+          objectFit: 'fill',
+          pointerEvents: 'none',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: display.bounds.size.width,
+          height: display.bounds.size.height,
+          backgroundColor: '#00000033',
+          pointerEvents: 'none',
+        }}
+      />
       <View
         testID={
           display.primary ? 'ocr-selection-box' : `ocr-selection-${display.id}`
@@ -337,7 +384,7 @@ async function hideAppWindows(
 
 export async function captureScreenRegion(
   signal?: AbortSignal,
-  onCaptureStarted?: () => void | Promise<void>,
+  onCaptureReady?: () => void | Promise<void>,
 ): Promise<CaptureOutput | null> {
   if (captureActive || signal?.aborted) return null;
   const available = displays();
@@ -348,6 +395,7 @@ export async function captureScreenRegion(
   const restoreWindows = new Set<WindowRef>();
   let unbindEscape: (() => void) | undefined;
   let globalEscapeRegistered = false;
+  let frozen: FrozenCapture | undefined;
   captureActive = true;
   cancelSelection = selection.cancel;
 
@@ -369,9 +417,26 @@ export async function captureScreenRegion(
       await hideAppWindows(restoreWindows, selection.done);
       if (selection.done()) return null;
 
-      for (const display of available) {
+      // 先冻结当前屏幕；之后框选和模型准备期间画面变化都不影响 OCR。
+      frozen = await ScreenCapture.freeze();
+      if (selection.done() || signal?.aborted) return null;
+      const snapshots = available.map((display) =>
+        findFrozenDisplay(display, frozen!.displays),
+      );
+      if (snapshots.some((snapshot) => !snapshot)) {
+        selection.cancel();
+        return null;
+      }
+
+      for (const [index, display] of available.entries()) {
         const window = Window.open(
-          () => <OcrCaptureOverlay display={display} selection={selection} />,
+          () => (
+            <OcrCaptureOverlay
+              display={display}
+              snapshot={snapshots[index]!}
+              selection={selection}
+            />
+          ),
           overlayOptions(display),
         );
         overlays.push(window);
@@ -389,11 +454,17 @@ export async function captureScreenRegion(
 
     // 框选期间可能重新打开窗口。关闭选择层后，取图前再确认一次。
     await hideAppWindows(restoreWindows, () => signal?.aborted === true);
-    if (signal?.aborted) return null;
-    const output = await ScreenCapture.captureRegion(
-      result.region,
-      onCaptureStarted,
-    );
+    if (signal?.aborted || !frozen) return null;
+    const capture = frozen;
+    // 冻结帧只裁切一次，随后立即释放原生截图像素。
+    const output = await ScreenCapture.cropFrozen(capture.id, result.region);
+    frozen = undefined;
+    try {
+      await onCaptureReady?.();
+    } catch (cause) {
+      output.png.fill(0);
+      throw cause;
+    }
     if (!signal?.aborted) {
       try {
         showCaptureCompletion(result);
@@ -403,6 +474,7 @@ export async function captureScreenRegion(
     }
     return output;
   } finally {
+    if (frozen) ScreenCapture.releaseFrozen(frozen.id);
     try {
       for (const window of restoreWindows) {
         if (window.state()?.visible === false) window.show();

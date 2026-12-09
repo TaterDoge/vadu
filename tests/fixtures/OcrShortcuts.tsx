@@ -26,9 +26,9 @@ ocrRuntime.prepare = async () => {
     });
   }
 };
-ocrRuntime.capture = async (_signal, onCaptureStarted) => {
+ocrRuntime.capture = async (_signal, onCaptureReady) => {
   record('capture');
-  await onCaptureStarted?.();
+  await onCaptureReady?.();
   record('capture-ready');
   if (holdCapture) {
     await new Promise<void>((resolve) => {

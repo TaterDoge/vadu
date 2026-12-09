@@ -156,9 +156,14 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     if (request === null) return;
     untracked(() => {
       submission.set(null);
-      if (request.target) {
+      if (request.automaticLanguages) detection.select('auto');
+      if (request.automaticLanguages || request.target) {
         selectedTarget = null;
-        target.set(request.target);
+        target.set(
+          request.target ??
+            syncedDefaultTarget ??
+            defaultGeneral.defaultTargetLanguage,
+        );
       }
       updateSource(request.text);
       translate(request.text, request.target);

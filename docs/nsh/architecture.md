@@ -93,6 +93,20 @@ macOS 鼠标模式缺少辅助功能权限时，翻译窗居中打开并显示�
 
 TSX 视图直接调用同一 engine 中的 TypeScript 模块。网络和存储异步执行。翻译任务在受理时登记回调，按 `requestId` 处理并发、取消和过期结果。输入、事件、取消与错误语义见[平台 API](./native-api.md)。
 
+### 外部翻译入口
+
+`nsh.json` 声明 `vadu` scheme。`App.tsx` 在根组件挂载时通过 `UrlScheme.on('open')` 接收冷启动和运行中的链接，卸载时注销。外部应用用系统打开 `vadu://translate?text=<percent-encoded>&target=<language-code>`，调用示例见 [从外部应用翻译](../../README.md#从外部应用翻译)。
+
+处理器只接受 `translate` host，取解码后的 `text` 和可选的 `target`。未知参数被忽略，无效目标语种按未传入处理。缺失或空白原文、未知命令和无法解析的链接不会提交翻译。NSH 按完整链接限制 16 KiB（16,384 字节），超限时丢弃。有效链接交给 `translateText`，复用窗口、配置就绪检查、语种选择和旧任务取消逻辑。链接只提交文本及目标语种，服务商和凭据由正常翻译流程按已保存配置决定，译文在浮窗显示。
+
+桌面 NSH 会为同一次链接投递 `open` 和 `reopen`。根组件用 100 ms 的时间窗配对事件，避免设置窗口抢走翻译浮窗的焦点。NSH 0.8.1 在丢弃超长链接时仍可能发出无来源的 `reopen`，macOS 和 Linux 的原生测试均观察到运行中的应用按普通重新打开事件显示设置。
+
+Windows 运行时从包内的 `nsh/app.json` 读取 `schemes` 并注册协议。`scripts/package-windows.py` 构建 Windows ZIP，并补齐 NSH 0.8.1 打包时遗漏的 `schemes`。
+
+`nsh run` 的开发宿主不是应用包，系统不会把链接交给它；macOS 的系统链接只能用打包后的 `.app` 验证。
+
+`tests/UrlScheme.test.tsx` 用 NSH 的启动链接和运行中链接测试接口，覆盖原文提交、窗口复用、请求替换、事件顺序、无效输入和配置不变。
+
 ## 5. 插件宿主与信任边界
 
 独立插件 VM 由宿主管理，只注入当前调用需要的能力。UI 模块、原生模块注册表和系统模块不得直接暴露给插件。

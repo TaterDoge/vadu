@@ -1,5 +1,6 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
+import { reopenSettings } from './fixtures/reopen-settings';
 import { defaultShortcuts, settingsDocument } from './fixtures/settings-config';
 
 const toggle = 'id:shortcut-toggle-translate-input';
@@ -16,7 +17,7 @@ async function openShortcuts(options: OpenOptions = {}) {
     platform: 'macos',
     ...options,
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.press('id:settings-shortcuts');
   return app;
 }

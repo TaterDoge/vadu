@@ -1,12 +1,14 @@
 import { expect, open, test } from 'nsh/test';
 
+import { reopenSettings } from './tests/fixtures/reopen-settings';
+
 test('侧栏显示品牌与七个分类，切换时不显示公共标题与说明', async () => {
   const app = await open('./App.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
   });
-  await app.reopen();
+  await reopenSettings(app);
 
   expect(app.layout('id:settings-sidebar')?.width).toBe(216);
   expect(app.shows('label:折叠侧栏')).toBe(true);
@@ -101,7 +103,7 @@ test('设置窗口失焦后隐藏，重新打开保留当前分类', async () =>
   await app.waitUntil(() => settings.state()?.visible === false);
   expect(settings.state()).toMatchObject({ focused: false, minimized: false });
 
-  await app.reopen();
+  await reopenSettings(app);
   expect(settings.state()).toMatchObject({ visible: true, focused: true });
   expect(app.shows('id:settings-shortcuts-page')).toBe(true);
 });
@@ -112,7 +114,7 @@ test('快捷键分类挂载独立页面，切换后不残留内容', async () =>
     height: 800,
     platform: 'macos',
   });
-  await app.reopen();
+  await reopenSettings(app);
 
   expect(app.count('id:settings-shortcuts-page')).toBe(0);
   await app.press('id:settings-shortcuts');
@@ -158,7 +160,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
     height: 800,
     platform: 'macos',
   });
-  await app.reopen();
+  await reopenSettings(app);
   const collapsedWidth = 72;
   const expandedWidth = 216;
   const assertCollapsed = () => {
@@ -242,7 +244,7 @@ test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
     height: 800,
     platform: 'macos',
   });
-  await app.reopen();
+  await reopenSettings(app);
 
   await app.keyboard.press('tab');
   await app.keyboard.press('tab');
@@ -271,7 +273,7 @@ for (const reducedMotion of [false, true]) {
       reducedMotion,
       clock: {},
     });
-    await app.reopen();
+    await reopenSettings(app);
 
     for (const id of [
       'general',
@@ -301,7 +303,7 @@ test('矮窗口可滚动侧栏，调整尺寸保留分类', async () => {
     height: 800,
     platform: 'macos',
   });
-  await app.reopen();
+  await reopenSettings(app);
 
   await app.setViewport(600, 240);
   await app.scroll('id:settings-sidebar-scroll', 400);

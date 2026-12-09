@@ -1,4 +1,4 @@
-import { cleanup, mount } from 'nsh';
+import { cleanup, mount, UrlScheme } from 'nsh';
 import { Application, Window } from 'nsh/desktop';
 
 import { Settings } from './src/feature/settings';
@@ -12,10 +12,36 @@ import {
   settingsOpen,
 } from './src/windows/settings/open';
 import { SettingsWindow } from './src/windows/settings/SettingsWindow';
+import { translateFromUrl } from './src/windows/translate/url';
+
+const linkReopenDelay = 100;
 
 function App() {
   Application.setQuitMode('explicit');
-  cleanup(Application.on('reopen', openSettings));
+  let reopenTimer: ReturnType<typeof setTimeout> | undefined;
+  let openingLink = false;
+
+  // NSH 打开链接时也会投递 reopen，两个事件的顺序因平台而异。
+  // shortcut: 被 NSH 拒绝的链接只剩 reopen，待上游提供事件来源后按来源区分。
+  cleanup(
+    Application.on('reopen', () => {
+      if (openingLink) return;
+      clearTimeout(reopenTimer);
+      reopenTimer = setTimeout(openSettings, linkReopenDelay);
+    }),
+  );
+  cleanup(
+    UrlScheme.on('open', ({ url }) => {
+      clearTimeout(reopenTimer);
+      openingLink = true;
+      reopenTimer = setTimeout(() => {
+        openingLink = false;
+      }, linkReopenDelay);
+      translateFromUrl(url);
+    }),
+  );
+  cleanup(() => clearTimeout(reopenTimer));
+
   setupTray();
   setupTheme();
   setupShortcuts(Settings.load());

@@ -6,6 +6,7 @@ import {
   providerStorage,
   providerStorageWithKeys,
 } from './fixtures/provider-config';
+import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
 
 const list = 'id:providers-list-scroll';
@@ -46,7 +47,7 @@ async function openProviders(options: OpenOptions = {}) {
     storage: seeded,
     ...options,
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.setViewport(options.width ?? 960, options.height ?? 620);
   await app.press(category);
   return app;
@@ -1290,7 +1291,7 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
     height: 800,
     storage: providerStorage(provider('1', 'test')),
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.press(category);
   await app.waitUntil(() => app.shows('text:未设置 API Key'));
   await app.type(keyInput, key);

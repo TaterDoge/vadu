@@ -1,5 +1,6 @@
 import { expect, open, test } from 'nsh/test';
 
+import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
 
 test('通用页保存划词开关、排除语言、最小长度和点击模式', async () => {
@@ -35,7 +36,7 @@ test('通用页保存划词开关、排除语言、最小长度和点击模式',
   const excluded = 'id:selection-excluded-language';
   const clickOnly = 'id:selection-click-only';
   const shortcutPrefill = 'id:selection-shortcut-prefill';
-  await app.reopen();
+  await reopenSettings(app);
   expect(app.enabled(excluded)).toBe(false);
   expect(app.enabled(clickOnly)).toBe(false);
   expect(app.shows('id:request-accessibility')).toBe(false);
@@ -83,7 +84,7 @@ test('切换默认目标语言同步排除语言，第二目标语言单独保�
   const general = () =>
     JSON.parse(app.storage()['vadu.config']).settings.general;
 
-  await app.reopen();
+  await reopenSettings(app);
   await app.press('id:default-target-language');
   await app.press('text:日语');
   await app.waitUntil(() => general().defaultTargetLanguage === 'ja');
@@ -113,7 +114,7 @@ test('通用页语言列表可搜索、键盘选择和空状态', async () => {
   const popup = `${trigger}-popover`;
   const search = 'label:搜索语言';
 
-  await app.reopen();
+  await reopenSettings(app);
   await app.press(trigger);
   await app.waitFor(search);
   const button = app.layout(trigger)!;
@@ -152,7 +153,7 @@ test('通用页保存浮窗位置', async () => {
     height: 620,
     platform: 'macos',
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.press('id:settings-general');
   await app.press('id:translate-position-pointer');
   await app.waitUntil(

@@ -1,5 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 
+import { reopenSettings } from './fixtures/reopen-settings';
+
 const requestNotice =
   'text:已请求系统授权。若没有看到提示，请打开系统设置手动开启；授权后可能需要重启应用。';
 
@@ -10,7 +12,7 @@ async function openPermissions(options: Parameters<typeof open>[1] = {}) {
     platform: 'macos',
     ...options,
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.press('id:settings-permissions');
   return app;
 }

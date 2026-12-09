@@ -86,6 +86,20 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 Rig 负责三种协议的请求构造与响应解析，NSH `fetch` 按平台网络规则执行请求。Responses 默认发送 `store: false`。Anthropic 的服务商选项可用 `max_tokens` 指定输出上限，默认 8192。网络行为与取消语义见[平台 API](./docs/nsh/native-api.md)。
 
+## 从外部应用翻译
+
+安装 Vadu 后，用系统打开 `vadu://translate?text=<percent-encoded>&target=<language-code>`。Windows 和 Linux 首次使用前先启动一次 Vadu，完成系统注册。链接会启动 Vadu 或复用现有翻译窗口，填入原文并立即提交。再次调用会替换当前待处理或进行中的翻译。
+
+- `text` 必填。用 UTF-8 做 URL 百分号编码，例如 JavaScript 的 `encodeURIComponent(text)`。
+- `target` 可选，接受 `src/languages.ts` 中登记的代码，例如 `zh-Hans`、`en`、`ja`。省略或无效时沿用通用设置的第一、第二目标语言逻辑。原文默认自动识别。
+- 完整链接（含编码后的原文）最多 16 KiB（16,384 字节）。请在调用前检查长度，NSH 会丢弃超长链接。
+
+在 macOS 的终端运行 `open 'vadu://translate?text=Hello%20world&target=zh-Hans'`。把 `open` 换成 Windows PowerShell 的 `Start-Process` 或 Linux 的 `xdg-open` 即可在对应平台调用。译文显示在 Vadu 浮窗中。
+
+协议由打包后的应用注册，`nsh run` 的 macOS 开发宿主没有应用包，不能接收系统链接。macOS 上先运行 `nsh package --target macos` 生成 `.nsh/out/vadu.app`，启动一次或安装到 `/Applications` 后再打开链接。
+
+Windows 发布包用 `python3 scripts/package-windows.py` 构建，输出 `.nsh/out/vadu-windows.zip`。脚本会补齐 NSH 0.8.1 打包时漏写的协议注册项。
+
 ## macOS 划词翻译
 
 在**设置 → 通用 → 划词翻译**开启「划词后显示翻译图标」，并在**设置 → 权限**中授予辅助功能权限。拖选或双击选中文字后，图标出现在选区末尾。首次使用或切换默认目标语言时，排除语言自动设为默认目标语言。识别器不支持该语言时设为「不过滤」。也可手动更改排除语言。最小字符长度默认是 0，可在 0–50 之间调整。

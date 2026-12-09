@@ -15,6 +15,7 @@ import {
 } from '../../../../feature/settings/general/config';
 import { isLanguage, languages } from '../../../../languages';
 import { useSettingsPage } from '../../hooks/use-settings-page';
+import { LaunchAtLoginSettings } from './LaunchAtLoginSettings';
 import { SelectionSettings } from './SelectionSettings';
 
 const languageOptions = languages.map(({ value, title }) => ({
@@ -45,6 +46,7 @@ export function GeneralPage() {
           <AlertDescription>{error()}</AlertDescription>
         </Alert>
       </If>
+      <LaunchAtLoginSettings />
       <View role="group" accessibilityLabel="翻译窗口位置" class="gap-3">
         <Text
           role="header"

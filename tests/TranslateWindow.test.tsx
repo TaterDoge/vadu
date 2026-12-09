@@ -429,7 +429,7 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
   expect(app.requests()).toEqual([]);
   await app.submit('id:translation-source-input');
-  await app.waitFor(otherResult + ' >> text:第二张译文 下一行');
+  await app.waitFor(otherResult + ' >> id:translation-result-text-other');
   expect(app.accessibility(disclosure)?.expanded).toBe(true);
   expect(app.shows(result + ' >> id:translation-result-caret-ready')).toBe(
     true,
@@ -677,6 +677,20 @@ test('译文分段流式渲染 Markdown，完成后隐藏光标且复制原始�
   expect(app.shows(caret)).toBe(false);
   await app.press(`${result} >> label:复制译文`);
   await app.waitUntil(() => app.clipboard() === markdown);
+});
+
+test('译文保留模型输出的单个换行，不把源行折成一行', async () => {
+  const app = await openReadyTranslation({
+    [completionRoute]: {
+      headers: sseHeaders,
+      body: translationBody('第一行\n第二行'),
+    },
+  });
+  await app.submit('id:translation-source-input');
+  await app.waitUntil(() => app.enabled('id:translation-source-input'));
+  const text = app.layout(`${result} >> id:translation-result-text-ready`)!;
+  // 单行约 20pt；保留换行后应为两行。
+  expect(text.height).toBeGreaterThan(20);
 });
 
 test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安全错误', async () => {

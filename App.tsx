@@ -51,6 +51,7 @@ function App() {
   return (
     <Window
       id="main"
+      level="floating"
       open={settingsOpen()}
       defaultSize={{ width: 960, height: 620 }}
       titleBar={{ style: 'hidden', height: 52 }}

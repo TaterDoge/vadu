@@ -5,6 +5,7 @@ import {
   normalizeBaseUrl,
 } from '../src/feature/settings/providers/config';
 import { provider } from './fixtures/provider-config';
+import { reopenSettings } from './fixtures/reopen-settings';
 import {
   defaultAppearance,
   defaultGeneral,
@@ -643,7 +644,7 @@ test('意外读取异常显示安全提示，禁用编辑且不覆盖数据', as
       },
     },
   });
-  await app.reopen();
+  await reopenSettings(app);
   await app.press('id:settings-shortcuts');
   expect(app.shows('text:无法访问配置，请稍后重试。')).toBe(true);
   expect(app.enabled('id:shortcut-toggle-translate-input')).toBe(false);

@@ -7,6 +7,7 @@ export const translateWindowId = 'translate';
 export type TranslationSubmission = {
   text: string;
   target?: LanguageCode;
+  automaticLanguages?: boolean;
 };
 
 export function createTranslateWindowStore() {
@@ -22,7 +23,7 @@ export type TranslateWindowStore = ReturnType<
   typeof createTranslateWindowStore
 >;
 
-// 快捷键、划词和 OCR 可在浮窗挂载前提交请求。
+// 桌面入口可在浮窗挂载前提交请求。
 export const desktopTranslation = createTranslateWindowStore();
 
 export function toggleTranslatePin() {

@@ -96,7 +96,11 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 selectable
                 class={`text-sm leading-5 ${session.result() ? 'text-foreground' : 'text-muted-foreground'}`}
                 markdown={session.result() || summary()}
-                options={{ streaming: session.pending() }}
+                options={{
+                  streaming: session.pending(),
+                  // 译文必须按源行显示，Markdown 默认会把单个换行折成空格。
+                  preserveLineBreaks: true,
+                }}
                 streamingCaret={
                   session.pending() ? (
                     <TextViewCaret testID={`translation-result-caret-${id}`} />

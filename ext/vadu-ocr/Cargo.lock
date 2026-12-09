@@ -2535,6 +2535,7 @@ dependencies = [
 name = "vadu-ocr"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "image",
  "nsh-core",
  "objc2",

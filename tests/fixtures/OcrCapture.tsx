@@ -1,5 +1,5 @@
 import { host, mount, signal, Text, View } from 'nsh';
-import { GlobalShortcut, Window, windows } from 'nsh/desktop';
+import { displays, GlobalShortcut, Window, windows } from 'nsh/desktop';
 import { ScreenCapture } from 'vadu-ocr';
 
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,10 @@ import {
 
 const visibleAtCapture = signal<string[] | null>(null);
 const duplicateIgnored = signal(false);
+const freezeCount = signal(0);
+const releaseCount = signal(0);
+const transparentPng =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 // 用独立测试窗读取结果，不必为断言重新打开已隐藏的设置窗。
 function showResult(result: unknown) {
@@ -21,6 +25,7 @@ function showResult(result: unknown) {
       <View>
         <Text>{`OCR 结果 ${JSON.stringify(result)}`}</Text>
         <Text>{`取图时可见窗口 ${JSON.stringify(visibleAtCapture())}`}</Text>
+        <Text testID="ocr-freeze-stats">{`冻结次数 ${freezeCount()} 释放次数 ${releaseCount()}`}</Text>
         <If when={duplicateIgnored()}>
           <Text>重复触发已忽略</Text>
         </If>
@@ -46,14 +51,38 @@ async function runCapture() {
 function OcrCaptureFixture() {
   GlobalShortcut.register = async () => true;
   GlobalShortcut.unregister = () => {};
-  const captureRegion = ScreenCapture.captureRegion;
-  ScreenCapture.captureRegion = (region) => {
+  const freeze = ScreenCapture.freeze;
+  ScreenCapture.freeze = async () => {
+    const capture = await freeze();
+    freezeCount.set(freezeCount() + 1);
+    // 测试宿主没有真实屏幕快照，按当前显示器布局补上静态遮罩图片。
+    return {
+      ...capture,
+      displays: displays().map((display) => ({
+        src: transparentPng,
+        width: Math.round(display.bounds.size.width * display.scaleFactor),
+        height: Math.round(display.bounds.size.height * display.scaleFactor),
+        scale: display.scaleFactor,
+        x: display.bounds.origin.x,
+        y: display.bounds.origin.y,
+        pointWidth: display.bounds.size.width,
+        pointHeight: display.bounds.size.height,
+      })),
+    };
+  };
+  const cropFrozen = ScreenCapture.cropFrozen;
+  ScreenCapture.cropFrozen = (id, region) => {
     visibleAtCapture.set(
       windows()
         .filter((window) => window.state()?.visible)
         .map((window) => window.id),
     );
-    return captureRegion(region);
+    return cropFrozen(id, region);
+  };
+  const releaseFrozen = ScreenCapture.releaseFrozen;
+  ScreenCapture.releaseFrozen = (id) => {
+    releaseCount.set(releaseCount() + 1);
+    return releaseFrozen(id);
   };
   host.on('open-capture-windows', () => {
     Window.open(() => <Text>Translate</Text>, { id: 'translate' });

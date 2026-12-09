@@ -3,7 +3,7 @@ use std::{
     path::Path,
     sync::{
         Arc, LazyLock, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -52,6 +52,10 @@ impl SafeError {
 
 static REQUESTS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+static FROZEN: LazyLock<Mutex<Option<(String, capture::FrozenSnapshot)>>> =
+    LazyLock::new(|| Mutex::new(None));
+static NEXT_FREEZE: AtomicU64 = AtomicU64::new(1);
 
 struct RequestGuard {
     request_id: String,
@@ -123,7 +127,7 @@ impl Ocr {
         cancel_request(&request_id)
     }
 
-    /// 初始化或下载默认模型；截图在模型准备完成后才会捕获。
+    /// 初始化或下载默认模型；冻结帧在快捷键触发时保存，识别在模型准备完成后开始。
     pub async fn prepare(cache_dir: String, request_id: String) -> Result<(), JsError> {
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
         blocking(move || {
@@ -203,34 +207,59 @@ fn restore_app_window_sharing(previous: Vec<(isize, objc2_app_kit::NSWindowShari
 
 #[module]
 impl ScreenCapture {
-    /// 截取屏幕点坐标中的区域，返回物理像素 PNG。
-    pub async fn capture_region(
-        region: capture::ScreenRegion,
-        on_capture_started: Option<Callback<()>>,
-    ) -> Result<capture::CaptureOutput, JsError> {
-        if let Some(callback) = on_capture_started {
-            callback
-                .call_async(())
-                .await
-                .map_err(|_| capture_error(capture::CaptureError::Failed))?;
-        }
-
+    /// 冻结所有显示器画面；框选遮罩显示该静态图片，OCR 只从冻结像素裁切。
+    pub async fn freeze() -> Result<capture::FrozenCapture, JsError> {
         #[cfg(target_os = "macos")]
         let previous_sharing = run_on_main_thread(exclude_app_windows_from_capture)
             .await
             .map_err(|_| capture_error(capture::CaptureError::Failed))?;
 
-        let captured = blocking(move || capture::capture_region(region))
+        let captured = blocking(capture::freeze_displays)
             .await
-            .map_err(|_| capture_error(capture::CaptureError::Failed))?
-            .map_err(capture_error);
+            .map_err(|_| capture_error(capture::CaptureError::Failed));
 
         #[cfg(target_os = "macos")]
         run_on_main_thread(move || restore_app_window_sharing(previous_sharing))
             .await
             .map_err(|_| capture_error(capture::CaptureError::Failed))?;
 
-        captured
+        let (displays, snapshot) = captured?.map_err(capture_error)?;
+        let id = format!("frozen-{}", NEXT_FREEZE.fetch_add(1, Ordering::Relaxed));
+        *FROZEN.lock().unwrap_or_else(|error| error.into_inner()) = Some((id.clone(), snapshot));
+        Ok(capture::FrozenCapture { id, displays })
+    }
+
+    /// 从冻结画面裁切选区；冻结画面使用一次后立即释放并清零。
+    pub async fn crop_frozen(
+        id: String,
+        region: capture::ScreenRegion,
+    ) -> Result<capture::CaptureOutput, JsError> {
+        let snapshot = {
+            let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
+            if frozen.as_ref().is_some_and(|(current, _)| current == &id) {
+                frozen.take().map(|(_, snapshot)| snapshot)
+            } else {
+                None
+            }
+        };
+        let Some(snapshot) = snapshot else {
+            return Err(capture_error(capture::CaptureError::Failed));
+        };
+        blocking(move || capture::crop_frozen(snapshot, region))
+            .await
+            .map_err(|_| capture_error(capture::CaptureError::Failed))?
+            .map_err(capture_error)
+    }
+
+    /// 放弃未裁切的冻结画面，释放截图像素。
+    pub fn release_frozen(id: String) -> bool {
+        let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
+        if frozen.as_ref().is_some_and(|(current, _)| current == &id) {
+            frozen.take();
+            true
+        } else {
+            false
+        }
     }
 
     /// 屏幕录制权限是否已授予；非 macOS 恒为 true。

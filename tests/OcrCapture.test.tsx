@@ -3,6 +3,7 @@ import type { ScreenRegion } from 'vadu-ocr';
 
 async function openCapture({ fail = false } = {}) {
   const captures: ScreenRegion[] = [];
+  let freezeId = 0;
   const app = await open('./fixtures/OcrCapture.tsx', {
     width: 960,
     height: 620,
@@ -10,7 +11,11 @@ async function openCapture({ fail = false } = {}) {
     host: {},
     modules: {
       'vadu-ocr': {
-        'ScreenCapture.captureRegion': (region: ScreenRegion) => {
+        'ScreenCapture.freeze': () => ({
+          id: `freeze-${++freezeId}`,
+          displays: [],
+        }),
+        'ScreenCapture.cropFrozen': (id: string, region: ScreenRegion) => {
           captures.push(region);
           if (fail) throw new Error('capture failed');
           return {
@@ -20,6 +25,7 @@ async function openCapture({ fail = false } = {}) {
             scale: 2,
           };
         },
+        'ScreenCapture.releaseFrozen': () => true,
       },
     },
   });
@@ -85,6 +91,7 @@ test('截图失败后设置也保持隐藏', async () => {
   await startCapture(app);
   await app.drag('id:ocr-overlay', { x: 120, y: 80 });
   expect(await readResult(app)).toEqual({ error: 'ERR_NSH_HOST_ERROR' });
+  expect(app.texts()).toContain('冻结次数 1 释放次数 1');
   expect(app.window('main').state()?.visible).toBe(false);
   for (const id of otherWindows) {
     expect(app.window(id).state()?.visible).toBe(true);
@@ -92,25 +99,28 @@ test('截图失败后设置也保持隐藏', async () => {
   expect(app.window('hidden').state()?.visible).toBe(false);
 });
 
-test('拖选后关闭非激活框选层，再用 xcap 截取选区', async () => {
+test('拖选后关闭非激活框选层，从冻结帧裁切选区', async () => {
   const { app, captures } = await openCapture();
   await startCapture(app);
   expect(app.count('id:ocr-overlay')).toBeGreaterThan(0);
+  expect(app.count('id:ocr-snapshot')).toBeGreaterThan(0);
   await app.drag('id:ocr-overlay', { x: 120, y: 80 });
   expect(await readResult(app)).toEqual({ width: 240, height: 160 });
   expect(captures).toHaveLength(1);
   expect(captures[0]?.width).toBe(120);
   expect(captures[0]?.height).toBe(80);
   expect(app.count('id:ocr-overlay')).toBe(0);
+  expect(app.texts()).toContain('冻结次数 1 释放次数 0');
 });
 
-test('右键取消不截图并清理框选层', async () => {
+test('右键取消不截图并释放冻结帧', async () => {
   const { app, captures } = await openCapture();
   await startCapture(app);
   await app.rightClick('id:ocr-overlay');
   expect(await readResult(app)).toBeNull();
   expect(captures).toEqual([]);
   expect(app.count('id:ocr-overlay')).toBe(0);
+  expect(app.texts()).toContain('冻结次数 1 释放次数 1');
 });
 
 test('Esc 取消不截图、清理框选层且设置保持隐藏', async () => {

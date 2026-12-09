@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-nsh-core = "0.8"
+nsh-core = "0.9"
 
 # shortcut: 鼠标位置目前只在 macOS 提供；其他平台回退居中，接入 Windows/Linux 坐标换算后再开放。
 [target.'cfg(target_os = "macos")'.dependencies]

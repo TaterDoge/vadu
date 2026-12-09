@@ -13,7 +13,8 @@ export function TranslateTopBar() {
   const { pinned, togglePin } = useTranslationWorkspace();
   const window = currentWindow();
 
-  effect(() => window.set({ level: pinned() ? 'aboveDock' : 'normal' }));
+  // 未固定也保持非 normal 层级，避免平铺窗口管理器接管浮窗。
+  effect(() => window.set({ level: pinned() ? 'aboveDock' : 'floating' }));
 
   return (
     <View

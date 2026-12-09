@@ -61,6 +61,8 @@ function launchTranslation(
         frame: 'none',
         transparent: true,
         backdrop: 'none',
+        // 非 normal 层级让平铺窗口管理器跳过浮窗，避免被拉伸和挪位。
+        level: 'floating',
         workspaces: 'all',
         defaultSize: windowDefaultSize,
         minSize: windowMinSize,

@@ -9,21 +9,22 @@
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Material and surface-effect specs replace as a whole so a patch cannot leave a half-merged kind. */
+/**
+ * Material and surface-texture specs replace as a whole so a patch cannot leave a half-merged
+ * material. A material is recognised by a channel key no other spec has (`tintAlpha` alone is not
+ * one: `tokens.tintAlpha` shares it).
+ */
 const isMaterialOrEffect = (v: Record<string, unknown>): boolean =>
-  'kind' in v &&
-  typeof v.kind === 'string' &&
-  (v.kind === 'glass' ||
-    v.kind === 'acrylic' ||
-    v.kind === 'blur' ||
-    v.kind === 'liquid-glass' ||
-    v.kind === 'acrylic-noise' ||
-    v.kind === 'specular-rim' ||
-    v.kind === 'paper-grain');
+  ('preset' in v && typeof v.preset === 'string') ||
+  'backdrop' in v ||
+  'sheen' in v ||
+  'grain' in v ||
+  'optics' in v ||
+  ('kind' in v && (v.kind === 'specular-rim' || v.kind === 'paper-grain'));
 
 /**
  * A value `mergeSpec` replaces as a whole rather than descending into: a colour reference, a tint,
- * a surface face, a timing pair, a spring, a material, or an effect.
+ * a surface face, a timing pair, a spring, a material, or a texture.
  */
 export const isAtomicThemeValue = (v: Record<string, unknown>): boolean =>
   isMaterialOrEffect(v) ||

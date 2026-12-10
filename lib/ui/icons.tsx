@@ -5,6 +5,7 @@
 import { Canvas, Image, Path2D, Text } from 'nsh';
 
 import { terminal } from './theme';
+import { joinClass, lookClasses, tintClass } from './utils';
 
 /** A lucide icon node: `[tag, attrs][]`. An icon value from the lucide package assigns to this. */
 export type IconNode = readonly (readonly [
@@ -545,6 +546,12 @@ export type IconProps = {
   weight?: number;
   /** Fill the shape in `tint` instead of stroking it (a solid icon, such as `Play`); a node's only. */
   fill?: boolean;
+  /**
+   * An app's class. An image takes its ink as a `tint-*` class, so one here after the look's own
+   * recolours it. A node is drawn on a canvas, which no class reaches: it keeps `tint` alone
+   * (until `currentColor` reaches canvas drawing upstream, longbridge/nsh#5077 and #5078).
+   */
+  class?: string;
 };
 
 /**
@@ -593,11 +600,14 @@ export function Icon(props: IconProps) {
           <If when={!terminal}>
             <Image
               src={props.icon as string}
+              class={joinClass(
+                lookClasses({ tintColor: props.tint }).class,
+                tintClass(props.class),
+              )}
               style={{
                 pointerEvents: 'none',
                 width: props.size ?? 20,
                 height: props.size ?? 20,
-                tintColor: props.tint,
               }}
             />
           </If>
@@ -623,6 +633,7 @@ export function IconLabel(props: { label: string } & Omit<IconProps, 'fill'>) {
       size={props.size}
       tint={props.tint}
       weight={props.weight}
+      class={props.class}
     />
   );
 }

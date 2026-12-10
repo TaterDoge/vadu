@@ -2,7 +2,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
-import { announce, Overlay, platform, signal, split, Text, View } from 'nsh';
+import { announce, computed, Overlay, signal, split, Text, View } from 'nsh';
 import {
   Toast as BaseToast,
   type ToastEntry,
@@ -22,6 +22,7 @@ import {
   X,
 } from '../../lib/ui/icons';
 import { motionClass, pressTransition } from '../../lib/ui/motion';
+import { MaterialLayer } from '../../lib/ui/surface';
 import {
   colors,
   control,
@@ -34,7 +35,12 @@ import {
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
-import { joinClass, partTestID } from '../../lib/ui/utils';
+import {
+  joinClass,
+  lookClasses,
+  partTestID,
+  pointer,
+} from '../../lib/ui/utils';
 import { Button } from './button';
 import { Spinner } from './spinner';
 
@@ -113,18 +119,28 @@ export function Toast(props: ToastProps) {
     'class',
     'classList',
   ]);
+  // Each look is split once per read, and its class and rest both come from that one split.
+  const frame = computed(() => lookClasses(toastLook()));
+  const title = computed(() => lookClasses(toastTitle()));
+  const text = computed(() => lookClasses(toastText()));
   return (
     <BaseToast
       {...rest}
-      class={joinClass(undefined, props.class)}
+      class={joinClass(joinClass(frame().class, toastInk()), props.class)}
       classList={props.classList}
-      style={[toastLook(), props.style ?? null]}
+      style={[frame().rest, props.style ?? null]}
     >
       {props.children ?? (
         <View style={toastTextColumn}>
-          {props.title ? <Text style={toastTitle()}>{props.title}</Text> : null}
+          {props.title ? (
+            <Text class={title().class} style={title().rest}>
+              {props.title}
+            </Text>
+          ) : null}
           {props.description ? (
-            <Text style={toastText()}>{props.description}</Text>
+            <Text class={text().class} style={text().rest}>
+              {props.description}
+            </Text>
           ) : null}
         </View>
       )}
@@ -293,13 +309,12 @@ export function Toaster(props: { closeOnEscape?: boolean }) {
 
 // Private helpers
 
-const pointer = platform.desktop;
-
 /**
- * A toast (`nsh/base`'s `Toast`'s `style`): a row 12 points apart on the overlay surface
+ * A toast (`nsh/base`'s `Toast`'s look): a row 12 points apart on the overlay surface
  * (`surface("overlay")`, a popover's, as sonner draws it), the theme's `popup.corner`, edge
  * width following the surface's border (zero where transparent), 12 by 14 points of padding. Its title takes `toastTitle`,
- * its description `toastText`.
+ * its description `toastText`. The fill, edge, corner and ink become classes (`lookClasses`), so an
+ * app's `class` reaches them.
  */
 function toastLook(): ViewStyle {
   const face = surface('overlay').style;
@@ -318,24 +333,22 @@ function toastLook(): ViewStyle {
   };
 }
 
-/** A toast's title: 14 points semibold. */
+/** A toast's title: 14 points semibold, in the overlay surface's ink. */
+/** The card's ink as a class on the card: an app's `text-…` after it recolours the title and the
+ * description, which would not happen if the ink sat on the texts themselves. */
+function toastInk(): string {
+  return lookClasses({ color: surface('overlay').ink } as TextStyle).class;
+}
+
 function toastTitle(): TextStyle {
   // No type role has this size: a toast's title is 14 in both tiers.
-  return {
-    fontSize: 14,
-    fontWeight: font.weight('title'),
-    color: surface('overlay').ink,
-  };
+  return { fontSize: 14, fontWeight: font.weight('title') };
 }
 
 /** A toast's description: 13 points in the overlay surface's ink, its figures tabular. */
 function toastText(): TextStyle {
   // No type role has this size: a toast's description is 13 in both tiers.
-  return {
-    fontSize: 13,
-    color: surface('overlay').ink,
-    fontVariant: ['tabular-nums'],
-  };
+  return { fontSize: 13, fontVariant: ['tabular-nums'] };
 }
 
 /**
@@ -353,25 +366,58 @@ const toastActionInset: ViewStyle = { paddingHorizontal: 10 };
  * pointer is over it, sinking by `press.compactScale` while pressed (none with reduced
  * motion); keyboard focus `feedback.focusRing()`. */
 function toastCloseLook() {
+  const look = lookClasses({
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...rounded(shape.container),
+    ...pressTransition('background-color'),
+  } as ViewStyle);
+  // Read where the cross is drawn, so a theme switch redraws them.
+  const hover = (): ViewStyle => feedback.hoverStyle('foreground');
+  const active = (): ViewStyle =>
+    feedback.press('ghost', { compact: true, ink: 'foreground' }).activeStyle;
   return {
-    style: {
-      width: 24,
-      height: 24,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...rounded(shape.container),
-      ...pressTransition('background-color'),
-    } as ViewStyle,
-    get hoverStyle(): ViewStyle {
-      return feedback.hoverStyle('foreground');
+    get class(): string {
+      return [
+        look.class,
+        lookClasses(hover(), 'hover').class,
+        lookClasses(active(), 'active').class,
+      ]
+        .filter(Boolean)
+        .join(' ');
     },
-    get activeStyle(): ViewStyle {
-      return feedback.press('ghost', { compact: true, ink: 'foreground' })
-        .activeStyle;
+    style: look.rest,
+    get hoverStyle(): ViewStyle | undefined {
+      return lookClasses(hover()).rest;
+    },
+    get activeStyle(): ViewStyle | undefined {
+      return lookClasses(active()).rest;
     },
     get focusVisibleStyle(): ViewStyle {
       return feedback.focusRing();
     },
+  };
+}
+
+/** The bar's track: the theme's rail, 4 points high in the toast's corners. */
+function toastProgressTrack(): ViewStyle {
+  return {
+    height: 4,
+    marginTop: 6,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: control('rail').face,
+  };
+}
+
+/** The bar's fill: the success colour for a success toast, the theme's primary otherwise. */
+function toastProgressFill(type: ToastType | undefined): ViewStyle {
+  return {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: type === 'success' ? colors.success : colors.primary,
   };
 }
 
@@ -549,6 +595,10 @@ function ToastItem(props: { entry: ToastEntry }) {
   const progress = () => record().progress;
   const action = () => record().action;
   const close = () => closeLabel(record().closeButton);
+  const title = computed(() => lookClasses(toastTitle()));
+  const text = computed(() => lookClasses(toastText()));
+  const track = computed(() => lookClasses(toastProgressTrack()));
+  const fill = computed(() => lookClasses(toastProgressFill(type())));
   return (
     <Toast
       testID={record().testID}
@@ -562,33 +612,30 @@ function ToastItem(props: { entry: ToastEntry }) {
       endingClass="opacity-0 scale-95"
       swipingClass="transition-none"
     >
+      <MaterialLayer
+        look={() => surface('overlay')}
+        corner={() => toastLook()}
+      />
       <If when={type()}>
         <KindMark type={type()!} testID={record().testID} />
       </If>
       <View style={toastTextColumn}>
-        <Text style={toastTitle()}>{record().title}</Text>
+        <Text class={title().class} style={title().rest}>
+          {record().title}
+        </Text>
         <If when={record().description}>
-          <Text style={toastText()}>{record().description}</Text>
+          <Text class={text().class} style={text().rest}>
+            {record().description}
+          </Text>
         </If>
         <If when={progress() !== undefined}>
-          <View
-            style={{
-              height: 4,
-              marginTop: 6,
-              borderRadius: 2,
-              overflow: 'hidden',
-              backgroundColor: control('rail').face,
-            }}
-          >
+          <View class={track().class} style={track().rest}>
             <View
               // The fill's side follows the reading direction: `scaleX` turns about the bar's
               // reading start, the left edge left to right.
-              class="origin-left rtl:origin-right"
+              class={joinClass('origin-left rtl:origin-right', fill().class)}
               style={{
-                height: 4,
-                borderRadius: 2,
-                backgroundColor:
-                  type() === 'success' ? colors.success : colors.primary,
+                ...fill().rest,
                 transform: [
                   { scaleX: Math.max(0, Math.min(1, progress() ?? 0)) },
                 ],

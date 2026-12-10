@@ -6,8 +6,8 @@ import type { JSX, MotionSpec, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { createMotion, platform, reduceMotion, View } from 'nsh';
 
 import { CheckMark } from './icons';
-import { motionClass } from './motion';
-import { SurfaceFrame } from './surface';
+import { createBlurEnter, motionClass } from './motion';
+import { hostBackdrop, SurfaceFrame } from './surface';
 import {
   colors,
   control,
@@ -22,24 +22,33 @@ import {
   terminal,
   TERMINAL_COLUMN,
 } from './theme';
+import { lookClasses } from './utils';
+
+/** A look drawn as classes and the style that is left: what `lookClasses` returns for a text. */
+export interface DialogTextLook {
+  /** The ink, as a class. */
+  class: string;
+  /** The type and the layout. */
+  rest: TextStyle | undefined;
+}
 
 /** A card dialog's title: NSH Gallery's 17 points with a pointer, 20 on a touch screen, in the title role. */
-export function dialogTitle(): TextStyle {
-  return {
+export function dialogTitle(): DialogTextLook {
+  return lookClasses({
     // density: NSH Gallery's card title, 17 with a pointer and 20 on touch; no type role has either.
     fontSize: platform.desktop ? 17 : 20,
     fontWeight: font.weight('title'),
     color: colors.foreground,
-  };
+  });
 }
 
 /** A card dialog's text under its title: the body role in the muted colour. */
-export function dialogText(): TextStyle {
-  return {
+export function dialogText(): DialogTextLook {
+  return lookClasses({
     fontSize: font.size('body'),
     lineHeight: font.lineHeight('body'),
     color: colors.mutedForeground,
-  };
+  });
 }
 
 /**
@@ -54,6 +63,25 @@ export function backdrop(): ViewStyle {
 /** The side of its trigger a popup is on. */
 export type PopupSide = 'top' | 'bottom' | 'left' | 'right';
 
+/** How a popup lines up with its trigger along that side. */
+export type PopupAlign = 'start' | 'center' | 'end';
+
+/**
+ * Where a popup sits, in Radix's and shadcn's names: `side`, `align`, `sideOffset` and
+ * `collisionPadding`. `nsh/base` takes a `placement` side, an `align` and two distances, so these
+ * four map onto those without changing where a popup lands.
+ */
+export interface PopupPositioning {
+  /** The edge of the trigger that faces it (default `bottom`). */
+  side?: PopupSide;
+  /** How it lines up with the trigger along that edge (default `center`). */
+  align?: PopupAlign;
+  /** The gap between the trigger and the popup. */
+  sideOffset?: number;
+  /** The distance it keeps from the edges of the safe area. */
+  collisionPadding?: number;
+}
+
 /** How far a popup slides out of its trigger's edge as it comes in when the theme preset specifies no offset. */
 const ENTER_DISTANCE = 4;
 
@@ -67,6 +95,12 @@ export interface PopupSurfaceOptions {
    * palette laid inline on a page, whose shadow belongs to the container that floats it.
    */
   readonly elevation?: boolean;
+  /**
+   * Blur what is behind it as a plain `backdropFilter` on the style, for a popup whose view is
+   * the base's own and cannot hold the exact blur's layer (`ResolvedSurface.backdrop`): a menu's or
+   * a list's. Default `false`: `SurfaceFrame` (`PopIn`) and a view of ours draw that layer.
+   */
+  readonly filter?: boolean;
 }
 
 /**
@@ -96,6 +130,7 @@ export function popupSurface(o?: PopupSurfaceOptions): ViewStyle {
           ),
           padding: POPUP_PAD,
           ...overlay.style,
+          ...(o?.filter ? hostBackdrop(overlay) : null),
         }
   );
 }
@@ -207,7 +242,8 @@ function popIn(side: PopupSide = 'bottom', distance?: number): MotionSpec {
  * `popIn` on a popup's own box, which `nsh/base` makes on each opening (a `Menu`'s and its
  * submenus', whose surface is that box so it stays put around the items scrolling in it): `style`
  * the theme's `popoverEnter` transition and edge origin, `starting` its first frame's look from
- * the theme's `fromScale` and `distance`. Reduced motion, and a terminal, land it at once.
+ * the theme's `fromScale`, `fromBlur` and `distance`. Reduced motion, and a terminal, land it at
+ * once.
  */
 export function popInStyles(
   side: PopupSide = 'bottom',
@@ -222,12 +258,21 @@ export function popInStyles(
     side === 'top' || side === 'bottom'
       ? { translateY: away }
       : { translateX: away };
+  const blurred = preset.fromBlur > 0;
   return {
     style: {
       transformOrigin: origins[side],
-      ...motion.transition('opacity, transform', preset.role, preset.spring),
+      ...motion.transition(
+        blurred ? 'opacity, transform, filter' : 'opacity, transform',
+        preset.role,
+        preset.spring,
+      ),
     },
-    starting: { opacity: 0, transform: [{ scale: preset.fromScale }, slide] },
+    starting: {
+      opacity: 0,
+      transform: [{ scale: preset.fromScale }, slide],
+      ...(blurred ? { filter: `blur(${preset.fromBlur}px)` } : {}),
+    },
   };
 }
 
@@ -247,28 +292,24 @@ export function PopIn(props: {
   children: JSX.Element;
 }) {
   const m = createMotion({ enter: popIn(props.side) });
-  // Read once (`check:ui`); the branch below reads `surface("overlay")` on theme switches.
+  const blur = createBlurEnter('popoverEnter');
+  blur.play();
+  // Read once (`check:ui`); the frame follows `surface("overlay")` across theme switches.
   const kids = props.children;
   return (
-    <>
-      {() => {
-        const overlay = surface('overlay');
-        return (
-          <SurfaceFrame
-            look={overlay}
-            testID={props.testID}
-            class={props.class}
-            classList={props.classList}
-            style={[
-              props.style ?? null,
-              { transformOrigin: origins[props.side ?? 'bottom'], ...m.style },
-            ]}
-          >
-            {kids}
-          </SurfaceFrame>
-        );
-      }}
-    </>
+    <SurfaceFrame
+      look={surface('overlay')}
+      testID={props.testID}
+      class={props.class}
+      classList={props.classList}
+      style={[
+        props.style ?? null,
+        { transformOrigin: origins[props.side ?? 'bottom'], ...m.style },
+        blur.style,
+      ]}
+    >
+      {kids}
+    </SurfaceFrame>
   );
 }
 

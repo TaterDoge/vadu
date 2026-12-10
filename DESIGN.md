@@ -21,7 +21,7 @@ colors:
     accent: '#e8eaec'
     brand: '#4a840a'
     border: '#cacbcd'
-    line: '#e4e4e7'
+    line: '#dadadd'
     input: '#c1c2c4'
     ring: '#a3a8b2'
     info: '#3d63d1'
@@ -43,7 +43,7 @@ colors:
     accent: '#303339'
     brand: '#c8f26d'
     border: '#31343a'
-    line: '#2d3036'
+    line: '#34373d'
     input: '#393c42'
     ring: '#5d636e'
     info: '#7ea8ff'
@@ -202,7 +202,7 @@ NSH Gallery: graphite dark and paper light surfaces with citrus lime (`#c6ef6a`)
 - **`accent`**: light `#e8eaec`, dark `#303339`
 - **`brand`**: light `#4a840a`, dark `#c8f26d`
 - **`border`**: light `#cacbcd`, dark `#31343a`
-- **`line`**: light `#e4e4e7`, dark `#2d3036`
+- **`line`**: light `#dadadd`, dark `#34373d`
 - **`input`**: light `#c1c2c4`, dark `#393c42`
 - **`ring`**: light `#a3a8b2`, dark `#5d636e`
 - **`info`**: light `#3d63d1`, dark `#7ea8ff`

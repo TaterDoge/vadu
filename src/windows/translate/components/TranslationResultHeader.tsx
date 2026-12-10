@@ -40,7 +40,7 @@ export function TranslationResultHeader(props: {
         >
           <Select
             value={session.model() ?? null}
-            onChange={({ value }) => selectModel(session, value)}
+            onValueChange={(value) => selectModel(session, value)}
             disabled={pending()}
           >
             <SelectTrigger

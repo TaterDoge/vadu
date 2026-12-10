@@ -70,7 +70,7 @@ export function SpeechProviders() {
             value={Settings.current()?.speechProvider ?? null}
             placeholder="选择朗读服务"
             disabled={!ready() || pending()}
-            onChange={({ value }) => {
+            onValueChange={(value) => {
               const option = providers.find((item) => item.value === value);
               if (option && !option.disabled) {
                 void save(option.value);

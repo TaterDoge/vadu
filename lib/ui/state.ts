@@ -3,32 +3,93 @@
 
 import { cleanup, type Signal, signal } from 'nsh';
 
-/** Controlled/uncontrolled open flag shared by composition roots. */
-export type OpenState = {
-  open: () => boolean;
-  setOpen: (next: boolean, reason?: string) => void;
+/**
+ * How the user caused a change (`vercel-labs/ui`'s `ChangeSource`), for analytics and focus
+ * choices. Behavior stays in `nsh/base`, so a change this layer only forwards is
+ * `"programmatic"` unless the part knows better.
+ */
+export type ChangeSource =
+  'mouse' | 'touch' | 'pen' | 'keyboard' | 'virtual' | 'programmatic' | 'agent';
+
+/**
+ * What every `on<Key>Change` gets besides the new value (`vercel-labs/ui`'s `ChangeDetails`, as
+ * much of it as this layer knows): why it changed, and how.
+ *
+ * `nsh/base` reports a change with its new value but not why, so a change this layer only forwards
+ * has `reason: "none"` and no `source` — it will carry the reason once `nsh/base` reports one.
+ */
+export type ChangeDetails<Reason extends string = string> = {
+  /** Why it changed, like `"triggerPress"`; `"none"` when `nsh/base` reported it without saying why. */
+  reason: Reason | 'none';
+  /** How the user caused it. Left out when only `nsh/base` reported the change. */
+  source?: ChangeSource;
+  /** The event behind it, when one caused it. */
+  event?: Event;
 };
 
-/** What a root's `onOpenChange` gets. */
-export type OpenChangeEvent<Reason extends string = string> = {
-  open: boolean;
-  reason: Reason;
+/**
+ * The details of a change `nsh/base` reported: its event carries the new value, not why it changed,
+ * so the reason is `"none"` and the source is left out.
+ */
+export function baseChange(event?: Event): ChangeDetails<never> {
+  return { reason: 'none', ...(event ? { event } : {}) };
+}
+
+/** A value that is the app's when it gives one, and the part's own otherwise. */
+export type ControllableState<T, Reason extends string = string> = {
+  value: () => T;
+  setValue: (next: T, details?: Partial<ChangeDetails<Reason>>) => void;
+};
+
+/**
+ * A controlled/uncontrolled value and its change callback, sharing one shape across every control:
+ * `onValueChange(next, details)`. A change writes the part's own value only while the app gives
+ * none, and reports every change either way.
+ */
+export function createControllable<T, Reason extends string = string>(options: {
+  value?: T;
+  defaultValue?: T;
+  onValueChange?: (value: T, details: ChangeDetails<Reason>) => void;
+}): ControllableState<T, Reason> {
+  const own = signal<T>(options.defaultValue as T);
+  return {
+    value: () => (options.value !== undefined ? options.value : own()),
+    setValue: (next, details = {}) => {
+      if (options.value === undefined) own.set(next);
+      const reason = (details.reason ?? 'programmatic') as Reason;
+      // A reason only `nsh/base` knows leaves the source out: inventing one would lie about how.
+      const source =
+        details.source ?? (reason === 'none' ? undefined : 'programmatic');
+      options.onValueChange?.(next, {
+        reason,
+        ...(source ? { source } : {}),
+        ...(details.event ? { event: details.event } : {}),
+      });
+    },
+  };
+}
+
+/** Controlled/uncontrolled open flag shared by composition roots. */
+export type OpenState<Reason extends string = string> = {
+  open: () => boolean;
+  setOpen: (next: boolean, details?: Partial<ChangeDetails<Reason>>) => void;
 };
 
 /** The open flag of a composition root: the app's `open` when it gives one, else its own. */
 export function createOpenState<Reason extends string = string>(options: {
   open?: boolean | null;
   defaultOpen?: boolean;
-  onOpenChange?: (event: OpenChangeEvent<Reason>) => void;
-}): OpenState {
-  const uncontrolled = signal(options.defaultOpen ?? false);
-  return {
-    open: () => (options.open != null ? Boolean(options.open) : uncontrolled()),
-    setOpen: (next, reason = 'triggerPress') => {
-      if (options.open == null) uncontrolled.set(next);
-      options.onOpenChange?.({ open: next, reason: reason as Reason });
+  onOpenChange?: (open: boolean, details: ChangeDetails<Reason>) => void;
+}): OpenState<Reason> {
+  const state = createControllable<boolean, Reason>({
+    // Read the app's `open` where the flag is read: a root follows it on every render.
+    get value() {
+      return options.open ?? undefined;
     },
-  };
+    defaultValue: options.defaultOpen ?? false,
+    onValueChange: options.onOpenChange,
+  });
+  return { open: state.value, setOpen: state.setValue };
 }
 
 /**

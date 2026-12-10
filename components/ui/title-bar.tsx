@@ -2,7 +2,7 @@
 // title bar is hidden, the window buttons of a frameless window, and the edges that resize it.
 
 import type { StyleProp, ViewProps, ViewStyle } from 'nsh';
-import { reduceMotion, split, View } from 'nsh';
+import { computed, reduceMotion, split, View } from 'nsh';
 import {
   TitleBar as BaseTitleBar,
   type TitleBarProps as BaseTitleBarProps,
@@ -25,7 +25,9 @@ import {
   stroke,
   surface,
   tints,
+  windowChrome,
 } from '../../lib/ui/theme';
+import { joinClass, lookClasses } from '../../lib/ui/utils';
 
 /** How tall a title bar is when the window reports no height of its own. */
 export const TITLE_BAR_HEIGHT = 40;
@@ -40,12 +42,16 @@ const CAPTION_BUTTON = 46;
  * leading end of the bar; `caption`, Windows' and Linux's cells at its trailing end. */
 export type WindowControlsVariant = 'traffic-lights' | 'caption';
 
-/** A title bar's props: every `nsh/base` `TitleBar` prop passes through; `style` goes over the outer bar, and `contentStyle` styles the inner content row. */
+/** A title bar's props: every `nsh/base` `TitleBar` prop passes through; `style` goes over the outer bar, and `contentStyle` styles the inner content row. `class` and `contentClass` come after the look's classes. */
 export type TitleBarProps = BaseTitleBarProps & {
   /** Style applied to the inner content row (use this for horizontal padding so the outer bar keeps `nsh/base`'s automatic window-control inset).
    * @default undefined
    */
   contentStyle?: StyleProp<ViewStyle>;
+  /** Classes on the inner content row, after the look's.
+   * @default undefined
+   */
+  contentClass?: string;
 };
 
 /**
@@ -63,11 +69,26 @@ export type TitleBarProps = BaseTitleBarProps & {
 export function TitleBar(props: TitleBarProps) {
   // No window, no bar: this is chrome for a window the app draws itself.
   if (!isAvailable) return null;
-  const [, rest] = split(props, ['style', 'contentStyle', 'children']);
+  const [, rest] = split(props, [
+    'style',
+    'contentStyle',
+    'contentClass',
+    'class',
+    'children',
+  ]);
   const look = titleBarLook;
+  const root = computed(() => lookClasses(look.root()));
+  const content = computed(() => lookClasses(look.content()));
   return (
-    <BaseTitleBar {...rest} style={[look.root(), props.style ?? null]}>
-      <View style={[look.content(), props.contentStyle ?? null]}>
+    <BaseTitleBar
+      {...rest}
+      class={joinClass(root().class, props.class)}
+      style={[root().rest, props.style ?? null]}
+    >
+      <View
+        class={joinClass(content().class, props.contentClass)}
+        style={[content().rest, props.contentStyle ?? null]}
+      >
         {props.children}
       </View>
     </BaseTitleBar>
@@ -95,25 +116,33 @@ export type WindowControlsProps = ViewProps & {
  * technologies see a button with its name. The window it acts on is the one the bar renders in.
  */
 export function WindowControls(props: WindowControlsProps) {
-  const [, rest] = split(props, ['variant', 'style']);
-  if ((props.variant ?? 'traffic-lights') === 'caption')
+  const [, rest] = split(props, ['variant', 'style', 'class']);
+  if ((props.variant ?? 'traffic-lights') === 'caption') {
+    const caption = computed(() =>
+      lookClasses(titleBarLook.controls('caption')),
+    );
     return (
       <View
         {...rest}
-        style={[titleBarLook.controls('caption'), props.style ?? null]}
+        class={joinClass(caption().class, props.class)}
+        style={[caption().rest, props.style ?? null]}
       >
         <Cell control="minimize" />
         <Cell control="maximize" />
         <Cell control="close" />
       </View>
     );
+  }
+  const lights = computed(() =>
+    lookClasses(titleBarLook.controls('traffic-lights')),
+  );
   return (
     <View
       {...rest}
       // The glyphs show while the pointer is over the lights, as the system's do: the row is the
       // hover group, so moving along it keeps all three in.
-      class="group"
-      style={[titleBarLook.controls('traffic-lights'), props.style ?? null]}
+      class={joinClass('group', joinClass(lights().class, props.class))}
+      style={[lights().rest, props.style ?? null]}
     >
       <Light control="close" />
       <Light control="minimize" />
@@ -215,21 +244,16 @@ function cellLabel(control: WindowControl): string {
 
 /**
  * The traffic lights' hues: macOS's own, fixed whatever the theme (they say which system the window
- * is on, not which theme the app wears — the one place this library writes colours, `ARCHITECTURE.md`
- * P3). The glyph's ink is half-black over them, their hairline edge an eighth of it, and an inactive
- * window's discs a light wash of the theme's ink.
+ * is on, not which theme the app wears). They are the theme package's `windowChrome`, a platform
+ * constant rather than a role: the glyph's ink is half-black over them, their hairline edge an
+ * eighth of it, and an inactive window's discs a light wash of the theme's ink.
  */
-const lightTone: Record<WindowControl, string> = {
-  close: '#FF5F57', // color: macOS's fixed traffic-light hue
-  minimize: '#FEBC2E', // color: macOS's fixed traffic-light hue
-  maximize: '#28C840', // color: macOS's fixed traffic-light hue
-};
-
-/** The ink drawn on a traffic light: black at half, as macOS draws it. */
-const lightInk = alpha('#000000', 0.5); // color: the traffic lights' own ink, the same under every theme
-
-/** The hairline round a traffic light: black at an eighth, as macOS draws it. */
-const lightEdge = alpha('#000000', 0.12); // color: the traffic lights' own ink, the same under every theme
+const lightTone = (control: WindowControl): string =>
+  ({
+    close: windowChrome.close,
+    minimize: windowChrome.minimize,
+    maximize: windowChrome.zoom,
+  })[control];
 
 /** A title bar's parts as the styles they wear: spread each one. */
 interface TitleBarLook {
@@ -293,10 +317,10 @@ const titleBarLook: TitleBarLook = {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: active
-      ? lightTone[control]
+      ? lightTone(control)
       : alpha(colors.foreground, 0.14),
     borderWidth: stroke.hairline,
-    borderColor: lightEdge,
+    borderColor: windowChrome.edge,
     transitionProperty: reduceMotion()
       ? 'none'
       : 'background-color, border-color',
@@ -342,14 +366,16 @@ const glyphClass = 'opacity-0 group-hover:opacity-100';
 function Light(props: { control: WindowControl }) {
   const look = titleBarLook;
   const win = activeWindow();
+  const light = () =>
+    look.light(props.control, win ? (win.state()?.focused ?? true) : true);
+  const disc = computed(() => lookClasses(light()));
   return (
     <View
       desktop={{ windowControl: props.control }}
       role="button"
       accessibilityLabel={lightLabel(props.control)}
-      style={[
-        look.light(props.control, win ? (win.state()?.focused ?? true) : true),
-      ]}
+      class={disc().class}
+      style={disc().rest}
     >
       <View class={glyphClass} style={look.glyph()}>
         {lightGlyph(props.control)}
@@ -361,18 +387,21 @@ function Light(props: { control: WindowControl }) {
 /** A caption button: its cell, the window's own button, and its glyph in the bar's ink. */
 function Cell(props: { control: WindowControl }) {
   const look = titleBarLook;
+  const cell = computed(() => lookClasses(look.cell()));
+  // The close cell turns red under the pointer; the others take a light wash.
+  const hover = (): ViewStyle => ({
+    backgroundColor:
+      props.control === 'close'
+        ? tints.destructive
+        : alpha(colors.foreground, 0.06),
+  });
   return (
     <View
       desktop={{ windowControl: props.control }}
       role="button"
       accessibilityLabel={cellLabel(props.control)}
-      hoverStyle={{
-        backgroundColor:
-          props.control === 'close'
-            ? tints.destructive
-            : alpha(colors.foreground, 0.06),
-      }}
-      style={[look.cell()]}
+      class={joinClass(cell().class, lookClasses(hover(), 'hover').class)}
+      style={[cell().rest]}
     >
       {captionGlyph(props.control)}
     </View>
@@ -381,7 +410,7 @@ function Cell(props: { control: WindowControl }) {
 
 /** A traffic light's glyph, in the system's ink: close's cross, minimize's bar and zoom's plus. */
 function lightGlyph(control: WindowControl) {
-  const ink = lightInk;
+  const ink = windowChrome.ink;
   switch (control) {
     case 'close':
       return <Icon icon={X} size={8} tint={ink} weight={2} />;

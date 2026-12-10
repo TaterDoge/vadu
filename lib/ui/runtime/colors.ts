@@ -306,3 +306,70 @@ export const chart = {
     return chartAt(4);
   },
 };
+
+/**
+ * The colors of an identity (a person, a tag, a channel) named by `key`: a ground, an edge and an
+ * ink in one of twelve OkLCH hues the key hashes to. Every hue has one lightness and chroma, so
+ * every identity has one visual weight and its ink holds WCAG AA on its ground in light and dark.
+ * The hue belongs to the key, not to the theme, and the lightness follows the appearance.
+ */
+export function identityColor(key: string): {
+  background: string;
+  foreground: string;
+  border: string;
+} {
+  const h = identityHue(key);
+  return isDark()
+    ? {
+        background: oklchHex(0.3, 0.05, h),
+        foreground: oklchHex(0.82, 0.11, h),
+        border: oklchHex(0.36, 0.06, h),
+      }
+    : {
+        background: oklchHex(0.97, 0.032, h),
+        foreground: oklchHex(0.5, 0.145, h),
+        border: oklchHex(0.89, 0.05, h),
+      };
+}
+
+/** The hues an identity can take: twelve, evenly spaced. */
+const IDENTITY_HUES = 12;
+
+/** FNV-1a of `text`: a stable hash, so a key keeps its hue. */
+function fnv1a(text: string): number {
+  let h = 2166136261;
+  for (const c of text) {
+    h ^= c.codePointAt(0) ?? 0;
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** The hue of `key` on the ring, in degrees. */
+function identityHue(key: string): number {
+  return (fnv1a(key) % IDENTITY_HUES) * (360 / IDENTITY_HUES);
+}
+
+/** `#rrggbb` of an OkLCH color (clipped to sRGB), so it fits an arbitrary
+ * Tailwind class (`text-[#…]`) as well as a style. */
+function oklchHex(l: number, c: number, h: number): string {
+  const r = (h * Math.PI) / 180;
+  const a = c * Math.cos(r);
+  const b = c * Math.sin(r);
+  const l3 = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m3 = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s3 = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const channel = (x: number) => {
+    const v = Math.min(1, Math.max(0, x));
+    const encoded = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+    return Math.round(encoded * 255)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return (
+    '#' +
+    channel(4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3) +
+    channel(-1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3) +
+    channel(-0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3)
+  );
+}

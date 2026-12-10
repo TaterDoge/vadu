@@ -2,7 +2,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
-import { context, reduceMotion, split, View } from 'nsh';
+import { computed, context, reduceMotion, split, View } from 'nsh';
 import {
   Radio as BaseRadioGroupItem,
   RadioGroup as BaseRadioGroup,
@@ -30,6 +30,7 @@ import {
 } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { cssMotion } from '../../lib/ui/motion';
+import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import {
   colors,
   control,
@@ -41,8 +42,10 @@ import {
 } from '../../lib/ui/theme';
 import {
   AsText,
+  inkClass,
   joinClass,
   type Live,
+  lookClasses,
   partTestID,
   read,
 } from '../../lib/ui/utils';
@@ -61,11 +64,19 @@ export type RadioGroupProps = BaseRadioGroupProps & {
  * One option of a `RadioGroup`, in the look of `RadioRing` (or a choice card when `variant` is
  * `tile`). Every base prop passes through; the style props go over the look's. A string child is
  * the label. `nsh/base` has no `defaultChecked`: the app owns `checked` and passes it back in
- * `onChange`. `testID` names the row; its ring is `<testID>-ring` and the ring's dot `<testID>-ring-dot`.
+ * `onCheckedChange`. `testID` names the row; its ring is `<testID>-ring` and the ring's dot `<testID>-ring-dot`.
  */
-export type RadioGroupItemProps = Omit<BaseRadioGroupItemProps, 'children'> & {
+export type RadioGroupItemProps = Omit<
+  BaseRadioGroupItemProps,
+  'children' | 'onChange'
+> & {
   /** The id a `Label htmlFor` or a `FieldLabel` uses to select this radio. */
   id?: string;
+  /**
+   * Runs when the radio wants to change: a press, a form reset or a controller. `details.reason` is
+   * `"item-press"` for the label's own press, and `"none"` when only `nsh/base` reported it.
+   */
+  onCheckedChange?: (checked: boolean, details: ChangeDetails) => void;
   /** Default `default`: a sunk ring beside the label. `tile`: the whole surface is the control.
    * @default "default"
    */
@@ -127,7 +138,6 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
     'disabledStyle',
     'hitSlop',
     'testID',
-    'onChange',
   ]);
   const tile = () => props.variant === 'tile';
   const scale = () => choiceScales[props.size ?? 'default'];
@@ -137,20 +147,24 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
     disabled: () => !!props.disabled,
   });
   const invalid = field.invalid;
-  const change: NonNullable<RadioGroupItemProps['onChange']> = (event) => {
+  const report = (checked: boolean, details: ChangeDetails) => {
     if (!field.disabled() && !props.checked) selectionHaptic();
-    props.onChange?.(event);
+    props.onCheckedChange?.(checked, details);
+  };
+  const change: NonNullable<BaseRadioGroupItemProps['onChange']> = (event) => {
+    report(event.checked, baseChange());
   };
   useLabelTarget(() => props.id, {
     press: () => {
       if (field.disabled() || props.checked) return;
-      change({ checked: true });
+      report(true, { reason: 'item-press' });
     },
   });
   const look = choiceTileLook(() => !!props.checked, {
     disabled: field.disabled,
     invalid,
   });
+  const ring = () => choiceInvalidFocus(invalid(), feedback.focusRing());
   return (
     <BaseRadioGroupItem
       {...rest}
@@ -164,7 +178,17 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
           ? choiceHitSlop(scale())
           : undefined)
       }
-      class={joinClass('group', props.class)}
+      class={joinClass(
+        [
+          'group',
+          inkClass(colors.foreground),
+          tile() ? look.class : lookClasses(ring(), 'focus-visible').class,
+          tile() ? null : lookClasses(disabledStyle(), 'disabled').class,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        props.class,
+      )}
       style={[tile() ? look.style : null, props.style ?? null]}
       hoverStyle={[tile() ? look.hoverStyle : null, props.hoverStyle ?? null]}
       activeStyle={[
@@ -172,16 +196,10 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
         props.activeStyle ?? null,
       ]}
       focusVisibleStyle={[
-        tile()
-          ? look.focusVisibleStyle
-          : choiceInvalidFocus(invalid(), feedback.focusRing()),
+        tile() ? look.focusVisibleStyle : lookClasses(ring()).rest,
         props.focusVisibleStyle ?? null,
       ]}
-      disabledStyle={
-        tile()
-          ? [look.disabledStyle, props.disabledStyle ?? null]
-          : [disabledStyle(), props.disabledStyle ?? null]
-      }
+      disabledStyle={props.disabledStyle ?? null}
     >
       <If when={props.indicator ?? true}>
         <RadioRing
@@ -192,8 +210,8 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
           testID={partTestID(props.testID, 'ring')}
         />
       </If>
-      {/* The page's ink, read here so it follows the appearance: a bare Text is nsh's black. */}
-      <AsText style={{ color: colors.foreground }}>{kids}</AsText>
+      {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
+      <AsText>{kids}</AsText>
     </BaseRadioGroupItem>
   );
 }
@@ -210,6 +228,8 @@ export function RadioRing(props: {
   scale?: Live<number>;
   disabled?: boolean;
   invalid?: boolean;
+  /** The ring's classes, after the look's (a corner, a fill). */
+  class?: string;
   /** Names the ring it paints; the dot inside it is `<testID>-dot`. */
   testID?: string;
 }) {
@@ -238,29 +258,43 @@ export function RadioRing(props: {
         }
       : {};
   };
+  const ringStyle = (): ViewStyle => ({
+    width: size(),
+    height: height(),
+    borderRadius: size() / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: border(),
+    ...wellStyle(),
+    borderColor: ringBorderColor(),
+    ...ringMotion(),
+  });
+  /** The dot's edge and face as classes; its size classes and one of each edge stay in
+   * `radioDotClass`, its opacity and the growth stay style. */
+  const dotClass = (): string =>
+    [
+      lookClasses({
+        backgroundColor: ringOnly() ? colors.primary : colors.primaryForeground,
+      }).class,
+      lookClasses(radioDotEdge()).class,
+    ]
+      .filter(Boolean)
+      .join(' ');
   const dotStyle = (): ViewStyle => ({
-    ...radioDotEdge(),
-    backgroundColor: ringOnly() ? colors.primary : colors.primaryForeground,
     opacity: on,
     transform: [
       { scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
     ],
   });
+  const ring = computed(() => lookClasses(ringStyle()));
   return (
     <View
       testID={props.testID}
-      class={choiceSink()}
-      style={{
-        width: size(),
-        height: height(),
-        borderRadius: size() / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: border(),
-        ...wellStyle(),
-        borderColor: ringBorderColor(),
-        ...ringMotion(),
-      }}
+      class={joinClass(
+        [choiceSink(), ring().class].filter(Boolean).join(' '),
+        props.class,
+      )}
+      style={ring().rest}
     >
       {look().radioCheckedStyle === null ? null : (
         <ChoiceLight
@@ -272,7 +306,7 @@ export function RadioRing(props: {
       )}
       <View
         testID={partTestID(props.testID, 'dot')}
-        class={radioDotClass(scale())}
+        class={[radioDotClass(scale()), dotClass()].filter(Boolean).join(' ')}
         style={dotStyle()}
       />
     </View>

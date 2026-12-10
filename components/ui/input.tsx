@@ -15,6 +15,7 @@ import {
   type FieldLookOptions,
   fieldSize,
   fieldText,
+  fieldTextClass,
   type InputVariant,
   keyboardAppearance,
 } from '../../lib/ui/field-look';
@@ -25,11 +26,12 @@ import {
 } from '../../lib/ui/field-state';
 import { createRejectShake } from '../../lib/ui/motion';
 import { control, terminal } from '../../lib/ui/theme';
-import { joinClass, read } from '../../lib/ui/utils';
+import { joinClass, lookClasses, read } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s Input in the look of `inputLook`. Every base prop passes through; `class`, `style`,
- * `hoverStyle`, `focusStyle`, `focusWithinStyle` and `disabledStyle` go over the look's.
+ * `hoverStyle`, `focusStyle`, `focusWithinStyle` and `disabledStyle` go over the look's. The look's
+ * face, edge, corners and ink are classes, so an app's `class` after them restyles them.
  *
  * One field, one line or several: with `multiline` the content starts at the top of a box at least
  * one line tall, and Return writes a line break. `grow` sizes that box from `onContentSizeChange`
@@ -40,7 +42,9 @@ import { joinClass, read } from '../../lib/ui/utils';
  * (`keyboardType`) and its return key (`returnKeyType`) are the app's: a field for an email, a URL
  * or a number passes them, and `Input` never guesses one from a placeholder.
  */
-export type InputProps = BaseInputProps & {
+export type InputProps = Omit<BaseInputProps, 'readonly'> & {
+  /** The text is not the user's to change: it lies flat on the quieter edge, still legible. */
+  readOnly?: boolean;
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this input. */
   id?: string;
   /** Default `default`: the field's fill and edge. `ghost`: nothing at rest, the focus ring kept.
@@ -95,6 +99,7 @@ export function Input(props: InputProps) {
     'ref',
     'variant',
     'invalid',
+    'readOnly',
     'class',
     'style',
     'hoverStyle',
@@ -125,7 +130,7 @@ export function Input(props: InputProps) {
   const look = inputLook({
     variant: () => props.variant,
     invalid: field.invalid,
-    readonly: () => !!props.readonly,
+    readOnly: () => !!props.readOnly,
     disabled: field.disabled,
     focused: () => focused(),
     multiline: () => !!props.multiline,
@@ -152,6 +157,7 @@ export function Input(props: InputProps) {
         if (typeof props.ref === 'function') props.ref(input);
       }}
       disabled={field.disabled()}
+      readonly={props.readOnly}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={controlAccessibilityState(field, props)}
@@ -180,25 +186,31 @@ export function Input(props: InputProps) {
 // Private helpers
 
 /**
- * A lone `<Input>`'s props (`<Input {...inputLook()} />`): the well and its
- * states (`fieldLook`) and the text in it (`fieldText`) on the input itself.
+ * A lone `<Input>`'s props (`<Input {...inputLook()} />`): the well and its states (`fieldLook`, with
+ * the focus on the input itself) and the text in it (`fieldText`, its ink as a class).
  */
 function inputLook(o?: FieldLookOptions) {
-  const look = fieldLook(o);
+  const look = fieldLook({ ...o, focusState: 'focus' });
+  const text = () =>
+    fieldText({
+      disabled: !!read(o?.disabled),
+      multiline: !!read(o?.multiline),
+    });
+  const ink = () =>
+    fieldTextClass({
+      disabled: !!read(o?.disabled),
+      multiline: !!read(o?.multiline),
+    });
   return {
     get class(): string {
-      return look.class;
+      return joinClass(look.class, ink()) ?? '';
     },
     get style(): InputStyle {
-      const text = fieldText({
-        disabled: !!read(o?.disabled),
-        multiline: !!read(o?.multiline),
-      });
       // A lone input is its own well: the text takes no `flex`, which a field's text has for the
       // parts beside it.
       return {
-        ...fieldFrame(o),
-        ...text,
+        ...(terminal ? fieldFrame(o) : lookClasses(fieldFrame(o)).rest),
+        ...text(),
         flex: undefined,
         ...read(o?.style),
       } as InputStyle;

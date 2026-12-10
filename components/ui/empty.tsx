@@ -12,7 +12,7 @@ import {
   terminal,
   TERMINAL_ROW,
 } from '../../lib/ui/theme';
-import { joinClass, selectionClass } from '../../lib/ui/utils';
+import { joinClass, lookClasses, selectionClass } from '../../lib/ui/utils';
 
 /** An empty state's media: `default`, the app's own art or icon as it is; `icon`, a tinted square behind it. */
 export type EmptyMediaVariant = 'default' | 'icon';
@@ -69,13 +69,14 @@ export function Empty(props: EmptyProps) {
     'classList',
     'style',
   ]);
+  const look = () => lookClasses(emptyLook.root());
   return (
     <View
       {...rest}
       selectable={props.selectable ?? true}
-      class={joinClass(selectionClass, props.class)}
+      class={joinClass(joinClass(selectionClass, look().class), props.class)}
       classList={props.classList}
-      style={[emptyLook.root(), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -85,12 +86,13 @@ export function Empty(props: EmptyProps) {
 /** The media and the words under it, a column centered in the block. */
 export function EmptyHeader(props: EmptyHeaderProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  const look = () => lookClasses(emptyLook.header());
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[emptyLook.header(), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -109,12 +111,14 @@ export function EmptyMedia(props: EmptyMediaProps) {
     'classList',
     'style',
   ]);
+  // The icon variant's square is a class, so an app's `class` restyles it.
+  const look = () => lookClasses(emptyLook.media(props.variant ?? 'default'));
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[emptyLook.media(props.variant ?? 'default'), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -131,14 +135,15 @@ export function EmptyTitle(props: EmptyTitleProps) {
     'classList',
     'style',
   ]);
+  const look = () => lookClasses(emptyLook.title());
   return (
     <Text
       {...rest}
       role={own.role ?? 'header'}
       accessibilityLevel={own.accessibilityLevel ?? 2}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[emptyLook.title(), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -148,12 +153,13 @@ export function EmptyTitle(props: EmptyTitleProps) {
 /** The line under the title: the body's size, in the muted ink, centered. */
 export function EmptyDescription(props: EmptyDescriptionProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  const look = () => lookClasses(emptyLook.description());
   return (
     <Text
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[emptyLook.description(), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -163,12 +169,13 @@ export function EmptyDescription(props: EmptyDescriptionProps) {
 /** What the reader can do about it: a button or two, a field, a link, a gap of 16 apart. */
 export function EmptyContent(props: EmptyContentProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  const look = () => lookClasses(emptyLook.content());
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[emptyLook.content(), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </View>

@@ -111,7 +111,7 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
             <Button
               testID={`request-${permission.id}`}
               size="sm"
-              busy={status() === 'requesting'}
+              pending={status() === 'requesting'}
               onPress={() => void update(true)}
             >
               请求授权
@@ -129,7 +129,7 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
             testID={`recheck-${permission.id}`}
             size="sm"
             variant="outline"
-            busy={status() === 'checking'}
+            pending={status() === 'checking'}
             onPress={() => void update(false)}
           >
             重新检测

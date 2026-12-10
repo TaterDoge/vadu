@@ -103,7 +103,7 @@ export function LaunchAtLoginSettings() {
               checked={enabled() || pending()}
               disabled={busy() || !launchAtLoginSupported}
               invalid={!!error()}
-              onChange={({ checked }) => void toggle(checked)}
+              onCheckedChange={(checked) => void toggle(checked)}
             />
           </View>
           <If when={hint() || error()}>

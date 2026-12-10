@@ -49,7 +49,7 @@ function ItemFixture() {
               testID="toggle"
               accessibilityLabel="启用提醒"
               checked={enabled()}
-              onChange={({ checked }) => enabled.set(checked)}
+              onCheckedChange={(checked) => enabled.set(checked)}
             />
             <Button testID="disabled-action" disabled>
               不可用

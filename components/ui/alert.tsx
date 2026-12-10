@@ -12,7 +12,12 @@ import {
   shape,
   stroke,
 } from '../../lib/ui/theme';
-import { AsText, joinClass, selectionClass } from '../../lib/ui/utils';
+import {
+  AsText,
+  joinClass,
+  lookClasses,
+  selectionClass,
+} from '../../lib/ui/utils';
 
 /** An alert's variants: `default`, the card's surface in the text color; `destructive`, the danger tone's ink. */
 export type AlertVariant = 'default' | 'destructive';
@@ -62,15 +67,17 @@ export function Alert(props: AlertProps) {
     'classList',
     'style',
   ]);
+  // The notice's ground, edge and corners are classes, so an app's `class` restyles them.
+  const look = () => lookClasses(alertLook.root());
   return (
     <AlertVariantContext.Provider value={() => props.variant ?? 'default'}>
       <View
         {...rest}
         role="alert"
         selectable={props.selectable ?? true}
-        class={joinClass(selectionClass, props.class)}
+        class={joinClass(joinClass(selectionClass, look().class), props.class)}
         classList={props.classList}
-        style={[alertLook.root(), props.style ?? null]}
+        style={[look().rest, props.style ?? null]}
       >
         {props.children}
       </View>
@@ -82,12 +89,13 @@ export function Alert(props: AlertProps) {
 export function AlertTitle(props: AlertTitleProps) {
   const variant = AlertVariantContext();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  const look = () => lookClasses(alertLook.title(variant()));
   return (
     <Text
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[alertLook.title(variant()), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -102,16 +110,17 @@ export function AlertTitle(props: AlertTitleProps) {
 export function AlertDescription(props: AlertDescriptionProps) {
   const variant = AlertVariantContext();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  // The note's ink rides its frame, so an app's `text-*` restyles the note; its size stays the
+  // text's.
+  const ink = () => lookClasses(alertLook.descriptionInk(variant()));
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(ink().class, props.class)}
       classList={props.classList}
       style={[alertLook.descriptionFrame(), props.style ?? null]}
     >
-      <AsText style={alertLook.descriptionText(variant())}>
-        {props.children}
-      </AsText>
+      <AsText style={alertLook.descriptionText()}>{props.children}</AsText>
     </View>
   );
 }
@@ -138,8 +147,10 @@ interface AlertLook {
   /** The note's place: the text column, the row after the title's (beside the icon when there is
    * no title), its lines a gap apart. */
   descriptionFrame(): ViewStyle;
+  /** The note's ink, on its frame (a text inside inherits it). */
+  descriptionInk(variant: AlertVariant): TextStyle;
   /** The note's type, for the text of a string note. */
-  descriptionText(variant: AlertVariant): TextStyle;
+  descriptionText(): TextStyle;
 }
 
 /**
@@ -183,11 +194,13 @@ const alertLook: AlertLook = {
     rowGap: 4,
     justifyItems: 'start',
   }),
-  descriptionText: (variant: AlertVariant): TextStyle => ({
-    fontSize: density.body,
+  descriptionInk: (variant: AlertVariant): TextStyle => ({
     color:
       variant === 'destructive'
         ? alpha(colors.destructive, 0.9)
         : colors.mutedForeground,
+  }),
+  descriptionText: (): TextStyle => ({
+    fontSize: density.body,
   }),
 };

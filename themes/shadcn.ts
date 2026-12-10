@@ -157,7 +157,9 @@ export const shadcn = defineTheme({
   },
   controls: {
     button: {
-      selected: { face: 'input', ink: 'foreground' },
+      selected: { face: 'accent', ink: 'foreground' },
+      // shadcn's secondary is a borderless `bg-secondary shadow-xs`.
+      secondary: { edge: 'none' },
       destructive: { edge: 'none' },
     },
     badge: { corner: 'full', field: { corner: 6 } },
@@ -203,6 +205,8 @@ export const shadcn = defineTheme({
     popup: { corner: 'control' },
     list: { item: { highlight: 'accent', edge: 'none' } },
     tabs: { track: { face: 'muted', edge: 'none', corner: 'control' } },
+    // shadcn's ToggleGroup draws no track: its on toggle's accent reads on the page, not on muted.
+    toolbar: { track: { face: 'none' } },
   },
   meta: {
     overview:

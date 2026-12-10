@@ -27,8 +27,15 @@ import { disabledStyle } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { cssMotion } from '../../lib/ui/motion';
+import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import { colors, feedback, motion } from '../../lib/ui/theme';
-import { AsText, joinClass, read } from '../../lib/ui/utils';
+import {
+  AsText,
+  inkClass,
+  joinClass,
+  lookClasses,
+  read,
+} from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s Checkbox in the look of `checkboxLook` (or a choice card when `variant` is `tile`).
@@ -36,9 +43,25 @@ import { AsText, joinClass, read } from '../../lib/ui/utils';
  * label; anything else is drawn as given.
  * A `FieldLabel` names its field's one control, and the field's description and error describe it.
  */
-export type CheckboxProps = Omit<BaseCheckboxProps, 'children'> & {
+export type CheckboxProps = Omit<
+  BaseCheckboxProps,
+  'children' | 'checked' | 'indeterminate' | 'onChange'
+> & {
   /** The id a `Label htmlFor` or a `FieldLabel` uses to activate this checkbox. */
   id?: string;
+  /**
+   * Checked, unchecked, or `"indeterminate"` (a "select all" over a partial selection, which a
+   * press turns into checked). Leave it out and the checkbox keeps its own state.
+   */
+  checked?: boolean | 'indeterminate' | null;
+  /**
+   * Runs when the checkbox wants to change: a press, a form reset or a controller. `details.reason`
+   * is `"item-press"` for the label's own press, and `"none"` when only `nsh/base` reported it.
+   */
+  onCheckedChange?: (
+    checked: boolean | 'indeterminate',
+    details: ChangeDetails,
+  ) => void;
   /** Default `default`: a box beside the label. `tile`: the whole surface is the control, the box
    * at its end.
    * @default "default"
@@ -75,7 +98,6 @@ export function Checkbox(props: CheckboxProps) {
     'indicatorStyle',
     'indicator',
     'hitSlop',
-    'onChange',
     'accessibilityLabel',
     'accessibilityDescribedBy',
   ]);
@@ -84,21 +106,27 @@ export function Checkbox(props: CheckboxProps) {
     invalid: () => !!props.invalid,
     disabled: () => !!props.disabled,
   });
-  const change: NonNullable<CheckboxProps['onChange']> = (event) => {
+  /** The dash over `checked` while the app says `"indeterminate"`. */
+  const indeterminate = () => props.checked === 'indeterminate';
+  const report = (checked: boolean, details: ChangeDetails) => {
     if (!field.disabled()) selectionHaptic();
-    props.onChange?.(event);
+    props.onCheckedChange?.(checked, details);
+  };
+  const change: NonNullable<BaseCheckboxProps['onChange']> = (event) => {
+    report(event.checked, baseChange());
   };
   const control = useFieldControl(props, {
     press: () => {
       if (field.disabled()) return;
-      change({ checked: props.indeterminate ? true : !props.checked });
+      report(indeterminate() ? true : props.checked !== true, {
+        reason: 'item-press',
+      });
     },
   });
   const options: ChoiceOptions = {
     scale,
     round: () => Boolean(props.round),
     disabled: field.disabled,
-    lit: () => !!markOf(props),
     invalid: field.invalid,
   };
   const look = checkboxLook(options);
@@ -107,9 +135,13 @@ export function Checkbox(props: CheckboxProps) {
     disabled: field.disabled,
     invalid: field.invalid,
   });
+  /** The focus ring as classes (`focus-visible:`), the rest as style. */
+  const ring = () => choiceInvalidFocus(field.invalid(), feedback.focusRing());
   return (
     <BaseCheckbox
       {...rest}
+      checked={props.checked == null ? undefined : props.checked === true}
+      indeterminate={props.checked == null ? undefined : indeterminate()}
       onChange={change}
       disabled={field.disabled()}
       invalid={field.invalid()}
@@ -119,7 +151,17 @@ export function Checkbox(props: CheckboxProps) {
         props.hitSlop ??
         (kids == null && !tile() ? choiceHitSlop(scale()) : undefined)
       }
-      class={joinClass('group', props.class)}
+      class={joinClass(
+        [
+          'group',
+          inkClass(colors.foreground),
+          tile() ? card.class : lookClasses(ring(), 'focus-visible').class,
+          tile() ? null : lookClasses(disabledStyle(), 'disabled').class,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        props.class,
+      )}
       style={[
         tile() ? card.style : null,
         tile() ? TILE_ROW : null,
@@ -131,16 +173,10 @@ export function Checkbox(props: CheckboxProps) {
         props.activeStyle ?? null,
       ]}
       focusVisibleStyle={[
-        tile()
-          ? card.focusVisibleStyle
-          : choiceInvalidFocus(field.invalid(), feedback.focusRing()),
+        tile() ? card.focusVisibleStyle : lookClasses(ring()).rest,
         props.focusVisibleStyle ?? null,
       ]}
-      disabledStyle={
-        tile()
-          ? [card.disabledStyle, props.disabledStyle ?? null]
-          : [disabledStyle(), props.disabledStyle ?? null]
-      }
+      disabledStyle={props.disabledStyle ?? null}
       indicatorClass={joinClass(look.indicatorClass, props.indicatorClass)}
       indicatorStyle={[look.indicatorStyle, props.indicatorStyle ?? null]}
       indicator={
@@ -154,8 +190,8 @@ export function Checkbox(props: CheckboxProps) {
         )
       }
     >
-      {/* The page's ink, read here so it follows the appearance: a bare Text is nsh's black. */}
-      <AsText style={{ color: colors.foreground }}>{kids}</AsText>
+      {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
+      <AsText>{kids}</AsText>
     </BaseCheckbox>
   );
 }
@@ -173,7 +209,7 @@ const TILE_ROW: ViewStyle = {
 /** The props `checkboxLook` gives a `Checkbox`'s indicator. */
 interface CheckboxLook {
   readonly indicatorClass: string;
-  readonly indicatorStyle: ViewStyle;
+  readonly indicatorStyle: ViewStyle | undefined;
 }
 
 /**
@@ -185,45 +221,59 @@ interface CheckboxLook {
  * sinking by `press.compactScale` while its row (the `group`) is pressed. `CheckboxMark` fills it.
  */
 function checkboxLook(o?: ChoiceOptions): CheckboxLook {
-  /** A box whose chosen face is a palette colour turns its edge to that colour as it is chosen
-   * (`choice.checked.face`, an edge equal to the fill): the fill sits inside the edge, so an edge
-   * left in the empty box's colour would ring it. A class, so the indicator's `checked` state drives it. */
-  const lit = () => read(o?.lit);
+  const box = (): ViewStyle => {
+    const scale = read(o?.scale);
+    const { control: box, height } = choiceDims(scale);
+    const look = choiceLook();
+    const corner = Math.round(look.corner * (scale ?? 1));
+    const glide = motion.indicatorGlide;
+    return {
+      width: box,
+      height,
+      borderRadius: read(o?.round) ? box / 2 : corner,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: look.edge.width,
+      ...choiceWell({ look }),
+      ...(read(o?.invalid) ? { borderColor: colors.destructive } : {}),
+      ...(glide.spring && !reduceMotion()
+        ? {
+            transitionProperty: 'background-color, border-color, box-shadow',
+            ...cssMotion(glide.timing, glide.spring),
+          }
+        : {}),
+    };
+  };
   return {
     get indicatorClass(): string {
-      return choiceSink();
-    },
-    get indicatorStyle(): ViewStyle {
-      const scale = read(o?.scale);
-      const { control: box, height } = choiceDims(scale);
       const look = choiceLook();
-      const corner = Math.round(look.corner * (scale ?? 1));
-      const glide = motion.indicatorGlide;
-      return {
-        width: box,
-        height,
-        borderRadius: read(o?.round) ? box / 2 : corner,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: look.edge.width,
-        ...choiceWell({ look, disabled: !!read(o?.disabled) }),
-        ...(read(o?.invalid) ? { borderColor: colors.destructive } : {}),
-        ...(lit() && !read(o?.disabled) && look.checkedStyle !== null
-          ? { borderColor: 'transparent' }
-          : {}),
-        ...(glide.spring && !reduceMotion()
-          ? {
-              transitionProperty: 'background-color, border-color, box-shadow',
-              ...cssMotion(glide.timing, glide.spring),
-            }
-          : {}),
-      };
+      return [
+        choiceSink(),
+        lookClasses(box()).class,
+        look.checkedStyle !== null
+          ? 'checked:border-transparent indeterminate:border-transparent'
+          : '',
+        // A chosen box's edge is clear: a disabled one keeps the theme's disabled edge.
+        look.checkedStyle !== null
+          ? lookClasses(
+              { borderColor: look.edge.disabledColor ?? 'transparent' },
+              'disabled',
+            ).class
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+    get indicatorStyle(): ViewStyle | undefined {
+      return lookClasses(box()).rest;
     },
   };
 }
 
 /** The mark a checkbox's props show: a dash while it is indeterminate, a check when it is checked. */
-const markOf = (
-  props: Pick<BaseCheckboxProps, 'checked' | 'indeterminate'>,
-): CheckboxMarkKind =>
-  props.indeterminate ? 'dash' : props.checked ? 'check' : null;
+const markOf = (props: Pick<CheckboxProps, 'checked'>): CheckboxMarkKind =>
+  props.checked === 'indeterminate'
+    ? 'dash'
+    : props.checked === true
+      ? 'check'
+      : null;

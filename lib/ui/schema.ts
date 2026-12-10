@@ -1,5 +1,5 @@
 /**
- * Theme v5 schema and sparse inheritance builder (`docs/theme.md`).
+ * Theme v6 schema and sparse inheritance builder (`docs/theme.md`).
  *
  * A theme is five orthogonal TypeScript layers derived from one `base` theme via `defineTheme()`:
  * 1. `tokens`   — the core CSS variables compiled into `theme.json`, including `font-sans` / `font-mono`
@@ -18,9 +18,6 @@ import {
   type ParadigmPatch,
   type ThemeParadigm,
 } from './paradigm';
-
-/** Platform glass/acrylic material requests (`null` = pure CSS/layer paint). */
-export type FinishMaterial = 'glass' | 'acrylic';
 
 /** Both appearances. */
 export type Mode = 'light' | 'dark';
@@ -178,57 +175,47 @@ export type MacOsBackdropSpec =
       readonly state?: MacOsBackdropState;
     };
 
-/** What every material spec states about the blur it falls back to, whatever its kind. */
-interface MaterialSpecBase {
-  /** Backdrop blur in points. Defaults to the kind's recipe. */
-  readonly blur?: number;
-  /** Backdrop saturation multiplier (`1.8` is `saturate(180%)`). */
-  readonly saturate?: number;
-  /** Least opacity of the layer's own fill. Defaults to the kind's recipe. */
-  readonly minOpacity?: number;
-  /** Specular hairline color (`inset 0 1px 0`). */
-  readonly specular?: ColorExpr | null;
-}
+/**
+ * A family of built-in material presets and its matching physics (`FOUNDATIONS[kind]`
+ * pairs the two as a `paradigm` fragment). It is not a kind a material branches on: the material
+ * itself is a set of channels (`MaterialSpec`).
+ */
+export type FoundationMaterialKind =
+  'vibrancy' | 'liquid-glass' | 'fluent-acrylic' | 'fluent-mica';
 
 /**
- * Parameterized optical backdrop/specular material configuration for a surface layer, by kind: what
- * each kind can state is what the platform reads for it, so a spec cannot carry a field its NSH
- * material never draws.
- *
- * - `glass` is Liquid Glass: the `glass` style, and an AppKit backdrop that covers it.
- * - `blur` is NSH's own `backdropFilter`: the iOS backdrop material, and an AppKit backdrop.
- * - `acrylic` is Windows 11 Acrylic: the window's own backdrop, so it states neither the iOS
- *   material nor a glass style — neither is read on the platform that draws it.
+ * The built-in decorative presets an app may lay over a surface (`ThemedSurface`'s `material`,
+ * `surface(role, { material })`): translucent looks and two opaque metals. Not system materials.
  */
-export type MaterialSpec =
-  | (MaterialSpecBase & {
-      readonly kind: 'glass';
-      /** Liquid Glass style. Falls back to the kind's recipe when omitted. */
-      readonly glass?: 'regular' | 'clear';
-      /** macOS visual-effect backdrop (`macos={{ backdrop }}`), drawn over the glass. */
-      readonly macos?: MacOsBackdropSpec;
-    })
-  | (MaterialSpecBase & {
-      readonly kind: 'blur';
-      /** iOS system material of the blur (`ios={{ backdropMaterial }}`). */
-      readonly ios?: IosBackdropMaterial;
-      /** macOS visual-effect backdrop (`macos={{ backdrop }}`). */
-      readonly macos?: MacOsBackdropSpec;
-    })
-  | (MaterialSpecBase & { readonly kind: 'acrylic' });
+export type DecorativeMaterialId =
+  | 'clear'
+  | 'frosted'
+  | 'liquid'
+  | 'satin'
+  | 'smoked'
+  | 'amber'
+  | 'pearl'
+  | 'obsidian'
+  | 'chrome-metal'
+  | 'aluminium';
 
-/** Material request on a surface layer: built-in platform preset name or parameterized spec. */
-export type SurfaceMaterial = FinishMaterial | MaterialSpec;
-
-/** Built-in GPU WGSL surface texture/optics shader presets matching major platform aesthetics. */
-export type SurfaceEffectKind =
-  'liquid-glass' | 'acrylic-noise' | 'specular-rim' | 'paper-grain';
+/** The built-in presets (`packages/theme/materials.ts`): system ones are `<family>/<tier>`, then the decorative ids. */
+export type MaterialPresetId =
+  | DecorativeMaterialId
+  | 'vibrancy/ultraThin'
+  | 'vibrancy/thin'
+  | 'vibrancy/regular'
+  | 'vibrancy/thick'
+  | 'vibrancy/chrome'
+  | 'liquid-glass/clear'
+  | 'liquid-glass/regular'
+  | 'fluent-acrylic/thin'
+  | 'fluent-acrylic/regular'
+  | 'fluent-mica/base'
+  | 'fluent-mica/alt';
 
 /** What a surface shader reads: its children (`content`), what is behind the view (`backdrop`), or nothing (`none`, drawn under the children). */
 export type SurfaceSample = 'content' | 'backdrop' | 'none';
-
-/** How a glass bevel eases its bend from the rim to the flat of the glass. */
-export type SurfaceBendProfile = 'convex' | 'linear';
 
 /** The lit rim of a glass surface: its width in points and how strongly it catches the light. */
 export interface SurfaceRimSpec {
@@ -238,35 +225,172 @@ export interface SurfaceRimSpec {
   readonly shine?: Appearance<number>;
 }
 
-/**
- * The physical optics of a `liquid-glass` effect, in points and fractions of the bend. Every field
- * defaults to the built-in shader's value, so a theme that omits `optics` keeps that look.
- */
-export interface SurfaceOpticsSpec {
+/** The physical optics of a `liquid-glass` material, in points and fractions. Omitted fields keep the variant's preset. */
+export interface LiquidGlassOpticsSpec {
+  /** `bezel` bends along a rim bevel; `radial` pulls the whole face toward its centre. */
+  readonly mode?: 'bezel' | 'radial';
   /** Width of the bevel that bends the backdrop, in points. */
   readonly bevel?: number;
   /** How far the bevel pulls what is behind it, in points. */
   readonly bend?: number;
-  /** How the bend eases off across the bevel. */
-  readonly profile?: SurfaceBendProfile;
+  /** How the bevel eases: `0` linear, `1` fully convex. */
+  readonly convexity?: number;
+  /** Magnification about the centre (`1` keeps scale). */
+  readonly zoom?: number;
   /** How far red bends past blue, as a fraction of `bend`. */
   readonly dispersion?: number;
+  /** Frost blur of the refracted backdrop in the middle, in points. */
+  readonly frost?: number;
+  /** Extra frost at the rim, as a multiplier. */
+  readonly frostEdge?: number;
+  /** Saturation multiplier of what shows through. */
+  readonly saturation?: number;
+  /** Strength of the inner volume light and shade. */
+  readonly inner?: number;
   /** The lit rim. */
   readonly rim?: SurfaceRimSpec;
+  /** Fresnel glow on the lit side. */
+  readonly fresnel?: number;
+  /** Caustic along the bottom edge. */
+  readonly caustic?: number;
 }
 
-/** Optional GPU surface shader effect with automatic fallback when shaders are unavailable. */
-export interface SurfaceEffectSpec {
-  readonly kind: SurfaceEffectKind;
-  /** Effect strength in (0, 1]; defaults per kind. */
+/** One inner-light layer: an inset `boxShadow` (`inset <x> <y> <blur> <spread> <color>`). */
+export interface SheenSpec {
+  readonly x?: number;
+  readonly y: number;
+  readonly blur: number;
+  readonly spread?: number;
+  readonly color: ColorExpr;
+}
+
+/** One colour stop of a gradient fill; `at` is a fraction of the gradient line, or a `[start, end]` pair in points. */
+export interface GradientStop {
+  readonly color: ColorExpr;
+  readonly at?: number | readonly [start: number, end: number];
+}
+
+/** A structured gradient layer (every stop a `ColorExpr`, so contrast can read each one). `angle` is in degrees. */
+export type GradientSpec =
+  | {
+      readonly type: 'linear';
+      readonly angle?: number;
+      readonly repeating?: boolean;
+      readonly stops: readonly GradientStop[];
+    }
+  | {
+      readonly type: 'radial';
+      readonly shape?: 'circle' | 'ellipse';
+      /** CSS `<size> at <position>`, e.g. `"90% 70% at 15% 10%"`. */
+      readonly position?: string;
+      readonly repeating?: boolean;
+      readonly stops: readonly GradientStop[];
+    };
+
+/**
+ * What fills a material: a colour that replaces the layer's own, gradient layers listed top-first
+ * like CSS that paint over the default fill (the layer's `background` at `tintAlpha`; set
+ * `tintAlpha: 0` to have the gradient alone), or `null` for none.
+ */
+export type MaterialFill = ColorExpr | readonly GradientSpec[] | null;
+
+/** The live blur behind a material. */
+export interface MaterialBackdrop {
+  /** Blur radius in points. */
+  readonly blur: number;
+  /** Saturation multiplier (`1.8` is `saturate(180%)`). */
+  readonly saturate?: number;
+  /**
+   * Blur by exactly `blur` points, untinted, instead of the platform's blur material. On macOS and
+   * iOS a plain `backdropFilter` is a system material (grey, with a fixed radius); a masked one is a
+   * plain blur of that radius, so an opaque mask turns the material off. Clear glass needs it. NSH's
+   * plain blur renders heavier than the same CSS radius on macOS (about 1.5 to 2.5x at 2x scale), so
+   * pick the radius by eye there, not from the CSS value.
+   */
+  readonly exact?: boolean;
+}
+
+/**
+ * A GPU grain or anti-banding layer drawn over the fill, `sample: none`. It is the only GPU channel
+ * besides `optics`; a material with both draws its optics.
+ */
+export interface MaterialGrain {
+  /** Alpha scale of the noise: `0.0025` only breaks gradient banding, `0.03` and up is visible grain. */
+  readonly amount: number;
+  /** The grain's colour when it is not neutral. */
+  readonly tone?: ColorExpr;
+}
+
+/**
+ * Hand a material to the platform's own one. `true` takes the preset's platform recipe; an object
+ * overrides a part of it (names match NSH).
+ */
+export type MaterialNative =
+  | boolean
+  | {
+      /** AppKit visual-effect backdrop. */
+      readonly macos?: MacOsBackdropSpec;
+      /** UIKit blur material of the `backdropFilter`. */
+      readonly ios?: IosBackdropMaterial;
+      /** Windows backdrop material. */
+      readonly windows?: 'blur';
+      /** The system glass (`glassEffect`) on macOS and iOS. */
+      readonly glass?: 'regular' | 'clear';
+    };
+
+/**
+ * A material is a set of channels, not a vendor kind: the runtime branches on the channels a
+ * material has, never on a name. Every field is optional; `preset` starts from a built-in material
+ * and the other fields override it channel by channel.
+ */
+export interface MaterialSpec {
+  /** Start from a built-in preset; every other field overrides it. */
+  readonly preset?: MaterialPresetId;
+  /**
+   * What the material paints. Default: the layer's `background` at `tintAlpha`. A colour replaces
+   * the layer's fill, gradient layers (top-first like CSS) paint over it, `null` paints nothing.
+   */
+  readonly fill?: ModeOrFlat<MaterialFill>;
+  /** Alpha of the default fill. Without a preset: 1. */
+  readonly tintAlpha?: ModeOrFlat<number>;
+  /** The live blur behind the material; `null` is opaque (metals, mica). Fields merge over the preset's. */
+  readonly backdrop?: MaterialBackdrop | null;
+  /** One hairline border, replacing the layer's `border` colour; `null` keeps the layer's. */
+  readonly edge?: ModeOrFlat<ColorExpr | null>;
+  /** Inner light, drawn as inset `boxShadow` before the layer's own shadow. */
+  readonly sheen?: ModeOrFlat<readonly SheenSpec[]>;
+  /** GPU grain, `sample: none`. */
+  readonly grain?: MaterialGrain | null;
+  /** GPU rim refraction, `sample: backdrop`. Fields merge over the preset's. */
+  readonly optics?: LiquidGlassOpticsSpec | null;
+  /** The material's own foreground (fixed-colour presets). */
+  readonly ink?: ModeOrFlat<ColorExpr>;
+  /**
+   * Alpha of the fill where the platform cannot blur what is behind it (`backdropAvailable` is
+   * false: Android). Without the GPU but with a blur the CSS preset draws as it is, at `tintAlpha`.
+   * Reading surfaces must stay readable at this alpha. Without a preset: 1.
+   */
+  readonly fallbackOpacity?: ModeOrFlat<number>;
+  /** Hand the material to the platform's own one (iOS, macOS, Windows) when it exists. */
+  readonly native?: MaterialNative;
+}
+
+/** Material request on a surface layer: a built-in preset id or a channel spec. */
+export type SurfaceMaterial = MaterialPresetId | MaterialSpec;
+
+/** Non-translucent surface textures. */
+export type SurfaceTextureKind = 'paper-grain' | 'specular-rim';
+
+/** A texture shader drawn on a surface, with automatic fallback when shaders are unavailable. */
+export interface SurfaceTextureSpec {
+  readonly kind: SurfaceTextureKind;
+  /** Strength in (0, 1]; defaults per kind. */
   readonly intensity?: number;
-  /** Physical optics of a built-in `liquid-glass` effect; defaults to the built-in shader's values. Ignored when `wgsl` is set. */
-  readonly optics?: SurfaceOpticsSpec;
   /** Optional custom WGSL `fn shade(uv: vec2f) -> vec4f` source overriding the built-in shader. */
   readonly wgsl?: string;
   /** What a custom `wgsl` reads; defaults to the kind's built-in shader. */
   readonly sample?: SurfaceSample;
-  /** How far, in points, a custom `wgsl` shader may sample outside the view; only applies when `wgsl` is set, defaulting to `0`. */
+  /** How far, in points, a custom `wgsl` may sample outside the view; only with `wgsl`, default `0`. */
   readonly maxSampleOffset?: number;
 }
 
@@ -295,7 +419,7 @@ export interface SurfaceLayer {
   readonly shadow?: ShadowExpr;
   readonly backdropFilter?: string | null;
   readonly material?: SurfaceMaterial | null;
-  readonly effect?: SurfaceEffectSpec | null;
+  readonly texture?: SurfaceTextureSpec | null;
   readonly elevation?: number | null;
 }
 
@@ -413,6 +537,8 @@ export interface FeedbackSpec {
     readonly scale: number;
     /** The scale a compact control (an icon button, a choice box) sinks to; `scale` of `1` keeps it still too. */
     readonly compactScale: number;
+    /** Light let into a glass surface while pressed, from 0 to 1 (`0` none). */
+    readonly light?: number;
     /** Vertical press travel in points (`0` by default; extensible). */
     readonly translateY: number;
     /**
@@ -505,6 +631,10 @@ export interface MotionSpec {
     readonly popoverEnter: {
       readonly fromScale: number;
       readonly fromY: number;
+      /** Backdrop blur the surface enters from, in points. */
+      readonly fromBlur?: number;
+      /** Exit pace: `state` reuses the enter timing, `fast` leaves at the fast one. */
+      readonly exitTiming?: 'state' | 'fast';
       readonly timing: 'fast' | 'default';
       /** `true` uses `motion.spring`; a role uses `motion.springs`. */
       readonly spring?: boolean | SpringRole;
@@ -512,6 +642,10 @@ export interface MotionSpec {
     readonly dialogEnter: {
       readonly fromScale: number;
       readonly fromY: number;
+      /** Backdrop blur the surface enters from, in points. */
+      readonly fromBlur?: number;
+      /** Exit pace: `state` reuses the enter timing, `fast` leaves at the fast one. */
+      readonly exitTiming?: 'state' | 'fast';
       readonly timing: 'fast' | 'default' | 'slow';
       /** `true` uses `motion.spring`; a role uses `motion.springs`. */
       readonly spring?: boolean | SpringRole;
@@ -538,6 +672,21 @@ export interface MotionSpec {
 
 export type SlotCorner = number | 'control' | 'container' | 'full';
 export type SlotSize = number | readonly [number, number] | 'same';
+
+/**
+ * A track a row of controls sits in (a tab list, a toolbar): one shape for every track, so a theme
+ * states each the same way and a component reads each through `control(…).track.style`. `"none"`
+ * draws nothing for that part; the component sets no style for it.
+ */
+export interface TrackSpec {
+  /** The fill; `{ surface: "inset" }` is the theme's well. */
+  readonly face: ModeOrFlat<FaceExpr | 'none'>;
+  /** The edge's colour; its width is `metrics.stroke.control`. */
+  readonly edge: ColorExpr | 'none';
+  readonly corner: SlotCorner;
+  /** The surface whose shadow the track takes. */
+  readonly shade: SurfaceRole | 'none';
+}
 
 export interface ControlsSpec {
   readonly button: {
@@ -664,11 +813,11 @@ export interface ControlsSpec {
        * track shows through it; omitted, 1.
        */
       readonly pressedOpacity?: number;
-      readonly background: ModeOrFlat<ColorExpr>;
+      readonly background: ModeOrFlat<FaceExpr>;
       readonly gradient?: ModeOrFlat<string | null>;
       readonly border: ModeOrFlat<ColorExpr>;
       readonly shadow: ShadowExpr;
-      readonly checkedBackground?: ModeOrFlat<ColorExpr>;
+      readonly checkedBackground?: ModeOrFlat<FaceExpr>;
       readonly checkedBorder?: ModeOrFlat<ColorExpr>;
       readonly checkedGradient?: ModeOrFlat<string | null>;
     };
@@ -689,7 +838,9 @@ export interface ControlsSpec {
       readonly pressed: TieredOrFlat<SlotSize>;
       /** The knob's opacity while dragged, as `switch.knob.pressedOpacity`; omitted, 1. */
       readonly pressedOpacity?: number;
-      readonly background: ModeOrFlat<ColorExpr>;
+      readonly background: ModeOrFlat<FaceExpr>;
+      /** The knob's face while dragged; omitted, `background`. */
+      readonly pressedBackground?: ModeOrFlat<FaceExpr>;
       readonly gradient?: ModeOrFlat<string | null>;
       readonly border: ModeOrFlat<ColorExpr | 'none'>;
       readonly shadow: ShadowExpr;
@@ -714,14 +865,13 @@ export interface ControlsSpec {
     };
   };
   readonly tabs: {
-    readonly track: {
-      /** The track's fill; a theme whose track is its well writes `{ surface: "inset" }`. */
-      readonly face: ModeOrFlat<FaceExpr | 'none'>;
-      readonly edge: ColorExpr | 'none';
-      readonly corner: SlotCorner;
-    };
+    readonly track: TrackSpec;
     /** The selected tab's label weight (UISegmentedControl's selected title is semibold); omitted, the `label` weight. */
     readonly selectedWeight?: TieredOrFlat<number>;
+  };
+  /** The track a toolbar or a `ToggleGroup` sits in. */
+  readonly toolbar: {
+    readonly track: TrackSpec;
   };
   readonly well: { readonly edge: ColorExpr | 'none' };
 }
@@ -765,12 +915,14 @@ export type DeepPartial<T> = T extends readonly unknown[]
           | { readonly surface: SurfaceRole }
           | { readonly duration: number; readonly easing: string }
           | MotionSpringSpec
-          | MaterialSpec
-          | SurfaceEffectSpec
+          | SurfaceTextureSpec
       ? T
-      : T extends object
-        ? { readonly [K in keyof T]?: DeepPartial<T[K]> }
-        : T;
+      : // A material spec is all-optional, so it cannot be matched structurally; `fallbackOpacity` is a key no other spec has.
+        'fallbackOpacity' extends keyof T
+        ? T
+        : T extends object
+          ? { readonly [K in keyof T]?: DeepPartial<T[K]> }
+          : T;
 
 export interface ThemePatch extends Omit<
   DeepPartial<ThemeSpec>,

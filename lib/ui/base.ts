@@ -3,6 +3,7 @@
  * inherit sparsely from (`docs/theme.md`).
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
+import { GLASS_EDGE } from './materials';
 import { defineTheme, type ThemeSpec } from './schema';
 
 export const baseSpec: ThemeSpec = {
@@ -35,7 +36,7 @@ export const baseSpec: ThemeSpec = {
       accent: 'oklch(0.93609 0.00346 247.86)',
       brand: 'oklch(0.55192 0.15368 133.676)',
       border: 'oklch(0.84192 0.00298 264.54)',
-      line: 'oklch(0.91973 0.00403 286.32)',
+      line: 'oklch(0.89 0.00403 286.32)',
       input: 'oklch(0.81386 0.003 264.54)',
       ring: 'oklch(0.7307 0.01549 264.473)',
       info: 'oklch(0.53418 0.17531 266.181)',
@@ -58,7 +59,7 @@ export const baseSpec: ThemeSpec = {
       accent: 'oklch(0.32053 0.01145 264.401)',
       brand: 'oklch(0.90469 0.16668 124.297)',
       border: 'oklch(0.32447 0.01141 264.404)',
-      line: 'oklch(0.30863 0.01156 264.391)',
+      line: 'oklch(0.335 0.01156 264.391)',
       input: 'oklch(0.3556 0.01115 264.424)',
       ring: 'oklch(0.49837 0.01905 262.684)',
       info: 'oklch(0.7377 0.13479 263.817)',
@@ -218,8 +219,14 @@ export const baseSpec: ThemeSpec = {
       border: 'border',
       shadow: ['edgeSurface', 'sm'],
       backdropFilter: 'blur(20px)',
-      light: { background: { color: 'popover', alpha: 0.8 } },
-      dark: { background: { color: 'card', alpha: 0.78 } },
+      light: {
+        background: { color: 'popover', alpha: 0.8 },
+        border: GLASS_EDGE.light,
+      },
+      dark: {
+        background: { color: 'card', alpha: 0.78 },
+        border: GLASS_EDGE.dark,
+      },
     },
     accent: {
       background: 'primary',
@@ -436,6 +443,15 @@ export const baseSpec: ThemeSpec = {
         face: { surface: 'inset' },
         edge: 'border',
         corner: 'full',
+        shade: 'inset',
+      },
+    },
+    toolbar: {
+      track: {
+        face: { surface: 'inset' },
+        edge: 'line',
+        corner: 'control',
+        shade: 'none',
       },
     },
     well: { edge: 'border' },

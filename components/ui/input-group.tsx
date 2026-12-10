@@ -22,6 +22,7 @@ import {
   fieldLook,
   fieldSize,
   fieldText,
+  fieldTextClass,
   keyboardAppearance,
 } from '../../lib/ui/field-look';
 import {
@@ -30,7 +31,13 @@ import {
   useFieldControl,
 } from '../../lib/ui/field-state';
 import { colors, controlHeight, metrics, terminal } from '../../lib/ui/theme';
-import { AsText, joinClass, type Live, read } from '../../lib/ui/utils';
+import {
+  AsText,
+  inkClass,
+  joinClass,
+  type Live,
+  read,
+} from '../../lib/ui/utils';
 import {
   Button,
   type ButtonProps,
@@ -67,14 +74,23 @@ export type InputGroupProps = ViewProps & {
  * `ref` too (`ref.focus()` puts the keys in it, as shadcn's forwards its ref; the group holds the
  * input as well, to do the same from an addon); `style` goes over the look's.
  */
-export type InputGroupInputProps = BaseInputProps;
+export type InputGroupInputProps = Omit<BaseInputProps, 'readonly'> & {
+  /** The text is not the user's to change: it lies flat on the quieter edge, still legible. */
+  readOnly?: boolean;
+};
 
 /**
  * A group's control over several lines: `nsh/base`'s `Input` with `multiline`, in the group's
  * text and none of its frame. Every base input prop passes through but `multiline`, `ref` too;
  * `style` goes over the look's.
  */
-export type InputGroupTextareaProps = Omit<BaseInputProps, 'multiline'>;
+export type InputGroupTextareaProps = Omit<
+  BaseInputProps,
+  'multiline' | 'readonly'
+> & {
+  /** The text is not the user's to change: it lies flat on the quieter edge, still legible. */
+  readOnly?: boolean;
+};
 
 /**
  * An addon: what sits beside a group's control — an icon, a word, a button. It takes presses
@@ -196,6 +212,7 @@ export function InputGroupInput(props: InputGroupInputProps) {
     'classList',
     'style',
     'ref',
+    'readOnly',
     'accessibilityLabel',
     'accessibilityDescribedBy',
     'accessibilityState',
@@ -207,10 +224,11 @@ export function InputGroupInput(props: InputGroupInputProps) {
       {...rest}
       ios={{ keyboardAppearance: keyboardAppearance(), ...props.ios }}
       ref={(input) => hold(group, props.ref, input)}
+      readonly={props.readOnly}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={control.state()}
-      class={props.class}
+      class={joinClass(look.class, props.class)}
       classList={props.classList}
       style={[look.style, props.style ?? null]}
     />
@@ -225,6 +243,7 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
     'classList',
     'style',
     'ref',
+    'readOnly',
     'accessibilityLabel',
     'accessibilityDescribedBy',
     'accessibilityState',
@@ -237,10 +256,11 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
       ios={{ keyboardAppearance: keyboardAppearance(), ...props.ios }}
       multiline
       ref={(input) => hold(group, props.ref, input)}
+      readonly={props.readOnly}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={control.state()}
-      class={props.class}
+      class={joinClass(look.class, props.class)}
       classList={props.classList}
       style={[look.style, props.style ?? null]}
     />
@@ -306,7 +326,9 @@ export function InputGroupText(props: InputGroupTextProps) {
       classList={props.classList}
       style={[look.style, props.style ?? null]}
     >
-      <AsText style={look.label}>{props.children}</AsText>
+      <AsText class={look.labelClass} style={look.label}>
+        {props.children}
+      </AsText>
     </View>
   );
 }
@@ -400,16 +422,24 @@ interface InputGroupControlLookOptions {
 
 /**
  * A group's control, as the props of the input in it (spread them): the field's text — its size,
- * its padding, its placeholder, its caret and selection colors — and none of the frame: no fill,
- * no edge and no focus ring, because the group around it draws them. Its height is a lone field's
- * less the group's edge, so a group around one control is as tall as an `Input`.
+ * its padding, its placeholder, its caret and selection colors, and its ink as a class — and none
+ * of the frame: no fill, no edge and no focus ring, because the group around it draws them. Its
+ * height is a lone field's less the group's edge, so a group around one control is as tall as an
+ * `Input`.
  */
 function inputGroupControlLook(o?: InputGroupControlLookOptions) {
   return {
+    get class(): string {
+      return (
+        joinClass(
+          'bg-transparent',
+          fieldTextClass({ multiline: !!read(o?.multiline) }),
+        ) ?? ''
+      );
+    },
     get style(): InputStyle {
       return {
         ...fieldText({ multiline: !!read(o?.multiline), inWell: true }),
-        backgroundColor: 'transparent',
         ...controlOutline(),
         ...read(o?.style),
       };
@@ -501,8 +531,10 @@ function inputGroupAddonLook(
 interface InputGroupTextLook {
   /** The row its icon and its words sit in. */
   readonly style: ViewStyle;
-  /** The words: the field's size, in the muted color (shadcn's `text-muted-foreground`). */
+  /** The words' size; their colour is `labelClass`, so an app's `class` can restyle it. */
   readonly label: TextStyle;
+  /** The words' colour: the muted role (shadcn's `text-muted-foreground`), as a class. */
+  readonly labelClass: string;
 }
 
 /** A group's text (a unit, a word beside an icon): a row in the field's type, muted. */
@@ -515,7 +547,10 @@ const inputGroupTextLook: InputGroupTextLook = {
     };
   },
   get label(): TextStyle {
-    return { fontSize: fieldSize.font, color: colors.mutedForeground };
+    return { fontSize: fieldSize.font };
+  },
+  get labelClass(): string {
+    return inkClass(colors.mutedForeground);
   },
 };
 

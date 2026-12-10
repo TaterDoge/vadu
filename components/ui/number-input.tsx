@@ -2,7 +2,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, ViewStyle } from 'nsh';
-import { platform, signal, split, Text } from 'nsh';
+import { signal, split, Text } from 'nsh';
 import {
   NumberInput as BaseNumberInput,
   type NumberInputProps as BaseNumberInputProps,
@@ -11,10 +11,10 @@ import {
 
 import { disabledClass } from '../../lib/ui/feedback';
 import {
-  edgeClass,
   fieldCornerClass,
   fieldDrawn,
   fieldEdgeClass,
+  wellEdgeClasses,
 } from '../../lib/ui/field-edge';
 import { fieldLook as fieldWellLook, fieldSize } from '../../lib/ui/field-look';
 import {
@@ -32,13 +32,15 @@ import {
 } from '../../lib/ui/icons';
 import { motionClass } from '../../lib/ui/motion';
 import { colors, control, terminal } from '../../lib/ui/theme';
-import { joinClass, type Live } from '../../lib/ui/utils';
+import { inkClass, joinClass, type Live, pointer } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s NumberInput in the look of `numberInputClasses` / `numberInputSteps`. Every base
  * prop passes through; `class`, `inputStyle` and the step props go over the look's.
  */
-export type NumberInputProps = BaseNumberInputProps & {
+export type NumberInputProps = Omit<BaseNumberInputProps, 'readonly'> & {
+  /** The number is not the user's to change: it lies flat, its steps too. */
+  readOnly?: boolean;
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this number field. */
   id?: string;
   /** Default `pair`: chevrons at the end. `split`: − before the field and + after it. `nsh/base`
@@ -60,6 +62,7 @@ export function NumberInput(props: NumberInputProps) {
     'ref',
     'steps',
     'invalid',
+    'readOnly',
     'class',
     'style',
     'hoverStyle',
@@ -68,6 +71,7 @@ export function NumberInput(props: NumberInputProps) {
     'onFocus',
     'onBlur',
     'inputStyle',
+    'inputClass',
     'controlsRight',
     'controlsClass',
     'decrementButtonClass',
@@ -105,6 +109,7 @@ export function NumberInput(props: NumberInputProps) {
   const fieldNode = (buttons: ReturnType<typeof numberInputSteps>) => (
     <BaseNumberInput
       {...rest}
+      readonly={props.readOnly}
       ref={(number) => {
         fieldRef.set(number);
         if (typeof props.ref === 'function') props.ref(number);
@@ -132,6 +137,7 @@ export function NumberInput(props: NumberInputProps) {
         props.focusWithinStyle ?? null,
       ]}
       disabledStyle={[look.disabledStyle ?? null, props.disabledStyle ?? null]}
+      inputClass={joinClass(numberInputTextClass(), props.inputClass)}
       inputStyle={[numberInputText(), props.inputStyle ?? null]}
       controlsRight={props.controlsRight ?? buttons.controlsRight}
       controlsClass={props.controlsClass ?? buttons.controlsClass}
@@ -153,8 +159,6 @@ export function NumberInput(props: NumberInputProps) {
 }
 
 // Private number-input primitives.
-
-const pointer = platform.desktop;
 
 /** The step buttons' feedback: lit under the pointer, darker while pressed, faded where a step does nothing. */
 const stepPress = () =>
@@ -182,7 +186,7 @@ const numberInputClasses = {
       fieldCornerClass(field),
       'flex-row items-stretch overflow-hidden',
       fieldEdgeClass(field),
-      edgeClass({
+      wellEdgeClasses({
         rest: 'border-input',
         hover: true,
         hoverVariant: 'enabled:hover',
@@ -232,7 +236,7 @@ function numberInputLook(o?: {
 function numberInputInvalidFrame(term: boolean): string {
   return term
     ? `h-4 flex-row items-stretch pl-2 border-destructive ${disabledClass()}`
-    : edgeClass({ rest: 'border-destructive', invalid: true });
+    : wellEdgeClasses({ rest: 'border-destructive', invalid: true });
 }
 
 /** The danger frame appended to a number input's own classes (the terminal draws the whole frame). */
@@ -242,25 +246,33 @@ function numberInputInvalidClass(): string {
     : numberInputInvalidFrame(false);
 }
 
-/** A number input's field (`inputStyle`): the label size, tabular figures; at the end of a terminal's band, as a column of numbers reads. */
+/** A number input's field (`inputStyle`): the label size, tabular figures; at the end of a terminal's band, as a column of numbers reads. Its ink is `numberInputTextClass`. */
 function numberInputText(): InputStyle {
   return {
     flex: 1,
     minWidth: 0,
     paddingHorizontal: 8,
     fontSize: fieldSize.font,
-    color: colors.foreground,
     placeholderColor: colors.mutedForeground,
     fontVariant: ['tabular-nums'],
     ...terminalNumberAlign(),
   };
 }
 
+/** A number input's ink as a class, on the input's own text (`inputClass`), so an app's class restyles it. */
+function numberInputTextClass(): string {
+  return inkClass(colors.foreground);
+}
+
+/** A step glyph's ink as a class, on the text. */
+function numberStepGlyphClass(): string {
+  return inkClass(colors.mutedForeground);
+}
+
 /** A step button's glyph: the icon in the muted text color; a terminal's text glyph. */
 function NumberStep(props: { icon: IconNode; size: number }) {
   const glyph = terminalStepGlyph(props.icon);
-  if (glyph)
-    return <Text style={{ color: colors.mutedForeground }}>{glyph}</Text>;
+  if (glyph) return <Text class={numberStepGlyphClass()}>{glyph}</Text>;
   return (
     <Icon icon={props.icon} size={props.size} tint={colors.mutedForeground} />
   );

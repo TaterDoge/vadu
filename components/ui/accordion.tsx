@@ -22,13 +22,19 @@ import {
   disclosurePanel,
   disclosureTriggerLook,
 } from '../../lib/ui/disclosure';
+import { disabledStyle } from '../../lib/ui/feedback';
 import { RowLabel } from '../../lib/ui/rows';
 import { controlSize } from '../../lib/ui/sizes';
+import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import { motion } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
 
 /** `nsh/base`'s Accordion. Every base prop passes through. */
-export type AccordionProps = BaseAccordionProps;
+export type AccordionProps = Omit<BaseAccordionProps, 'onChange'> & {
+  /** The open items' `value`s changed: the values now, and `details` (`reason: "none"`:
+   * `nsh/base` carries no reason for a disclosure). */
+  onValueChange?: (value: string[], details: ChangeDetails) => void;
+};
 
 /** One section. */
 export type AccordionItemProps = BaseAccordionItemProps;
@@ -75,7 +81,12 @@ export type AccordionPanelProps = BaseAccordionPanelProps & {
 
 /** The stack of items. */
 export function Accordion(props: AccordionProps) {
-  return <BaseAccordion {...props} />;
+  return (
+    <BaseAccordion
+      {...props}
+      onChange={(event) => props.onValueChange?.(event.value, baseChange())}
+    />
+  );
 }
 
 /** One section. */
@@ -147,6 +158,8 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
 
   // A trigger of its own disabled is a row, not the item's button: `nsh/base` stops the presses of
   // a disabled item, and takes nothing from a trigger that only dims. The branch follows the prop.
+  // The row is a plain view, which has no `disabled` state, so its fade is a style here rather than
+  // a `disabled:` class: the fill and the ink are still classes the app's `class` restyles.
   return (
     <If
       when={!props.disabled}
@@ -159,14 +172,13 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
           accessibilityState={{ disabled: true }}
           class={joinClass(look.class, props.class)}
           classList={props.classList}
-          style={[look.style, props.style ?? null]}
+          style={[look.style, disabledStyle(), props.style ?? null]}
           hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
           activeStyle={[look.activeStyle, props.activeStyle ?? null]}
           focusVisibleStyle={[
             look.focusVisibleStyle,
             props.focusVisibleStyle ?? null,
           ]}
-          disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
         >
           {row()}
         </View>

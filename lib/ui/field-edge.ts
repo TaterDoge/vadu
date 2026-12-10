@@ -234,7 +234,7 @@ export function fieldFocusFace(field: FieldLook): ViewStyle {
   return focusGround ? { backgroundColor: focusGround } : {};
 }
 
-/** Options of `edgeClass`. */
+/** Options of `wellEdgeClasses`. */
 interface EdgeOptions {
   /** The edge at rest: a border color class (`border-input`). */
   rest: string;
@@ -328,7 +328,7 @@ const HOVER_EDGE_CLASS = {
  * A well's edge as static Tailwind classes: used by terminal fields and class-based wells
  * (`NumberInput`, `timeFieldClass`). Keeps literal class names for Tailwind scanning.
  */
-export function edgeClass(o: EdgeOptions): string {
+export function wellEdgeClasses(o: EdgeOptions): string {
   const focus = o.focus ?? 'focus-within';
   const hover = o.hoverVariant === 'enabled:hover' ? 'enabled:hover' : 'hover';
   const classes = FOCUS_CLASSES[focus];

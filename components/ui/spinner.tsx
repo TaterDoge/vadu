@@ -5,6 +5,7 @@ import type { ViewProps, ViewStyle } from 'nsh';
 import { reduceMotion, split, View } from 'nsh';
 
 import { alpha, control, iconSize } from '../../lib/ui/theme';
+import { joinClass, lookClasses } from '../../lib/ui/utils';
 
 /** A spinner's size, on the theme's icon tiers: the ring's diameter is `iconSize`'s `sm`, `md` or
  * `lg` (12 / 16 / 20 points with a pointer, 16 / 20 / 24 on a touch screen). */
@@ -48,12 +49,15 @@ export function Spinner(props: SpinnerProps) {
         ? iconSize.lg
         : iconSize.md);
   const stroke = () => Math.max(MIN_STROKE, diameter() / STROKE_SHARE);
+  // The ring's stroke and colors are classes, so an app's `class` restyles them; its size and
+  // turn stay styles.
+  const look = () => lookClasses(spinnerRing(diameter, stroke, props.tint));
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[spinnerRing(diameter, stroke, props.tint), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     />
   );
 }

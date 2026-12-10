@@ -23,7 +23,7 @@ import {
   tints,
 } from './theme';
 import type { ResolvedControlMap } from './theme';
-import { type Live, read } from './utils';
+import { type Live, lookClasses, read } from './utils';
 
 /** A choice control resolved recipe (`control("choice")`). */
 export type ChoiceLook = ResolvedControlMap['choice'];
@@ -143,13 +143,14 @@ export interface ChoiceTileOptions {
   style?: Live<ViewStyle | undefined>;
 }
 
-/** The props `choiceTileLook` gives a choice card. */
+/** The props `choiceTileLook` gives a choice card: its fill, edge, corner, ink and disabled opacity
+ * as classes (so an app's `class` restyles them), and the rest as style. */
 export interface ChoiceTileLook {
-  readonly style: ViewStyle;
+  readonly class: string;
+  readonly style: ViewStyle | undefined;
   readonly hoverStyle: ViewStyle | undefined;
-  readonly activeStyle: ViewStyle;
-  readonly focusVisibleStyle: ViewStyle;
-  readonly disabledStyle: ViewStyle;
+  readonly activeStyle: ViewStyle | undefined;
+  readonly focusVisibleStyle: ViewStyle | undefined;
 }
 
 /** What a checkbox's box shows: a check, a dash (indeterminate) or nothing. */
@@ -284,48 +285,64 @@ export function choiceTileLook(
 ): ChoiceTileLook {
   const sink = pressSink();
   const lit = () => !!read(on);
+  /** The card's face: the chosen one while `on`, the rejected edge where `invalid`. The chosen face
+   * is chosen in JS, so an app's `checked:` / `selected:` class comes after it and wins in that state. */
+  const card = (): ViewStyle => {
+    const on = lit();
+    const glide = motion.indicatorGlide;
+    const timed =
+      glide.spring && !reduceMotion()
+        ? cssMotion(glide.timing, glide.spring)
+        : cssMotion(motion.state);
+    return {
+      flex: 1,
+      minWidth: 0,
+      padding: 12,
+      paddingTop: 14,
+      ...rounded(shape.control),
+      borderWidth: stroke.control,
+      borderColor: read(o?.invalid)
+        ? colors.destructive
+        : on
+          ? colors.brand
+          : colors.border,
+      backgroundColor: on ? tints.brand : colors.surface,
+      boxShadow: on ? 'none' : surfaceShadow('raised'),
+      transitionProperty: reduceMotion()
+        ? 'none'
+        : 'transform, border-color, background-color, box-shadow',
+      ...timed,
+      ...(read(o?.style) ?? {}),
+    };
+  };
+  const ring = (): ViewStyle =>
+    choiceInvalidFocus(!!read(o?.invalid), feedback.focusRing());
+  const disabled = (): string => lookClasses(disabledStyle(), 'disabled').class;
+  const hover = (): ViewStyle | undefined =>
+    read(o?.disabled) || lit() ? undefined : { borderColor: colors.faint };
   return {
-    get style(): ViewStyle {
-      const on = lit();
-      const glide = motion.indicatorGlide;
-      const timed =
-        glide.spring && !reduceMotion()
-          ? cssMotion(glide.timing, glide.spring)
-          : cssMotion(motion.state);
-      return {
-        flex: 1,
-        minWidth: 0,
-        padding: 12,
-        paddingTop: 14,
-        ...rounded(shape.control),
-        borderWidth: stroke.control,
-        borderColor: read(o?.invalid)
-          ? colors.destructive
-          : on
-            ? colors.brand
-            : colors.border,
-        backgroundColor: on ? tints.brand : colors.surface,
-        boxShadow: on ? 'none' : surfaceShadow('raised'),
-        transitionProperty: reduceMotion()
-          ? 'none'
-          : 'transform, border-color, background-color, box-shadow',
-        ...timed,
-        ...(read(o?.style) ?? {}),
-      };
+    get class(): string {
+      return [
+        lookClasses(card()).class,
+        lookClasses(hover(), 'hover').class,
+        lookClasses(sink.activeStyle, 'active').class,
+        lookClasses(ring(), 'focus-visible').class,
+        disabled(),
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+    get style(): ViewStyle | undefined {
+      return lookClasses(card()).rest;
     },
     get hoverStyle(): ViewStyle | undefined {
-      return read(o?.disabled) || lit()
-        ? undefined
-        : { borderColor: colors.faint };
+      return lookClasses(hover()).rest;
     },
-    get activeStyle(): ViewStyle {
-      return sink.activeStyle;
+    get activeStyle(): ViewStyle | undefined {
+      return lookClasses(sink.activeStyle).rest;
     },
-    get focusVisibleStyle(): ViewStyle {
-      return choiceInvalidFocus(!!read(o?.invalid), feedback.focusRing());
-    },
-    get disabledStyle(): ViewStyle {
-      return disabledStyle();
+    get focusVisibleStyle(): ViewStyle | undefined {
+      return lookClasses(ring()).rest;
     },
   };
 }

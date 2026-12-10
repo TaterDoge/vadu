@@ -10,7 +10,9 @@ import { ChevronDown, ChevronRight, Icon } from './icons';
 import { motionClass } from './motion';
 import { listRow, type ListRowOptions } from './rows';
 import { controlSize } from './sizes';
+import { type ChangeDetails } from './state';
 import { colors } from './theme';
+import { inkClass, lookClasses } from './utils';
 
 /** Why a disclosure opened or closed: `nsh/base`'s `OpenChangeReason`, under the shared name. */
 export type DisclosureOpenChangeReason = OpenChangeReason;
@@ -22,10 +24,10 @@ export type DisclosureProps = {
   defaultOpen?: boolean;
   children?: JSX.Element;
   /** Told whenever it opens or closes, and why. */
-  onOpenChange?: (event: {
-    open: boolean;
-    reason: DisclosureOpenChangeReason;
-  }) => void;
+  onOpenChange?: (
+    open: boolean,
+    details: ChangeDetails<DisclosureOpenChangeReason>,
+  ) => void;
 };
 
 /** Options of `disclosureTriggerLook`: a row's (`listRow`). */
@@ -38,25 +40,44 @@ export type DisclosureTriggerOptions = ListRowOptions;
  * states; a `RowDivider` among its children above all but the first), with
  * the `group` class, so an accordion's `DisclosureChevron` turns with
  * `group-aria-expanded:`.
+ *
+ * Its fill, edge and corner are the row look's as classes, so the app's
+ * `class` restyles them (`disabled:` follows the trigger's `disabled` state);
+ * its ink is a `text-` class on the row, which the app's own follows. The
+ * hover and pressed fills are `hover:` and `active:` classes too; the
+ * style props (`hoverStyle`, `activeStyle`) keep what no class says.
  */
 export function disclosureTriggerLook(o?: DisclosureTriggerOptions) {
   const row = listRow(o);
   return {
-    class: 'group',
+    get class(): string {
+      // Built where it is applied, so a theme switch redraws the row's fill, its ink and its
+      // disabled fade.
+      return [
+        'group',
+        lookClasses(row.style).class,
+        lookClasses(row.hoverStyle, 'hover').class,
+        lookClasses(row.activeStyle, 'active').class,
+        inkClass(colors.foreground),
+        lookClasses(row.disabledStyle, 'disabled').class,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
     get style(): ViewStyle {
-      return row.style;
+      return lookClasses(row.style).rest ?? {};
     },
     get hoverStyle(): ViewStyle | undefined {
-      return row.hoverStyle;
+      return lookClasses(row.hoverStyle).rest;
     },
-    get activeStyle(): ViewStyle {
-      return row.activeStyle;
+    get activeStyle(): ViewStyle | undefined {
+      return lookClasses(row.activeStyle).rest;
     },
     get focusVisibleStyle(): ViewStyle {
       return row.focusVisibleStyle;
     },
     get disabledStyle(): ViewStyle {
-      return row.disabledStyle;
+      return lookClasses(row.disabledStyle, 'disabled').rest ?? {};
     },
   };
 }

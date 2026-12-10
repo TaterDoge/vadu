@@ -18,7 +18,13 @@ import {
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
 import { Icon } from '@/lib/ui/icons';
-import { colors } from '@/lib/ui/theme';
+import {
+  colors,
+  controlHeight,
+  feedback,
+  rounded,
+  shape,
+} from '@/lib/ui/theme';
 
 import {
   isGlobalShortcut,
@@ -81,7 +87,7 @@ export function ShortcutRow(props: {
           </If>
         </ItemContent>
         <ItemActions style={{ flexWrap: 'wrap' }}>
-          {/* 原生 View 提供录入所需的失焦事件。 */}
+          {/* 原生 View 提供录入所需的失焦事件；外观取自 ghost 按钮，按键与提示共用一块背景。 */}
           <View
             role="button"
             focusable
@@ -100,13 +106,15 @@ export function ShortcutRow(props: {
             style={[
               recordingButton.style,
               {
-                paddingHorizontal: 4,
-                backgroundColor: showPrompt() ? colors.muted : undefined,
+                minHeight: controlHeight.lg,
+                paddingHorizontal: 8,
+                ...rounded(shape.container),
               },
+              showPrompt() ? feedback.hoverStyle() : null,
             ]}
-            hoverStyle={showPrompt() ? null : recordingButton.hoverStyle}
-            activeStyle={showPrompt() ? null : recordingButton.activeStyle}
-            focusVisibleStyle={recordingButton.focusVisibleStyle}
+            hoverStyle={feedback.hoverStyle()}
+            activeStyle={feedback.press('ghost').activeStyle}
+            focusVisibleStyle={feedback.focusRing()}
             disabledStyle={recordingButton.disabledStyle}
             onMouseEnter={props.onHover}
             onFocus={props.onHover}
@@ -117,11 +125,13 @@ export function ShortcutRow(props: {
               when={showPrompt()}
               else={
                 <KbdGroup>
-                  <Each of={keys()}>{(key) => <Kbd>{key()}</Kbd>}</Each>
+                  <Each of={keys()}>
+                    {(key) => <Kbd class="size-6 min-h-6">{key()}</Kbd>}
+                  </Each>
                 </KbdGroup>
               }
             >
-              <Text class="px-2 text-xs font-medium text-muted-foreground">
+              <Text class="text-xs font-medium text-muted-foreground">
                 {label()}
               </Text>
             </If>

@@ -41,7 +41,9 @@ test('首次打开全局键位为空，录入后重开读取自定义组合，�
   await app.keyboard.press('mod+shift+k');
   expect(app.shows(recordingTip)).toBe(false);
   expect(app.shows(`${toggle} >> text:K`)).toBe(true);
-  expect(app.viewStyle(toggle)?.backgroundColor).not.toBe(promptBackground);
+  // 离开后回到未悬停状态：已绑定项不再保留提示背景。
+  await app.hover('id:settings-sidebar');
+  expect(app.viewStyle(toggle)?.backgroundColor).toBeUndefined();
   expect(app.shows('id:shortcut-toast')).toBe(false);
   const storage = app.storage();
   expect(JSON.parse(storage['vadu.config'])).toEqual(

@@ -4,7 +4,12 @@ import { cleanup, computed, signal, Text, View } from 'nsh';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 
@@ -308,7 +313,13 @@ export function ProviderEditor(props: { profileId: string }) {
             testID="provider-protocol"
             accessibilityLabel="API 协议"
           />
-          <SelectContent items={protocols} cover={false} />
+          <SelectContent cover={false}>
+            <Each of={protocols}>
+              {(item) => (
+                <SelectItem value={item().value}>{item().title}</SelectItem>
+              )}
+            </Each>
+          </SelectContent>
         </Select>
       </View>
       <View class="gap-1.5">

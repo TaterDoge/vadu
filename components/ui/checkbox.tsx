@@ -12,6 +12,7 @@ import {
   CheckboxMark,
   type CheckboxMarkKind,
   choiceDims,
+  choiceFaceStyle,
   choiceHitSlop,
   choiceInvalidFocus,
   choiceLook,
@@ -26,16 +27,16 @@ import {
 import { disabledStyle } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
-import { cssMotion } from '../../lib/ui/motion';
-import { baseChange, type ChangeDetails } from '../../lib/ui/state';
-import { colors, feedback, motion } from '../../lib/ui/theme';
 import {
-  AsText,
   inkClass,
   joinClass,
   lookClasses,
-  read,
-} from '../../lib/ui/utils';
+  lookStateClass,
+} from '../../lib/ui/look';
+import { cssMotion } from '../../lib/ui/motion';
+import { baseChange, type ChangeDetails } from '../../lib/ui/state';
+import { colors, feedback, motion, surface } from '../../lib/ui/theme';
+import { AsText, partTestID, read } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s Checkbox in the look of `checkboxLook` (or a choice card when `variant` is `tile`).
@@ -128,6 +129,7 @@ export function Checkbox(props: CheckboxProps) {
     round: () => Boolean(props.round),
     disabled: field.disabled,
     invalid: field.invalid,
+    lit: () => markOf(props) !== null,
   };
   const look = checkboxLook(options);
   const tile = () => props.variant === 'tile';
@@ -182,6 +184,7 @@ export function Checkbox(props: CheckboxProps) {
       indicator={
         props.indicator ?? (
           <CheckboxMark
+            testID={partTestID(props.testID, 'box')}
             // Read here, where the mark is made, so it follows a value the app changes.
             mark={markOf(props)}
             scale={scale}
@@ -221,12 +224,18 @@ interface CheckboxLook {
  * sinking by `press.compactScale` while its row (the `group`) is pressed. `CheckboxMark` fills it.
  */
 function checkboxLook(o?: ChoiceOptions): CheckboxLook {
+  /** The face a chosen box turns over to; the accent where the theme states none. */
+  const face = (): ViewStyle =>
+    choiceLook().checkedStyle ?? surface('primary').style;
   const box = (): ViewStyle => {
     const scale = read(o?.scale);
     const { control: box, height } = choiceDims(scale);
     const look = choiceLook();
     const corner = Math.round(look.corner * (scale ?? 1));
     const glide = motion.indicatorGlide;
+    const well = choiceWell({ look });
+    // A chosen box wears the chosen face's shadow; its fill covers the empty box's, as the light did.
+    const shadow = read(o?.lit) ? face().boxShadow : well.boxShadow;
     return {
       width: box,
       height,
@@ -234,8 +243,12 @@ function checkboxLook(o?: ChoiceOptions): CheckboxLook {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: look.edge.width,
-      ...choiceWell({ look }),
-      ...(read(o?.invalid) ? { borderColor: colors.destructive } : {}),
+      ...well,
+      // A chosen face's image is a state class; the empty box's `bg-none` would clear it.
+      ...(read(o?.lit) && well.backgroundImage === 'none'
+        ? { backgroundImage: undefined }
+        : {}),
+      boxShadow: shadow,
       ...(glide.spring && !reduceMotion()
         ? {
             transitionProperty: 'background-color, border-color, box-shadow',
@@ -246,23 +259,18 @@ function checkboxLook(o?: ChoiceOptions): CheckboxLook {
   };
   return {
     get indicatorClass(): string {
-      const look = choiceLook();
-      return [
+      const cls = [
         choiceSink(),
         lookClasses(box()).class,
-        look.checkedStyle !== null
-          ? 'checked:border-transparent indeterminate:border-transparent'
-          : '',
-        // A chosen box's edge is clear: a disabled one keeps the theme's disabled edge.
-        look.checkedStyle !== null
-          ? lookClasses(
-              { borderColor: look.edge.disabledColor ?? 'transparent' },
-              'disabled',
-            ).class
-          : '',
+        // Rejected, the box keeps the danger edge; chosen, the face's own edge covers it.
+        lookStateClass({ borderColor: colors.destructive }, !!read(o?.invalid)),
+        lookClasses(choiceFaceStyle(face()), 'checked').class,
+        // A mixed value is `indeterminate:`, not `checked:`, and wears the same face.
+        lookClasses(choiceFaceStyle(face()), 'indeterminate').class,
       ]
         .filter(Boolean)
         .join(' ');
+      return cls;
     },
     get indicatorStyle(): ViewStyle | undefined {
       return lookClasses(box()).rest;

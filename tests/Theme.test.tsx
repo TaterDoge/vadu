@@ -184,7 +184,6 @@ test('六套风格随浅深显示模式切换，应用各自的主色、圆角�
         scheme,
         modalRadius: radius,
         glassOverlay: glass,
-        keyFont: 'Lucida Grande',
       });
       expect(selected.neutral).toBe(selected.primary);
       palettes.add(JSON.stringify([selected.background, selected.primary]));

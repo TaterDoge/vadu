@@ -1,6 +1,6 @@
 import { base } from '../lib/ui/base';
 /**
- * shadcn neutral (`new-york-v4`, `neutral`) as a sparse Theme v5 override over `base`
+ * shadcn neutral (`new-york-v4`, `neutral`) as a sparse override over `base`
  * (`docs/theme.md`).
  */
 import { defineTheme } from '../lib/ui/schema';
@@ -96,13 +96,8 @@ export const shadcn = defineTheme({
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
-    plate: {
-      shadow: 'sm',
-      light: { border: 'transparent' },
-      dark: { background: { color: 'input', alpha: 0.3 }, border: 'input' },
-    },
     overlay: { background: 'card' },
-    inverse: {
+    hint: {
       background: 'foreground',
       foreground: 'background',
       border: 'transparent',
@@ -115,15 +110,10 @@ export const shadcn = defineTheme({
       light: { background: { color: 'card', alpha: 0.8 } },
       dark: { background: { color: 'card', alpha: 0.8 } },
     },
-    accent: {
+    primary: {
       shadow: null,
-      light: { border: 'transparent' },
-      dark: { border: 'transparent' },
-    },
-    fill: {
-      shadow: null,
-      light: { background: 'primary', gradient: null, border: 'transparent' },
-      dark: { background: 'primary', gradient: null, border: 'transparent' },
+      light: { gradient: null, border: 'transparent' },
+      dark: { gradient: null, border: 'transparent' },
     },
   },
   feedback: {
@@ -157,54 +147,63 @@ export const shadcn = defineTheme({
   },
   controls: {
     button: {
-      selected: { face: 'accent', ink: 'foreground' },
+      pressed: { face: 'accent', ink: 'foreground' },
       // shadcn's secondary is a borderless `bg-secondary shadow-xs`.
       secondary: { edge: 'none' },
       destructive: { edge: 'none' },
     },
     badge: { corner: 'full', field: { corner: 6 } },
     field: {
-      ground: { light: 'background', dark: { color: 'input', alpha: 0.3 } },
+      face: { light: 'background', dark: { color: 'input', alpha: 0.3 } },
       focus: { color: 'ring' },
     },
     choice: {
       corner: { pointer: 4, touch: 6 },
       shade: 'none',
-      radioChecked: { face: 'none' },
+      radio: { checked: { face: 'none' } },
     },
     // The ring a 16 / 22 ring leaves round its 8 / 10 dot.
-    indicator: { inset: { pointer: 4, touch: 6 } },
+    dot: { inset: { pointer: 4, touch: 6 } },
     switch: {
-      track: { pointer: [32, 18] },
+      size: { pointer: [32, 18] },
       trackOffFace: { light: 'input', dark: 'oklch(0.28969 0 0)' },
-      small: { track: { pointer: [24, 14] } },
+      small: { size: { pointer: [24, 14] } },
       edge: { off: 0, on: 0, color: 'none' },
-      knob: {
+      thumb: {
         // shadcn/ui's switch thumb keeps its size under a press.
-        pressed: 'same',
-        background: { light: 'background', dark: 'foreground' },
+        press: 'same',
+        face: { light: 'background', dark: 'foreground' },
         gradient: null,
-        border: 'transparent',
-        checkedBackground: { light: 'background', dark: 'primary-foreground' },
-        checkedBorder: 'transparent',
+        edge: 'transparent',
+        checked: {
+          face: { light: 'background', dark: 'primary-foreground' },
+          edge: 'transparent',
+        },
       },
     },
-    rail: {
+    track: {
       face: 'muted',
       shade: 'none',
       edge: { color: 'none' },
     },
     slider: {
-      knob: {
+      thumb: {
         size: { pointer: 16 },
-        background: { light: 'background', dark: 'foreground' },
+        face: { light: 'background', dark: 'foreground' },
         gradient: null,
-        border: 'primary',
+        edge: 'primary',
       },
     },
     popup: { corner: 'control' },
     list: { item: { highlight: 'accent', edge: 'none' } },
-    tabs: { track: { face: 'muted', edge: 'none', corner: 'control' } },
+    tabs: {
+      track: { face: 'muted', edge: { color: 'none' }, corner: 'control' },
+      indicator: {
+        shadow: 'sm',
+        light: { border: 'transparent' },
+        dark: { background: { color: 'input', alpha: 0.3 }, border: 'input' },
+      },
+    },
     // shadcn's ToggleGroup draws no track: its on toggle's accent reads on the page, not on muted.
     toolbar: { track: { face: 'none' } },
   },

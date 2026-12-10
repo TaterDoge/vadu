@@ -16,6 +16,12 @@ import { disabledFade } from '../../lib/ui/feedback';
 import { joinFieldState } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconSource } from '../../lib/ui/icons';
+import {
+  inkClass,
+  joinClass,
+  lookClasses,
+  weightClass,
+} from '../../lib/ui/look';
 import { buttonStateTransition, pressSink } from '../../lib/ui/motion';
 import {
   pressStretch,
@@ -43,14 +49,7 @@ import {
   stroke,
   terminal,
 } from '../../lib/ui/theme';
-import {
-  inkClass,
-  joinClass,
-  type Live,
-  lookClasses,
-  pointer,
-  read,
-} from '../../lib/ui/utils';
+import { type Live, pointer, read } from '../../lib/ui/utils';
 
 /** A toggle's size: the theme's three heights, `default` the middle (`sm` and `lg` the steps under
  * and over it). */
@@ -337,13 +336,13 @@ export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
  * and `lg` its steps under and over), padded at its sides when it carries text, its corners a
  * quarter of its side; a hit slop makes a touch target 44 points. Off, a default toggle is bare
  * and an `outline` sits on a field's edge; on (`aria-pressed:`), it takes the chosen ground
- * (`control("button").selected.style`, the accent unless a theme says otherwise) and its ink
- * (`control("button").selected.ink`), a fill that stands off its surface in both appearances,
+ * (`control("button").pressed.style`, the accent unless a theme says otherwise) and its ink
+ * (`control("button").pressed.ink`), a fill that stands off its surface in both appearances,
  * further than the hover's whisper of the text color. Pressed it sinks by `press.compactScale`
  * (none with reduced motion). Keyboard focus: `feedback.focusRing({ offset: 1 })`. Disabled: the
- * theme's face where it replaces one, dimmed otherwise, no hover or press. The ground, its edge
- * and the ink are classes on the toggle, so a label or an icon drawn inside inherits the ink and
- * an app's `class` overrides them.
+ * theme's face where it replaces one, dimmed otherwise, no hover or press. The ground and the
+ * label's ink and weight are classes on the toggle (`aria-pressed:` while on), so a label or an
+ * icon drawn inside inherits them and an app's `class` overrides them.
  */
 function toggleLook(o?: ToggleLookOptions) {
   const outline = o?.variant === 'outline';
@@ -385,19 +384,21 @@ function toggleLook(o?: ToggleLookOptions) {
             }
           : { borderColor: 'transparent' }),
       };
-      const classes = [lookClasses(face).class];
+      const classes: (string | undefined)[] = [lookClasses(face).class];
       if (!split) classes.push(lookClasses(onFill(), 'aria-pressed').class);
-      // One ink, chosen here rather than by state classes: a disabled control's ink must beat the
-      // press state's, and a `disabled:` class and a pressed one do not order against each other.
-      classes.push(
-        inkClass(
-          disabled
-            ? feedback.disabled.ink
-            : on
-              ? onInk()
-              : colors.mutedForeground,
-        ),
-      );
+      // The off ink at rest, the on ink under `aria-pressed:`: an app's own `aria-pressed:text-…`,
+      // written after it, restyles the label and the glyph's container while on (a tint is not
+      // inherited, so `toggleGlyph` is told the colour too). One ink while disabled, where a
+      // `disabled:` class does not order against the press or the selected one.
+      if (disabled) {
+        classes.push(inkClass(feedback.disabled.ink));
+      } else {
+        classes.push(
+          inkClass(colors.mutedForeground),
+          inkClass(onInk(), 'aria-pressed'),
+        );
+      }
+      classes.push(weightClass(font.weight('label')));
       if (split) {
         // The theme's disabled face: an on toggle takes it whole, a bare one stays bare and an
         // outline keeps the theme's edge, as the material path does.
@@ -447,9 +448,7 @@ function toggleLook(o?: ToggleLookOptions) {
     get pressedStyle(): ViewStyle {
       // Only the chosen ground's depth: its fill and edge are the `aria-pressed:` classes below,
       // and a style prop would beat an app's own state class. A shadow is the one part no class draws.
-      return {
-        boxShadow: control('button').selected.style.boxShadow ?? 'none',
-      };
+      return { boxShadow: control('button').pressed.style.boxShadow ?? 'none' };
     },
     get hoverStyle(): ViewStyle | undefined {
       return lookClasses(hover()).rest;
@@ -471,17 +470,14 @@ function toggleLook(o?: ToggleLookOptions) {
 
 /**
  * The label of a `toggleLook` of the same options: the theme's `body` type role (`sm` `detail`,
- * `lg` `label`), medium weight. The ink is the toggle's class, which the label inherits (muted
- * while off, the chosen ink while on); a view that draws its own toggle's label leaves `color`
- * unset so it follows.
+ * `lg` `label`). Its ink and its weight are the toggle's classes, which the label inherits (muted
+ * while off, the chosen ink while on); a view that draws its own toggle's label leaves `color` and
+ * `fontWeight` unset so it follows.
  */
 export function toggleLabel(o?: ToggleLookOptions): TextStyle {
   return {
     get fontSize() {
       return dimensions(o).text;
-    },
-    get fontWeight() {
-      return font.weight('label');
     },
   };
 }
@@ -503,13 +499,13 @@ export function toggleGlyph(
 
 // Private helpers
 
-/** The ground a toggle wears while on (`button.selected.face`), as the style that paints it. */
+/** The ground a toggle wears while on (`button.pressed.face`), as the style that paints it. */
 function onFill(): ViewStyle {
-  return { borderColor: 'transparent', ...control('button').selected.style };
+  return { borderColor: 'transparent', ...control('button').pressed.style };
 }
 
 /** The ink of a toggle's content while on: the selected color, or the text's when the theme names none. */
-const onInk = () => control('button').selected.ink || colors.foreground;
+const onInk = () => control('button').pressed.ink || colors.foreground;
 
 const dimensions = (o?: ToggleLookOptions) =>
   toggleSizes[read(o?.size) ?? 'default'];

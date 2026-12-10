@@ -184,18 +184,6 @@ export const baseSpec: ThemeSpec = {
       light: { border: 'border' },
       dark: { border: 'oklch(0 0 0 / 0.5)' },
     },
-    plate: {
-      foreground: 'foreground',
-      shadow: ['edgeSurface', 'sm'],
-      light: {
-        background: 'card',
-        border: 'border',
-      },
-      dark: {
-        background: 'surface',
-        border: 'oklch(0 0 0 / 0.5)',
-      },
-    },
     overlay: {
       background: 'popover',
       foreground: 'foreground',
@@ -208,7 +196,7 @@ export const baseSpec: ThemeSpec = {
       border: 'border',
       shadow: 'xl',
     },
-    inverse: {
+    hint: {
       background: 'card',
       foreground: 'foreground',
       border: 'border',
@@ -228,27 +216,21 @@ export const baseSpec: ThemeSpec = {
         border: GLASS_EDGE.dark,
       },
     },
-    accent: {
+    primary: {
       background: 'primary',
       foreground: 'primary-foreground',
       shadow: 'edgeAccent',
-      light: { border: 'color-mix(in srgb, {primary} 78%, oklch(0 0 0))' },
-      dark: { border: 'color-mix(in srgb, {primary} 45%, oklch(0 0 0))' },
-    },
-    fill: {
-      foreground: 'primary-foreground',
-      shadow: 'edgeAccent',
+      // The citrus role itself, with a light sheen at the top: buttons, checked choices and
+      // progress runs all read as the one citrus.
       light: {
-        background: 'oklch(0.75073 0.18465 126.794)',
         gradient:
-          'linear-gradient(180deg, oklch(0.80472 0.1815 126.061) 0%, oklch(0.75073 0.18465 126.794) 100%)',
-        border: 'oklch(0.69169 0.17204 126.956)',
+          'linear-gradient(180deg, oklch(0.93 0.14 124) 0%, {primary} 100%)',
+        border: 'color-mix(in srgb, {primary} 78%, oklch(0 0 0))',
       },
       dark: {
-        background: 'oklch(0.83973 0.16469 124.137)',
         gradient:
-          'linear-gradient(180deg, oklch(0.88348 0.15928 123.937) 0%, oklch(0.83973 0.16469 124.137) 100%)',
-        border: 'oklch(0.71963 0.15821 125.456)',
+          'linear-gradient(180deg, oklch(0.92 0.14 124) 0%, {primary} 100%)',
+        border: 'color-mix(in srgb, {primary} 45%, oklch(0 0 0))',
       },
     },
   },
@@ -326,7 +308,7 @@ export const baseSpec: ThemeSpec = {
   controls: {
     button: {
       corner: { sm: 'control', md: 'control', lg: 'control' },
-      selected: { face: { surface: 'accent' }, ink: 'primary-foreground' },
+      pressed: { face: { surface: 'primary' }, ink: 'primary-foreground' },
       secondary: { face: { surface: 'raised' }, edge: 'border' },
       outline: { face: 'none', edge: 'border' },
       destructive: { edge: { color: 'destructive', alpha: 0.32 } },
@@ -334,15 +316,15 @@ export const baseSpec: ThemeSpec = {
     },
     badge: {
       corner: 'control',
-      field: { corner: 'control', ground: 'muted', edge: 'none' },
+      field: { corner: 'control', face: 'muted', edge: 'none' },
     },
     field: {
       trigger: 'field',
-      ground: { light: 'card', dark: 'background' },
-      hover: { ground: 'none' },
+      face: { light: 'card', dark: 'background' },
+      hover: { face: 'none' },
       shade: 'inset',
       edge: { sides: true, color: 'input', bottom: 'input' },
-      focus: { line: false, width: 3, color: 'brand', ground: 'none' },
+      focus: { line: false, width: 3, color: 'brand', face: 'none' },
     },
     choice: {
       size: { pointer: 16, touch: 22 },
@@ -356,24 +338,24 @@ export const baseSpec: ThemeSpec = {
         color: { light: 'input', dark: { color: 'foreground', alpha: 0.2 } },
         disabled: { light: 'input', dark: { color: 'foreground', alpha: 0.4 } },
       },
-      checked: { face: { surface: 'accent' } },
-      radioChecked: { face: { surface: 'accent' } },
+      checked: { face: { surface: 'primary' } },
+      radio: { checked: { face: { surface: 'primary' } } },
     },
     // The ring a 16 / 22 ring leaves round its 6 / 8 dot.
-    indicator: { inset: { pointer: 5, touch: 7 } },
+    dot: { inset: { pointer: 5, touch: 7 } },
     switch: {
-      track: { pointer: [36, 20], touch: [44, 24] },
+      size: { pointer: [36, 20], touch: [44, 24] },
       trackOffFace: { surface: 'inset' },
       small: {
-        track: { pointer: [28, 16], touch: [36, 20] },
-        knob: { pointer: 12, touch: 16 },
+        size: { pointer: [28, 16], touch: [36, 20] },
+        thumb: { pointer: 12, touch: 16 },
       },
       edge: { off: 1, on: 1, color: 'border' },
-      knob: {
+      thumb: {
         size: { pointer: 16, touch: 20 },
         on: 'same',
-        pressed: { pointer: 18, touch: 22 },
-        background: {
+        press: { pointer: 18, touch: 22 },
+        face: {
           light: 'oklch(1 0 0)',
           dark: 'oklch(0.92199 0.00419 271.367)',
         },
@@ -381,23 +363,25 @@ export const baseSpec: ThemeSpec = {
           light: 'linear-gradient(180deg, oklch(1 0 0) 0%, {surface} 100%)',
           dark: 'linear-gradient(180deg, {foreground} 0%, oklch(0.88185 0.00589 264.53) 100%)',
         },
-        border: {
+        edge: {
           light: 'input',
           dark: 'oklch(0.8324 0.00597 264.528)',
         },
         shadow: 'sm',
-        checkedBackground: {
-          light: 'oklch(1 0 0)',
-          dark: 'oklch(1 0 0)',
+        checked: {
+          face: {
+            light: 'oklch(1 0 0)',
+            dark: 'oklch(1 0 0)',
+          },
+          edge: {
+            light: 'oklch(0.72099 0.15728 124.776)',
+            dark: 'oklch(0.71963 0.15821 125.456)',
+          },
+          gradient: null,
         },
-        checkedBorder: {
-          light: 'oklch(0.72099 0.15728 124.776)',
-          dark: 'oklch(0.71963 0.15821 125.456)',
-        },
-        checkedGradient: null,
       },
     },
-    rail: {
+    track: {
       face: {
         light: 'oklch(0.93714 0.00417 271.368)',
         dark: 'oklch(0.33232 0.01134 264.409)',
@@ -406,12 +390,12 @@ export const baseSpec: ThemeSpec = {
       edge: { color: 'border', width: 1 },
     },
     slider: {
-      rail: { pointer: 6, touch: 8 },
+      height: { pointer: 6, touch: 8 },
       band: { pointer: 20, touch: 32 },
-      knob: {
+      thumb: {
         size: { pointer: 14, touch: 20 },
-        pressed: { pointer: 16, touch: 32 },
-        background: {
+        dragging: { pointer: 16, touch: 32 },
+        face: {
           light: 'oklch(1 0 0)',
           dark: 'oklch(0.92199 0.00419 271.367)',
         },
@@ -419,7 +403,7 @@ export const baseSpec: ThemeSpec = {
           light: 'linear-gradient(180deg, oklch(1 0 0) 0%, {surface} 100%)',
           dark: 'linear-gradient(180deg, {foreground} 0%, oklch(0.88185 0.00589 264.53) 100%)',
         },
-        border: {
+        edge: {
           light: 'input',
           dark: 'oklch(0.8324 0.00597 264.528)',
         },
@@ -441,15 +425,27 @@ export const baseSpec: ThemeSpec = {
     tabs: {
       track: {
         face: { surface: 'inset' },
-        edge: 'border',
+        edge: { color: 'border', width: 1 },
         corner: 'full',
         shade: 'inset',
+      },
+      indicator: {
+        foreground: 'foreground',
+        shadow: ['edgeSurface', 'sm'],
+        light: {
+          background: 'card',
+          border: 'border',
+        },
+        dark: {
+          background: 'surface',
+          border: 'oklch(0 0 0 / 0.5)',
+        },
       },
     },
     toolbar: {
       track: {
         face: { surface: 'inset' },
-        edge: 'line',
+        edge: { color: 'line', width: 1 },
         corner: 'control',
         shade: 'none',
       },
@@ -460,14 +456,14 @@ export const baseSpec: ThemeSpec = {
     overview:
       'NSH Gallery: graphite dark and paper light surfaces with citrus lime (`#c6ef6a`) primary fill, continuous squircle corners, ease-out timing motion, and layered surface finishes.',
     elevationNote:
-      'Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `inverse`), and translucent frosted glass (`glass`).',
+      'Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent frosted glass (`glass`).',
     dos: [
       'Preserve the citrus accent (`primary` / `primary-foreground`) for primary actions, active runs, and focus highlights.',
       'Use `inset` wells inside cards and `raised` surfaces for controls sitting on cards, paired with continuous squircle corners.',
       'Apply tactile press feedback (`feedback.press.scale: 0.97` eased by `motion.state`).',
     ],
     donts: [
-      'Do not flatten shadows or remove inner highlights on `card`, `raised`, `inset`, or `plate` surfaces.',
+      'Do not flatten shadows or remove inner highlights on `card`, `raised`, `inset`, or `tabs.indicator` surfaces.',
     ],
     contrastWaivers: [
       {

@@ -16,6 +16,7 @@ import { t } from 'nsh/i18n';
 
 import { disabledClass, pressedClass } from '../../lib/ui/feedback';
 import { Check, Icon, type IconSource, Search } from '../../lib/ui/icons';
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import {
   itemRadius,
@@ -27,7 +28,6 @@ import {
 import { controlSize } from '../../lib/ui/sizes';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import { colors, control, font, rounded, terminal } from '../../lib/ui/theme';
-import { joinClass, lookClasses } from '../../lib/ui/utils';
 import { Kbd } from './kbd';
 
 /** Every prop of `nsh/base` Command, its row choice in the standard's form. */

@@ -13,8 +13,10 @@ import winui from '@/themes/winui';
 
 import { currentSettings } from '../store';
 import { type AppearanceSettings, defaultAppearance } from './config';
+import { accentPalettes, amberForeground } from './palette';
 
-const themes = {
+/** 所选风格的主题；导出给测试读取风格自身的主色。 */
+export const themes = {
   'nsh-gallery': presetTheme,
   shadcn,
   'solid-glass': solidGlass,
@@ -37,14 +39,12 @@ export function setupTheme() {
 }
 
 function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
-  const palette = baseTheme.cssVars[scheme];
+  const palette = accentPalettes[scheme];
   return {
     brand: 'var(--primary)',
-    primary: palette[`accent-${accent}`],
+    primary: palette[accent],
     'primary-foreground':
-      accent === 'amber'
-        ? baseTheme.cssVars.theme['accent-amber-foreground']
-        : palette['accent-color-foreground'],
+      accent === 'amber' ? amberForeground : palette.foreground,
   };
 }
 
@@ -64,23 +64,22 @@ function applyTheme({ style, accent, mode }: AppearanceSettings) {
         });
   const baseVars = baseTheme.cssVars;
   const selectedVars = selected.theme.cssVars;
-  const presetVars = preset.theme.cssVars;
   selectTheme({
     ...selected,
     theme: {
       ...selected.theme,
-      // 补回应用自定义 token。默认色的色样始终显示预设主色。
+      // 补回构建时主题的共用 token；品牌色跟随主色，切换强调色时一起变。
       cssVars: {
         theme: { ...baseVars.theme, ...selectedVars.theme },
         light: {
           ...baseVars.light,
           ...selectedVars.light,
-          'accent-neutral': presetVars.light.primary,
+          brand: 'var(--primary)',
         },
         dark: {
           ...baseVars.dark,
           ...selectedVars.dark,
-          'accent-neutral': presetVars.dark.primary,
+          brand: 'var(--primary)',
         },
       },
     },

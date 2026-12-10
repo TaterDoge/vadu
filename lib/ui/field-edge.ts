@@ -37,8 +37,8 @@ export function fieldDrawn(field: FieldLook): FieldLook {
     bottomRadius: shape.control,
     sideColor: colors.input,
     bottomColor: colors.input,
-    hoverGround: null,
-    focusGround: null,
+    hoverFace: null,
+    focusFace: null,
   };
 }
 
@@ -230,8 +230,8 @@ export function fieldFocusEdge(field: FieldLook, tone: string): ViewStyle {
 
 /** The ground a field turns over to while it has the keys, where the theme states one. */
 export function fieldFocusFace(field: FieldLook): ViewStyle {
-  const { focusGround } = fieldDrawn(field);
-  return focusGround ? { backgroundColor: focusGround } : {};
+  const { focusFace } = fieldDrawn(field);
+  return focusFace ? { backgroundColor: focusFace } : {};
 }
 
 /** Options of `wellEdgeClasses`. */

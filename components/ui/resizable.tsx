@@ -10,9 +10,9 @@ import {
   type ResizablePanelProps as BasePanelProps,
 } from 'nsh/base';
 
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import { colors, feedback, stroke } from '../../lib/ui/theme';
-import { joinClass, lookClasses } from '../../lib/ui/utils';
 
 /** Every prop of `nsh/base` ResizablePanelGroup, plus the handle's look. */
 export type ResizablePanelGroupProps = BaseGroupProps;

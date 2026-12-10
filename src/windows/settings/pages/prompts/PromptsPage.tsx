@@ -257,7 +257,7 @@ function PromptRow(props: {
           >
             <Text
               accessibilityLiveRegion="polite"
-              class="rounded-md bg-accent px-2 py-1 text-xs text-accent-foreground"
+              class="rounded-md bg-accent px-2 py-1 text-xs text-foreground"
             >
               当前使用
             </Text>

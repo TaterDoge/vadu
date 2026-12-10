@@ -15,6 +15,7 @@ import {
   type DisclosurePanelOptions,
   disclosureTriggerLook,
 } from '../../lib/ui/disclosure';
+import { joinClass, stateProps } from '../../lib/ui/look';
 import { RowDivider, RowLabel } from '../../lib/ui/rows';
 import {
   type ChangeDetails,
@@ -24,7 +25,6 @@ import {
   type Slot,
 } from '../../lib/ui/state';
 import { motion } from '../../lib/ui/theme';
-import { joinClass } from '../../lib/ui/utils';
 
 /** Why a collapsible opened or closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
 export type CollapsibleOpenChangeReason = DisclosureOpenChangeReason;
@@ -55,8 +55,6 @@ export type CollapsibleContentProps = Omit<
   /** Padding around the revealed content: where it starts and ends, and the gap between its lines
    * (`disclosurePanel`). */
   panel?: DisclosurePanelOptions;
-  /** 让标题内的其他控件与折叠按钮并列。 */
-  renderHeader?: (trigger: JSX.Element) => JSX.Element;
 };
 
 /** Toggles open: a disclosure row, not a `Button`. String children are the title. */
@@ -148,10 +146,10 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
       accessible
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? undefined}
-      accessibilityState={{
+      {...stateProps(() => ({
         expanded: ctx.open(),
         disabled: Boolean(props.disabled),
-      }}
+      }))}
       class={joinClass(look.class, props.class)}
       classList={props.classList}
       disabled={Boolean(props.disabled)}
@@ -168,19 +166,11 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
       disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
     >
       <RowDivider show={!props.first} />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexGrow: 1,
-          justifyContent: props.children == null ? 'center' : 'flex-start',
-        }}
-      >
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexGrow: 1 }}>
         {(() => {
           // Read once, here where the row is drawn (`marker.tsx` reads in the same shape): a
           // string is the row's label, anything else presses where it lies.
           const kids = props.children;
-          if (kids == null) return null;
           return typeof kids === 'string' ? (
             <RowLabel label={kids} strong />
           ) : (
@@ -209,7 +199,6 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
     'reveal',
     'revealSpring',
     'panel',
-    'renderHeader',
   ]);
   const panel = props.panel;
   return (
@@ -223,9 +212,7 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
       style={[{ alignItems: 'stretch' }, props.style ?? null]}
       content={<View style={disclosurePanel(panel)}>{props.children}</View>}
     >
-      {props.renderHeader
-        ? props.renderHeader(trigger ?? <View />)
-        : (trigger ?? <View />)}
+      {trigger ?? <View />}
     </BaseCollapsible>
   );
 }

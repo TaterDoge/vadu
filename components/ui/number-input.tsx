@@ -30,9 +30,10 @@ import {
   Minus,
   Plus,
 } from '../../lib/ui/icons';
+import { inkClass, joinClass } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import { colors, control, terminal } from '../../lib/ui/theme';
-import { inkClass, joinClass, type Live, pointer } from '../../lib/ui/utils';
+import { type Live, pointer } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s NumberInput in the look of `numberInputClasses` / `numberInputSteps`. Every base
@@ -362,7 +363,7 @@ function terminalNumberLook() {
       return numberInputClasses.frame;
     },
     get style(): ViewStyle {
-      return { backgroundColor: control('field').ground };
+      return { backgroundColor: control('field').face };
     },
     hoverStyle: undefined as ViewStyle | undefined,
     focusWithinStyle: undefined as ViewStyle | undefined,

@@ -140,7 +140,7 @@ export function SettingsWindow() {
           )}
         </NavStack>
       </View>
-      <Toaster closeOnEscape={false} />
+      <Toaster />
     </View>
   );
 }

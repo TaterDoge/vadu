@@ -10,6 +10,7 @@ import {
   type TooltipProps as BaseTooltipProps,
 } from 'nsh/base';
 
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
   type PopupAlign,
   type PopupPositioning,
@@ -31,7 +32,7 @@ import {
   surface,
   surfaceBorderWidth,
 } from '../../lib/ui/theme';
-import { AsText, joinClass, lookClasses } from '../../lib/ui/utils';
+import { AsText } from '../../lib/ui/utils';
 import { Button, type ButtonProps } from './button';
 
 /** Why a tooltip closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
@@ -271,7 +272,7 @@ interface TooltipLookOptions {
 
 /**
  * A tooltip's bubble (`class` and `style`, on the view inside `nsh/base`'s `Tooltip`):
- * the theme's inverse surface (`surface("inverse")`), its face, shadow, edge and backdrop blur.
+ * the theme's hint surface (`surface("hint")`), its face, shadow, edge and backdrop blur.
  * One line: a row 8 points apart, 8 by 4 points of padding,
  * the theme's control corners (`radius-md`); `rich`: a column, 10 points of padding, the
  * theme's container corners (`radius-lg`).
@@ -289,25 +290,25 @@ function tooltipLook(o?: TooltipLookOptions) {
       : 'flex-row items-center gap-2 rounded-(--radius-md) px-2 py-1',
     style: {
       get boxShadow() {
-        return surface('inverse').style.boxShadow ?? 'none';
+        return surface('hint').style.boxShadow ?? 'none';
       },
       get backdropFilter() {
-        return (surface('inverse').style as { backdropFilter?: string })
+        return (surface('hint').style as { backdropFilter?: string })
           .backdropFilter;
       },
       get glassEffect() {
-        return surface('inverse').style.glassEffect;
+        return surface('hint').style.glassEffect;
       },
     } satisfies ViewStyle,
   };
 }
 
 /**
- * The bubble's ground, edge and ink, as classes: the inverse surface's face and edge, and its ink,
+ * The bubble's ground, edge and ink, as classes: the hint surface's face and edge, and its ink,
  * which the bubble's text inherits. Read it where the bubble is drawn, so it follows the theme.
  */
 function bubbleColors(): string {
-  const look = surface('inverse');
+  const look = surface('hint');
   const edge = look.style.borderColor;
   return lookClasses({
     backgroundColor: look.style.backgroundColor,
@@ -340,10 +341,10 @@ function tooltipTitle(): TextStyle {
  * 72%, so the label stays the one the eye lands on.
  */
 function noteInk(): string {
-  return lookClasses({ color: alpha(surface('inverse').ink, noteShare) }).class;
+  return lookClasses({ color: alpha(surface('hint').ink, noteShare) }).class;
 }
 
-/** A shortcut's and a note's ink: the inverse ink at 72%. */
+/** A shortcut's and a note's ink: the hint ink at 72%. */
 const noteShare = 0.72;
 
 type TooltipContextValue = OpenState<OpenChangeReason> & {
@@ -398,7 +399,7 @@ function Bubble(props: BubbleProps) {
       style={[look.style, props.style ?? null]}
     >
       <MaterialLayer
-        look={() => surface('inverse')}
+        look={() => surface('hint')}
         corner={() => rounded(props.rich ? shape.container : shape.control)}
       />
       {props.title !== undefined ? (

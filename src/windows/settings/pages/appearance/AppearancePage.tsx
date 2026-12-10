@@ -1,4 +1,4 @@
-import { Text, token, View } from 'nsh';
+import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { buttonLabel, buttonLook } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import {
   type AppearanceSettings,
   themeStyles,
 } from '../../../../feature/settings/appearance/config';
+import { accentSwatch } from '../../../../feature/settings/appearance/palette';
 import { themePreferences } from '../../../../feature/settings/appearance/theme';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 
@@ -89,7 +90,7 @@ export function AppearancePage() {
               >
                 <View
                   class="h-4 w-4 shrink-0 rounded-full"
-                  style={{ backgroundColor: token(option().token) }}
+                  style={{ backgroundColor: accentSwatch(option().value) }}
                 />
                 <Text class="text-sm text-foreground">{option().label}</Text>
               </RadioGroupItem>
@@ -138,10 +139,13 @@ export function AppearancePage() {
             alignItems: 'center',
           }}
         >
-          <View style={buttonLook('default').style}>
+          <View
+            class={buttonLook('default').class}
+            style={buttonLook('default').style}
+          >
             <Text
               testID="theme-preview-primary"
-              style={[buttonLabel('default'), { fontSize: 14 }]}
+              style={[buttonLabel(), { fontSize: 14 }]}
             >
               强调色预览
             </Text>

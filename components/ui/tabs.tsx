@@ -14,6 +14,13 @@ import {
 import { disabledStyle } from '../../lib/ui/feedback';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconSource } from '../../lib/ui/icons';
+import {
+  inkClass,
+  joinClass,
+  lookClasses,
+  tintClass,
+  weightClass,
+} from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import { controlSize } from '../../lib/ui/sizes';
 import type { ChangeDetails } from '../../lib/ui/state';
@@ -33,16 +40,7 @@ import {
   surface,
   terminal,
 } from '../../lib/ui/theme';
-import {
-  inkClass,
-  joinClass,
-  type Live,
-  lookClasses,
-  partTestID,
-  pointer,
-  read,
-  tintClass,
-} from '../../lib/ui/utils';
+import { type Live, partTestID, pointer, read } from '../../lib/ui/utils';
 
 /** Pill track (`default`) or underlined (`line`) tab list. */
 export type TabsListVariant = 'default' | 'line';
@@ -89,13 +87,17 @@ export type TabsListProps = BaseTabsProps & {
   ruleClass?: string | null;
 };
 
-/** A tab in the list. String children become the label. */
+/** A tab in the list. String children become the label; an icon alone makes a square segment. */
 export type TabsTriggerProps = Omit<BaseTabProps, 'selected' | 'children'> & {
   value: string;
   /** A count drawn in a capsule after the label. */
   count?: number;
   /** Tailwind classes on the count capsule, after its look's (a string label's). */
   countClass?: string | null;
+  /** The icon before the label: a lucide node, or an image source. With no children it is the whole
+   * segment — a square the height of the plate, no label — so give the tab an
+   * `accessibilityLabel`: nothing on screen names it. */
+  icon?: IconSource;
   children?: string | JSX.Element;
 };
 
@@ -254,51 +256,60 @@ export function TabsTrigger(props: TabsTriggerProps) {
   ]);
   const orientation = (): 'horizontal' | 'vertical' =>
     ctx?.orientation() ?? 'horizontal';
+  // No children with an icon: the icon is the whole segment, a square with no label. The look needs
+  // it before it is computed, and it is a question of the props, not of a later render.
+  const iconOnly = kids === undefined && props.icon !== undefined;
   const look = computed(() => listLook(variant(), size(), fill, orientation));
   const selected = () => (ctx ? ctx.value() === props.value : false);
   const tab = computed(() =>
-    look().tab({
-      selected: () => selected(),
-      disabled: () => !!props.disabled,
-    }),
+    look().tab(
+      {
+        selected: () => selected(),
+        disabled: () => !!props.disabled,
+      },
+      iconOnly,
+    ),
   );
 
   const drawn = (
-    <BaseTab
-      {...rest}
-      selected={selected()}
-      onPress={() => {
-        // A press on the already selected tab is not a change: it does not tick.
-        if (!props.disabled && !selected()) selectionHaptic();
-        ctx?.change(props.value, { reason: 'item-press' });
-        props.onPress?.();
-      }}
-      class={joinClass(tab().class, props.class)}
-      classList={props.classList}
-      style={[tab().style, props.style ?? null]}
-      hoverStyle={[tab().hoverStyle ?? null, props.hoverStyle ?? null]}
-      activeStyle={[tab().activeStyle ?? null, props.activeStyle ?? null]}
-      focusVisibleStyle={[
-        tab().focusVisibleStyle,
-        props.focusVisibleStyle ?? null,
-      ]}
-      // The tab's own disabled and selected looks are classes (over the app's `class` above); the
-      // app's `*Style` props are the app's, and still win over them.
-      disabledStyle={props.disabledStyle}
-      selectedStyle={props.selectedStyle}
-      hitSlop={props.hitSlop ?? tab().hitSlop}
-    >
-      {typeof kids === 'string' ? (
-        <TabTitle
-          name={kids}
-          count={props.count}
-          countClass={props.countClass}
-          selected={selected()}
-        />
-      ) : (
-        kids
-      )}
-    </BaseTab>
+    <TabWeightContext.Provider value={true}>
+      <BaseTab
+        {...rest}
+        selected={selected()}
+        onPress={() => {
+          // A press on the already selected tab is not a change: it does not tick.
+          if (!props.disabled && !selected()) selectionHaptic();
+          ctx?.change(props.value, { reason: 'item-press' });
+          props.onPress?.();
+        }}
+        class={joinClass(tab().class, props.class)}
+        classList={props.classList}
+        style={[tab().style, props.style ?? null]}
+        hoverStyle={[tab().hoverStyle ?? null, props.hoverStyle ?? null]}
+        activeStyle={[tab().activeStyle ?? null, props.activeStyle ?? null]}
+        focusVisibleStyle={[
+          tab().focusVisibleStyle,
+          props.focusVisibleStyle ?? null,
+        ]}
+        // The tab's own disabled and selected looks are classes (over the app's `class` above); the
+        // app's `*Style` props are the app's, and still win over them.
+        disabledStyle={props.disabledStyle}
+        selectedStyle={props.selectedStyle}
+        hitSlop={props.hitSlop ?? tab().hitSlop}
+      >
+        {typeof kids === 'string' || iconOnly ? (
+          <TabTitle
+            name={typeof kids === 'string' ? kids : undefined}
+            icon={props.icon}
+            count={props.count}
+            countClass={props.countClass}
+            selected={selected()}
+          />
+        ) : (
+          kids
+        )}
+      </BaseTab>
+    </TabWeightContext.Provider>
   );
 
   return drawn;
@@ -335,18 +346,21 @@ export const TAB_ICON_ROOM = TAB_ICON + 6;
 
 /**
  * A tab's label (and icon, and a count in a capsule): the icon's two tints
- * crossing over as the indicator arrives (`motion.default`). Its ink is the
- * tab's (`TabsTrigger` puts the resting and `selected:` ink on the tab as
- * classes), inherited here, so an app's `class` on the tab restyles the label;
- * the count capsule keeps the quieter ink as its own class. It keeps its
+ * crossing over as the indicator arrives (`motion.default`). Its ink and weight are the
+ * tab's (`TabsTrigger` puts the resting and `selected:` ink and weight on the tab as
+ * classes), inherited here, so an app's `class` on the tab restyles the label; a label
+ * paired with a strip of the app's own states its weight here instead. The count capsule
+ * keeps the quieter ink as its own class. It keeps its
  * natural width (never truncated) and reports it without the icon (`onWidth`):
  * the same whether the icon shows or not, so a row deciding on its icons by it
  * never flips back. `underline`: a terminal marks the selected tab of an
  * underlined strip by underlining its label, where the strip's indicator,
- * thinner than a Cell, does not show.
+ * thinner than a Cell, does not show. A `name` and no icon is a labelled tab; an
+ * icon and no `name` is the whole segment, for an icon-only tab.
  */
 export function TabTitle(props: {
-  name: string;
+  /** The label: left out, the title is its icon alone (an icon-only tab). */
+  name?: string;
   selected: boolean;
   count?: number;
   /** The icon before the name, in the muted color: a lucide `IconNode`, or an image source, such as
@@ -365,6 +379,17 @@ export function TabTitle(props: {
 }) {
   const on = follow(() => (props.selected ? 1 : 0), motion.default);
   const size = SizeContext();
+  // The tab states the label's weight when there is one around it (`TabsTrigger`); a label on its
+  // own states its own, as a plain class the caller's `class` still overrides.
+  const tabWeight = TabWeightContext();
+  const stateWeight = (): string | undefined =>
+    props.selected && control('tabs').selectedWeight
+      ? weightClass(control('tabs').selectedWeight)
+      : undefined;
+  const ownWeight = (): string | undefined =>
+    tabWeight
+      ? undefined
+      : (stateWeight() ?? weightClass(font.weight('label')));
   // An underlined strip's label takes the accent, a filled one the page's ink.
   const listVariant = ListVariantContext();
   const chosenInk = () =>
@@ -404,7 +429,17 @@ export function TabTitle(props: {
   };
   return (
     <View
-      class={props.class}
+      class={joinClass(
+        [
+          // A terminal's underlined strip marks the chosen tab at its label: the row draws it, so
+          // the row states it, and a caller's `class` after it can take it back.
+          props.underline && terminal && props.selected ? 'underline' : '',
+          ownWeight(),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        props.class,
+      )}
       classList={props.classList}
       onLayout={({ bounds }) =>
         props.onWidth?.(bounds.size.width - (props.icon ? TAB_ICON_ROOM : 0))
@@ -434,30 +469,24 @@ export function TabTitle(props: {
           </View>
         </View>
       </If>
-      <Text
-        // The ink is the tab's, as a class: this text sets none, so it inherits the tab's and an
-        // app's `class` on the tab reaches it. Its own `transition-colors` eases that inherited
-        // ink between the resting and the chosen one (the tab's transition does not reach a text).
-        class={motionClass('colors')}
-        // The tab strip is a fixed height: the text follows the system size, but only so far.
-        maxFontSizeMultiplier={1.2}
-        style={{
-          numberOfLines: 1,
-          // No type role has this size: a tab's label is 13 in both tiers (`label` is 14 / 15), 12 on
-          // a small strip.
-          fontSize: size() === 'sm' ? 12 : 13,
-          // A theme may set the selected label heavier (iOS's semibold segment title).
-          fontWeight:
-            (props.selected && control('tabs').selectedWeight) ||
-            font.weight('label'),
-          textDecorationLine:
-            terminal && props.underline && props.selected
-              ? 'underline'
-              : 'none',
-        }}
-      >
-        {props.name}
-      </Text>
+      <If when={!!props.name}>
+        <Text
+          // The ink and the weight are the tab's, as classes: this text sets neither, so it inherits
+          // both and an app's `class` on the tab reaches it. Its own `transition-colors` eases that
+          // inherited ink between the resting and the chosen one.
+          class={motionClass('colors')}
+          // The tab strip is a fixed height: the text follows the system size, but only so far.
+          maxFontSizeMultiplier={1.2}
+          style={{
+            numberOfLines: 1,
+            // No type role has this size: a tab's label is 13 in both tiers (`label` is 14 / 15), 12
+            // on a small strip.
+            fontSize: size() === 'sm' ? 12 : 13,
+          }}
+        >
+          {props.name}
+        </Text>
+      </If>
       <If when={props.count !== undefined}>
         <View class={countLook().class} style={countLook().style}>
           <Text
@@ -538,7 +567,8 @@ function tabsLook(o?: TabsLookOptions) {
     return c === CAPSULE_RADIUS ? height() / 2 : c;
   };
   const corners = (step = 0) => rounded(radius(), step);
-  const plate = () => surface('plate').style;
+  const indicator = () => control('tabs').indicator;
+  const plate = () => indicator().style;
   const plateBorderWidth = () => {
     const edge = plate().borderColor;
     return edge === undefined || edge === 'transparent' ? 0 : stroke.control;
@@ -583,12 +613,13 @@ function tabsLook(o?: TabsLookOptions) {
           ? { start: inset(), end: inset() }
           : { top: inset(), bottom: inset() }),
         ...lookClasses(plateFace()).rest,
-        ...hostBackdrop(surface('plate')),
+        ...hostBackdrop(indicator()),
       };
     },
-    tab(state: TabState): TabLook {
-      // The tab's box: its corner and its (transparent) edge, and the ink of the label it holds —
-      // the resting one and the `selected:` one, so an app's `class` on the tab restyles the label.
+    tab(state: TabState, iconOnly?: boolean): TabLook {
+      // The tab's box: its corner and its (transparent) edge, and the ink and weight of the label it
+      // holds — the resting ones and the `selected:` ones, so an app's `class` on the tab (plain or
+      // under `selected:`) restyles the label.
       const face = (): ViewStyle => ({
         ...corners(inset()),
         borderWidth: plateBorderWidth(),
@@ -600,6 +631,10 @@ function tabsLook(o?: TabsLookOptions) {
             lookClasses(face()).class,
             inkClass(colors.mutedForeground),
             inkClass(colors.foreground, 'selected'),
+            weightClass(font.weight('label')),
+            control('tabs').selectedWeight
+              ? weightClass(control('tabs').selectedWeight, 'selected')
+              : '',
             lookClasses(hoverOf(state), 'hover').class,
             lookClasses(disabledStyle(), 'disabled').class,
           ]
@@ -625,14 +660,19 @@ function tabsLook(o?: TabsLookOptions) {
                   // Concentric with a capsule track: a segment's plate is never narrower than it is
                   // tall, so a short label ("10", "1") stays a round or horizontal capsule instead
                   // of standing on end against the track's semicircle.
-                  ...(pill() ? { minWidth: plateHeight() } : {}),
-                  paddingHorizontal: pill()
-                    ? small()
-                      ? 10
-                      : 12
-                    : spread()
-                      ? 8
-                      : 10,
+                  ...(pill() || iconOnly ? { minWidth: plateHeight() } : {}),
+                  // An icon-only segment has no label to pad: its box is the plate's height square.
+                  ...(iconOnly
+                    ? { paddingHorizontal: 0 }
+                    : {
+                        paddingHorizontal: pill()
+                          ? small()
+                            ? 10
+                            : 12
+                          : spread()
+                            ? 8
+                            : 10,
+                      }),
                 }),
             ...lookClasses(face()).rest,
           };
@@ -719,9 +759,9 @@ function underlineTabsLook(o?: {
             height: stroke.hairline,
           };
     },
-    tab(state: TabState): TabLook {
-      // The tab's box: its corner and its (transparent) edge, and the label's ink — the resting one
-      // and the `selected:` accent, so an app's `class` on the tab restyles the label.
+    tab(state: TabState, iconOnly?: boolean): TabLook {
+      // The tab's box: its corner and its (transparent) edge, and the label's ink and weight — the
+      // resting ones and the `selected:` accent, so an app's `class` on the tab restyles the label.
       const face = (): ViewStyle => ({
         ...rounded(shape.control),
         borderWidth: stroke.control,
@@ -733,6 +773,10 @@ function underlineTabsLook(o?: {
             lookClasses(face()).class,
             inkClass(colors.mutedForeground),
             inkClass(colors.brand, 'selected'),
+            weightClass(font.weight('label')),
+            control('tabs').selectedWeight
+              ? weightClass(control('tabs').selectedWeight, 'selected')
+              : '',
             lookClasses(hoverOf(state), 'hover').class,
             lookClasses(pressed(), 'active').class,
             lookClasses(disabledStyle(), 'disabled').class,
@@ -743,7 +787,13 @@ function underlineTabsLook(o?: {
         get style(): ViewStyle {
           return {
             height: controlSize.tabs,
-            paddingHorizontal: TAB_PAD,
+            // An icon-only segment has no label to pad: a square the strip's height.
+            ...(iconOnly
+              ? {
+                  paddingHorizontal: 0,
+                  ...(vertical() ? {} : { minWidth: controlSize.tabs }),
+                }
+              : { paddingHorizontal: TAB_PAD }),
             // The hairline sits past the tab: below it in a row, at its start in a column.
             ...(vertical() ? { marginStart: 4 } : { marginBottom: 4 }),
             justifyContent: 'center',
@@ -802,6 +852,9 @@ const TabsContext = context<TabsContextValue | null>(null);
 const ListVariantContext = context<() => TabsListVariant>(() => 'default');
 const SizeContext = context<() => TabsSize>(() => 'default');
 const FillContext = context<() => boolean>(() => false);
+/** Whether the tab around a label states its weight as classes (`TabsTrigger` does: it is the view an
+ * app's `class` restyles). A label drawn on its own states its own weight. */
+const TabWeightContext = context(false);
 
 function useTabs() {
   return TabsContext();

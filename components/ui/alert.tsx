@@ -3,6 +3,7 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { context, split, Text, View } from 'nsh';
 
+import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
 import {
   alpha,
@@ -12,12 +13,7 @@ import {
   shape,
   stroke,
 } from '../../lib/ui/theme';
-import {
-  AsText,
-  joinClass,
-  lookClasses,
-  selectionClass,
-} from '../../lib/ui/utils';
+import { AsText } from '../../lib/ui/utils';
 
 /** An alert's variants: `default`, the card's surface in the text color; `destructive`, the danger tone's ink. */
 export type AlertVariant = 'default' | 'destructive';

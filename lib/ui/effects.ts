@@ -71,6 +71,13 @@ fn box_normal(p: vec2f, half: vec2f, corners: vec4f) -> vec2f {
 export type SurfaceShaderKind = 'optics' | 'grain';
 
 /**
+ * The most of a frame's short side the bevel, and with it the rim, may take (0.35 of 20pt is a 7pt
+ * bevel: a small thumb keeps a flat body and a readable edge instead of being all rim). The optics
+ * shader clamps both to it in WGSL, so it holds for every size and every theme.
+ */
+export const LENS_EDGE_SHARE = 0.35;
+
+/**
  * Built-in surface shaders. Every source declares `fn shade(uv: vec2f) -> vec4f`. `maxSampleOffset`
  * is stated only by a shader whose reach is a constant; `optics` derives it from its optics.
  */
@@ -116,10 +123,15 @@ struct Uniforms {
   // Dynamic: light let in by a press, and how clear the glass turns while it is held.
   pressLight: f32,
   clearMix: f32,
+  // How far the tint answers the backdrop's own tone (0 = the tint as it is, 1 = fully adaptive).
+  adaptive: f32,
   // The frame's corner radii: top-left, top-right, bottom-right, bottom-left in points.
   corner: vec4f,
   // The semantic fill, straight alpha: transmitted over the refracted backdrop.
   tint: vec4f,
+  // Dynamic: the key light a pointer sets. xy is the pointer in the frame's points (from the top
+  // left), z how far it is lit (0 = the theme's studio light).
+  light: vec4f,
 }
 ${GEOMETRY}
 
@@ -142,8 +154,12 @@ fn shade(uv: vec2f) -> vec4f {
   let inside = smoothstep(0.5, -0.5, sd);
   let nrm = box_normal(p, half, uniforms.corner);
   let depth = max(-sd, 0.0);
+  // The bevel and its rim never take more than a share of the short side: a 22pt bevel on a 20pt
+  // thumb would be all rim and no body, so both clamp to the control (LENS_EDGE_SHARE).
+  let bevel = min(uniforms.bevel, min(size.x, size.y) * ${LENS_EDGE_SHARE});
+  let rimWidth = min(uniforms.rimWidth, bevel);
   // How far in from the edge, as a share of the bevel: 0 at the rim, 1 at the flat.
-  let x = clamp(depth / max(uniforms.bevel, 0.001), 0.0, 1.0);
+  let x = clamp(depth / max(bevel, 0.001), 0.0, 1.0);
 
   // When held/dragged (clearMix -> 1), frost clears, tint thins, and refraction tightens.
   let eff_bend = uniforms.bend * (1.0 + uniforms.clearMix * 0.25);
@@ -215,40 +231,63 @@ fn shade(uv: vec2f) -> vec4f {
   // What shows through is more vivid, then tinted by the glass's own colour.
   let lum = luma_of(seen);
   var col = clamp(mix(vec3f(lum), seen, uniforms.saturation), vec3f(0.0), vec3f(1.0));
-  col = mix(col, uniforms.tint.rgb, eff_tint_a);
+  // The tint answers what is behind it (adaptive): it deepens over something bright and lifts
+  // over something dark, so the same semantic fill keeps its label readable on either page.
+  let aim = clamp(
+    uniforms.tint.rgb + vec3f((0.5 - lum) * 2.0 * uniforms.adaptive * 0.35),
+    vec3f(0.0),
+    vec3f(1.0)
+  );
+  col = mix(col, aim, eff_tint_a);
 
   // Inner volume of the band: top light, bottom shade, and a soft band along the bevel.
   let dark = uniforms.isDark;
   let lit_top = smoothstep(0.6, 0.0, uv.y);
   let shade_bottom = smoothstep(0.55, 1.0, uv.y);
-  let soft_band = 1.0 - smoothstep(0.0, max(uniforms.bevel * 1.5, 1.0), depth);
+  let soft_band = 1.0 - smoothstep(0.0, max(bevel * 1.5, 1.0), depth);
   col = col + vec3f(1.0) * lit_top * uniforms.inner * mix(0.10, 0.06, dark);
   col = col - vec3f(1.0) * shade_bottom * uniforms.inner * mix(0.10, 0.16, dark);
   col = col + vec3f(1.0) * soft_band * clamp(-nrm.y * 0.5 + 0.5, 0.0, 1.0) * uniforms.inner * 0.08;
   // The refracted band is opaque only where the backdrop picture has pixels.
   let refract_a = clamp(band * cover, 0.0, 1.0);
 
-  // Studio rim: soft bevel band plus a 1.5pt anti-aliased specular lip.
+  // Studio rim: soft bevel band plus a 1.5pt anti-aliased specular lip, lit from the top left. A
+  // pointer on the face (uniforms.light) pools its own light where it is, and along the rim nearest
+  // it: brighter while pressed (light.z 1), a soft hover at 0.55.
   let towards = normalize(vec2f(-0.6, -0.8));
+  let to_light = p - (uniforms.light.xy - half);
+  let lit = clamp(uniforms.light.z, 0.0, 1.0);
+  let spot_r = mix(64.0, 34.0, lit);
+  let spot = select(
+    0.0,
+    lit * exp(-dot(to_light, to_light) / (spot_r * spot_r)),
+    uniforms.light.z > 0.001
+  );
   let key = clamp(dot(nrm, towards), 0.0, 1.0);
   let echo = clamp(dot(nrm, -towards), 0.0, 1.0);
-  let rim_band = (1.0 - smoothstep(0.0, max(uniforms.rimWidth, 0.001), depth)) * inside;
+  let rim_band = (1.0 - smoothstep(0.0, max(rimWidth, 0.001), depth)) * inside;
   let rim_light = rim_band * (key + echo * 0.45) * uniforms.rimShine * 0.35;
   let sharp_lip = (1.0 - smoothstep(0.0, 1.6, depth)) * inside * (0.35 + 0.65 * (key + echo * 0.5)) * uniforms.rimShine;
   // Fresnel: a soft glow that gathers on the lit side of the bevel.
   let fres = pow(1.0 - x, 3.0) * key * uniforms.fresnel * 0.25 * inside;
   let glow = clamp(rim_light + sharp_lip + fres, 0.0, 1.0);
   // Caustic: warm light pooling along the bottom edge.
-  let pool = smoothstep(0.8, 1.0, uv.y) * (1.0 - smoothstep(0.0, max(uniforms.bevel * 2.0, 1.0), depth)) * inside;
+  let pool = smoothstep(0.8, 1.0, uv.y) * (1.0 - smoothstep(0.0, max(bevel * 2.0, 1.0), depth)) * inside;
   let warm_a = clamp(pool * uniforms.caustic * 0.2, 0.0, 1.0);
   // A press lets light in, across the whole face.
   let radial = 1.0 - clamp(length((uv - vec2f(0.5)) * 2.0) * 0.5, 0.0, 1.0);
   let press_a = clamp(uniforms.pressLight * 0.22 * radial * inside, 0.0, 1.0);
 
-  // Light over the refracted band: white (rim, fresnel, press) and warm (caustic) as one layer.
-  let light_a = 1.0 - (1.0 - glow) * (1.0 - warm_a) * (1.0 - press_a);
-  let weight = glow + press_a + warm_a;
-  let light_rgb = (vec3f(1.0) * (glow + press_a) + vec3f(1.0, 0.85, 0.6) * warm_a) / max(weight, 0.001);
+  // A pointer's light also touches the rim it is nearest and pools on the face under it.
+  let rim_spot = clamp(rim_band * spot * uniforms.rimShine * 0.55, 0.0, 1.0);
+  let face_spot = clamp(spot * 0.14 * inside, 0.0, 1.0);
+  // Light over the refracted band: white (rim, fresnel, press, pointer) and warm (caustic), one layer.
+  let light_a =
+    1.0 - (1.0 - glow) * (1.0 - warm_a) * (1.0 - press_a) * (1.0 - rim_spot) * (1.0 - face_spot);
+  let weight = glow + press_a + warm_a + rim_spot + face_spot;
+  let light_rgb = (
+    vec3f(1.0) * (glow + press_a + rim_spot + face_spot) + vec3f(1.0, 0.85, 0.6) * warm_a
+  ) / max(weight, 0.001);
   let out_a = light_a + refract_a * (1.0 - light_a);
   let out_rgb = select(
     vec3f(0.0),
@@ -630,8 +669,10 @@ export function resolveMaterialEffect(
       isDark: mode === 'dark' ? 1 : 0,
       pressLight: 0,
       clearMix: 0,
+      adaptive: o.adaptive,
       corner: [0, 0, 0, 0],
       tint: colors.tint,
+      light: [0, 0, 0, 0],
     },
     maxSampleOffset:
       Math.ceil(bend * (1 + dispersion)) +

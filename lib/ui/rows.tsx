@@ -5,6 +5,7 @@ import { Text, View } from 'nsh';
 
 // What a list's rows look like: a row that is a control, its label and detail, and the hairline
 import { disabledStyle } from './feedback';
+import { inkClass, lookClasses } from './look';
 import { controlSize } from './sizes';
 import {
   colors,
@@ -17,7 +18,7 @@ import {
   TERMINAL_COLUMN,
   TERMINAL_GAP,
 } from './theme';
-import { inkClass, type Live, lookClasses, pointer, read } from './utils';
+import { type Live, pointer, read } from './utils';
 
 /** How far a row's hover fill reaches past its content on each side, and its
  * corners: none in the terminal, where a negative margin rounds away but
@@ -36,13 +37,15 @@ export interface ListRowOptions {
   style?: Live<ViewStyle | undefined>;
 }
 
-/** The props `listRow` gives a pressable row. */
+/** The props `listRow` gives a pressable row: its fill, corner, ink and opacity in every state as
+ * `class` (hover, pressed, disabled), so an app's `class` overrides them; the rest as style. */
 export interface ListRowLook {
+  readonly class: string;
   readonly style: ViewStyle;
   readonly hoverStyle: ViewStyle | undefined;
-  readonly activeStyle: ViewStyle;
+  readonly activeStyle: ViewStyle | undefined;
   readonly focusVisibleStyle: ViewStyle;
-  readonly disabledStyle: ViewStyle;
+  readonly disabledStyle: ViewStyle | undefined;
 }
 
 /**
@@ -58,37 +61,73 @@ export interface ListRowLook {
  * no hover. The hairline above a row that is not the first is a
  * `RowDivider` among its children; the point it takes stays in the padding,
  * so nothing moves.
+ *
+ * Its corner and its `accent` hover, pressed and disabled states are `class` (a `hover:`
+ * `bg-…`), so the app's `class` overrides them (`<Checkbox {...listRow()} class="bg-destructive">`);
+ * the row's layout, and the focus ring (an outline, which a class cannot say yet), are style.
  */
 export function listRow(o?: ListRowOptions): ListRowLook {
   return {
+    get class(): string {
+      return [
+        lookClasses(listRowStyle(o)).class,
+        read(o?.disabled)
+          ? undefined
+          : lookClasses(listRowHover(), 'hover').class,
+        lookClasses(listRowActive(), 'active').class,
+        lookClasses(listRowDisabled(), 'disabled').class,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
     get style(): ViewStyle {
-      return {
-        minHeight: controlSize.row,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: controlSize.gap,
-        paddingVertical: controlSize.padding,
-        paddingTop: controlSize.padding + (o?.first || terminal ? 0 : 1),
-        marginHorizontal: -ROW_BLEED,
-        paddingStart: ROW_BLEED + (o?.start ?? 0),
-        paddingEnd: ROW_BLEED,
-        ...rounded(shape.control),
-        ...(read(o?.style) ?? {}),
-      };
+      return lookClasses(listRowStyle(o)).rest ?? {};
     },
     get hoverStyle(): ViewStyle | undefined {
-      return read(o?.disabled) ? undefined : { backgroundColor: colors.accent };
+      return read(o?.disabled) ? undefined : lookClasses(listRowHover()).rest;
     },
-    get activeStyle(): ViewStyle {
-      return { opacity: feedback.passive.pressedOpacity };
+    get activeStyle(): ViewStyle | undefined {
+      return lookClasses(listRowActive()).rest;
     },
     get focusVisibleStyle(): ViewStyle {
       return feedback.focusRing();
     },
-    get disabledStyle(): ViewStyle {
-      return disabledStyle();
+    get disabledStyle(): ViewStyle | undefined {
+      return lookClasses(listRowDisabled()).rest;
     },
   };
+}
+
+/** A row at rest, before its classes are split off. */
+function listRowStyle(o?: ListRowOptions): ViewStyle {
+  return {
+    minHeight: controlSize.row,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: controlSize.gap,
+    paddingVertical: controlSize.padding,
+    paddingTop: controlSize.padding + (o?.first || terminal ? 0 : 1),
+    marginHorizontal: -ROW_BLEED,
+    paddingStart: ROW_BLEED + (o?.start ?? 0),
+    paddingEnd: ROW_BLEED,
+    ...rounded(shape.control),
+    ...(read(o?.style) ?? {}),
+  };
+}
+
+/** The fill under the pointer. */
+function listRowHover(): ViewStyle {
+  return { backgroundColor: colors.accent };
+}
+
+/** The face while pressed. */
+function listRowActive(): ViewStyle {
+  return { opacity: feedback.passive.pressedOpacity };
+}
+
+/** The face while disabled. */
+function listRowDisabled(): ViewStyle {
+  return disabledStyle();
 }
 
 /**

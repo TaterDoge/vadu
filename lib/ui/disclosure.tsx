@@ -7,12 +7,12 @@ import { View } from 'nsh';
 import type { OpenChangeReason } from 'nsh/base';
 
 import { ChevronDown, ChevronRight, Icon } from './icons';
+import { inkClass, joinClass } from './look';
 import { motionClass } from './motion';
 import { listRow, type ListRowOptions } from './rows';
 import { controlSize } from './sizes';
 import { type ChangeDetails } from './state';
 import { colors } from './theme';
-import { inkClass, lookClasses } from './utils';
 
 /** Why a disclosure opened or closed: `nsh/base`'s `OpenChangeReason`, under the shared name. */
 export type DisclosureOpenChangeReason = OpenChangeReason;
@@ -51,33 +51,25 @@ export function disclosureTriggerLook(o?: DisclosureTriggerOptions) {
   const row = listRow(o);
   return {
     get class(): string {
-      // Built where it is applied, so a theme switch redraws the row's fill, its ink and its
-      // disabled fade.
-      return [
-        'group',
-        lookClasses(row.style).class,
-        lookClasses(row.hoverStyle, 'hover').class,
-        lookClasses(row.activeStyle, 'active').class,
+      return joinClass(
+        joinClass('group', row.class),
         inkClass(colors.foreground),
-        lookClasses(row.disabledStyle, 'disabled').class,
-      ]
-        .filter(Boolean)
-        .join(' ');
+      );
     },
     get style(): ViewStyle {
-      return lookClasses(row.style).rest ?? {};
+      return row.style;
     },
     get hoverStyle(): ViewStyle | undefined {
-      return lookClasses(row.hoverStyle).rest;
+      return row.hoverStyle;
     },
     get activeStyle(): ViewStyle | undefined {
-      return lookClasses(row.activeStyle).rest;
+      return row.activeStyle;
     },
     get focusVisibleStyle(): ViewStyle {
       return row.focusVisibleStyle;
     },
-    get disabledStyle(): ViewStyle {
-      return lookClasses(row.disabledStyle, 'disabled').rest ?? {};
+    get disabledStyle(): ViewStyle | undefined {
+      return row.disabledStyle;
     },
   };
 }
@@ -91,22 +83,19 @@ export interface DisclosurePanelOptions {
   end?: number;
   /** The gap between its lines, default 6. */
   gap?: number;
-  /** 内容与面板底边的距离，默认沿用主题间距。 */
-  paddingBottom?: number;
 }
 
 /**
  * A panel's content under its trigger (a view inside an `AccordionPanel`, or
  * a `Collapsible`'s `content`): padded at the bottom, 12 points with a
- * pointer, 14 on a touch screen, unless `paddingBottom` says otherwise. The
- * padding is the content's, not the panel's: a revealed panel is zero high
- * while closed.
+ * pointer, 14 on a touch screen. The padding is the content's, not the
+ * panel's: a revealed panel is zero high while closed.
  */
 export function disclosurePanel(o?: DisclosurePanelOptions): ViewStyle {
   return {
     paddingStart: o?.start ?? 0,
     paddingEnd: o?.end ?? 0,
-    paddingBottom: o?.paddingBottom ?? controlSize.padding + 6,
+    paddingBottom: controlSize.padding + 6,
     gap: o?.gap ?? 6,
   };
 }
@@ -143,7 +132,6 @@ export function DisclosureChevron(props: DisclosureChevronProps) {
   const icon = () => controlSize.check;
   return props.accordion ? (
     <View
-      testID="disclosure-chevron"
       class={disclosureChevronClass(true)}
       style={{
         width: icon(),

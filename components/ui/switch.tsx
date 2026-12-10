@@ -12,6 +12,7 @@ import { choiceInvalidFocus } from '../../lib/ui/choice';
 import { disabledFade } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
+import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import {
@@ -28,17 +29,10 @@ import {
   TERMINAL_COLUMN,
   TERMINAL_ROW,
 } from '../../lib/ui/theme';
-import {
-  AsText,
-  inkClass,
-  joinClass,
-  type Live,
-  lookClasses,
-  read,
-} from '../../lib/ui/utils';
+import { AsText, type Live, read } from '../../lib/ui/utils';
 
 /**
- * A switch's size: `default` draws the theme's standard knob and track, `sm` draws the compact
+ * A switch's size: `default` draws the theme's standard thumb and track, `sm` draws the compact
  * ones in `switch.small.*` (desktop vs touch scales come from the active input `tier`).
  */
 export type SwitchSize = 'sm' | 'default';
@@ -133,7 +127,7 @@ export function Switch(props: SwitchProps) {
         return (
           <BaseSwitch
             {...rest}
-            // The switch is the knob's `group`: the pointer over the label grows it as over the track.
+            // The switch is the thumb's `group`: the pointer over the label grows it as over the track.
             class={joinClass(
               [
                 'group',
@@ -171,7 +165,7 @@ export function Switch(props: SwitchProps) {
   );
 }
 
-/** A switch's track and knob, in points. */
+/** A switch's track and thumb, in points. */
 interface SwitchGeometry {
   /** The track's outer width. */
   width: number;
@@ -179,26 +173,26 @@ interface SwitchGeometry {
   height: number;
   /** The track's border, on every side. */
   border: number;
-  /** The track's padding, between its border and the knob, on every side. */
+  /** The track's padding, between its border and the thumb, on every side. */
   inset: number;
-  /** The knob's diameter (or width when oval). */
-  knob: number;
-  /** The knob's height when oval (defaults to `knob` for a circular knob). */
-  knobHeight?: number;
+  /** The thumb's diameter (or width when oval). */
+  thumb: number;
+  /** The thumb's height when oval (defaults to `thumb` for a circular thumb). */
+  thumbHeight?: number;
 }
 
-/** Distance from the track's inner border edge to the knob's leading and top edges. */
-const knobOffset = (g: SwitchGeometry, border: number = g.border): number =>
-  (g.height - (g.knobHeight ?? g.knob)) / 2 - border;
+/** Distance from the track's inner border edge to the thumb's leading and top edges. */
+const thumbOffset = (g: SwitchGeometry, border: number = g.border): number =>
+  (g.height - (g.thumbHeight ?? g.thumb)) / 2 - border;
 
 /**
- * How far the knob travels from off to on. Off, it rests at the start of the
+ * How far the thumb travels from off to on. Off, it rests at the start of the
  * track's content box, `border + inset` from the leading edge; on, it must
  * end the same `border + inset` from the trailing edge. So it travels the
- * width less the knob and that gap at both ends.
+ * width less the thumb and that gap at both ends.
  */
-const knobTravel = (g: SwitchGeometry): number =>
-  g.width - 2 * (g.border + g.inset) - g.knob;
+const thumbTravel = (g: SwitchGeometry): number =>
+  g.width - 2 * (g.border + g.inset) - g.thumb;
 
 /**
  * How far presses count past a switch whose track makes up its height, so a
@@ -226,7 +220,7 @@ interface SwitchLookOptions {
   /** Whether the switch is disabled (either a boolean or reactive getter). */
   disabled?: Live<boolean>;
   /**
-   * Whether the theme's disabled surface (`feedback.disabled`) replaces the track and knob when
+   * Whether the theme's disabled surface (`feedback.disabled`) replaces the track and thumb when
    * disabled. Defaults to true; set false when an enclosing row (such as `listRow`) already dims the
    * whole row.
    */
@@ -237,7 +231,7 @@ interface SwitchLookOptions {
 
 /** The props `switchLook` gives a `Switch`. */
 interface SwitchLook {
-  /** Mirrors the track right to left, so the knob rests at the start there. */
+  /** Mirrors the track right to left, so the thumb rests at the start there. */
   readonly trackClass: string;
   readonly trackStyle: ViewStyle;
   readonly thumbClass: string;
@@ -249,62 +243,62 @@ interface SwitchLook {
 
 /** A switch's geometry with every number its states need, resolved for this tier. */
 interface ResolvedSwitchGeometry extends SwitchGeometry {
-  /** The knob's height, where a theme states one apart from its width. */
-  readonly knobHeight: number;
+  /** The thumb's height, where a theme states one apart from its width. */
+  readonly thumbHeight: number;
   readonly onBorder: number;
-  readonly onKnobWidth: number;
-  readonly onKnobHeight: number;
-  readonly knobPressedWidth: number;
-  readonly knobPressedHeight: number;
-  readonly knobHoverWidth: number;
-  readonly knobHoverHeight: number;
-  /** The knob's opacity while held (1: it stays opaque). */
-  readonly knobPressedOpacity: number;
+  readonly onThumbWidth: number;
+  readonly onThumbHeight: number;
+  readonly thumbPressWidth: number;
+  readonly thumbPressHeight: number;
+  readonly thumbHoverWidth: number;
+  readonly thumbHoverHeight: number;
+  /** The thumb's opacity while held (1: it stays opaque). */
+  readonly thumbPressOpacity: number;
 }
 
 /**
- * The track and knob of a size: the theme's `switch` recipe at this tier, or the terminal's own —
- * a shell's switch is its grid's, whatever the theme says. A small switch scales the knob's press
- * by the knob's own shrink, so a theme whose small knob is its knob keeps its feedback.
+ * The track and thumb of a size: the theme's `switch` recipe at this tier, or the terminal's own —
+ * a shell's switch is its grid's, whatever the theme says. A small switch scales the thumb's press
+ * by the thumb's own shrink, so a theme whose small thumb is its thumb keeps its feedback.
  */
 function geometry(size: SwitchSize): ResolvedSwitchGeometry {
   if (terminal) return terminalGeometry();
   const look = control('switch');
   const small = size === 'sm';
-  const knob = small ? look.knobSmallWidth : look.knobWidth;
-  const knobHeight = small ? look.knobSmallHeight : look.knobHeight;
-  const ratioW = knob / look.knobWidth;
-  const ratioH = knobHeight / look.knobHeight;
+  const thumb = small ? look.thumbSmallWidth : look.thumbWidth;
+  const thumbHeight = small ? look.thumbSmallHeight : look.thumbHeight;
+  const ratioW = thumb / look.thumbWidth;
+  const ratioH = thumbHeight / look.thumbHeight;
   const border = look.edge.off;
   const height = small ? look.smallHeight : look.height;
   return {
     width: small ? look.smallWidth : look.width,
     height,
     border,
-    inset: Math.max(0, (height - knobHeight) / 2 - border),
-    knob,
-    knobHeight,
+    inset: Math.max(0, (height - thumbHeight) / 2 - border),
+    thumb,
+    thumbHeight,
     onBorder: look.edge.on,
-    onKnobWidth: look.knobOnWidth * ratioW,
-    onKnobHeight: look.knobOnHeight * ratioH,
-    knobPressedWidth: look.knobPressedWidth * ratioW,
-    knobPressedHeight: look.knobPressedHeight * ratioH,
-    knobHoverWidth: look.knobHoverWidth * ratioW,
-    knobHoverHeight: look.knobHoverHeight * ratioH,
-    knobPressedOpacity: look.knobPressedOpacity,
+    onThumbWidth: look.thumbOnWidth * ratioW,
+    onThumbHeight: look.thumbOnHeight * ratioH,
+    thumbPressWidth: look.thumbPressWidth * ratioW,
+    thumbPressHeight: look.thumbPressHeight * ratioH,
+    thumbHoverWidth: look.thumbHoverWidth * ratioW,
+    thumbHoverHeight: look.thumbHoverHeight * ratioH,
+    thumbPressOpacity: look.thumbPressOpacity,
   };
 }
 
 /**
- * A switch's knob: the `switch` recipe's knob style, the theme stating an open switch's background,
- * edge and gradient in its own words (a field it leaves out keeps the unchecked knob's).
+ * A switch's thumb: the `switch` recipe's thumb style, the theme stating an open switch's background,
+ * edge and gradient in its own words (a field it leaves out keeps the unchecked thumb's).
  */
-function knobLook(on: boolean): ViewStyle {
+function thumbLook(on: boolean): ViewStyle {
   const look = control('switch');
-  const face = look.knobFace(on);
-  const style = look.knobStyle(on);
+  const face = look.thumbFace(on);
+  const style = look.thumbStyle(on);
   if (face?.kind !== 'surface') return style;
-  // A knob that wears a surface takes the whole of it, and a recipe without a gradient of its own
+  // A thumb that wears a surface takes the whole of it, and a recipe without a gradient of its own
   // keeps the surface's.
   const gradient =
     style.backgroundImage === 'none' ? face.style.backgroundImage : undefined;
@@ -316,23 +310,23 @@ function knobLook(on: boolean): ViewStyle {
 }
 
 /**
- * The knob's feedback, as classes: the knob's box never takes a new size, so the open state, the
+ * The thumb's feedback, as classes: the thumb's box never takes a new size, so the open state, the
  * pointer over the switch and a press scale it about its centre — built from the geometry, so a
  * family that brings a recipe and the library's circle take the same path. A size the theme leaves
- * at rest writes no class. A held knob may also turn clear (`pressedOpacity`), the lift of a
- * Liquid Glass knob.
- * A press never moves the knob off its place: on a desktop the press's `active:` ends a frame or
- * more before the new value arrives, so a knob that reached toward the track's centre would spring
+ * at rest writes no class. A held thumb may also turn clear (`pressOpacity`), the lift of a
+ * Liquid Glass thumb.
+ * A press never moves the thumb off its place: on a desktop the press's `active:` ends a frame or
+ * more before the new value arrives, so a thumb that reached toward the track's centre would spring
  * back before it travels — a stall. A grow about the centre leaves the travel one glide.
  */
-function knobFeedbackClasses(
+function thumbFeedbackClasses(
   g: ResolvedSwitchGeometry,
   disabled: boolean,
 ): string[] {
-  /** A size as a scale of the knob's box, to four places (a whole number of points fits). */
-  const of = (size: number) => Number((size / g.knob).toFixed(4));
-  /** A height as a scale of the knob's box. */
-  const ofH = (size: number) => Number((size / g.knobHeight).toFixed(4));
+  /** A size as a scale of the thumb's box, to four places (a whole number of points fits). */
+  const of = (size: number) => Number((size / g.thumb).toFixed(4));
+  /** A height as a scale of the thumb's box. */
+  const ofH = (size: number) => Number((size / g.thumbHeight).toFixed(4));
   /** Both axes together as `scale`, apart as `scale-x` and `scale-y`; none at rest. */
   const scale = (w: number, h: number): string[] =>
     of(w) === 1 && ofH(h) === 1
@@ -345,22 +339,22 @@ function knobFeedbackClasses(
   const live = disabled
     ? []
     : [
-        ...under('group-hover', scale(g.knobHoverWidth, g.knobHoverHeight)),
-        ...under('active', scale(g.knobPressedWidth, g.knobPressedHeight)),
-        ...(g.knobPressedOpacity === 1
+        ...under('group-hover', scale(g.thumbHoverWidth, g.thumbHoverHeight)),
+        ...under('active', scale(g.thumbPressWidth, g.thumbPressHeight)),
+        ...(g.thumbPressOpacity === 1
           ? []
-          : [`active:opacity-[${g.knobPressedOpacity}]`]),
+          : [`active:opacity-[${g.thumbPressOpacity}]`]),
       ];
-  return [...under('checked', scale(g.onKnobWidth, g.onKnobHeight)), ...live];
+  return [...under('checked', scale(g.onThumbWidth, g.onThumbHeight)), ...live];
 }
 
 /**
  * NSH Gallery's switch, as the props of `Switch`'s parts (spread them:
- * `<Switch {...switchLook(() => on())}>`): track, knob geometry, border, and
- * hover/press knob feedback come from the theme's `switch.*` slots (`geometry`). `on` is the
- * value the app owns: the knob follows it, from a press or from elsewhere.
+ * `<Switch {...switchLook(() => on())}>`): track, thumb geometry, border, and
+ * hover/press thumb feedback come from the theme's `switch.*` slots (`geometry`). `on` is the
+ * value the app owns: the thumb follows it, from a press or from elsewhere.
  *
- * The knob's box stays one size; its travel and its hover/press growth are CSS classes, so a
+ * The thumb's box stays one size; its travel and its hover/press growth are CSS classes, so a
  * timing role in the theme paces them and no layout property moves. NSH animates a
  * view's translate and scale as one transform, so one transition carries both: `motion.fast`.
  */
@@ -386,7 +380,7 @@ function switchLook(
   };
 
   return {
-    // The knob sits at the track's physical left (`left`, which keeps its
+    // The thumb sits at the track's physical left (`left`, which keeps its
     // side) and travels right; right to left the whole track is mirrored, so
     // it rests at the start and springs toward the end in either direction.
     get trackClass(): string {
@@ -408,9 +402,9 @@ function switchLook(
         classes.push(
           lookClasses(
             {
-              backgroundColor: surface('accent').style.backgroundColor,
+              backgroundColor: surface('primary').style.backgroundColor,
               borderWidth: g.onBorder,
-              borderColor: surface('fill').style.borderColor,
+              borderColor: surface('primary').style.borderColor,
             },
             'checked',
           ).class,
@@ -441,7 +435,7 @@ function switchLook(
         boxShadow: offSurface
           ? 'none'
           : checked
-            ? surfaceShadow('fill')
+            ? surfaceShadow('primary')
             : surfaceShadow('inset'),
         transitionProperty: reduceMotion()
           ? 'none'
@@ -451,15 +445,15 @@ function switchLook(
     },
     get thumbClass(): string {
       const { g, offSurface } = face();
-      const travel = knobTravel(g);
+      const travel = thumbTravel(g);
       const classes = [
         `checked:translate-x-[${travel}px]`,
-        ...knobFeedbackClasses(g, isDisabled()),
+        ...thumbFeedbackClasses(g, isDisabled()),
       ];
-      const off = knobLook(false);
+      const off = thumbLook(false);
       classes.push(
         lookClasses({
-          borderRadius: Math.min(g.knob, g.knobHeight) / 2,
+          borderRadius: Math.min(g.thumb, g.thumbHeight) / 2,
           backgroundColor: off.backgroundColor,
           borderColor: offSurface ? 'transparent' : off.borderColor,
           borderWidth: offSurface
@@ -470,7 +464,7 @@ function switchLook(
         }).class,
       );
       if (!offSurface) {
-        const on = knobLook(true);
+        const on = thumbLook(true);
         classes.push(
           lookClasses(
             {
@@ -500,20 +494,20 @@ function switchLook(
     get thumbStyle(): ViewStyle {
       const { g, checked, offSurface } = face();
       const border = offSurface ? g.border : checked ? g.onBorder : g.border;
-      const pad = knobOffset(g, border);
-      const knob = offSurface
+      const pad = thumbOffset(g, border);
+      const thumb = offSurface
         ? ({ boxShadow: 'none', backgroundImage: 'none' } as ViewStyle)
-        : knobLook(checked);
+        : thumbLook(checked);
       return {
         ...lookClasses({
           position: 'absolute',
           left: pad,
           top: pad,
-          width: g.knob,
-          height: g.knobHeight,
+          width: g.thumb,
+          height: g.thumbHeight,
         }).rest,
-        backgroundImage: knob.backgroundImage,
-        boxShadow: knob.boxShadow,
+        backgroundImage: thumb.backgroundImage,
+        boxShadow: thumb.boxShadow,
         transitionProperty: reduceMotion() ? 'none' : 'transform, opacity',
         ...cssMotion(
           motion.indicatorGlide.timing,
@@ -555,15 +549,15 @@ function terminalGeometry(): ResolvedSwitchGeometry {
     height: TERMINAL_ROW,
     border: 1,
     inset: 0,
-    knob: TERMINAL_ROW,
-    knobHeight: TERMINAL_ROW,
+    thumb: TERMINAL_ROW,
+    thumbHeight: TERMINAL_ROW,
     onBorder: 1,
-    onKnobWidth: TERMINAL_ROW,
-    onKnobHeight: TERMINAL_ROW,
-    knobPressedWidth: TERMINAL_ROW,
-    knobPressedHeight: TERMINAL_ROW,
-    knobHoverWidth: TERMINAL_ROW,
-    knobHoverHeight: TERMINAL_ROW,
-    knobPressedOpacity: 1,
+    onThumbWidth: TERMINAL_ROW,
+    onThumbHeight: TERMINAL_ROW,
+    thumbPressWidth: TERMINAL_ROW,
+    thumbPressHeight: TERMINAL_ROW,
+    thumbHoverWidth: TERMINAL_ROW,
+    thumbHoverHeight: TERMINAL_ROW,
+    thumbPressOpacity: 1,
   };
 }

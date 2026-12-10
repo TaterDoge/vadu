@@ -23,6 +23,7 @@ import { t } from 'nsh/i18n';
 /** A height the sheet rests at (`detents`, `detent`), from `nsh/base`. */
 export type { SheetDetent } from 'nsh/base';
 
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
 import {
   type ChangeDetails,
@@ -40,7 +41,7 @@ import {
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
-import { AsText, joinClass, lookClasses } from '../../lib/ui/utils';
+import { AsText } from '../../lib/ui/utils';
 import { Action, type ButtonProps } from './button';
 
 /** The edge of the screen a sheet comes from. */

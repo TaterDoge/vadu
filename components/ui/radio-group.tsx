@@ -11,9 +11,9 @@ import {
 } from 'nsh/base';
 
 import {
+  choiceFaceStyle,
   choiceHitSlop,
   choiceInvalidFocus,
-  ChoiceLight,
   choiceLook,
   choiceScales,
   choiceSink,
@@ -29,6 +29,13 @@ import {
   useLabelTarget,
 } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
+import {
+  inkClass,
+  joinClass,
+  lookClasses,
+  lookStateClass,
+  stateProps,
+} from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import {
@@ -40,15 +47,7 @@ import {
   terminal,
   TERMINAL_ROW,
 } from '../../lib/ui/theme';
-import {
-  AsText,
-  inkClass,
-  joinClass,
-  type Live,
-  lookClasses,
-  partTestID,
-  read,
-} from '../../lib/ui/utils';
+import { AsText, type Live, partTestID, read } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s RadioGroup. Every base prop passes through.
@@ -239,15 +238,16 @@ export function RadioRing(props: {
   const height = () => terminalRingHeight(size());
   const border = () => look().edge.width;
   /** A theme that leaves the box empty draws its mark as the ring itself, and keeps the edge while on. */
-  const ringOnly = () => look().radioCheckedStyle === null;
-  const wellStyle = () =>
-    choiceWell({ look: look(), disabled: props.disabled });
-  const ringBorderColor = () => {
-    if (props.invalid) return colors.destructive;
-    if (props.on && !ringOnly() && !props.disabled) return 'transparent';
-    if (ringOnly() && props.on) return colors.primary;
-    return wellStyle().borderColor ?? colors.border;
+  const ringOnly = () => look().radioStyle === null;
+  const wellStyle = () => {
+    const well = choiceWell({ look: look(), disabled: props.disabled });
+    // A chosen ring's face is a state class; the empty ring's `bg-none` would clear its image.
+    return props.on && well.backgroundImage === 'none'
+      ? { ...well, backgroundImage: undefined }
+      : well;
   };
+  /** The face the ring turns over to while on, where the theme states one. */
+  const face = () => (props.on ? look().radioStyle : null);
   const on = follow(() => (props.on ? 1 : 0));
   const ringMotion = (): ViewStyle => {
     const glide = motion.indicatorGlide;
@@ -258,17 +258,21 @@ export function RadioRing(props: {
         }
       : {};
   };
-  const ringStyle = (): ViewStyle => ({
-    width: size(),
-    height: height(),
-    borderRadius: size() / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: border(),
-    ...wellStyle(),
-    borderColor: ringBorderColor(),
-    ...ringMotion(),
-  });
+  const ringStyle = (): ViewStyle => {
+    const well = wellStyle();
+    return {
+      width: size(),
+      height: height(),
+      borderRadius: size() / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: border(),
+      ...well,
+      // The chosen face brings its own shadow; it covers the empty ring's, as the light did.
+      boxShadow: face()?.boxShadow ?? well.boxShadow,
+      ...ringMotion(),
+    };
+  };
   /** The dot's edge and face as classes; its size classes and one of each edge stay in
    * `radioDotClass`, its opacity and the growth stay style. */
   const dotClass = (): string =>
@@ -286,24 +290,36 @@ export function RadioRing(props: {
       { scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
     ],
   });
-  const ring = computed(() => lookClasses(ringStyle()));
+  const ringLook = computed(() => lookClasses(ringStyle()));
+  const ring = computed(() =>
+    joinClass(
+      [
+        choiceSink(),
+        ringLook().class,
+        // A ring-only theme's mark is its own edge, unless the app rejects it.
+        lookStateClass(
+          { borderColor: colors.primary },
+          props.on && ringOnly() && !props.invalid,
+        ),
+        // Rejected, the ring takes the danger edge; chosen, its face's edge covers it.
+        lookStateClass({ borderColor: colors.destructive }, !!props.invalid),
+        lookClasses(choiceFaceStyle(look().radioStyle), 'checked').class,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      props.class,
+    ),
+  );
   return (
     <View
       testID={props.testID}
-      class={joinClass(
-        [choiceSink(), ring().class].filter(Boolean).join(' '),
-        props.class,
-      )}
-      style={ring().rest}
+      // The ring is drawn inside the item, which owns the radio's semantics: give this layer the
+      // same checked state so `checked:` classes apply, and `stateProps` keeps it out of the
+      // accessibility tree.
+      {...stateProps(() => ({ checked: props.on }), { decorative: true })}
+      class={ring()}
+      style={ringLook().rest}
     >
-      {look().radioCheckedStyle === null ? null : (
-        <ChoiceLight
-          on={on}
-          radius={size() / 2}
-          border={border()}
-          fill={look().radioCheckedStyle}
-        />
-      )}
       <View
         testID={partTestID(props.testID, 'dot')}
         class={[radioDotClass(scale()), dotClass()].filter(Boolean).join(' ')}
@@ -314,13 +330,13 @@ export function RadioRing(props: {
 }
 
 /**
- * The checked dot's size classes: the dot the shared `indicator` leaves inside the radio's ring
+ * The checked dot's size classes: the dot the shared `dot` leaves inside the radio's ring
  * (`choice.size`), at rest, and its pointer-over and pressed sizes under the radio's row (`group`),
  * so hovering the label grows the dot as hovering the ring does. A theme whose three rings are
  * equal (`hover` and `pressed` omitted) gets one size.
  */
 function radioDotClass(scale = 1): string {
-  const dot = control('indicator').dot(control('choice').size);
+  const dot = control('dot').dot(control('choice').size);
   const size = (n: number) => Math.round(n * scale);
   const box = (state: string, n: number) =>
     `${state}w-[${size(n)}px] ${state}h-[${size(n)}px]`;
@@ -335,11 +351,11 @@ function radioDotClass(scale = 1): string {
 }
 
 /**
- * The checked dot's stroke: the shared `indicator`'s edge, drawn inside the dot in one color all
+ * The checked dot's stroke: the shared `dot`'s edge, drawn inside the dot in one color all
  * round (WinUI's glyph border), so the dot keeps its size. None where the theme sets none.
  */
 function radioDotEdge(): ViewStyle {
-  const edge = control('indicator').edge;
+  const edge = control('dot').edge;
   return edge === null
     ? {}
     : { borderWidth: edge.width, borderColor: edge.color };

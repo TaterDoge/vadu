@@ -17,6 +17,7 @@ import {
 import { t } from 'nsh/i18n';
 
 import { Icon, Plus, X } from '../../lib/ui/icons';
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
 import {
   alpha,
@@ -27,7 +28,6 @@ import {
   tints,
   windowChrome,
 } from '../../lib/ui/theme';
-import { joinClass, lookClasses } from '../../lib/ui/utils';
 
 /** How tall a title bar is when the window reports no height of its own. */
 export const TITLE_BAR_HEIGHT = 40;

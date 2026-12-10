@@ -444,6 +444,9 @@ test('保存失败保留原绑定，取消录入后重新注册原组合', async
   expect(app.shows('text:无法访问配置，请稍后重试。')).toBe(true);
   expect(app.shows('text:快捷键状态 录入期间已暂停')).toBe(true);
   expect(app.storage()).toEqual(storage);
+  // Escape 先关掉错误提示，再按一次才取消录入并恢复原绑定。
+  await app.keyboard.press('escape');
+  await app.wait(500);
   await app.keyboard.press('escape');
   expect(events(app).at(-1)).toBe(`register:${savedStroke}`);
   await pressShortcut(app, 'alt+k');

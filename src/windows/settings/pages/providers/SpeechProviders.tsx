@@ -10,7 +10,12 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@/components/ui/item';
-import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
@@ -81,7 +86,15 @@ export function SpeechProviders() {
               testID="speech-provider"
               accessibilityLabel="朗读服务"
             />
-            <SelectContent items={providers} cover={false} />
+            <SelectContent cover={false}>
+              <Each of={providers}>
+                {(item) => (
+                  <SelectItem value={item().value} disabled={item().disabled}>
+                    {item().title}
+                  </SelectItem>
+                )}
+              </Each>
+            </SelectContent>
           </Select>
         </ItemActions>
       </Item>

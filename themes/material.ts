@@ -1,6 +1,6 @@
 import { base } from '../lib/ui/base';
 /**
- * Material 3 Expressive (`material-web` v34.0.21 / Compose Material 3 1.5.0) as a sparse Theme v6
+ * Material 3 Expressive (`material-web` v34.0.21 / Compose Material 3 1.5.0) as a sparse Theme v7
  * override over `base` (`docs/theme.md`).
  */
 import { defineTheme } from '../lib/ui/schema';
@@ -148,12 +148,6 @@ export const material = defineTheme({
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
-    plate: {
-      shadow: null,
-      elevation: 0,
-      light: { background: 'secondary', border: 'transparent' },
-      dark: { background: 'secondary', border: 'transparent' },
-    },
     overlay: { border: 'transparent', elevation: 3 },
     modal: {
       border: 'transparent',
@@ -161,7 +155,7 @@ export const material = defineTheme({
       light: { background: 'oklch(0.93251 0.01479 312.24)' },
       dark: { background: 'oklch(0.2859 0.01293 298.633)' },
     },
-    inverse: {
+    hint: {
       border: 'transparent',
       shadow: 'xl',
       elevation: 6,
@@ -182,15 +176,10 @@ export const material = defineTheme({
       light: { background: 'popover' },
       dark: { background: 'popover' },
     },
-    accent: {
+    primary: {
       shadow: null,
-      light: { border: 'transparent' },
-      dark: { border: 'transparent' },
-    },
-    fill: {
-      shadow: null,
-      light: { background: 'primary', gradient: null, border: 'transparent' },
-      dark: { background: 'primary', gradient: null, border: 'transparent' },
+      light: { gradient: null, border: 'transparent' },
+      dark: { gradient: null, border: 'transparent' },
     },
   },
   feedback: {
@@ -269,10 +258,10 @@ export const material = defineTheme({
     },
     badge: {
       corner: 'full',
-      field: { corner: 8, ground: 'none', edge: 'border' },
+      field: { corner: 8, face: 'none', edge: 'border' },
     },
     field: {
-      ground: 'muted',
+      face: 'muted',
       edge: { sides: false, bottom: 'muted-foreground' },
       focus: { line: true, width: 2 },
     },
@@ -289,40 +278,39 @@ export const material = defineTheme({
         disabled: 'muted-foreground',
       },
       checked: { face: 'primary' },
-      radioChecked: { face: 'none' },
+      radio: { checked: { face: 'none' } },
     },
     // The ring a 20 / 24 ring leaves round its 10 / 12 dot; the pointer tier is the base's 5.
-    indicator: { inset: { touch: 6 } },
+    dot: { inset: { touch: 6 } },
     switch: {
-      track: { pointer: [40, 24], touch: [52, 32] },
+      size: { pointer: [40, 24], touch: [52, 32] },
       trackOffFace: 'muted',
       small: {
-        track: { pointer: [32, 20], touch: [40, 24] },
+        size: { pointer: [32, 20], touch: [40, 24] },
       },
       edge: { off: 2, on: 0, color: 'input' },
-      knob: {
+      thumb: {
         on: { pointer: 20, touch: 24 },
-        pressed: { pointer: 22, touch: 28 },
-        background: { light: 'muted-foreground', dark: 'faint' },
+        press: { pointer: 22, touch: 28 },
+        face: { light: 'muted-foreground', dark: 'faint' },
         gradient: null,
-        border: 'transparent',
+        edge: 'transparent',
         shadow: null,
-        checkedBackground: 'primary-foreground',
-        checkedBorder: 'transparent',
+        checked: { face: 'primary-foreground', edge: 'transparent' },
       },
     },
-    rail: {
+    track: {
       face: 'secondary',
       shade: 'none',
       edge: { color: 'none' },
     },
     slider: {
-      rail: { pointer: 4, touch: 6 },
-      knob: {
+      height: { pointer: 4, touch: 6 },
+      thumb: {
         size: { pointer: 16 },
-        background: 'primary',
+        face: 'primary',
         gradient: null,
-        border: 'transparent',
+        edge: 'transparent',
         shadow: null,
       },
     },
@@ -332,7 +320,15 @@ export const material = defineTheme({
     spinner: { trackOpacity: 0 },
     popup: { corner: 'control' },
     list: { item: { highlight: 'accent', edge: 'none' } },
-    tabs: { track: { face: 'none' } },
+    tabs: {
+      track: { face: 'none' },
+      indicator: {
+        shadow: null,
+        elevation: 0,
+        light: { background: 'secondary', border: 'transparent' },
+        dark: { background: 'secondary', border: 'transparent' },
+      },
+    },
     well: { edge: 'none' },
   },
   meta: {

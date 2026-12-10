@@ -1,6 +1,6 @@
 import { base } from '../lib/ui/base';
 /**
- * Windows 11 WinUI 3 as a sparse Theme v6 override over `base` (`docs/theme.md`).
+ * Windows 11 WinUI 3 as a sparse Theme v7 override over `base` (`docs/theme.md`).
  */
 import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
 
@@ -189,11 +189,6 @@ export const winui = defineTheme({
         borderTop: 'oklch(1 0 0 / 0.094)',
       },
     },
-    plate: {
-      shadow: null,
-      light: { border: 'transparent' },
-      dark: { background: 'card', border: 'transparent' },
-    },
     overlay: {
       light: {
         background: { color: 'popover', alpha: 0.85 },
@@ -217,7 +212,7 @@ export const winui = defineTheme({
         material: winuiAcrylic('regular', 24, 1.15, 0.9, 0.025, 'dark'),
       },
     },
-    inverse: {
+    hint: {
       border: 'line',
       shadow: 'md',
       light: {
@@ -242,28 +237,17 @@ export const winui = defineTheme({
         material: winuiAcrylic('thin', 32, 1.3, 0.78, 0.045, 'dark'),
       },
     },
-    accent: {
+    primary: {
       shadow: null,
       light: {
+        gradient: null,
         border: 'oklch(0.52768 0.14982 252.341)',
         borderBottom: 'oklch(0.34485 0.10621 252.962)',
       },
       dark: {
+        gradient: null,
         border: 'oklch(0.81732 0.11439 230)',
         borderBottom: 'oklch(0.7208 0.10826 230.667)',
-      },
-    },
-    fill: {
-      shadow: null,
-      light: {
-        background: 'primary',
-        gradient: null,
-        border: 'oklch(0.52768 0.14982 252.341)',
-      },
-      dark: {
-        background: 'primary',
-        gradient: null,
-        border: 'oklch(0.81732 0.11439 230)',
       },
     },
   },
@@ -363,11 +347,11 @@ export const winui = defineTheme({
     field: {
       trigger: 'button',
       // TextBox: ControlFillColorDefault, Secondary under the pointer, InputActive with the keys.
-      ground: controlFill,
+      face: controlFill,
       // TextBox draws no inner shadow.
       shade: 'none',
       hover: {
-        ground: {
+        face: {
           light: 'oklch(0.98211 0 0 / 0.502)',
           dark: 'oklch(1 0 0 / 0.082)',
         },
@@ -376,7 +360,7 @@ export const winui = defineTheme({
       focus: {
         line: true,
         width: 2,
-        ground: { light: 'oklch(1 0 0)', dark: 'oklch(0.235 0 0 / 0.702)' },
+        face: { light: 'oklch(1 0 0)', dark: 'oklch(0.235 0 0 / 0.702)' },
       },
     },
     choice: {
@@ -388,14 +372,14 @@ export const winui = defineTheme({
       shade: 'none',
       edge: { color: 'input', disabled: 'input' },
       checked: { face: 'primary' },
-      radioChecked: { face: 'primary' },
+      radio: { checked: { face: 'primary' } },
     },
     // RadioButton_themeresources.xaml: a 20 / 24 ring leaves its CheckGlyph 12 / 14 / 10 inside a
     // 4 / 3 / 5 ring (5 / 4 / 6 on a touch screen); the Slider thumb's 20 / 26 disc leaves the same
     // ring round a 12 / 14 / 10 dot (16 / 18 / 14 on a touch screen). CircleElevationBorderBrush
     // strokes the dot 1px inside one color all round, the ControlStrokeColorDefault the slider's
-    // knob edge takes.
-    indicator: {
+    // thumb edge takes.
+    dot: {
       inset: { pointer: 4, touch: 5 },
       hover: { pointer: 3, touch: 4 },
       pressed: { pointer: 5, touch: 6 },
@@ -406,45 +390,44 @@ export const winui = defineTheme({
       color: 'primary',
     },
     switch: {
-      track: { pointer: [40, 20], touch: [44, 22] },
+      size: { pointer: [40, 20], touch: [44, 22] },
       small: {
-        track: { pointer: [32, 16], touch: [36, 18] },
-        knob: { pointer: 10, touch: 12 },
+        size: { pointer: [32, 16], touch: [36, 18] },
+        thumb: { pointer: 10, touch: 12 },
       },
       edge: { on: 0, color: 'input' },
-      knob: {
+      thumb: {
         size: { pointer: 12, touch: 14 },
-        // `ToggleSwitch_themeresources.xaml`: the knob is 12, 14 under the pointer, 17 × 14 pressed.
+        // `ToggleSwitch_themeresources.xaml`: the thumb is 12, 14 under the pointer, 17 × 14 pressed.
         hover: { pointer: 14, touch: 16 },
-        pressed: { pointer: [17, 14], touch: [20, 16] },
-        background: { light: 'muted-foreground', dark: 'muted-foreground' },
+        press: { pointer: [17, 14], touch: [20, 16] },
+        face: { light: 'muted-foreground', dark: 'muted-foreground' },
         gradient: null,
-        border: 'transparent',
+        edge: 'transparent',
         shadow: null,
-        checkedBackground: 'primary-foreground',
-        checkedBorder: 'transparent',
+        checked: { face: 'primary-foreground', edge: 'transparent' },
       },
     },
-    rail: {
+    track: {
       face: 'input',
       shade: 'none',
       edge: { color: 'none' },
     },
     slider: {
-      rail: { pointer: 4, touch: 6 },
+      height: { pointer: 4, touch: 6 },
       band: { pointer: 32, touch: 36 },
-      knob: {
+      thumb: {
         // `Slider_themeresources.xaml`: the thumb's slot is 18, but its Border has Margin -2, so the
         // disc drawn is 22 with its 1px edge inside. Ours is 20 with the 1-point edge outside it:
         // 22 all told, a 1 + 4 ring around the 12 dot as WinUI's. It stays put while pointer-over
         // and pressed change the inner dot (12 / 14 / 10).
         size: { pointer: 20, touch: 26 },
-        pressed: 'same',
+        dragging: 'same',
         // ControlSolidFillColorDefault: light #FFFFFF, dark #454545.
-        background: { dark: 'oklch(0.39042 0 0)' },
+        face: { dark: 'oklch(0.39042 0 0)' },
         gradient: null,
         // The raised control's bevel, the same edge a WinUI button uses for ControlElevationBorder.
-        border: { light: 'oklch(0 0 0 / 0.059)', dark: 'oklch(1 0 0 / 0.071)' },
+        edge: { light: 'oklch(0 0 0 / 0.059)', dark: 'oklch(1 0 0 / 0.071)' },
         shadow: null,
       },
     },
@@ -455,16 +438,21 @@ export const winui = defineTheme({
     list: { item: { highlight: subtleFill, hover: subtleFill, edge: 'none' } },
     tabs: {
       track: {
-        edge: 'line',
+        edge: { color: 'line' },
         corner: 'control',
+      },
+      indicator: {
+        shadow: null,
+        light: { border: 'transparent' },
+        dark: { background: 'card', border: 'transparent' },
       },
     },
   },
   meta: {
     overview:
-      'Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, layered Fluent 2 Acrylic (overlay, glass, inverse, modal) with backdrop blur, specular rim and acrylic noise grain, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).',
+      'Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, layered Fluent 2 Acrylic (overlay, glass, hint, modal) with backdrop blur, specular rim and acrylic noise grain, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).',
     elevationNote:
-      'WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. `fluent-acrylic` layers: `overlay` regular blur 30 saturate 1.25 fallbackOpacity 0.85 (noise 0.04), `glass` thin blur 32 saturate 1.3 fallbackOpacity 0.78 (noise 0.045), `inverse` regular blur 24 saturate 1.2 fallbackOpacity 0.85 (noise 0.03), `modal` regular blur 24 saturate 1.15 fallbackOpacity 0.9 (noise 0.025). Each fallback opacity keeps reading text legible without the GPU. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.',
+      'WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. `fluent-acrylic` layers: `overlay` regular blur 30 saturate 1.25 fallbackOpacity 0.85 (noise 0.04), `glass` thin blur 32 saturate 1.3 fallbackOpacity 0.78 (noise 0.045), `hint` regular blur 24 saturate 1.2 fallbackOpacity 0.85 (noise 0.03), `modal` regular blur 24 saturate 1.15 fallbackOpacity 0.9 (noise 0.025). Each fallback opacity keeps reading text legible without the GPU. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.',
     dos: [
       'Use `focus.style: "double"` (2px outer ring + 1px inner separator) and WinUI decelerate motion.',
     ],

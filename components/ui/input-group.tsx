@@ -30,14 +30,9 @@ import {
   joinFieldState,
   useFieldControl,
 } from '../../lib/ui/field-state';
+import { inkClass, joinClass } from '../../lib/ui/look';
 import { colors, controlHeight, metrics, terminal } from '../../lib/ui/theme';
-import {
-  AsText,
-  inkClass,
-  joinClass,
-  type Live,
-  read,
-} from '../../lib/ui/utils';
+import { AsText, type Live, read } from '../../lib/ui/utils';
 import {
   Button,
   type ButtonProps,

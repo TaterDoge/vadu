@@ -6,6 +6,7 @@ import type { JSX, MotionSpec, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { createMotion, platform, reduceMotion, View } from 'nsh';
 
 import { CheckMark } from './icons';
+import { lookClasses } from './look';
 import { createBlurEnter, motionClass } from './motion';
 import { hostBackdrop, SurfaceFrame } from './surface';
 import {
@@ -22,7 +23,6 @@ import {
   terminal,
   TERMINAL_COLUMN,
 } from './theme';
-import { lookClasses } from './utils';
 
 /** A look drawn as classes and the style that is left: what `lookClasses` returns for a text. */
 export interface DialogTextLook {

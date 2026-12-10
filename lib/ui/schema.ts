@@ -1,12 +1,12 @@
 /**
- * Theme v6 schema and sparse inheritance builder (`docs/theme.md`).
+ * Theme v7 schema and sparse inheritance builder (`docs/theme.md`).
  *
  * A theme is five orthogonal TypeScript layers derived from one `base` theme via `defineTheme()`:
  * 1. `tokens`   — the core CSS variables compiled into `theme.json`, including `font-sans` / `font-mono`
  * 2. `metrics`  — pointer/touch dimensions, icon sizes, strokes, and per-role font weight/tracking
- * 3. `surfaces` — 11 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
+ * 3. `surfaces` — 9 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
  * 4. `feedback` & `motion` — unified hover/press/focus/disabled feedback primitives and motion timings/presets
- * 5. `controls` — 14 sparse control recipes with numerical/degenerate defaults (no theme-ID branches)
+ * 5. `controls` — 15 sparse control slots with numerical/degenerate defaults (no theme-ID branches)
  *
  * L1 `ThemeParadigm` (`paradigm.ts`) is an authoring shorthand. `defineTheme` expands it into these
  * L2 fields and does not store `paradigm` on the resolved `ThemeSpec`.
@@ -253,6 +253,12 @@ export interface LiquidGlassOpticsSpec {
   readonly fresnel?: number;
   /** Caustic along the bottom edge. */
   readonly caustic?: number;
+  /**
+   * How far the tint answers the backdrop's own luminance, 0 to 1: over a bright backdrop the fill
+   * deepens, over a dark one it lifts, so the same semantic tint keeps its label readable on either
+   * page. `0` (or absent) keeps the tint exactly as stated.
+   */
+  readonly adaptive?: number;
 }
 
 /** One inner-light layer: an inset `boxShadow` (`inset <x> <y> <blur> <spread> <color>`). */
@@ -394,19 +400,17 @@ export interface SurfaceTextureSpec {
   readonly maxSampleOffset?: number;
 }
 
-/** The 11 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `knob` in controls). */
+/** The 9 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `thumb` and `tabs.indicator` in controls). */
 export type SurfaceRole =
   | 'card'
   | 'chrome'
   | 'raised'
   | 'inset'
-  | 'plate'
   | 'overlay'
   | 'modal'
-  | 'inverse'
+  | 'hint'
   | 'glass'
-  | 'accent'
-  | 'fill';
+  | 'primary';
 
 export interface SurfaceLayer {
   readonly background?: ColorExpr | null;
@@ -681,8 +685,8 @@ export type SlotSize = number | readonly [number, number] | 'same';
 export interface TrackSpec {
   /** The fill; `{ surface: "inset" }` is the theme's well. */
   readonly face: ModeOrFlat<FaceExpr | 'none'>;
-  /** The edge's colour; its width is `metrics.stroke.control`. */
-  readonly edge: ColorExpr | 'none';
+  /** The edge; `color: "none"` draws no edge. */
+  readonly edge: EdgeSpec;
   readonly corner: SlotCorner;
   /** The surface whose shadow the track takes. */
   readonly shade: SurfaceRole | 'none';
@@ -695,7 +699,8 @@ export interface ControlsSpec {
       readonly md: TieredOrFlat<SlotCorner>;
       readonly lg: TieredOrFlat<SlotCorner>;
     };
-    readonly selected: { readonly face: FaceExpr; readonly ink: ColorExpr };
+    /** The chosen control's face and ink (a segmented-control segment, a shown sidebar). */
+    readonly pressed: { readonly face: FaceExpr; readonly ink: ColorExpr };
     /** A `{ surface }` edge takes that surface's whole stroke: `border`, `borderTop`, `borderBottom`. */
     readonly secondary: {
       readonly face: ModeOrFlat<FaceExpr>;
@@ -712,12 +717,12 @@ export interface ControlsSpec {
   readonly badge: {
     readonly corner: SlotCorner;
     /**
-     * A badge inside a field (a combobox's chosen values): its corner, its ground (`"none"` is
+     * A badge inside a field (a combobox's chosen values): its corner, its face (`"none"` is
      * bare) and its edge (`"none"` draws none).
      */
     readonly field: {
       readonly corner: SlotCorner;
-      readonly ground: ModeOrFlat<ColorExpr | 'none'>;
+      readonly face: ModeOrFlat<ColorExpr | 'none'>;
       readonly edge: ColorExpr | 'none';
     };
   };
@@ -728,11 +733,11 @@ export interface ControlsSpec {
      * while its input has the keys.
      */
     readonly trigger: 'field' | 'button';
-    /** The field's ground at rest. */
-    readonly ground: ModeOrFlat<ColorExpr>;
-    /** The ground under the pointer; `"none"` keeps the resting one. */
-    readonly hover: { readonly ground: ModeOrFlat<ColorExpr | 'none'> };
-    /** The surface whose shadow a resting field takes; its fill is `ground`, never the surface's. */
+    /** The field's face at rest. */
+    readonly face: ModeOrFlat<ColorExpr>;
+    /** The face under the pointer; `"none"` keeps the resting one. */
+    readonly hover: { readonly face: ModeOrFlat<ColorExpr | 'none'> };
+    /** The surface whose shadow a resting field takes; its fill is `face`, never the surface's. */
     readonly shade: SurfaceRole | 'none';
     /** Width is `metrics.stroke.control`; the sides and the bottom line state their colours. */
     readonly edge: Omit<EdgeSpec, 'width'> & {
@@ -743,8 +748,8 @@ export interface ControlsSpec {
       readonly line: boolean;
       readonly width: number;
       readonly color: 'brand' | 'ring';
-      /** The ground while the field has the keys; `"none"` keeps the resting one. */
-      readonly ground: ModeOrFlat<ColorExpr | 'none'>;
+      /** The face while the field has the keys; `"none"` keeps the resting one. */
+      readonly face: ModeOrFlat<ColorExpr | 'none'>;
     };
   };
   readonly choice: {
@@ -761,16 +766,17 @@ export interface ControlsSpec {
       readonly disabled?: ModeOrFlat<ColorExpr | 'none'>;
     };
     readonly checked: { readonly face: FaceExpr | 'none' };
-    readonly radioChecked: { readonly face: FaceExpr | 'none' };
+    /** The checked radio's face, mirroring `checked`; `"none"` leaves the ring alone. */
+    readonly radio: { readonly checked: { readonly face: FaceExpr | 'none' } };
   };
   /**
    * The ring a checked radio, a progress step and a slider thumb leave between their container and
    * one shared dot, at rest, under the pointer and while pressed. Each host draws the dot as
    * `container - 2 * inset`: a radio and a progress step from `choice.size`, a slider from
-   * `slider.knob.size`. Shared by the controls that draw it, like `rail` is shared by slider and
+   * `slider.thumb.size`. Shared by the controls that draw it, like `track` is shared by slider and
    * progress.
    */
-  readonly indicator: {
+  readonly dot: {
     /** The ring at rest, in points. */
     readonly inset: TieredOrFlat<number>;
     /** The ring under the pointer; omitted, it is `inset`. */
@@ -784,45 +790,48 @@ export interface ControlsSpec {
     readonly edge?: EdgeSpec;
     /**
      * The slider thumb's inner dot; omitted, the thumb stays one disc. The radio's dot takes the
-     * plate's ink instead.
+     * tab indicator's ink instead.
      */
     readonly color?: ModeOrFlat<ColorExpr>;
   };
   readonly switch: {
-    readonly track: TieredOrFlat<readonly [number, number]>;
+    readonly size: TieredOrFlat<readonly [number, number]>;
     /** The track's off fill; a theme whose off track is its well writes `{ surface: "inset" }`. */
     readonly trackOffFace: ModeOrFlat<FaceExpr>;
     readonly small: {
-      readonly track: TieredOrFlat<readonly [number, number]>;
-      readonly knob: TieredOrFlat<SlotSize>;
+      readonly size: TieredOrFlat<readonly [number, number]>;
+      readonly thumb: TieredOrFlat<SlotSize>;
     };
     /** One colour for both states; each state its own width. */
     readonly edge: Omit<EdgeSpec, 'width'> & {
       readonly off: TieredOrFlat<number>;
       readonly on: TieredOrFlat<number>;
     };
-    readonly knob: {
+    readonly thumb: {
       readonly size: TieredOrFlat<SlotSize>;
-      /** Retained numeric degenerate slot: Material grows knob when checked; others use `"same"`. */
+      /** Retained numeric degenerate slot: Material grows thumb when checked; others use `"same"`. */
       readonly on: TieredOrFlat<SlotSize>;
-      readonly pressed: TieredOrFlat<SlotSize>;
-      /** The knob under the pointer, grown about its centre; omitted, it is `size`. */
+      readonly press: TieredOrFlat<SlotSize>;
+      /** The thumb under the pointer, grown about its centre; omitted, it is `size`. */
       readonly hover?: TieredOrFlat<SlotSize>;
       /**
-       * The knob's opacity while held, so a glass knob turns clear as it lifts (Liquid Glass) and the
+       * The thumb's opacity while held, so a glass thumb turns clear as it lifts (Liquid Glass) and the
        * track shows through it; omitted, 1.
        */
-      readonly pressedOpacity?: number;
-      readonly background: ModeOrFlat<FaceExpr>;
+      readonly pressOpacity?: number;
+      readonly face: ModeOrFlat<FaceExpr>;
       readonly gradient?: ModeOrFlat<string | null>;
-      readonly border: ModeOrFlat<ColorExpr>;
+      readonly edge: ModeOrFlat<ColorExpr>;
       readonly shadow: ShadowExpr;
-      readonly checkedBackground?: ModeOrFlat<FaceExpr>;
-      readonly checkedBorder?: ModeOrFlat<ColorExpr>;
-      readonly checkedGradient?: ModeOrFlat<string | null>;
+      /** The thumb's on-state face, edge and gradient; each omitted part is its off-state one. */
+      readonly checked?: {
+        readonly face?: ModeOrFlat<FaceExpr>;
+        readonly edge?: ModeOrFlat<ColorExpr>;
+        readonly gradient?: ModeOrFlat<string | null>;
+      };
     };
   };
-  readonly rail: {
+  readonly track: {
     /** The groove's unfilled fill; `{ surface: "inset" }` is a theme's inset well. */
     readonly face: ModeOrFlat<FaceExpr>;
     /** The surface whose shadow the groove rests in; `"none"` draws none. */
@@ -831,18 +840,18 @@ export interface ControlsSpec {
   };
   readonly slider: {
     /** The groove's thickness. */
-    readonly rail: TieredOrFlat<number>;
+    readonly height: TieredOrFlat<number>;
     readonly band: TieredOrFlat<number>;
-    readonly knob: {
+    readonly thumb: {
       readonly size: TieredOrFlat<SlotSize>;
-      readonly pressed: TieredOrFlat<SlotSize>;
-      /** The knob's opacity while dragged, as `switch.knob.pressedOpacity`; omitted, 1. */
-      readonly pressedOpacity?: number;
-      readonly background: ModeOrFlat<FaceExpr>;
-      /** The knob's face while dragged; omitted, `background`. */
-      readonly pressedBackground?: ModeOrFlat<FaceExpr>;
+      readonly dragging: TieredOrFlat<SlotSize>;
+      /** The thumb's opacity while dragged, as `switch.thumb.pressOpacity`; omitted, 1. */
+      readonly draggingOpacity?: number;
+      readonly face: ModeOrFlat<FaceExpr>;
+      /** The thumb's face while dragged; omitted, `face`. */
+      readonly draggingFace?: ModeOrFlat<FaceExpr>;
       readonly gradient?: ModeOrFlat<string | null>;
-      readonly border: ModeOrFlat<ColorExpr | 'none'>;
+      readonly edge: ModeOrFlat<ColorExpr | 'none'>;
       readonly shadow: ShadowExpr;
     };
   };
@@ -868,6 +877,8 @@ export interface ControlsSpec {
     readonly track: TrackSpec;
     /** The selected tab's label weight (UISegmentedControl's selected title is semibold); omitted, the `label` weight. */
     readonly selectedWeight?: TieredOrFlat<number>;
+    /** The selected tab's indicator: a face with its edge, shadow and material, as a surface states them. */
+    readonly indicator: SurfaceSpec;
   };
   /** The track a toolbar or a `ToggleGroup` sits in. */
   readonly toolbar: {

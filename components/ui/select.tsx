@@ -4,6 +4,7 @@
 
 import type {
   AccessibilityState,
+  InputStyle,
   JSX,
   StyleProp,
   ViewRef,
@@ -66,8 +67,14 @@ import {
   OptionRow,
   triggerPadding,
 } from '../../lib/ui/listbox';
+import {
+  inkClass,
+  joinClass,
+  lookClasses,
+  type LookState,
+} from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
-import { type PopupPositioning } from '../../lib/ui/popup';
+import { itemSpacing, type PopupPositioning } from '../../lib/ui/popup';
 import { controlSize } from '../../lib/ui/sizes';
 import {
   baseChange,
@@ -79,6 +86,7 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
+import { hostSurfaceStyle } from '../../lib/ui/surface';
 import {
   colors,
   control,
@@ -90,18 +98,11 @@ import {
   surface,
   surfaceHasEdgeLine,
   surfaceIsTranslucent,
+  surfaceShadow,
   terminal,
   TERMINAL_COLUMN,
 } from '../../lib/ui/theme';
-import {
-  inkClass,
-  joinClass,
-  type Live,
-  lookClasses,
-  type LookState,
-  pointer,
-  read,
-} from '../../lib/ui/utils';
+import { type Live, pointer, read } from '../../lib/ui/utils';
 
 /** The root: it owns the open flag, the value and the items its parts register. */
 export type SelectProps = {
@@ -265,10 +266,6 @@ export function Select(props: SelectProps) {
       value={{
         ...state,
         items,
-        // 触发器与列表读取同一组选项，受控值显示名称。
-        contentItems: signal<(() => SelectItemData[] | undefined) | undefined>(
-          undefined,
-        ),
         trigger,
         triggerLayout,
         value,
@@ -358,8 +355,6 @@ export function SelectValue(props: SelectValueProps) {
  */
 export function SelectContent(props: SelectContentProps) {
   const ctx = useSelect();
-  // 触发器与列表读取同一组选项，受控值显示名称。
-  ctx.contentItems.set(() => props.items);
   const [, rest] = split(props, [
     'children',
     'items',
@@ -375,6 +370,8 @@ export function SelectContent(props: SelectContentProps) {
     'renderItem',
     'renderGroup',
     'empty',
+    'searchClass',
+    'searchStyle',
     'clearButtonClass',
     'clearButtonStyle',
     'clearButton',
@@ -384,6 +381,7 @@ export function SelectContent(props: SelectContentProps) {
       return props.minWidth;
     },
   });
+  const search = selectSearchLook();
   // The clear button of a cleanable trigger: over its end, in place of the chevron.
   const clear = clearButtonLook({ over: true });
   return (
@@ -423,6 +421,8 @@ export function SelectContent(props: SelectContentProps) {
         backdropStyle={[chrome.backdropStyle, props.backdropStyle ?? null]}
         itemClass={joinClass(chrome.itemClass, props.itemClass)}
         itemStyle={[chrome.itemStyle, props.itemStyle ?? null]}
+        searchClass={joinClass(search.class, props.searchClass)}
+        searchStyle={[search.style, props.searchStyle ?? null]}
         renderItem={
           props.renderItem ?? ((item: SelectEntry) => <OptionRow item={item} />)
         }
@@ -622,9 +622,7 @@ export function Picker(props: PickerProps) {
       // Select and DatePicker set the same `disabled` on the trigger they are given.
       disabled={props.disabled}
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.accessibilityLabel}
-      accessibilityValue={{ text: props.title }}
       accessibilityDescribedBy={props.accessibilityDescribedBy}
       accessibilityState={props.accessibilityState}
       ref={(view) => {
@@ -717,7 +715,7 @@ interface PickerLookOptions {
  * a glass or a blur instead of an edge) keeps its face.
  */
 function outlineFace(): ViewStyle {
-  const face = surface('raised').style;
+  const face = hostSurfaceStyle(surface('raised'));
   const edge = face.borderColor;
   const drawsEdge = edge !== undefined && edge !== 'transparent';
   if (
@@ -727,6 +725,34 @@ function outlineFace(): ViewStyle {
   )
     return face;
   return { ...face, borderColor: control('button').outlineEdge };
+}
+
+/**
+ * A select's search field (`searchable`): the field's fill in a recess, 32 high with a pointer and
+ * 40 on a touch screen, `itemSpacing.pad` around its text, 6 points above the rows. Its ink and
+ * size are classes (`text-sm`/`text-base`, a muted placeholder), its box is style, so an app's
+ * `searchClass` overrides them; the well takes the field's edge and corners from the theme.
+ */
+function selectSearchLook() {
+  return {
+    get class(): string {
+      return `${pointer ? 'text-sm' : 'text-base'} text-foreground placeholder:text-muted-foreground`;
+    },
+    get style(): InputStyle {
+      // The field's own well: its fill, its edge (the theme decides how many sides it draws and in
+      // which colour) and its corners, so a list's search reads as the field it is.
+      const field = control('field');
+      return {
+        height: pointer ? 32 : 40,
+        paddingHorizontal: itemSpacing.pad,
+        marginBottom: 6,
+        backgroundColor: field.face,
+        ...fieldEdgeWidths(field),
+        ...fieldRestEdge(field, surfaceShadow('inset')),
+        ...fieldCorners(field),
+      };
+    },
+  };
 }
 
 /**
@@ -919,7 +945,7 @@ function pickerFrame(o?: PickerLookOptions): ViewStyle {
               : outlineFace()
             : off
               ? off.style
-              : { backgroundColor: field.ground, ...insetShade() }),
+              : { backgroundColor: field.face, ...insetShade() }),
         }),
     ...(read(o?.invalid)
       ? button
@@ -1020,7 +1046,6 @@ function splitTriggerStyle(style: StyleProp<ViewStyle>): {
 
 type SelectContextValue = OpenState<OpenChangeReason> & {
   items: ItemRegistry<SelectItemData>;
-  contentItems: Signal<(() => SelectItemData[] | undefined) | undefined>;
   trigger: Slot<JSX.Element>;
   /** Where the trigger sits: `SelectTrigger`'s layout, for `SelectContent`'s view to wear. Read as
    * a function, so a style that reads the appearance follows it (P5). */
@@ -1050,8 +1075,7 @@ function useSelect() {
 function titleOf(ctx: SelectContextValue): string {
   const value = ctx.value();
   if (value == null) return ctx.prompt();
-  const items = ctx.contentItems()?.() ?? ctx.items.items();
-  return items.find((item) => item.value === value)?.title ?? value;
+  return ctx.items.items().find((item) => item.value === value)?.title ?? value;
 }
 
 /** The trigger the base root renders: the app's `SelectTrigger`, or a `Picker` of the value. */

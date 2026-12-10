@@ -50,7 +50,7 @@ import {
   terminal,
 } from './state';
 
-/** Default edge width in points for the rail/knob edge shadow helpers: one point, on whole device pixels. */
+/** Default edge width in points for the track/thumb edge shadow helpers: one point, on whole device pixels. */
 export const EDGE_WIDTH = 1;
 
 export type ElevationLevel = 'sm' | 'md' | 'lg' | 'xl';
@@ -105,6 +105,11 @@ export interface ResolvedSurface {
   readonly ink: string;
   readonly platformProps: PlatformMaterialProps;
   /**
+   * The semantic role the surface was resolved for (`surface(role)`, `surfaceBody(role)`); absent for
+   * a layer resolved from a spec alone (`control("tabs").indicator`).
+   */
+  readonly role?: SurfaceRole;
+  /**
    * GPU surface shader: the layer's texture when it states one, else the material's. `null` in the terminal, where the
    * platform draws the material natively, without shaders, or when the layer asks for none.
    */
@@ -121,6 +126,50 @@ export interface ResolvedSurface {
    * `MaterialLayer`). Absent for a native or system backdrop, whose `backdropFilter` stays in `style`.
    */
   readonly backdrop?: ViewStyle;
+}
+
+/** The floating layers: they open over a material, not in it, so they start a layer of their own. */
+export const LAYER_ROLES: readonly SurfaceRole[] = ['overlay', 'modal', 'hint'];
+
+type BackdropStyle = ViewStyle & {
+  backdropFilter?: string;
+  glassEffect?: string;
+};
+
+/** Whether `look` draws a material of its own: a blur, an exact backdrop layer or a GPU effect. */
+export function isMaterialSurface(look: ResolvedSurface): boolean {
+  const style = look.style as BackdropStyle;
+  return Boolean(
+    look.effect ||
+    look.backdrop ||
+    style.backdropFilter !== undefined ||
+    style.glassEffect !== undefined,
+  );
+}
+
+/**
+ * The look a material frame actually draws. A material's blur and optics are drawn once: a frame
+ * inside another material keeps its fill, gradient, edge, corner and shadow, and drops its blur,
+ * its `backdropFilter`/`glassEffect`, its effect and its platform material, so glass inside glass
+ * is a tint and not a second sheet. The floating layers (`overlay`, `modal`, `hint`) start a layer
+ * of their own wherever they open, so a menu or a dialog inside a material keeps its material.
+ */
+export function nestedSurface(
+  look: ResolvedSurface,
+  insideMaterial: boolean,
+): ResolvedSurface {
+  if (!insideMaterial || !isMaterialSurface(look)) return look;
+  if (look.role !== undefined && LAYER_ROLES.includes(look.role)) return look;
+  const style = { ...(look.style as BackdropStyle) };
+  delete style.backdropFilter;
+  delete style.glassEffect;
+  return {
+    ...look,
+    style: style as ViewStyle,
+    platformProps: {},
+    effect: null,
+    backdrop: undefined,
+  };
 }
 
 /**
@@ -421,7 +470,7 @@ export function mergeSurfaceSpec(spec: SurfaceSpec): SurfaceLayer {
 }
 
 /**
- * Resolve one named semantic surface (`card`, `raised`, `inset`, `overlay`, `modal`, `inverse`, `glass`, `accent`, `fill`, ...).
+ * Resolve one named semantic surface (`card`, `raised`, `inset`, `overlay`, `modal`, `hint`, `glass`, `primary`, ...).
  * With `options.material` the role's own backdrop filter and texture are dropped, so the material's
  * blur is the one drawn.
  */
@@ -436,20 +485,24 @@ export function surface(
     const hit = m.materialSurfaces.get(key);
     if (hit !== undefined) return hit;
     const base = mergeSurfaceSpec(activeSpec().surfaces[role]);
-    const made = compileSurfaceLayer({
-      ...base,
-      material,
-      backdropFilter: null,
-      texture: undefined,
-    });
+    const made = {
+      ...compileSurfaceLayer({
+        ...base,
+        material,
+        backdropFilter: null,
+        texture: undefined,
+      }),
+      role,
+    };
     m.materialSurfaces.set(key, made);
     return made;
   }
   const cached = m.surfaces.get(role);
   if (cached !== undefined) return cached;
-  const out = compileSurfaceLayer(
-    mergeSurfaceSpec(activeSpec().surfaces[role]),
-  );
+  const out = {
+    ...compileSurfaceLayer(mergeSurfaceSpec(activeSpec().surfaces[role])),
+    role,
+  };
   m.surfaces.set(role, out);
   return out;
 }
@@ -474,12 +527,12 @@ export function surfaceBody(role: SurfaceRole): ResolvedSurface {
   const m = cache();
   const cached = m.bodies.get(role);
   if (cached !== undefined) return cached;
-  const out = compileSurfaceLayer0(
-    mergeSurfaceSpec(activeSpec().surfaces[role]),
-    {
+  const out = {
+    ...compileSurfaceLayer0(mergeSurfaceSpec(activeSpec().surfaces[role]), {
       elevation: false,
-    },
-  );
+    }),
+    role,
+  };
   m.bodies.set(role, out);
   return out;
 }
@@ -534,7 +587,7 @@ export function surfaceBorderWidth(borderColor: string | undefined): number {
 
 /** Resolved progress/slider run gradient + fallback solid background. */
 export function fillStyle(): ViewStyle {
-  const fill = surface('fill').style;
+  const fill = surface('primary').style;
   if (fill.backgroundImage) {
     return fill.backgroundColor
       ? {
@@ -573,7 +626,7 @@ export function optionalEdgeShadow(
   return resolved === 'none' ? undefined : resolved;
 }
 
-/** Hairline inset shadow line inside a rail's own `boxShadow`. */
+/** Hairline inset shadow line inside a track's own `boxShadow`. */
 export function insetEdge(
   borderColor: string | undefined,
   boxShadow: string | undefined,

@@ -1,6 +1,6 @@
 import { base } from '../lib/ui/base';
 /**
- * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v6
+ * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v7
  * override over `base` (`docs/theme.md`).
  */
 import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
@@ -166,21 +166,6 @@ export const apple = defineTheme({
         material: appleVibrancy('thin', 'dark'),
       },
     },
-    plate: {
-      border: 'transparent',
-      // The selected segment's fill alone separates it from the track in both modes; it draws no
-      // shadow. UISegmentedControl's own two-layer shadow (`0 3px 8px` at 12%) turns into a gray
-      // halo at 3x.
-      light: {
-        border: 'transparent',
-        shadow: null,
-      },
-      dark: {
-        background: 'oklch(0.5007 0.0047 286.229)',
-        border: 'transparent',
-        shadow: null,
-      },
-    },
     // Reading panels (menus, popovers, dialogs, tooltips) carry no `liquid-glass` refraction and keep a
     // fill that reads on its own: where the backdrop blur is missing (Safari on the web), the content
     // behind must not show through the text, and the refraction pass drew a light, inverted panel
@@ -207,7 +192,7 @@ export const apple = defineTheme({
         material: appleVibrancy('thick', 'dark'),
       },
     },
-    inverse: {
+    hint: {
       background: { color: 'popover', alpha: 0.88 },
       border: 'transparent',
       light: {
@@ -230,15 +215,10 @@ export const apple = defineTheme({
         material: appleGlass('dark'),
       },
     },
-    accent: {
+    primary: {
       shadow: null,
-      light: { border: 'transparent' },
-      dark: { border: 'transparent' },
-    },
-    fill: {
-      shadow: null,
-      light: { background: 'primary', gradient: null, border: 'transparent' },
-      dark: { background: 'primary', gradient: null, border: 'transparent' },
+      light: { gradient: null, border: 'transparent' },
+      dark: { gradient: null, border: 'transparent' },
     },
   },
   feedback: {
@@ -299,14 +279,14 @@ export const apple = defineTheme({
         lg: { pointer: 'full', touch: 'full' },
       },
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
-      selected: { face: 'primary' },
+      pressed: { face: 'primary' },
       secondary: { face: 'surface', edge: 'none' },
       destructive: { edge: 'none' },
       shade: 'none',
     },
     badge: { corner: 'full', field: { corner: 'full' } },
     field: {
-      ground: { dark: 'surface' },
+      face: { dark: 'surface' },
       edge: {
         color: { light: 'border', dark: 'input' },
         bottom: { light: 'border', dark: 'input' },
@@ -321,43 +301,42 @@ export const apple = defineTheme({
       edge: { color: 'none', disabled: 'none' },
     },
     switch: {
-      track: { pointer: [54, 24], touch: [63, 28] },
+      size: { pointer: [54, 24], touch: [63, 28] },
       trackOffFace: {
         light: 'oklch(0.928 0.004 286.3)',
         dark: { surface: 'inset' },
       },
       small: {
-        track: { pointer: [40, 18], touch: [48, 22] },
-        knob: { pointer: [23, 14], touch: [28, 18] },
+        size: { pointer: [40, 18], touch: [48, 22] },
+        thumb: { pointer: [23, 14], touch: [28, 18] },
       },
       edge: { off: 0, on: 0, color: 'none' },
-      knob: {
+      thumb: {
         size: { pointer: [31, 20], touch: [37, 24] },
-        // Liquid Glass: a held knob lifts out of the track, about a third larger, and turns clear.
-        pressed: { pointer: [41, 27], touch: [49, 32] },
-        pressedOpacity: 0.5,
-        background: 'primary-foreground',
+        // Liquid Glass: a held thumb lifts out of the track, about a third larger, and turns clear.
+        press: { pointer: [41, 27], touch: [49, 32] },
+        pressOpacity: 0.5,
+        face: 'primary-foreground',
         gradient: null,
-        border: 'transparent',
-        checkedBackground: 'primary-foreground',
-        checkedBorder: 'transparent',
+        edge: 'transparent',
+        checked: { face: 'primary-foreground', edge: 'transparent' },
       },
     },
-    rail: {
+    track: {
       face: { light: 'muted', dark: 'oklch(0.34609 0.00689 286.034)' },
       shade: 'none',
       edge: { color: 'none' },
     },
     slider: {
-      rail: { pointer: 4, touch: 6 },
+      height: { pointer: 4, touch: 6 },
       band: { pointer: 24 },
-      knob: {
+      thumb: {
         size: { pointer: [20, 16], touch: [37, 24] },
-        pressed: { pointer: [27, 21], touch: [49, 32] },
-        pressedOpacity: 0.5,
-        background: 'primary-foreground',
+        dragging: { pointer: [27, 21], touch: [49, 32] },
+        draggingOpacity: 0.5,
+        face: 'primary-foreground',
         gradient: null,
-        border: 'border',
+        edge: 'border',
       },
     },
     progress: { height: 8 },
@@ -372,10 +351,25 @@ export const apple = defineTheme({
           light: 'oklch(0.56919 0.01523 285.906 / 0.12)',
           dark: 'oklch(0.56919 0.01523 285.906 / 0.24)',
         },
-        edge: 'none',
+        edge: { color: 'none' },
       },
       // UISegmentedControl's selected title is semibold; NSSegmentedControl keeps it regular.
       selectedWeight: { pointer: 400, touch: 600 },
+      // The selected segment's fill alone separates it from the track in both modes; it draws no
+      // shadow. UISegmentedControl's own two-layer shadow (`0 3px 8px` at 12%) turns into a gray
+      // halo at 3x.
+      indicator: {
+        border: 'transparent',
+        light: {
+          border: 'transparent',
+          shadow: null,
+        },
+        dark: {
+          background: 'oklch(0.5007 0.0047 286.229)',
+          border: 'transparent',
+          shadow: null,
+        },
+      },
     },
     well: { edge: 'none' },
   },
@@ -383,7 +377,7 @@ export const apple = defineTheme({
     overview:
       'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and layered Liquid Glass: native regular/clear glass (prioritizing macOS 26+ NSGlassEffectView), iOS backdrop materials, saturate blur, specular hairlines, and a Liquid Glass refraction shader with a convex bezel, seven-tap dispersion and a 1.22-point rim light.',
     elevationNote:
-      'Apple Liquid Glass depth: `raised` (vibrancy thin), `overlay` (vibrancy regular, fill 0.88), `modal` (vibrancy thick, fill 0.90), `inverse` (vibrancy regular, fill 0.88), and `glass` (liquid-glass clear, native `glassEffect` where available, convex bezel with 12% dispersion). Reading panels carry no refraction and a fill that reads without the blur; `macos.backdrop` is omitted so NSGlassEffectView renders natively on macOS 26+. Motion uses snappy, smooth, and bouncy springs.',
+      'Apple Liquid Glass depth: `raised` (vibrancy thin), `overlay` (vibrancy regular, fill 0.88), `modal` (vibrancy thick, fill 0.90), `hint` (vibrancy regular, fill 0.88), and `glass` (liquid-glass clear, native `glassEffect` where available, convex bezel with 12% dispersion). Reading panels carry no refraction and a fill that reads without the blur; `macos.backdrop` is omitted so NSGlassEffectView renders natively on macOS 26+. Motion uses snappy, smooth, and bouncy springs.',
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
       'Spread `platformProps` on native glass views (`surface().platformProps`).',
@@ -431,12 +425,7 @@ export const apple = defineTheme({
       },
       {
         fg: 'primary-foreground',
-        bg: 'surface.accent',
-        source: 'white on Apple systemBlue',
-      },
-      {
-        fg: 'primary-foreground',
-        bg: 'surface.fill',
+        bg: 'surface.primary',
         source: 'white on Apple systemBlue',
       },
       { fg: 'brand', bg: 'background', source: 'Apple systemBlue links' },

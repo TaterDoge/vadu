@@ -77,6 +77,9 @@ test('重置反馈使用 Toast，重复重置刷新提示并自动关闭', async
 
   await app.press(reset);
   await app.press(toggle);
+  // Escape 先关掉还在显示的 Toast，再按一次才取消录入。
+  await app.keyboard.press('escape');
+  await app.wait(500);
   await app.keyboard.press('escape');
   expect(app.shows(recordingTip)).toBe(false);
   await app.press('id:settings-general');
@@ -212,19 +215,16 @@ test('冲突或裸字母不保存，保持录入并允许重新输入', async ()
   expect(app.shows(toast)).toBe(false);
 });
 
-test('取消录入清除错误，但不清除重置成功提示', async () => {
+test('录入冲突提示替换重置提示，Escape 关闭提示', async () => {
   const app = await openShortcuts({ clock: {} });
   const toast = 'id:shortcut-toast';
   await app.press(reset);
-  await app.press(toggle);
-  await app.keyboard.press('escape');
-  expect(app.shows(`${toast} >> text:快捷键已恢复默认。`)).toBe(true);
-
   await app.press(toggle);
   await app.keyboard.press('mod+p');
   expect(
     app.shows(`${toast} >> text:此快捷键已用于其他动作，请选择其他组合。`),
   ).toBe(true);
+  expect(app.shows(`${toast} >> text:快捷键已恢复默认。`)).toBe(false);
   await app.keyboard.press('escape');
   await app.wait(500);
   expect(app.shows(toast)).toBe(false);
@@ -320,6 +320,9 @@ test('存储配额不足时保留旧配置与键帽，不显示保存成功', as
   expect(app.shows('text:配置存储空间不足，修改未保存。')).toBe(true);
   expect(app.storage()).toEqual(storage);
   expect(app.shows(recordingTip)).toBe(true);
+  // 先关掉错误提示，再取消录入。
+  await app.keyboard.press('escape');
+  await app.wait(500);
   await app.keyboard.press('escape');
   expect(app.shows(emptyInput)).toBe(true);
 });

@@ -157,15 +157,15 @@ export const feedback = {
       const pressedBg = resolveColor(p.accent.background);
       if (pressedBg !== null) {
         shade = {
-          ...surface('accent').style,
+          ...surface('primary').style,
           opacity: p.accent.opacity,
           backgroundColor: pressedBg,
           backgroundImage: 'none',
           borderColor: 'transparent',
-          boxShadow: surfaceShadow('accent') ?? 'none',
+          boxShadow: surfaceShadow('primary') ?? 'none',
         };
       } else {
-        shade = { ...surface('accent').style, opacity: p.accent.opacity };
+        shade = { ...surface('primary').style, opacity: p.accent.opacity };
       }
     } else if (intent === 'destructive') {
       shade = {
@@ -197,7 +197,7 @@ export const feedback = {
   pressedInk(intent: 'accent' | 'surface'): string {
     const p = activeSpec().feedback.press;
     if (intent === 'accent') {
-      return resolveColor(p.accent.foreground) ?? surface('accent').ink;
+      return resolveColor(p.accent.foreground) ?? surface('primary').ink;
     }
     return compileSurfaceLayer(mergeSurfaceSpec(p.surface)).ink;
   },

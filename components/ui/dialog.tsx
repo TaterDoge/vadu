@@ -31,6 +31,7 @@ import {
   type DialogProps as BaseDialogProps,
 } from 'nsh/base';
 
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { createBlurEnter } from '../../lib/ui/motion';
 import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
 import {
@@ -50,7 +51,7 @@ import {
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
-import { AsText, joinClass, lookClasses, pointer } from '../../lib/ui/utils';
+import { AsText, pointer } from '../../lib/ui/utils';
 import { Action, type ButtonProps } from './button';
 
 /** Why a dialog's open state changed (`onOpenChange`'s `details.reason`): `nsh/base`'s reasons, under this part's name. */

@@ -25,7 +25,7 @@ import { type Live, read } from './utils';
 
 /**
  * A theme's motion role as a CSS transition: the two properties a `transitionProperty` needs, for
- * the feedback the CSS states own — a knob's `scale` under `hover:` and `active:` — because an
+ * the feedback the CSS states own — a thumb's `scale` under `hover:` and `active:` — because an
  * animated value and a CSS transition cannot both drive one view's transform.
  *
  * A role gives its own duration and its curve as `cubic-bezier`. A named curve

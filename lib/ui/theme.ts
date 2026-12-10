@@ -1,5 +1,5 @@
 /**
- * Theme v6 runtime entry: the public reader for colors, shape, metrics, surfaces, feedback, motion
+ * Theme v7 runtime entry: the public reader for colors, shape, metrics, surfaces, feedback, motion
  * and control recipes (`docs/theme.md`). The sections live in `runtime/`.
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
@@ -69,7 +69,7 @@ export {
   resolveFrameCorners,
   type FrameCorners,
 } from './corners';
-export { resolveMaterial, type ResolvedMaterial } from './materials';
+export { isLens, resolveMaterial, type ResolvedMaterial } from './materials';
 
 /** L1 axes. `defineTheme` expands them and does not store them on `ThemeSpec`. */
 export type {
@@ -132,6 +132,8 @@ export {
   faceColor,
   fillStyle,
   insetEdge,
+  isMaterialSurface,
+  nestedSurface,
   outerEdge,
   type PlatformMaterialProps,
   type ResolvedFace,

@@ -3,6 +3,7 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, View } from 'nsh';
 
+import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { controlSize, density } from '../../lib/ui/sizes';
 import {
   colors,
@@ -14,7 +15,6 @@ import {
   surface,
   terminal,
 } from '../../lib/ui/theme';
-import { joinClass, lookClasses, selectionClass } from '../../lib/ui/utils';
 
 /**
  * An item's surface: `default` (nothing around it, for a list of rows with a separator),

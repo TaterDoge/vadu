@@ -7,12 +7,12 @@ export const appearances = [
 ] as const;
 
 export const accents = [
-  { value: 'neutral', label: '默认色', token: 'accent-neutral' },
-  { value: 'blue', label: '蓝色', token: 'accent-blue' },
-  { value: 'emerald', label: '翠绿', token: 'accent-emerald' },
-  { value: 'amber', label: '琥珀', token: 'accent-amber' },
-  { value: 'rose', label: '玫红', token: 'accent-rose' },
-  { value: 'violet', label: '紫色', token: 'accent-violet' },
+  { value: 'neutral', label: '默认色' },
+  { value: 'blue', label: '蓝色' },
+  { value: 'emerald', label: '翠绿' },
+  { value: 'amber', label: '琥珀' },
+  { value: 'rose', label: '玫红' },
+  { value: 'violet', label: '紫色' },
 ] as const;
 
 export const themeStyles = [

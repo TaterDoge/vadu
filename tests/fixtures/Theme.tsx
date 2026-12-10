@@ -6,18 +6,35 @@ import {
   buttonCorner,
   currentTheme,
   feedback,
+  parseCssColorToRgba,
   shape,
   surface,
   surfaceIsTranslucent,
 } from '@/lib/ui/theme';
 
-import { themePreferences } from '../../src/feature/settings/appearance/theme';
+import { accentPalettes } from '../../src/feature/settings/appearance/palette';
+import {
+  themePreferences,
+  themes,
+} from '../../src/feature/settings/appearance/theme';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
 import { openTranslateWindow } from '../../src/windows/translate/open';
 import { setupSettingsFixture } from './setup';
 
 function ThemeFixture() {
   setupSettingsFixture();
+  // 强调色是应用自己的调色板，风格自身的主色则取自所选主题。
+  const scheme = () => (colorScheme() === 'dark' ? 'dark' : 'light');
+  // 调色板存的是 CSS 值，和主题 token 一样换算成实际颜色后再比较。
+  const palette = () => accentPalettes[scheme()];
+  const color = (value: string) => {
+    const [r, g, b, a] = parseCssColorToRgba(value, 1);
+    const hex = (channel: number) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0');
+    return `#${hex(r)}${hex(g)}${hex(b)}${hex(a)}`;
+  };
   return (
     <View class="flex-1">
       <SettingsWindow />
@@ -42,20 +59,21 @@ function ThemeFixture() {
             buttonCorner: buttonCorner('default'),
             modalRadius: shape.modal,
             glassOverlay: surfaceIsTranslucent('overlay'),
-            keyFont: token('font-key'),
             primary: token('primary'),
             brand: token('brand'),
             primaryForeground: token('primary-foreground'),
-            accentSurface: surface('accent').style.backgroundColor,
+            accentSurface: surface('primary').style.backgroundColor,
             border: token('border'),
             ring: token('ring'),
             focus: feedback.focusRing(),
-            neutral: token('accent-neutral'),
-            blue: token('accent-blue'),
-            emerald: token('accent-emerald'),
-            amber: token('accent-amber'),
-            rose: token('accent-rose'),
-            violet: token('accent-violet'),
+            neutral: color(
+              themes[themePreferences().style].theme.cssVars[scheme()].primary,
+            ),
+            blue: color(palette().blue),
+            emerald: color(palette().emerald),
+            amber: color(palette().amber),
+            rose: color(palette().rose),
+            violet: color(palette().violet),
           })}
       </Text>
     </View>

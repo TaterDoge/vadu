@@ -214,7 +214,7 @@ export function ProviderList(props: { compact: boolean }) {
                 <View
                   class={
                     'h-2 w-2 shrink-0 rounded-full ' +
-                    (item().enabled ? 'bg-accent-emerald' : 'bg-destructive')
+                    (item().enabled ? 'bg-success' : 'bg-destructive')
                   }
                 />
               </View>

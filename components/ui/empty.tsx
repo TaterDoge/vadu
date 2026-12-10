@@ -3,6 +3,7 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, token, View } from 'nsh';
 
+import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
 import {
   colors,
@@ -12,7 +13,6 @@ import {
   terminal,
   TERMINAL_ROW,
 } from '../../lib/ui/theme';
-import { joinClass, lookClasses, selectionClass } from '../../lib/ui/utils';
 
 /** An empty state's media: `default`, the app's own art or icon as it is; `icon`, a tinted square behind it. */
 export type EmptyMediaVariant = 'default' | 'icon';

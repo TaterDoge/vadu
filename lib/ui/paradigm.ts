@@ -9,7 +9,6 @@ import type {
   EasingName,
   ElevationScale,
   FoundationMaterialKind,
-  MaterialPresetId,
   SlotCorner,
   SurfaceMaterial,
   SurfaceRole,
@@ -20,18 +19,16 @@ import type {
 /** How far a surface lifts off the page: geometry and drop shadow only, never a material. */
 export type ParadigmElevation = 'flat' | 'hairline' | 'soft-shadow';
 
-/** The roles a paradigm can lay a material on. */
-export type MaterialRole = Extract<
-  SurfaceRole,
-  'chrome' | 'overlay' | 'modal' | 'glass' | 'plate'
->;
+/** The roles a paradigm can lay a material on: four surfaces, and the tab `indicator`. */
+export type MaterialRole =
+  Extract<SurfaceRole, 'chrome' | 'overlay' | 'modal' | 'glass'> | 'indicator';
 
 /**
  * The preset each role wears, or `"none"` for opaque fills. Roles left out keep the base theme's
  * surface. A material is paint only; how the theme moves is the `physics` axis.
  */
 export type ParadigmMaterial =
-  'none' | Readonly<Partial<Record<MaterialRole, MaterialPresetId>>>;
+  'none' | Readonly<Partial<Record<MaterialRole, SurfaceMaterial>>>;
 
 /**
  * The physical feel of press, spring and popup entry, named by what it does (damping ratio zeta =
@@ -60,7 +57,7 @@ export type ParadigmDensity = 'compact' | 'balanced' | 'airy';
 export interface ThemeParadigm {
   /** Surface lift: flat fill, hairline, or soft shadow. */
   readonly elevation?: ParadigmElevation;
-  /** The preset of `chrome`, `overlay`, `modal`, `glass` and `plate`; surfaces only, no motion. */
+  /** The preset of `chrome`, `overlay`, `modal`, `glass` and the tab `indicator`; surfaces only, no motion. */
   readonly material?: ParadigmMaterial;
   /**
    * Spring damping, press deformation and popup entry. Laid before `motion` and `feedback`, so
@@ -144,13 +141,17 @@ function elevationPatch(elevation: ParadigmElevation): ParadigmPatch {
     };
     return {
       elevation: { light: flatElevation(), dark: flatElevation() },
+      controls: {
+        tabs: {
+          indicator: {
+            ...clear,
+            light: { background: 'card', border: 'border', shadow: null },
+            dark: { background: 'card', border: 'border', shadow: null },
+          },
+        },
+      },
       surfaces: {
         card: { ...clear, background: 'card' },
-        plate: {
-          ...clear,
-          light: { background: 'card', border: 'border', shadow: null },
-          dark: { background: 'card', border: 'border', shadow: null },
-        },
         raised: {
           ...clear,
           background: 'surface',
@@ -184,9 +185,9 @@ function elevationPatch(elevation: ParadigmElevation): ParadigmPatch {
         card: { border: 'border', shadow: 'sm' },
         raised: { border: 'border', shadow: 'sm' },
         overlay: { border: 'border', shadow: 'sm' },
-        plate: { border: 'border', shadow: 'sm' },
         modal: { border: 'border', shadow: 'sm' },
       },
+      controls: { tabs: { indicator: { border: 'border', shadow: 'sm' } } },
     };
   }
   return {
@@ -204,10 +205,16 @@ function elevationPatch(elevation: ParadigmElevation): ParadigmPatch {
  * never takes `liquid-glass` `clear`; `chrome` is diffuse (`vibrancy`) or zero-penetration
  * (`fluent-mica`); mica never sits on a floating layer because it never blurs.
  */
+/** Liquid glass on a role that may not refract: the same blur and tint, no optics. */
+const TINTED_GLASS: SurfaceMaterial = {
+  preset: 'liquid-glass/regular',
+  optics: null,
+};
+
 export const MATERIAL_SETS: Readonly<
   Record<
     FoundationMaterialKind,
-    Readonly<Record<MaterialRole, MaterialPresetId>>
+    Readonly<Record<MaterialRole, SurfaceMaterial>>
   >
 > = {
   vibrancy: {
@@ -215,28 +222,29 @@ export const MATERIAL_SETS: Readonly<
     overlay: 'vibrancy/regular',
     modal: 'vibrancy/thick',
     glass: 'vibrancy/thin',
-    plate: 'vibrancy/thin',
+    indicator: 'vibrancy/thin',
   },
   'liquid-glass': {
     chrome: 'vibrancy/chrome',
-    overlay: 'liquid-glass/regular',
-    modal: 'liquid-glass/regular',
+    // Refraction belongs to `glass` alone; a reading surface keeps the family's blur and tint.
+    overlay: TINTED_GLASS,
+    modal: TINTED_GLASS,
     glass: 'liquid-glass/clear',
-    plate: 'liquid-glass/regular',
+    indicator: TINTED_GLASS,
   },
   'fluent-acrylic': {
     chrome: 'fluent-mica/base',
     overlay: 'fluent-acrylic/regular',
     modal: 'fluent-acrylic/regular',
     glass: 'fluent-acrylic/thin',
-    plate: 'fluent-acrylic/thin',
+    indicator: 'fluent-acrylic/thin',
   },
   'fluent-mica': {
     chrome: 'fluent-mica/base',
     overlay: 'fluent-acrylic/regular',
     modal: 'fluent-acrylic/regular',
     glass: 'fluent-acrylic/thin',
-    plate: 'fluent-mica/alt',
+    indicator: 'fluent-mica/alt',
   },
 };
 
@@ -283,7 +291,7 @@ const MATERIAL_ROLE_NAMES = [
   'overlay',
   'modal',
   'glass',
-  'plate',
+  'indicator',
 ] as const;
 
 /**
@@ -417,21 +425,27 @@ function physicsPatch(physics: ParadigmPhysics): ParadigmPatch {
 function materialPatch(material: ParadigmMaterial): ParadigmPatch {
   const surfaces: Partial<
     Record<
-      MaterialRole,
+      Exclude<MaterialRole, 'indicator'>,
       { material: SurfaceMaterial | null; backdropFilter: null; texture: null }
     >
   > = {};
+  let indicator: {
+    material: SurfaceMaterial | null;
+    backdropFilter: null;
+    texture: null;
+  } | null = null;
   for (const role of MATERIAL_ROLE_NAMES) {
     const preset = material === 'none' ? null : (material[role] ?? undefined);
     if (preset === undefined) continue;
-    surfaces[role] = {
-      material: preset,
-      // The material states its own blur; a stray `backdropFilter` would stack a second one.
-      backdropFilter: null,
-      texture: null,
-    };
+    // The material states its own blur; a stray `backdropFilter` would stack a second one.
+    const layer = { material: preset, backdropFilter: null, texture: null };
+    if (role === 'indicator') indicator = layer;
+    else surfaces[role] = layer;
   }
-  return { surfaces };
+  return {
+    surfaces,
+    ...(indicator ? { controls: { tabs: { indicator } } } : {}),
+  };
 }
 
 function radii(

@@ -13,6 +13,7 @@ import {
 import { t } from 'nsh/i18n';
 
 import { ChevronLeft, Icon } from '../../lib/ui/icons';
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import {
   colors,
@@ -23,7 +24,7 @@ import {
   stroke,
   tier,
 } from '../../lib/ui/theme';
-import { joinClass, type Live, lookClasses } from '../../lib/ui/utils';
+import { type Live } from '../../lib/ui/utils';
 import { IconButton } from './button';
 
 // The stack and its routes are `nsh/base`'s, with nothing drawn on them: one module to import a

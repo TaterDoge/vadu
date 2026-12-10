@@ -2,7 +2,16 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
-import { announce, computed, Overlay, signal, split, Text, View } from 'nsh';
+import {
+  announce,
+  computed,
+  Overlay,
+  signal,
+  split,
+  Text,
+  View,
+  windowSize,
+} from 'nsh';
 import {
   Toast as BaseToast,
   type ToastEntry,
@@ -21,6 +30,7 @@ import {
   TriangleAlert,
   X,
 } from '../../lib/ui/icons';
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass, pressTransition } from '../../lib/ui/motion';
 import { MaterialLayer } from '../../lib/ui/surface';
 import {
@@ -35,12 +45,7 @@ import {
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
-import {
-  joinClass,
-  lookClasses,
-  partTestID,
-  pointer,
-} from '../../lib/ui/utils';
+import { partTestID, pointer } from '../../lib/ui/utils';
 import { Button } from './button';
 import { Spinner } from './spinner';
 
@@ -253,8 +258,9 @@ toast.dismiss = (id?: string) => {
   run();
 };
 
-/** Where the toasts show: the top of the window, centered. */
-export function Toaster(props: { closeOnEscape?: boolean }) {
+/** Where the toasts show: the foot of the window, bottom-right when it is at least 700 points wide. */
+export function Toaster() {
+  const wide = () => windowSize().width >= 700;
   const newest = () =>
     shown()
       .filter((entry) => entry.status !== 'ending')
@@ -262,7 +268,6 @@ export function Toaster(props: { closeOnEscape?: boolean }) {
   if (terminal) {
     return (
       <ToastStack
-        closeOnEscape={props.closeOnEscape}
         onCancel={() => {
           const id = newest()?.id;
           if (id) toast.dismiss(id);
@@ -280,15 +285,18 @@ export function Toaster(props: { closeOnEscape?: boolean }) {
         pointerEvents: 'box-none',
         left: 0,
         right: 0,
-        top: 0,
+        bottom: 0,
         padding: 16,
-        paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
-        alignItems: 'center',
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+        // Above the software keyboard: a toast that arrives while a field has it would otherwise
+        // sit behind the keyboard. `marginBottom` rather than padding, so the space below the
+        // stack stays the keyboard's own (a padding would paint the overlay's fill over it).
+        marginBottom: 'env(keyboard-inset-height)',
+        alignItems: wide() ? 'flex-end' : 'center',
       }}
     >
       <ToastStack
-        closeOnEscape={props.closeOnEscape}
-        placement="topCenter"
+        placement={wide() ? 'bottomRight' : 'bottomCenter'}
         style={{ width: 340, maxWidth: '100%' }}
         onExpandedChange={({ expanded: open }) => {
           expanded.set(open);
@@ -408,7 +416,7 @@ function toastProgressTrack(): ViewStyle {
     marginTop: 6,
     borderRadius: 2,
     overflow: 'hidden',
-    backgroundColor: control('rail').face,
+    backgroundColor: control('track').face,
   };
 }
 

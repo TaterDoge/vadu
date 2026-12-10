@@ -80,7 +80,7 @@ export function PromptEditor(props: {
               else={
                 <Button
                   testID="prompt-save"
-                  busy={props.busy}
+                  pending={props.busy}
                   onPress={() => props.onSave(draft(), existing?.id ?? null)}
                 >
                   保存
@@ -117,7 +117,7 @@ export function PromptEditor(props: {
         <Button
           testID="prompt-confirm-delete"
           variant="destructive"
-          busy={props.busy}
+          pending={props.busy}
           onPress={() => {
             if (existing) props.onDelete(existing.id);
           }}
@@ -149,7 +149,7 @@ export function PromptEditor(props: {
             value={draft().name}
             onChange={({ value }) => edit('name', value)}
             maxLength={promptNameLimit}
-            readonly={readonly()}
+            readOnly={readonly()}
             placeholder="例如：技术文档"
           />
         </View>

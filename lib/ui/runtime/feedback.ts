@@ -279,6 +279,10 @@ export const press = {
   get stretch() {
     return activeSpec().feedback.press.stretch;
   },
+  /** Highlight a Liquid Glass surface takes while pressed, from 0 to 1 (`0` for none). */
+  get light() {
+    return activeSpec().feedback.press.light ?? 0;
+  },
   /** How far the control may travel toward a mouse pointer, in points (`0` pins it). */
   get follow() {
     return activeSpec().feedback.press.follow;

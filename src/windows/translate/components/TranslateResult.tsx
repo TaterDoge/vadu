@@ -50,7 +50,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
     >
       <Collapsible
         open={open()}
-        onOpenChange={({ open: next }) => {
+        onOpenChange={(next) => {
           open.set(next);
           if (!next) speech.stop(id);
         }}

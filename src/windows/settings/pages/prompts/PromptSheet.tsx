@@ -22,7 +22,7 @@ export function PromptSheet(props: {
   return (
     <Sheet
       open
-      onOpenChange={({ open }) => {
+      onOpenChange={(open) => {
         if (!open && !props.busy) props.onClose();
       }}
     >

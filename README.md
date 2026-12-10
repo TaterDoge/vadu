@@ -48,7 +48,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 设置侧栏由本地 `SettingsSidebar` 拼装，内容由 NavStack / NavPage 承载。通用、权限、服务商、外观、快捷键、提示词、备份恢复七个一级分类通过 `replace` 切换，默认通用。键盘用 Tab 移动焦点，Enter 或 Space 激活。全局快捷键调用 `openTranslateWindow()` 聚焦独立翻译窗；开启「快捷键唤起时带入划词内容」后会把当前选区填入原文并翻译。侧栏滚动、缩放与键盘导航由 `App.test.tsx` 覆盖。通用页可设置翻译浮窗居中或出现在鼠标位置。鼠标模式仅支持 macOS。鼠标模式缺少辅助功能权限时，翻译窗直接居中打开并在窗内提示，不弹出设置，也不修改位置偏好。辅助功能与屏幕录制权限统一在权限页检测、请求和打开系统设置。
 
-组件源码由 CLI 写入项目，registry 固定在 v0.16.1。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.16.1 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
+组件源码由 CLI 写入项目，registry 固定在 v0.17.0。新增通用控件前先查现有组件，按需运行 `bunx --bun shadcn-nsh@0.17.0 add <组件名>`。复制组件的来源与许可见 [NOTICE](./NOTICE)、[shadcn-nsh MIT](./assets/licenses/shadcn-nsh-LICENSE.txt)、[NSH Apache-2.0](./assets/licenses/NSH-LICENSE-APACHE.txt)。
 
 ## 菜单栏托盘
 
@@ -58,7 +58,7 @@ src/windows/ocr/OcrCaptureOverlay.tsx    # 非激活的多屏框选层
 
 ## 原生主题
 
-设置 → 外观提供 shadcn-nsh v0.16.1 的六种界面风格：NSH Gallery、shadcn/ui、Solid Glass、Apple、Material 和 WinUI 3。默认使用 NSH Gallery，显示模式跟随系统。风格切换即时应用于设置窗口和翻译浮窗，启动时从 `vadu.config` 恢复选择。
+设置 → 外观提供 shadcn-nsh v0.17.0 的六种界面风格：NSH Gallery、shadcn/ui、Solid Glass、Apple、Material 和 WinUI 3。默认使用 NSH Gallery，显示模式跟随系统。风格切换即时应用于设置窗口和翻译浮窗，启动时从 `vadu.config` 恢复选择。
 
 - 显示模式和主题色可独立设置。默认色使用当前风格的预设主色，可另选蓝色、翠绿、琥珀、玫红或紫色。琥珀色使用深色前景。
 - NSH Gallery 是构建预设，另外五套来自 `themes/`。组件从所选主题读取圆角、材质、字体和焦点反馈。键帽修饰键符号使用 Lucida Grande。Apple 与 WinUI 3 的原生材质由宿主平台决定。

@@ -46,7 +46,7 @@ export function ProviderAdvancedFields(props: {
               class="ml-0.5"
               accessibilityLabel="温度"
               step={0.1}
-              readonly={props.busy}
+              readOnly={props.busy}
               value={props.value.temperature}
               onChange={({ value }) => props.onChange({ temperature: value })}
               onBlur={() => props.onBlur('temperature')}
@@ -64,7 +64,7 @@ export function ProviderAdvancedFields(props: {
               placeholder={'{\n  "enable_thinking": false\n}'}
               readOnly={props.busy}
               value={props.value.providerOptions}
-              onChange={({ value }) =>
+              onValueChange={(value) =>
                 props.onChange({ providerOptions: value })
               }
               onBlur={() => props.onBlur('providerOptions')}
@@ -84,7 +84,7 @@ export function ProviderAdvancedFields(props: {
               placeholder={'{\n  "X-Client": "vadu"\n}'}
               readOnly={props.busy}
               value={props.value.headers}
-              onChange={({ value }) => props.onChange({ headers: value })}
+              onValueChange={(value) => props.onChange({ headers: value })}
               onBlur={() => props.onBlur('headers')}
               class={editorClass}
             />

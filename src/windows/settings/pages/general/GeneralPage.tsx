@@ -71,7 +71,7 @@ export function GeneralPage() {
                   accessibilityLabel={option().label}
                   disabled={!ready()}
                   checked={preferences().translatePosition === option().value}
-                  onChange={() => save(option().value)}
+                  onCheckedChange={() => save(option().value)}
                   variant="tile"
                   indicator={false}
                   style={{ minWidth: 112, flex: 1 }}

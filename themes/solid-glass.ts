@@ -1,23 +1,28 @@
 import { base } from '../lib/ui/base';
 /**
- * Solid Glass (`deeplethe/solid-glass`, MIT) as a sparse Theme v5 override over `base`
+ * Solid Glass (`deeplethe/solid-glass`, MIT) as a sparse Theme v6 override over `base`
  * (`docs/theme.md`).
  */
 import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
 
-/** Smoky blur + specular top rim per appearance (`solidBlur` keeps `kind: "blur"`). */
-function solidBlur(
-  blur: number,
-  saturate: number,
-  minOpacity: number,
+/** Cross-platform `liquid-glass` layer spec with per-mode fallback & optics. */
+function solidLiquidGlass(
+  variant: 'clear' | 'regular',
+  tintAlpha: { readonly light: number; readonly dark: number },
+  fallbackOpacity: number,
   mode: 'light' | 'dark',
 ): MaterialSpec {
   return {
-    kind: 'blur',
-    blur,
-    saturate,
-    minOpacity,
-    specular: mode === 'light' ? 'oklch(1 0 0 / 0.65)' : 'oklch(1 0 0 / 0.14)',
+    preset: `liquid-glass/${variant}`,
+    tintAlpha: tintAlpha[mode],
+    fallbackOpacity,
+    sheen: [
+      {
+        y: 1,
+        blur: 0,
+        color: mode === 'light' ? 'oklch(1 0 0 / 0.65)' : 'oklch(1 0 0 / 0.18)',
+      },
+    ],
   };
 }
 
@@ -124,8 +129,16 @@ export const solidGlass = defineTheme({
   },
   surfaces: {
     chrome: {
-      light: { background: 'oklch(0.9 0.008 265)', border: 'line' },
-      dark: { background: 'oklch(0.12 0 0)', border: 'line' },
+      light: {
+        background: 'oklch(0.9 0.008 265)',
+        border: 'line',
+        material: { preset: 'vibrancy/chrome', fallbackOpacity: 0.88 },
+      },
+      dark: {
+        background: 'oklch(0.12 0 0)',
+        border: 'line',
+        material: { preset: 'vibrancy/chrome', fallbackOpacity: 0.88 },
+      },
     },
     inset: {
       light: { background: 'oklch(0.96648 0.00454 258.325)' },
@@ -142,53 +155,97 @@ export const solidGlass = defineTheme({
       dark: { background: 'oklch(1 0 0 / 0.06)', border: 'line' },
     },
     overlay: {
-      effect: { kind: 'specular-rim', intensity: 0.35 },
+      backdropFilter: null,
       light: {
         background: { color: 'popover', alpha: 0.8 },
         border: 'oklch(0.38 0.03 265 / 0.22)',
-        material: solidBlur(18, 1.5, 0.72, 'light'),
+        material: solidLiquidGlass(
+          'regular',
+          { light: 0.42, dark: 0.38 },
+          0.82,
+          'light',
+        ),
       },
       dark: {
         background: { color: 'popover', alpha: 0.82 },
         border: 'oklch(1 0 0 / 0.13)',
-        material: solidBlur(18, 1.4, 0.72, 'dark'),
+        material: solidLiquidGlass(
+          'regular',
+          { light: 0.42, dark: 0.38 },
+          0.82,
+          'dark',
+        ),
       },
     },
     modal: {
-      effect: { kind: 'specular-rim', intensity: 0.25 },
+      backdropFilter: null,
       light: {
         background: { color: 'card', alpha: 0.86 },
-        material: solidBlur(22, 1.35, 0.8, 'light'),
+        material: solidLiquidGlass(
+          'regular',
+          { light: 0.48, dark: 0.44 },
+          0.84,
+          'light',
+        ),
       },
       dark: {
         background: { color: 'card', alpha: 0.88 },
-        material: solidBlur(22, 1.3, 0.8, 'dark'),
+        material: solidLiquidGlass(
+          'regular',
+          { light: 0.48, dark: 0.44 },
+          0.84,
+          'dark',
+        ),
       },
     },
     inverse: {
-      effect: { kind: 'specular-rim', intensity: 0.3 },
+      backdropFilter: null,
       light: {
         background: { color: 'popover', alpha: 0.82 },
         border: 'oklch(0.38 0.03 265 / 0.22)',
-        material: solidBlur(16, 1.4, 0.75, 'light'),
+        material: solidLiquidGlass(
+          'regular',
+          { light: 0.42, dark: 0.38 },
+          0.82,
+          'light',
+        ),
       },
       dark: {
         background: { color: 'popover', alpha: 0.84 },
         border: 'oklch(1 0 0 / 0.13)',
-        material: solidBlur(16, 1.3, 0.75, 'dark'),
+        material: solidLiquidGlass(
+          'regular',
+          { light: 0.42, dark: 0.38 },
+          0.82,
+          'dark',
+        ),
       },
     },
     glass: {
       background: 'surface',
       border: 'line',
-      material: { kind: 'blur', blur: 14, saturate: 1.8, minOpacity: 0.55 },
-      effect: { kind: 'specular-rim', intensity: 0.4 },
-      // The material writes both modes' blur and saturation; the base layer's blur would win over it.
+      // Clears the base `blur(20px)` so this layer uses the `liquid-glass` WGSL shader directly.
       backdropFilter: null,
-      light: { background: 'surface' },
-      // Dark `surface` is white at 0.07. The blur floor is 0.55, so this face uses the
+      light: {
+        background: 'surface',
+        material: solidLiquidGlass(
+          'clear',
+          { light: 0.14, dark: 0.12 },
+          0.76,
+          'light',
+        ),
+      },
+      // Dark `surface` is white at 0.07. The fallback opacity is 0.76, so this face uses the
       // dark card at 0.72 instead of raising the shared `surface` token.
-      dark: { background: { color: 'card', alpha: 0.72 } },
+      dark: {
+        background: { color: 'card', alpha: 0.72 },
+        material: solidLiquidGlass(
+          'clear',
+          { light: 0.14, dark: 0.12 },
+          0.76,
+          'dark',
+        ),
+      },
     },
     accent: {
       light: {
@@ -228,7 +285,11 @@ export const solidGlass = defineTheme({
       },
     },
     press: {
-      scale: 1,
+      scale: 1.03,
+      compactScale: 1.015,
+      stretch: 0.1,
+      follow: 4,
+      light: 0.4,
       surface: {
         border: 'line',
         light: { background: { color: 'muted', alpha: 0.26 }, border: 'line' },
@@ -244,15 +305,18 @@ export const solidGlass = defineTheme({
       bouncy: { stiffness: 300, damping: 24 },
     },
     presets: {
-      popoverEnter: { spring: 'smooth' },
-      dialogEnter: { spring: 'bouncy' },
+      popoverEnter: { spring: 'smooth', fromBlur: 6 },
+      dialogEnter: { spring: 'bouncy', fromBlur: 8 },
       indicatorGlide: { spring: 'snappy' },
       reveal: { spring: 'smooth' },
       themeSwitch: { kind: 'dissolve', duration: 260 },
     },
   },
   controls: {
-    button: { destructive: { edge: 'none' } },
+    button: {
+      secondary: { face: { surface: 'glass' }, edge: 'line' },
+      destructive: { edge: 'none' },
+    },
     field: {
       ground: { light: 'oklch(1 0 0 / 0.6)', dark: 'oklch(1 0 0 / 0.06)' },
       focus: { color: 'ring' },
@@ -274,19 +338,19 @@ export const solidGlass = defineTheme({
     },
     slider: {
       knob: {
-        background: { dark: 'oklch(0.97 0 0)' },
+        background: { surface: 'glass' },
         gradient: null,
-        border: 'transparent',
+        border: 'line',
       },
     },
   },
   meta: {
     overview:
-      'Solid Glass (`deeplethe/solid-glass`, MIT): panes of smoky translucent glass (`glass`, `overlay`, `inverse`, `modal`) with top-edge light rims (`specular-rim`), hairline glass borders, ambient drop shadows (`press.scale: 1`), and smooth multi-tier springs (`snappy`, `smooth`, `bouncy`).',
+      'Solid Glass (`deeplethe/solid-glass`, MIT): cross-platform Liquid Glass (`glass`, `overlay`, `inverse`, `modal`) and Vibrancy (`chrome`) with control lenses (`button.secondary`, `slider.knob`), press light/stretch, blur-focus entrance, and multi-tier springs (`snappy`, `smooth`, `bouncy`).',
     elevationNote:
-      'Layered smoky glass elevation combining translucent fills, backdrop blur + saturate, top-edge inset highlights (`specular-rim`), and soft ambient shadows.',
+      'Layered Liquid Glass refraction and volumetric shading (`clear` on lenses, `regular` on reading panels), `vibrancy` chrome, and soft ambient shadows.',
     dos: [
-      'Keep press interactions flat (`press.scale: 1`); pressed panes deepen and drop shadow rather than shrinking.',
+      'Let Liquid Glass controls swell slightly on press (`press.scale: 1.03`) and brighten via `press.light`.',
     ],
     donts: ['Do not stack opaque fills behind translucent glass surfaces.'],
     contrastWaivers: [

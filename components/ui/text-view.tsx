@@ -101,7 +101,7 @@ function drawnCaret(
  */
 const textViewClasses: TextViewClasses = {
   link: 'text-brand decoration-brand/40',
-  tableGrid: 'border-t border-l border-border',
+  tableGrid: 'border-t border-l border-line',
   root: selectionClass,
 };
 

@@ -84,6 +84,15 @@ export function pressTransition(also?: string): ViewStyle {
   };
 }
 
+/**
+ * The transition a button's press and its states share: the properties they change (the fill, the
+ * edge, the shadow and the opacity) eased over the theme's `motion.state`, with the press's sink.
+ * `Button`, `Toggle` and a `Pagination` item all wear it.
+ */
+export function buttonStateTransition(): ViewStyle {
+  return pressTransition('background-color, border-color, box-shadow, opacity');
+}
+
 /** Options of `pressSink`. */
 export interface PressSinkOptions {
   /** How far this press sinks, over the theme's: an app's own depth (a big picture at 80%). */
@@ -283,4 +292,45 @@ export function ThemeTransition(props: ThemeTransitionProps) {
       }}
     </>
   );
+}
+
+/** A theme enter preset's blur on one surface. */
+export interface BlurEnter {
+  /** Starts the entrance over: blurred at once, sharp over the preset's timing. */
+  readonly play: () => void;
+  /** The `filter` and its transition, to lay on the surface; empty where the preset has no blur. */
+  readonly style: ViewStyle;
+}
+
+/**
+ * The blur a theme's enter preset starts from (`fromBlur`). A motion has no blur channel, so it
+ * is a `filter` that a transition sharpens once the first, blurred frame is up. The terminal and
+ * reduced motion draw none.
+ */
+export function createBlurEnter(
+  name: Parameters<typeof themeMotion.preset>[0],
+): BlurEnter {
+  const radius = signal<number | null>(null);
+  return {
+    play() {
+      const { fromBlur } = themeMotion.preset(name);
+      if (terminal || reduceMotion() || fromBlur <= 0) {
+        radius.set(null);
+        return;
+      }
+      radius.set(fromBlur);
+      requestAnimationFrame(() => requestAnimationFrame(() => radius.set(0)));
+    },
+    get style(): ViewStyle {
+      const now = radius();
+      if (now === null) return {};
+      const preset = themeMotion.preset(name);
+      return {
+        filter: `blur(${now}px)`,
+        ...(now === 0
+          ? themeMotion.transition('filter', preset.role)
+          : { transitionProperty: 'none' }),
+      };
+    },
+  };
 }

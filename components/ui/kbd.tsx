@@ -13,7 +13,7 @@ import {
   terminal,
   TERMINAL_ROW,
 } from '../../lib/ui/theme';
-import { AsText } from '../../lib/ui/utils';
+import { AsText, inkClass, joinClass, lookClasses } from '../../lib/ui/utils';
 
 /** A key's props: a string is its name, drawn in the look's type; anything else (an icon) is drawn as given. */
 export type KbdProps = Omit<ViewProps, 'children'> & {
@@ -36,11 +36,15 @@ export function Kbd(props: KbdProps) {
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look.kbd.class, props.class)}
       classList={props.classList}
-      style={[look.kbd, { pointerEvents: 'none' }, props.style ?? null]}
+      style={[look.kbd.rest, { pointerEvents: 'none' }, props.style ?? null]}
     >
-      <AsText style={look.text} maxFontSizeMultiplier={BAR_TEXT_CAP}>
+      <AsText
+        class={look.text.class}
+        style={look.text.rest}
+        maxFontSizeMultiplier={BAR_TEXT_CAP}
+      >
         {props.children}
       </AsText>
     </View>
@@ -66,10 +70,11 @@ export function KbdGroup(props: KbdGroupProps) {
 
 /** A key's look: the cap itself, the type on it, and a row of them. */
 interface KbdLook {
-  /** The cap: one line high, at least as wide, a light fill and a hairline edge. */
-  readonly kbd: ViewStyle;
+  /** The cap: one line high, at least as wide, a light fill and a hairline edge (as classes, so
+   * an app's own `class` after them restyles the cap). */
+  readonly kbd: { class: string; rest: ViewStyle | undefined };
   /** The key's name on the cap: small, medium, and a step quieter than the page's text. */
-  readonly text: TextStyle;
+  readonly text: { class: string; rest: TextStyle | undefined };
   /** A row of keys, a gap apart (`⌘ K` as two caps). */
   readonly group: ViewStyle;
 }
@@ -85,11 +90,17 @@ const side = 24;
  * monospaced face.
  */
 const kbdLook: KbdLook = {
-  get kbd(): ViewStyle {
-    return terminal ? terminalCap() : cap();
+  get kbd() {
+    const cap = lookClasses(terminal ? terminalCap() : capStyle());
+    // The cap's ink is a class like its fill, on the cap itself: an app's `class` after it restyles
+    // the key's name, which inherits it.
+    return {
+      class: joinClass(cap.class, inkClass(colors.mutedForeground)),
+      rest: cap.rest,
+    };
   },
-  get text(): TextStyle {
-    return terminal ? terminalKeyText() : keyText();
+  get text() {
+    return lookClasses(terminal ? terminalKeyText() : keyText());
   },
   get group(): ViewStyle {
     return terminal ? terminalGroup() : keyGroup();
@@ -97,7 +108,7 @@ const kbdLook: KbdLook = {
 };
 
 /** The cap on a pointer or a touch screen: a hairline and the muted fill. */
-function cap(): ViewStyle {
+function capStyle(): ViewStyle {
   const size = capsuleHeight(side, BAR_TEXT_CAP);
   return {
     height: size,
@@ -121,7 +132,6 @@ function keyText(): TextStyle {
     // 修饰键符号需要独立字体，避免等宽字体缺字。
     fontFamily: token('font-key'),
     fontWeight: font.weight('label'),
-    color: colors.mutedForeground,
     numberOfLines: 1,
   };
 }
@@ -159,7 +169,6 @@ function terminalKeyText(): TextStyle {
   return {
     fontSize: 14,
     fontWeight: font.weight('label'),
-    color: colors.mutedForeground,
     fontFamily: font.mono,
     numberOfLines: 1,
   };

@@ -3,11 +3,11 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, KeyboardAppearance, ViewStyle } from 'nsh';
-import { platform, reduceMotion } from 'nsh';
+import { reduceMotion } from 'nsh';
 
-import { disabledFace, disabledFade } from './feedback';
+import { disabledClass, disabledFace, disabledFade } from './feedback';
 import {
-  edgeClass,
+  type EdgeFocus,
   fieldCornerClass,
   fieldCorners,
   fieldDrawn,
@@ -21,6 +21,7 @@ import {
   fieldRestEdge,
   fieldRing,
   fieldShade,
+  wellEdgeClasses,
 } from './field-edge';
 import { cssMotion } from './motion';
 import {
@@ -38,7 +39,15 @@ import {
   TERMINAL_COLUMN,
   TERMINAL_ROW,
 } from './theme';
-import { type Live, read } from './utils';
+import { inkClass, type Live, lookClasses, pointer, read } from './utils';
+
+/**
+ * A field's fade while it cannot be used, as a class: none where the theme turns the box over to
+ * its disabled brushes (`feedback.disabled.replaceFace`), where the box itself is the mark.
+ */
+export function fieldDisabledClass(): string {
+  return feedback.disabled.replaceFace ? '' : disabledClass();
+}
 
 /** Whether a picker's trigger rests as a standard button (`field.trigger`); a terminal keeps its box. */
 export function triggerIsButton(): boolean {
@@ -65,8 +74,6 @@ export function buttonTriggerEdge(color: string): ViewStyle {
 }
 
 // `fieldLook` is the well; the recipe is `control("field")`.
-
-const pointer = platform.desktop;
 
 /**
  * A text field's sizes, shared by every single-line field and picker
@@ -108,7 +115,7 @@ export interface FieldLookOptions {
   /** Edged in the danger tone, its focus edge too. */
   invalid?: Live<boolean>;
   /** Read-only: lies flat (no recess) on a quieter edge. */
-  readonly?: Live<boolean>;
+  readOnly?: Live<boolean>;
   /** Disabled: flat on the quieter edge, as read-only; `disabledStyle` dims it. */
   disabled?: Live<boolean>;
   /** Focused: locks the focus ground and edge/ring and suppresses the hover. */
@@ -120,6 +127,12 @@ export interface FieldLookOptions {
   hasKeys?: Live<boolean>;
   /** Several lines: the content starts at the top, in a box at least one line tall. */
   multiline?: Live<boolean>;
+  /**
+   * The state the well's edge answers: `focus` where the well itself takes the keys (a lone input,
+   * a date field), `focus-within` (the default) around the control that has them (a group, a
+   * number field's frame).
+   */
+  focusState?: EdgeFocus;
   /** Layout over the look (a width, a height, a margin; on an input its text too), or a function reading it. */
   style?: Live<InputStyle>;
 }
@@ -129,8 +142,8 @@ function fieldFlags(o: FieldLookOptions | undefined) {
   const invalid = !!read(o?.invalid);
   const ghost = (read(o?.variant) ?? 'default') === 'ghost';
   const disabled = !!read(o?.disabled);
-  const readonly = !!read(o?.readonly);
-  const flat = readonly || disabled;
+  const readOnly = !!read(o?.readOnly);
+  const flat = readOnly || disabled;
   const focused = !!read(o?.focused);
   return { invalid, ghost, disabled, flat, focused };
 }
@@ -141,14 +154,14 @@ function fieldFlags(o: FieldLookOptions | undefined) {
  */
 function fieldEdge(o: FieldLookOptions | undefined): string {
   const { invalid, ghost, disabled, flat } = fieldFlags(o);
-  if (invalid) return edgeClass({ rest: 'border-destructive', invalid });
-  if (ghost) return edgeClass({ rest: 'border-transparent' });
+  if (invalid) return wellEdgeClasses({ rest: 'border-destructive', invalid });
+  if (ghost) return wellEdgeClasses({ rest: 'border-transparent' });
   if (disabled && feedback.disabled.replaceFace) {
-    return edgeClass({ rest: 'border-transparent' });
+    return wellEdgeClasses({ rest: 'border-transparent' });
   }
   return flat
-    ? edgeClass({ rest: 'border-line' })
-    : edgeClass({ rest: 'border-input', hover: true });
+    ? wellEdgeClasses({ rest: 'border-line' })
+    : wellEdgeClasses({ rest: 'border-input', hover: true });
 }
 
 /**
@@ -215,7 +228,6 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
     ...(off ?? face),
     ...restEdge,
     ...ringInit,
-    ...(focused ? fieldFocus(o) : {}),
     transitionProperty: reduceMotion()
       ? 'none'
       : field.hoverGround || field.focusGround
@@ -226,47 +238,69 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
 }
 
 /**
- * The well around a field's input (and its prefix, suffix, icons): spread
- * it on the view holding them. Its states (`hoverStyle`, `focusWithinStyle`, `disabledStyle`):
- * under the pointer the theme's hover ground, where it states one, and a stronger edge (no edge
- * while split-edge; neither while invalid, read-only, disabled, focused, or ghost); the theme's
- * focus ground and edge/ring while a control in it has focus; and the theme's content opacity (or
- * its disabled face) while disabled.
+ * The well around a field's input (and its prefix, suffix, icons): `class` and `style` on the
+ * view holding them, the states in the class string: the face, edge, corners and edge widths at
+ * rest, the theme's focus ground and edge under `focusState`, the fade under `disabled` (no fade
+ * where the theme turns the box over to its disabled brushes), and the app's `class` after them
+ * overrides all three.
+ *
+ * The hover fill and edge are `hover:` classes, so an app's `class` restyles them too. `style` keeps
+ * only what a class cannot say: the shade the
+ * field lies in, the ring's own outline (a nearly transparent outline at rest, lit under
+ * `focusStyle`/`focusWithinStyle`), the transition, layout and the caller's `style`.
  */
 export function fieldLook(o?: FieldLookOptions) {
+  const state: EdgeFocus = o?.focusState ?? 'focus-within';
+  // The focus edge's remainder: the same style whether the ring follows the field or what is in it.
+  const focusRest = (): ViewStyle =>
+    terminal ? fieldFocus(o) : (lookClasses(fieldFocus(o), state).rest ?? {});
+  // The hover fill and edge: none while the field has the keys, is invalid, ghost, disabled or flat.
+  const hover = (): ViewStyle | undefined => {
+    const { invalid, ghost, disabled, flat, focused } = fieldFlags(o);
+    if (focused || invalid || ghost || disabled || flat) return undefined;
+    const field = fieldDrawn(control('field'));
+    const { hoverGround } = field;
+    if (hoverGround && read(o?.hasKeys)) return undefined;
+    const edge = fieldHasUniformEdge(field)
+      ? { borderColor: colors.faint }
+      : undefined;
+    if (!hoverGround) return edge;
+    return { backgroundColor: hoverGround, ...edge };
+  };
   return {
     get class(): string {
-      return terminal ? fieldEdge(o) : '';
+      const frame = terminal ? fieldEdge(o) : lookClasses(fieldFrame(o)).class;
+      // In the terminal the edge classes (`fieldEdge`) already carry the focus edge and its line.
+      const focus = terminal ? '' : lookClasses(fieldFocus(o), state).class;
+      return [
+        frame,
+        lookClasses(hover(), 'hover').class,
+        focus,
+        fieldDisabledClass(),
+      ]
+        .filter(Boolean)
+        .join(' ');
     },
     get style(): InputStyle {
       return {
         flexDirection: 'row',
         alignItems: read(o?.multiline) ? 'flex-start' : 'center',
-        ...fieldFrame(o),
+        ...(terminal ? fieldFrame(o) : lookClasses(fieldFrame(o)).rest),
         ...read(o?.style),
       };
     },
     get hoverStyle(): ViewStyle | undefined {
-      const { invalid, ghost, disabled, flat, focused } = fieldFlags(o);
-      if (focused || invalid || ghost || disabled || flat) return undefined;
-      const field = fieldDrawn(control('field'));
-      const { hoverGround } = field;
-      if (hoverGround && read(o?.hasKeys)) return undefined;
-      const edge = fieldHasUniformEdge(field)
-        ? { borderColor: colors.faint }
-        : undefined;
-      if (!hoverGround) return edge;
-      return { backgroundColor: hoverGround, ...edge };
+      return lookClasses(hover()).rest;
     },
     get focusStyle(): ViewStyle {
-      return fieldFocus(o);
+      return focusRest();
     },
     get focusWithinStyle(): ViewStyle {
-      return fieldFocus(o);
+      return focusRest();
     },
     get disabledStyle(): ViewStyle {
       // A box drawn over to the disabled brushes dims nothing: its fill and its ink are the theme's.
-      return disabledFade();
+      return lookClasses(disabledFade(), 'disabled').rest ?? {};
     },
   };
 }
@@ -293,19 +327,26 @@ export function keyboardAppearance(): KeyboardAppearance {
 }
 
 /**
- * An input's text in a field: the field's size and padding, the text color
- * (read-only too: the flat well tells it apart, and disabled dims to the theme's content opacity),
- * the placeholder in the muted color (shadcn's `muted-foreground`), the
- * caret and selection in the accent. Call it where the style is read, so it
- * follows the theme.
+ * A field's text colour as a class (`text-[…]`), for a host that draws its own text: the field's
+ * foreground, or the ink of the theme's disabled box where the theme draws one (a disabled field
+ * drawn over to that box takes its ink, not a fade). Kept out of `fieldText`'s style so an app's
+ * `class` after it restyles the ink.
+ */
+export function fieldTextClass(o?: FieldTextOptions): string {
+  const ink =
+    o?.disabled && feedback.disabled.replaceFace ? feedback.disabled.ink : null;
+  return inkClass(ink ?? colors.foreground);
+}
+
+/**
+ * An input's text in a field: the field's size and padding, the placeholder in the muted colour
+ * (shadcn's `muted-foreground`), the caret and selection in the accent. Call it where the style is
+ * read, so it follows the theme. The ink is `fieldTextClass`, a class on the same node.
  */
 export function fieldText(o?: FieldTextOptions): InputStyle {
   const field = fieldDrawn(control('field'));
   // The well's edge above and below (0, 1, or 2 points depending on the theme's edges).
   const edge = o?.inWell && !terminal ? fieldEdgeThickness(field) : 0;
-  // A disabled field drawn over to the theme's disabled box takes that box's ink, not a fade.
-  const ink =
-    o?.disabled && feedback.disabled.replaceFace ? feedback.disabled.ink : null;
   const box = terminal
     ? o?.multiline
       ? {
@@ -334,7 +375,6 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
     flex: 1,
     paddingHorizontal: fieldSize.pad,
     fontSize: fieldSize.font,
-    color: ink ?? colors.foreground,
     placeholderColor: colors.mutedForeground,
     caretColor: colors.brand,
     selectionColor: colors.brand,
@@ -360,7 +400,7 @@ export function timeFieldClass(): string {
     fieldCornerClass(field),
     'items-center',
     fieldEdgeClass(field),
-    edgeClass({
+    wellEdgeClasses({
       rest: 'border-input',
       hover: true,
       hoverVariant: 'enabled:hover',

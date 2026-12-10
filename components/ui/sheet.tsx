@@ -24,7 +24,12 @@ import { t } from 'nsh/i18n';
 export type { SheetDetent } from 'nsh/base';
 
 import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
-import { createOpenState, type OpenState } from '../../lib/ui/state';
+import {
+  type ChangeDetails,
+  createOpenState,
+  type OpenState,
+} from '../../lib/ui/state';
+import { classCornerStyle, MaterialLayer } from '../../lib/ui/surface';
 import {
   alpha,
   colors,
@@ -35,14 +40,14 @@ import {
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
-import { AsText, joinClass } from '../../lib/ui/utils';
+import { AsText, joinClass, lookClasses } from '../../lib/ui/utils';
 import { Action, type ButtonProps } from './button';
 
 /** The edge of the screen a sheet comes from. */
 export type SheetSide = 'bottom' | 'top' | 'left' | 'right';
 
-/** Why a sheet closed (`onOpenChange`'s `reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
-export type SheetOpenChangeReason = OpenChangeReason;
+/** Why a sheet closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
+export type SheetOpenChangeReason = OpenChangeReason | 'closePress';
 
 /** The root: it owns whether the sheet is open, and nothing of how it looks. It draws no view. */
 export type SheetProps = {
@@ -50,10 +55,10 @@ export type SheetProps = {
   open?: boolean | null;
   defaultOpen?: boolean;
   children?: JSX.Element;
-  onOpenChange?: (event: {
-    open: boolean;
-    reason: SheetOpenChangeReason;
-  }) => void;
+  onOpenChange?: (
+    open: boolean,
+    details: ChangeDetails<SheetOpenChangeReason>,
+  ) => void;
   onOpen?: () => void;
   onClose?: () => void;
   onCancel?: () => void;
@@ -81,13 +86,18 @@ export type SheetContentProps = Omit<
    * @default true
    */
   scroll?: boolean;
+  /** Classes for the scrolling body (the `Scroll` and its content), after the look's. An app's fill,
+   * padding or text ink goes here; it has no effect with `scroll={false}`, where the body is the
+   * app's own.
+   */
+  bodyClass?: string;
   children?: JSX.Element;
 };
 
 /**
  * What opens the sheet: a string is a `Button`'s label, anything else a pressable of its own.
  * An element child keeps its own look and press, so the button props (`variant`, `size`, `icon`,
- * `busy`, `disabled`, `expanded`) do not reach it; `class`, `classList`, `style`, `testID` and the
+ * `pending`, `disabled`, `expanded`) do not reach it; `class`, `classList`, `style`, `testID` and the
  * accessibility props land on whichever node the child is.
  */
 export type SheetTriggerProps = Omit<ButtonProps, 'children'> & {
@@ -128,7 +138,13 @@ export type SheetDescriptionProps = Omit<TextProps, 'children'> & {
 
 /** The root of a sheet's parts. */
 export function Sheet(props: SheetProps) {
-  const state = createOpenState<OpenChangeReason>(props);
+  const state = createOpenState<SheetOpenChangeReason>({
+    get open() {
+      return props.open;
+    },
+    defaultOpen: props.defaultOpen,
+    onOpenChange: props.onOpenChange,
+  });
   // A title's text, so the sheet's dialog can be named by it: `SheetTitle` writes it while the
   // panel's children are made, and `SheetContent` reads it for `accessibilityLabel`.
   const title = signal<string | null>(null);
@@ -177,7 +193,7 @@ export function SheetClose(props: SheetCloseProps) {
       {...rest}
       onPress={() => {
         props.onPress?.();
-        ctx.setOpen(false, 'closePress');
+        ctx.setOpen(false, { reason: 'closePress' });
       }}
     />
   );
@@ -196,12 +212,26 @@ export function SheetContent(props: SheetContentProps) {
     'side',
     'closeOnSwipe',
     'scroll',
+    'bodyClass',
     'children',
+    'class',
+    'popupClass',
     'popupStyle',
+    'backdropClass',
     'backdropStyle',
+    'grabberClass',
+    'grabberStyle',
   ]);
   const side = () => props.side ?? 'bottom';
+  // The panel's, the grabber's and the scrim's looks as classes, read where each is drawn (a theme
+  // switch re-reads them); the material, the shadow and the blur stay in the style.
+  const panel = () => lookClasses(sheetPanel(side()));
+  const grabber = () => lookClasses(sheetGrabber());
+  const panelClass = () =>
+    joinClass(panel().class, joinClass(props.class, props.popupClass));
   cleanup(() => ctx.setTitle(null));
+  // `scroll={false}` draws the children as given: the body is the app's own.
+  const Body = props.scroll === false ? Unscrolled : Scroll;
   return (
     <BaseSheet
       {...rest}
@@ -211,28 +241,37 @@ export function SheetContent(props: SheetContentProps) {
       grabberAccessibilityLabel={
         props.grabberAccessibilityLabel ?? t('ui.sheet.grabber')
       }
-      grabberStyle={[sheetGrabber(), props.grabberStyle ?? null]}
+      grabberClass={joinClass(grabber().class, props.grabberClass)}
+      grabberStyle={[grabber().rest, props.grabberStyle ?? null]}
       accessibilityLabel={props.accessibilityLabel ?? ctx.title() ?? undefined}
       open={ctx.open()}
-      onOpenChange={({ open, reason }) => ctx.setOpen(open, reason)}
+      onOpenChange={({ open, reason }) => ctx.setOpen(open, { reason })}
       onOpen={ctx.onOpen}
       onClose={ctx.onClose}
       onCancel={ctx.onCancel}
-      backdropStyle={[backdrop(), props.backdropStyle ?? null]}
-      popupStyle={[sheetPanel(side()), props.popupStyle ?? null]}
-    >
-      {/* 随面板开合创建内容，避免重新打开时保留旧搜索词。 */}
-      {props.scroll === false ? (
-        props.children
-      ) : (
-        <Scroll
-          style={{ flexGrow: 1, flexShrink: 1 }}
-          contentStyle={{ gap: 14 }}
-          keyboardDismissMode="on-drag"
-        >
-          {props.children}
-        </Scroll>
+      backdropClass={joinClass(
+        lookClasses(backdrop()).class,
+        props.backdropClass,
       )}
+      backdropStyle={props.backdropStyle}
+      popupClass={panelClass()}
+      popupStyle={[panel().rest, props.popupStyle ?? null]}
+    >
+      <MaterialLayer
+        look={() => surface('modal')}
+        corner={() => ({ ...cornerCurve, ...classCornerStyle(panelClass()) })}
+      />
+      {/* One position draws the body, scrolling or not, so the children are made inside it and
+          the body's class and the panel's ink reach their text. */}
+      <Body
+        class={props.bodyClass}
+        contentClass={props.bodyClass}
+        style={{ flexGrow: 1, flexShrink: 1 }}
+        contentStyle={{ gap: 14 }}
+        keyboardDismissMode="on-drag"
+      >
+        {props.children}
+      </Body>
     </BaseSheet>
   );
 }
@@ -293,9 +332,9 @@ export function SheetTitle(props: SheetTitleProps) {
       {...rest}
       role={own.role ?? 'header'}
       accessibilityLevel={own.accessibilityLevel ?? 2}
-      class={joinClass(undefined, props.class)}
+      class={joinClass(dialogTitle().class, props.class)}
       classList={props.classList}
-      style={[dialogTitle(), props.style ?? null]}
+      style={[dialogTitle().rest, props.style ?? null]}
     >
       {kids}
     </AsText>
@@ -308,9 +347,9 @@ export function SheetDescription(props: SheetDescriptionProps) {
   return (
     <AsText
       {...rest}
-      class={joinClass(undefined, props.class)}
+      class={joinClass(dialogText().class, props.class)}
       classList={props.classList}
-      style={[dialogText(), props.style ?? null]}
+      style={[dialogText().rest, props.style ?? null]}
     >
       {props.children}
     </AsText>
@@ -402,6 +441,11 @@ export function sheetPanel(side: SheetSide): ViewStyle {
 
 // Private helpers
 
+/** The body of a sheet that does not scroll: its children, as given. */
+function Unscrolled(props: { children?: JSX.Element }) {
+  return props.children;
+}
+
 /** The grabber's geometry: one 36×5 pill in every theme, the platforms' common size (M3's drag
  * handle is 32×4; theme contract v2 keeps one grabber rather than a per-theme table). */
 const GRABBER_WIDTH = 36;
@@ -422,7 +466,7 @@ function sheetGrabber(): ViewStyle {
   };
 }
 
-type SheetContextValue = OpenState &
+type SheetContextValue = OpenState<SheetOpenChangeReason> &
   Pick<SheetProps, 'onOpen' | 'onClose' | 'onCancel'> & {
     /** The title a `SheetTitle` registered, for the dialog's accessible name. */
     title: () => string | null;

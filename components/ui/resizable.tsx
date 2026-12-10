@@ -12,7 +12,7 @@ import {
 
 import { motionClass } from '../../lib/ui/motion';
 import { colors, feedback, stroke } from '../../lib/ui/theme';
-import { joinClass } from '../../lib/ui/utils';
+import { joinClass, lookClasses } from '../../lib/ui/utils';
 
 /** Every prop of `nsh/base` ResizablePanelGroup, plus the handle's look. */
 export type ResizablePanelGroupProps = BaseGroupProps;
@@ -71,16 +71,21 @@ export function ResizablePanel(props: ResizablePanelProps) {
 export const handleThumb = (): string =>
   `h-11 w-[3px] rounded-full bg-muted-foreground opacity-0 scale-y-0 ${motionClass('all')} group-hover:opacity-[${feedback.passive.restOpacity}] group-hover:scale-y-[0.45] group-active:opacity-[${feedback.passive.pressedOpacity}] group-active:scale-y-[1]`;
 
-/** A divider between panes, `Separator`'s line: `stroke.hairline` on the `thickness` axis in the
- * theme's edge color (`colors.border`). `DockArea` reads it for its handles. */
-export function dividerLine(
-  thickness: 'width' | 'height' | 'flexBasis',
-): ViewStyle {
-  return {
+/**
+ * A divider between panes, `Separator`'s line: `stroke.hairline` on the `thickness` axis in the
+ * theme's divider color (`colors.line`). The colour is a class, so an app's `class` after it
+ * reaches the line; the thickness and `flexShrink` are style. `DockArea` reads it for its handles.
+ */
+export function dividerLine(thickness: 'width' | 'height' | 'flexBasis'): {
+  class: string;
+  style: ViewStyle;
+} {
+  const look = lookClasses({
     [thickness]: stroke.hairline,
     flexShrink: 0,
-    backgroundColor: colors.border,
-  };
+    backgroundColor: colors.line,
+  } as ViewStyle);
+  return { class: look.class, style: look.rest ?? {} };
 }
 
 /** What a resize handle announces when its group is given no label of its own. */
@@ -94,10 +99,14 @@ export const RESIZE_HANDLE_LABEL = 'Resize';
 function resizableHandleLook(axis: () => 'horizontal' | 'vertical') {
   return {
     get handleClass(): string {
-      return axis() === 'horizontal' ? 'h-full' : 'w-full';
+      const line = dividerLine(axis() === 'horizontal' ? 'width' : 'height');
+      return joinClass(
+        axis() === 'horizontal' ? 'h-full' : 'w-full',
+        line.class,
+      );
     },
     get handleStyle(): ViewStyle {
-      return dividerLine(axis() === 'horizontal' ? 'width' : 'height');
+      return dividerLine(axis() === 'horizontal' ? 'width' : 'height').style;
     },
     get handleThumbClass(): string {
       return handleThumb();

@@ -26,14 +26,10 @@ import {
   X,
 } from '../../lib/ui/icons';
 import { popupSurface } from '../../lib/ui/popup';
-import {
-  colors,
-  control,
-  font,
-  surface,
-  surfaceShadow,
-} from '../../lib/ui/theme';
-import { mergeClasses } from '../../lib/ui/utils';
+import { baseChange, type ChangeDetails } from '../../lib/ui/state';
+import { BackdropLayer } from '../../lib/ui/surface';
+import { control, font, surface, surfaceShadow } from '../../lib/ui/theme';
+import { joinClass, lookClasses, mergeClasses } from '../../lib/ui/utils';
 import { buttonGlyph } from './button';
 import {
   InputGroup,
@@ -48,7 +44,11 @@ import { tooltipBubble } from './tooltip';
  * Every prop of `nsh/base` Editor: the text model, the highlighting, the editing keys, folding,
  * search and diagnostics stay in base.
  */
-export type EditorProps = BaseEditorProps;
+export type EditorProps = Omit<BaseEditorProps, 'onChange'> & {
+  /** The text changed: the text now, and `details` (`reason: "none"`: `nsh/base` carries no reason
+   * for an edit; a keystroke is the one move nothing else explains). */
+  onValueChange?: (value: string, details: ChangeDetails) => void;
+};
 
 /**
  * A find bar's props: the editor it finds in, the search it edits, what the editor found, and what
@@ -141,13 +141,16 @@ export function Editor(props: EditorProps) {
     'style',
     'classes',
     'styles',
+    'onValueChange',
   ]);
+  const frame = () => editorFrame();
   return (
     <BaseEditor
       {...rest}
-      class={props.class}
+      onChange={(event) => props.onValueChange?.(event.value, baseChange())}
+      class={joinClass(frame().class, props.class)}
       classList={props.classList}
-      style={[editorFrame(), props.style ?? null]}
+      style={[frame().style, props.style ?? null]}
       classes={mergeClasses(editorClasses, props.classes)}
       styles={props.styles}
     />
@@ -205,6 +208,10 @@ export function EditorFindBar(props: EditorFindBarProps) {
       classList={props.classList}
       style={[{ ...popupSurface(), gap: 4 }, props.style ?? null]}
     >
+      <BackdropLayer
+        look={() => surface('overlay')}
+        corner={() => popupSurface()}
+      />
       <InputGroup invalid={!!props.result?.error}>
         <InputGroupInput
           ref={(node: InputRef) => {
@@ -225,12 +232,12 @@ export function EditorFindBar(props: EditorFindBarProps) {
         />
         <InputGroupAddon align="inline-end">
           <Text
+            class="text-muted-foreground"
             style={{
               numberOfLines: 1,
               paddingHorizontal: 4,
               fontFamily: font.mono,
               fontSize: 11,
-              color: colors.mutedForeground,
               fontVariant: ['tabular-nums'],
             }}
           >
@@ -238,7 +245,9 @@ export function EditorFindBar(props: EditorFindBarProps) {
           </Text>
           <Toggle
             pressed={!!search().caseSensitive}
-            onChange={() => set({ caseSensitive: !search().caseSensitive })}
+            onPressedChange={() =>
+              set({ caseSensitive: !search().caseSensitive })
+            }
             text
             size="sm"
             accessibilityLabel={t('ui.editor.matchCase')}
@@ -248,7 +257,7 @@ export function EditorFindBar(props: EditorFindBarProps) {
           </Toggle>
           <Toggle
             pressed={!!search().wholeWord}
-            onChange={() => set({ wholeWord: !search().wholeWord })}
+            onPressedChange={() => set({ wholeWord: !search().wholeWord })}
             text
             size="sm"
             accessibilityLabel={t('ui.editor.wholeWord')}
@@ -258,7 +267,7 @@ export function EditorFindBar(props: EditorFindBarProps) {
           </Toggle>
           <Toggle
             pressed={!!search().regex}
-            onChange={() => set({ regex: !search().regex })}
+            onPressedChange={() => set({ regex: !search().regex })}
             text
             size="sm"
             accessibilityLabel={t('ui.editor.regex')}
@@ -366,7 +375,7 @@ const editorClasses: EditorClasses = {
   searchMatch: 'bg-warning/25',
   currentSearchMatch: 'bg-warning/40',
   matchingBracket: 'border-border',
-  indentGuide: 'bg-border',
+  indentGuide: 'bg-line',
   placeholder: 'text-muted-foreground',
   diagnosticError: 'text-destructive',
   diagnosticWarning: 'text-warning',
@@ -375,7 +384,7 @@ const editorClasses: EditorClasses = {
   unnecessaryText: 'text-muted-foreground',
   deprecatedText: 'text-muted-foreground',
   whitespace: 'text-muted-foreground/60',
-  ruler: 'bg-border',
+  ruler: 'bg-line',
 };
 
 /**
@@ -384,12 +393,13 @@ const editorClasses: EditorClasses = {
  * field has, so a file and a value look like the two kinds of field they are. Read where it is
  * used, so it follows the appearance and the theme; an app's `style` goes over it.
  */
-function editorFrame(): ViewStyle {
+function editorFrame(): { class: string; style: ViewStyle } {
   const field = control('field');
-  return {
+  const look = lookClasses({
     ...(field.ground ? { backgroundColor: field.ground } : {}),
     ...fieldEdgeWidths(field),
     ...fieldRestEdge(field, surfaceShadow('inset')),
     ...fieldCorners(field),
-  };
+  });
+  return { class: look.class, style: look.rest ?? {} };
 }

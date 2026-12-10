@@ -79,6 +79,47 @@ function resolveSpringSetting(
   return motion.springOf(setting);
 }
 
+/**
+ * One preset as an NSH `MotionSpec`: the enter, or with `exit` the same keyframes run backwards on
+ * the preset's exit timing and without a spring.
+ */
+function presetSpec(
+  name: MotionPresetName,
+  options:
+    { readonly side?: EnterSide; readonly distance?: number } | undefined,
+  exit: boolean,
+): NshMotionSpec {
+  const p = motion.preset(name);
+  if (reduceMotion()) {
+    return { duration: 0, keyframes: { opacity: [1, 1] } };
+  }
+  const distance = options?.distance ?? (p.fromY !== 0 ? Math.abs(p.fromY) : 0);
+  const side = options?.side ?? (p.fromY < 0 ? 'top' : 'bottom');
+  const away =
+    options?.side !== undefined
+      ? side === 'top' || side === 'left'
+        ? distance
+        : -distance
+      : p.fromY !== 0
+        ? p.fromY
+        : -distance;
+  const axis =
+    side === 'top' || side === 'bottom' ? 'translateY' : 'translateX';
+  const frames = <T extends number>(from: T, to: number): [number, number] =>
+    exit ? [to, from] : [from, to];
+  const timing = exit ? motion[p.exitRole] : p.timing;
+  return {
+    duration: timing.duration,
+    easing: timing.timingFunction,
+    ...(!exit && p.spring ? { spring: p.spring } : {}),
+    keyframes: {
+      opacity: frames(0, 1),
+      ...(p.fromScale === 1 ? {} : { scale: frames(p.fromScale, 1) }),
+      ...(away === 0 ? {} : { [axis]: frames(away, 0) }),
+    },
+  };
+}
+
 /** Motion timing channels, optional spring, CSS transition helper, and enter/indicator presets. */
 export const motion = {
   fast: motionRole(() => activeSpec().motion.fast),
@@ -116,7 +157,11 @@ export const motion = {
     return {
       fromScale: reduced ? 1 : p.fromScale,
       fromY: reduced ? 0 : p.fromY,
+      /** Blur radius in points the preset starts from (`0` for none). NSH has no blur channel, so the surface applies it as `filter`. */
+      fromBlur: reduced ? 0 : (p.fromBlur ?? 0),
       role: p.timing,
+      /** Timing role the exit plays on: `fast` when the preset asks for it, else the enter's own. */
+      exitRole: p.exitTiming === 'fast' ? ('fast' as const) : p.timing,
       timing: motion[p.timing],
       spring: resolveSpringSetting(p.spring),
     };
@@ -126,33 +171,17 @@ export const motion = {
     name: MotionPresetName,
     options?: { readonly side?: EnterSide; readonly distance?: number },
   ): NshMotionSpec {
-    const p = motion.preset(name);
-    if (reduceMotion()) {
-      return { duration: 0, keyframes: { opacity: [1, 1] } };
-    }
-    const distance =
-      options?.distance ?? (p.fromY !== 0 ? Math.abs(p.fromY) : 0);
-    const side = options?.side ?? (p.fromY < 0 ? 'top' : 'bottom');
-    const away =
-      options?.side !== undefined
-        ? side === 'top' || side === 'left'
-          ? distance
-          : -distance
-        : p.fromY !== 0
-          ? p.fromY
-          : -distance;
-    const axis =
-      side === 'top' || side === 'bottom' ? 'translateY' : 'translateX';
-    return {
-      duration: p.timing.duration,
-      easing: p.timing.timingFunction,
-      ...(p.spring ? { spring: p.spring } : {}),
-      keyframes: {
-        opacity: [0, 1],
-        ...(p.fromScale === 1 ? {} : { scale: [p.fromScale, 1] }),
-        ...(away === 0 ? {} : { [axis]: [away, 0] }),
-      },
-    };
+    return presetSpec(name, options, false);
+  },
+  /**
+   * The exit of a preset: the enter run backwards on the preset's exit timing, with no spring (a
+   * spring settles slowly, and a leaving surface should be gone quickly).
+   */
+  exitSpec(
+    name: MotionPresetName,
+    options?: { readonly side?: EnterSide; readonly distance?: number },
+  ): NshMotionSpec {
+    return presetSpec(name, options, true);
   },
   /** Timing & optional spring used when switch/tab/segmented indicators glide between states. */
   get indicatorGlide(): {

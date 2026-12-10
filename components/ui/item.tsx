@@ -14,7 +14,7 @@ import {
   surface,
   terminal,
 } from '../../lib/ui/theme';
-import { joinClass, selectionClass } from '../../lib/ui/utils';
+import { joinClass, lookClasses, selectionClass } from '../../lib/ui/utils';
 
 /**
  * An item's surface: `default` (nothing around it, for a list of rows with a separator),
@@ -120,14 +120,15 @@ export function ItemGroup(props: ItemGroupProps) {
  */
 export function ItemSeparator(props: ItemSeparatorProps) {
   const [own, rest] = split(props, ['web', 'class', 'classList', 'style']);
+  const look = () => lookClasses(itemLook.separator);
   return (
     <View
       {...rest}
       role="none"
       web={{ element: 'li', ...own.web }}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[itemLook.separator, props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     />
   );
 }
@@ -144,17 +145,19 @@ export function Item(props: ItemProps) {
     'style',
     'children',
   ]);
+  // The row's surface, edge and corners are classes, so an app's `class` restyles them.
+  const look = () =>
+    lookClasses(
+      itemLook.item(props.variant ?? 'default', props.size ?? 'default'),
+    );
   return (
     <View
       {...rest}
       selectable={props.selectable ?? true}
       web={{ element: 'li', ...own.web }}
-      class={joinClass(selectionClass, props.class)}
+      class={joinClass(joinClass(selectionClass, look().class), props.class)}
       classList={props.classList}
-      style={[
-        itemLook.item(props.variant ?? 'default', props.size ?? 'default'),
-        props.style ?? null,
-      ]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -170,12 +173,14 @@ export function ItemMedia(props: ItemMediaProps) {
     'style',
     'children',
   ]);
+  // The tile's fill, edge and corners are classes, so an app's `class` restyles them.
+  const look = () => lookClasses(itemLook.media(props.variant ?? 'default'));
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[itemLook.media(props.variant ?? 'default'), props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -200,12 +205,13 @@ export function ItemContent(props: ItemContentProps) {
 /** An item's title. */
 export function ItemTitle(props: ItemTitleProps) {
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
+  const look = () => lookClasses(itemLook.title);
   return (
     <Text
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[itemLook.title, props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -215,12 +221,13 @@ export function ItemTitle(props: ItemTitleProps) {
 /** A quieter line under an item's title. */
 export function ItemDescription(props: ItemDescriptionProps) {
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
+  const look = () => lookClasses(itemLook.description);
   return (
     <Text
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[itemLook.description, props.style ?? null]}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </Text>

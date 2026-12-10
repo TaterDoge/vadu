@@ -1,6 +1,7 @@
 // Press stretch and follow: a control that grows along a mouse drag and leans toward the pointer
 // while pressed, read from the theme's `feedback.press.stretch` / `feedback.press.follow`.
 import type {
+  AnimatedValue,
   JSX,
   MouseEvent,
   StyleProp,
@@ -50,6 +51,11 @@ export interface PressStretch {
   readonly pointerProps: Pick<ViewProps, 'onMouseMove' | 'onMouseUp'>;
   /** The base control's `ref`: its own box, measured once per press. */
   readonly attach: (view: ViewRef | null) => void;
+  /**
+   * The light a press adds to a material (`feedback.press.light`, `0` at rest): hand it to the
+   * material's `SurfaceFrame` as the `pressLight` uniform. Made on first read.
+   */
+  readonly light: AnimatedValue;
 }
 
 /**
@@ -75,9 +81,10 @@ export function withoutPressTransform(
 
 /**
  * The press stretch of one control, from the active theme. With a mouse down, the transform follows
- * `travel = follow × d/(d + h)` toward the pointer and `scaleX/Y = sink + stretch × |ux|/|uy| ×
- * d/(d + h)` along the drag, where `d` is the pointer's distance from the control's middle and `h`
- * half its smaller side; `feedback.press.translateY` is added to the vertical travel, so a press
+ * `travel = follow × d/(d + h)` toward the pointer and stretches along the drag while narrowing
+ * across it, keeping the volume: `scaleX = sink × (1 + sx) / √(1 + sy)` (and `scaleY` the other
+ * way round), where `sx/y = stretch × |ux|/|uy| × d/(d + h)`, `d` is the pointer's distance from
+ * the control's middle and `h` half its smaller side; `feedback.press.translateY` is added to the vertical travel, so a press
  * without a pointer (a touch, the keys, a screen reader) keeps it too. Release and cancellation
  * spring back over `motion.presets.press`.
  */
@@ -95,6 +102,8 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
   type Values = ReturnType<typeof makeValues>;
   let values: Values | null = null;
   const ensure = (): Values => (values ??= makeValues());
+  let glow: AnimatedValue | null = null;
+  const light = (): AnimatedValue => (glow ??= createAnimatedValue(0));
 
   let view: ViewRef | null = null;
   let pressed = false;
@@ -113,16 +122,13 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
   };
 
   // The look drops its own press transform here, so the vertical press travel it states is folded
-  // into the travel value; `scale` is `1` where the look would not sink, and so would not travel.
-  const lift = () => (press.scale < 1 ? press.translateY : 0);
+  // into the travel value; `scale` is `1` where the look would not scale, and so would not travel.
+  const lift = () => (press.scale !== 1 ? press.translateY : 0);
 
   const spring = () => motion.pressSpring ?? motion.spring;
 
-  const animateTo = (
-    value: ReturnType<typeof createAnimatedValue>,
-    target: number,
-  ) => {
-    const physics = spring();
+  const animateTo = (value: AnimatedValue, target: number) => {
+    const physics = reduceMotion() ? undefined : spring();
     if (physics) void value.spring(target, physics);
     else value.set(target);
   };
@@ -144,8 +150,10 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     const base = baseSink();
     const stretch = press.stretch;
     const follow = press.follow;
-    const nextX = base + stretch * Math.abs(ux) * share;
-    const nextY = base + stretch * Math.abs(uy) * share;
+    const alongX = 1 + stretch * Math.abs(ux) * share;
+    const alongY = 1 + stretch * Math.abs(uy) * share;
+    const nextX = (base * alongX) / Math.sqrt(alongY);
+    const nextY = (base * alongY) / Math.sqrt(alongX);
     v.travelX.set(ux * follow * share);
     v.travelY.set(uy * follow * share + lift());
     v.scaleX.set(nextX);
@@ -180,7 +188,11 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     !terminal && !reduceMotion() && (press.stretch !== 0 || press.follow !== 0);
 
   const down = () => {
-    if (!on() || pressed) return;
+    if (pressed) return;
+    // The light is the material's, not the transform's: a theme with no stretch still lights up.
+    const lit = terminal ? 0 : press.light;
+    if (lit > 0) animateTo(light(), lit);
+    if (!on()) return;
     pressed = true;
     measured = false;
     epoch += 1;
@@ -201,6 +213,7 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
   const up = () => {
     // A mouse that never pressed must not leave a point for the next press to use.
     pointer = null;
+    if (glow) animateTo(glow, 0);
     if (!pressed) return;
     pressed = false;
     measured = false;
@@ -253,6 +266,9 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     },
     attach(next) {
       view = next;
+    },
+    get light() {
+      return light();
     },
   };
 }
@@ -312,7 +328,7 @@ export type PressStretchControlProps = Pick<
 
 /** Options of `pressStretchControl`. */
 export interface PressStretchControlOptions {
-  /** Whether a press may start the stretch, beyond not being disabled (a busy button's is not). */
+  /** Whether a press may start the stretch, beyond not being disabled (a pending button's is not). */
   readonly pressable?: () => boolean;
   /** The press went down (`true`) or ended (`false`), for a look that draws a pressed state. */
   readonly pressing?: (on: boolean) => void;
@@ -365,27 +381,83 @@ export function pressStretchControl(
   };
 }
 
+/** The keys of a region's style that lay out its children, not the region itself. */
+const CONTENT_LAYOUT = [
+  'flexDirection',
+  'flexWrap',
+  'alignItems',
+  'justifyContent',
+  'alignContent',
+  'gap',
+  'rowGap',
+  'columnGap',
+] as const;
+
+/**
+ * The layout of the counter-scale wrapper: it fills the host's content box and lays the children
+ * out as the host's own style does (the last layer that says a key wins), so a row stays a row, a
+ * `flex: 1` child still takes the rest and `justifyContent` still applies with the stretch on.
+ */
+function hostLayout(style: StyleProp<ViewStyle>): ViewStyle {
+  const layout: Record<string, unknown> = { flexGrow: 1, alignSelf: 'stretch' };
+  const visit = (part: StyleProp<ViewStyle>) => {
+    if (Array.isArray(part))
+      for (const item of part) visit(item as StyleProp<ViewStyle>);
+    else if (part && typeof part === 'object') {
+      for (const key of CONTENT_LAYOUT)
+        if (key in part) layout[key] = (part as ViewStyle)[key];
+    }
+  };
+  visit(style);
+  return layout as ViewStyle;
+}
+
+/** The classes of a host's `class` that lay out its children: the same keys as `CONTENT_LAYOUT`. */
+const CONTENT_LAYOUT_CLASS =
+  /^(flex-(row|col)(-reverse)?|flex-(wrap|nowrap|wrap-reverse)|items-|justify-|content-|gap-)/;
+
+function hostLayoutClass(value: string | undefined): string | undefined {
+  const layout = value
+    ?.split(/\s+/)
+    .filter((name) => CONTENT_LAYOUT_CLASS.test(name));
+  return layout?.length ? layout.join(' ') : undefined;
+}
+
 /**
  * A control's content, counter-scaled while the surface stretches so the label keeps its resting
- * size; where the stretch is off it is drawn bare, with no wrapper. `layout` is the row (or
- * column) the label would have been laid out in on its own.
+ * size; where the stretch is off it is drawn bare, with no wrapper. The wrapper is transparent to
+ * layout: it fills the host's content box and carries the host's own layout (`host`, the style
+ * layers the host draws, and `hostClass`), so the children sit where they would with the stretch
+ * off. `layout` is the row (or column) the label is laid out in where the host says nothing.
  */
 export function PressStretchContent(props: {
   /** The stretch to counter-scale for. */
   stretch: PressStretch;
-  /** The content's own layout: direction, alignment and gap. */
+  /** The content's own layout where the host says nothing: direction, alignment and gap. */
   layout?: ViewStyle;
   /** The same layout as classes (`flex-row`, `items-center`, `gap-2`…). */
   layoutClass?: string;
+  /** The style layers the host draws (the look's, then the caller's): its layout keys carry over. */
+  host?: StyleProp<ViewStyle>;
+  /** The host's `class`: its layout classes carry over. */
+  hostClass?: string;
   children?: JSX.Element;
 }) {
   // Read once: the same nodes are drawn inside the counter-scale or bare.
   const content = props.children;
+  const classes = () =>
+    [props.layoutClass, hostLayoutClass(props.hostClass)]
+      .filter(Boolean)
+      .join(' ') || undefined;
   return (
     <If when={props.stretch.on} else={content}>
       <View
-        class={props.layoutClass}
-        style={[props.layout ?? null, props.stretch.contentStyle]}
+        class={classes()}
+        style={[
+          props.layout ?? null,
+          hostLayout(props.host),
+          props.stretch.contentStyle,
+        ]}
       >
         {content}
       </View>

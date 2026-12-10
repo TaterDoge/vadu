@@ -45,7 +45,7 @@ export function TranslateInput() {
         onChange={({ value }) => changeSource(value)}
         submitBehavior="submit"
         onSubmit={({ text }) => submit(text)}
-        readonly={pending()}
+        readOnly={pending()}
         maxLength={50_000}
         testID="translation-source-input"
         accessibilityLabel="原文"

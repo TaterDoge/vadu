@@ -21,7 +21,7 @@ export function ProviderConfirmationDialog(props: {
   return (
     <Dialog
       open={props.value !== null}
-      onOpenChange={({ open }) => {
+      onOpenChange={(open) => {
         if (!open) props.onCancel();
       }}
     >

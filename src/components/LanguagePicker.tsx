@@ -46,7 +46,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
     >
       <Popover
         open={open() && !props.disabled}
-        onOpenChange={({ open }) => changeOpen(open)}
+        onOpenChange={(open) => changeOpen(open)}
         onOpen={() => {
           command?.highlight(props.value);
           command?.focus();
@@ -68,10 +68,10 @@ export function LanguagePicker(props: LanguagePickerProps) {
         </PopoverTrigger>
         <PopoverContent
           testID={`${props.testID}-popover`}
-          placement="bottom"
+          side="bottom"
           align="start"
-          offset={popupGap}
-          margin={popupGap}
+          sideOffset={popupGap}
+          collisionPadding={popupGap}
           width={width()}
           onPosition={({ available }) => availableHeight.set(available.height)}
           // 用原生弹层报告的空间限制列表，避免盖住触发按钮。
@@ -102,7 +102,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
               searchStyle={{ height: 36 }}
               empty={<CommandEmpty label="没有匹配的语言" />}
               onCancel={() => changeOpen(false)}
-              onSelect={({ id }) => {
+              onSelect={(id) => {
                 changeOpen(false);
                 props.onChange(id);
               }}

@@ -1,30 +1,47 @@
 import { base } from '../lib/ui/base';
 /**
- * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v5
+ * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v6
  * override over `base` (`docs/theme.md`).
  */
 import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
 
+const sheen = (mode: 'light' | 'dark') =>
+  [
+    {
+      y: 1,
+      blur: 0,
+      color: mode === 'light' ? 'oklch(1 0 0 / 0.55)' : 'oklch(1 0 0 / 0.16)',
+    },
+  ] as const;
+
 /**
- * One Apple glass recipe. Deliberately omits `macos.backdrop` so macOS 26+ uses native
- * `NSGlassEffectView` (`glassEffect`, with the layer's fill drawn under it), while earlier macOS
- * and web fall back to `backdropFilter`. Specular is per appearance, so each mode carries a full
- * material.
+ * Apple's reading panels (menus, popovers, dialogs, sheets): `vibrancy`, the system backdrop
+ * material, with no refraction. Where the backdrop blur is missing the fill still reads on its own.
  */
-function appleGlass(
-  glass: 'regular' | 'clear',
-  blur: number,
-  saturate: number,
-  minOpacity: number,
+function appleVibrancy(
+  variant: 'thin' | 'regular' | 'thick',
   mode: 'light' | 'dark',
 ): MaterialSpec {
+  return { preset: `vibrancy/${variant}`, sheen: sheen(mode) };
+}
+
+/**
+ * The decorative `glass` layer: Liquid Glass `clear`. Native `glassEffect` where the system has it
+ * (macOS 26+, iOS 26+), the refraction shader elsewhere. Omits `macos.backdrop` so macOS draws
+ * `NSGlassEffectView`.
+ */
+function appleGlass(mode: 'light' | 'dark'): MaterialSpec {
   return {
-    kind: 'glass',
-    glass,
-    blur,
-    saturate,
-    minOpacity,
-    specular: mode === 'light' ? 'oklch(1 0 0 / 0.55)' : 'oklch(1 0 0 / 0.16)',
+    preset: 'liquid-glass/clear',
+    native: true,
+    backdrop: { blur: 26, saturate: 2 },
+    fallbackOpacity: 0.78,
+    sheen: sheen(mode),
+    optics: {
+      convexity: 1,
+      dispersion: 0.12,
+      rim: { width: 1.22, shine: { light: 0.3, dark: 0.13 } },
+    },
   };
 }
 
@@ -51,7 +68,7 @@ export const apple = defineTheme({
       border: 'oklch(0.89478 0.00135 286.373)',
       // UIColor.separator: rgb 60 60 67 at 29% light, 84 84 88 at 60% dark. Translucent, so a rule
       // lifts off whatever it sits on — a card, a field's fill, a stepper's segments — as the system's does.
-      line: 'oklch(0.35885 0.01198 285.781 / 0.29)',
+      line: 'oklch(0.35885 0.01198 285.781 / 0.2)',
       input: 'oklch(0.82715 0.00276 286.339)',
       ring: 'oklch(0.60276 0.21771 257.424)',
       info: 'oklch(0.60276 0.21771 257.424)',
@@ -142,11 +159,11 @@ export const apple = defineTheme({
       background: { color: 'surface', alpha: 0.72 },
       light: {
         border: 'transparent',
-        material: appleGlass('regular', 24, 1.8, 0.68, 'light'),
+        material: appleVibrancy('thin', 'light'),
       },
       dark: {
         border: 'transparent',
-        material: appleGlass('regular', 24, 1.8, 0.68, 'dark'),
+        material: appleVibrancy('thin', 'dark'),
       },
     },
     plate: {
@@ -172,56 +189,45 @@ export const apple = defineTheme({
       border: 'transparent',
       light: {
         background: { color: 'popover', alpha: 0.88 },
-        material: appleGlass('regular', 30, 1.9, 0.64, 'light'),
+        material: appleVibrancy('regular', 'light'),
       },
       dark: {
         background: { color: 'popover', alpha: 0.88 },
-        material: appleGlass('regular', 30, 1.9, 0.64, 'dark'),
+        material: appleVibrancy('regular', 'dark'),
       },
     },
     modal: {
       border: 'transparent',
       light: {
         background: { color: 'card', alpha: 0.9 },
-        material: appleGlass('regular', 36, 1.8, 0.72, 'light'),
+        material: appleVibrancy('thick', 'light'),
       },
       dark: {
         background: { color: 'popover', alpha: 0.9 },
-        material: appleGlass('regular', 36, 1.8, 0.72, 'dark'),
+        material: appleVibrancy('thick', 'dark'),
       },
     },
     inverse: {
       background: { color: 'popover', alpha: 0.88 },
       border: 'transparent',
       light: {
-        material: appleGlass('regular', 28, 1.8, 0.68, 'light'),
+        material: appleVibrancy('regular', 'light'),
       },
       dark: {
-        material: appleGlass('regular', 28, 1.8, 0.68, 'dark'),
+        material: appleVibrancy('regular', 'dark'),
       },
     },
     glass: {
       background: { color: 'popover', alpha: 0.6 },
       // Clears the base `blur(20px)` so this layer's material writes `blur(26px) saturate(200%)`.
       backdropFilter: null,
-      // glisse's bezel: convex, colours split 12% of the bend, and a 1.22-point rim light at 0.3 in
-      // light / 0.13 in dark (its RIM_WIDTH / shine). The bevel and bend stay the shader's.
-      effect: {
-        kind: 'liquid-glass',
-        intensity: 0.5,
-        optics: {
-          profile: 'convex',
-          dispersion: 0.12,
-          rim: { width: 1.22, shine: { light: 0.3, dark: 0.13 } },
-        },
-      },
       light: {
         background: { color: 'popover', alpha: 0.6 },
-        material: appleGlass('clear', 26, 2, 0.58, 'light'),
+        material: appleGlass('light'),
       },
       dark: {
         background: { color: 'popover', alpha: 0.6 },
-        material: appleGlass('clear', 26, 2, 0.58, 'dark'),
+        material: appleGlass('dark'),
       },
     },
     accent: {
@@ -292,7 +298,8 @@ export const apple = defineTheme({
         md: { pointer: 6, touch: 'full' },
         lg: { pointer: 'full', touch: 'full' },
       },
-      selected: { face: { tint: 'brand' }, ink: 'brand' },
+      // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
+      selected: { face: 'primary' },
       secondary: { face: 'surface', edge: 'none' },
       destructive: { edge: 'none' },
       shade: 'none',
@@ -374,9 +381,9 @@ export const apple = defineTheme({
   },
   meta: {
     overview:
-      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and layered Liquid Glass: native regular/clear glass (prioritizing macOS 26+ NSGlassEffectView), iOS backdrop materials, saturate blur, specular hairlines, and a liquid-glass refraction shader with a convex bezel, seven-tap dispersion and a 1.22-point rim light.',
+      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and layered Liquid Glass: native regular/clear glass (prioritizing macOS 26+ NSGlassEffectView), iOS backdrop materials, saturate blur, specular hairlines, and a Liquid Glass refraction shader with a convex bezel, seven-tap dispersion and a 1.22-point rim light.',
     elevationNote:
-      'Apple Liquid Glass depth: `raised` (regular / thin, blur 24), `overlay` (regular / regular, blur 30, fill 0.88), `modal` (regular / thick, blur 36, fill 0.90), `inverse` (regular / regular, blur 28, fill 0.88), and `glass` (clear / ultraThin, blur 26, liquid-glass 0.50 over a convex bezel with 12% dispersion). Reading panels carry no refraction and a fill that reads without the blur. Each fill stays at or above its material minOpacity; `macos.backdrop` is omitted so NSGlassEffectView renders natively on macOS 26+. Motion uses snappy, smooth, and bouncy springs.',
+      'Apple Liquid Glass depth: `raised` (vibrancy thin), `overlay` (vibrancy regular, fill 0.88), `modal` (vibrancy thick, fill 0.90), `inverse` (vibrancy regular, fill 0.88), and `glass` (liquid-glass clear, native `glassEffect` where available, convex bezel with 12% dispersion). Reading panels carry no refraction and a fill that reads without the blur; `macos.backdrop` is omitted so NSGlassEffectView renders natively on macOS 26+. Motion uses snappy, smooth, and bouncy springs.',
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
       'Spread `platformProps` on native glass views (`surface().platformProps`).',

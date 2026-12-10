@@ -5,7 +5,7 @@ import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, View } from 'nsh';
 
 import { density } from '../../lib/ui/sizes';
-import { sectionSurface } from '../../lib/ui/surface';
+import { sectionSurface, SurfaceFrame } from '../../lib/ui/surface';
 import {
   colors,
   font,
@@ -13,7 +13,7 @@ import {
   terminal,
   TERMINAL_GAP,
 } from '../../lib/ui/theme';
-import { joinClass, selectionClass } from '../../lib/ui/utils';
+import { joinClass, lookClasses, selectionClass } from '../../lib/ui/utils';
 
 /**
  * A card: a flat surface holding related content, the way shadcn/ui's `Card`
@@ -61,22 +61,27 @@ export type CardContentProps = ViewProps & {
 /** The card's last row, for actions. */
 export type CardFooterProps = ViewProps;
 
-/** A card's surface. */
+/** A card's surface: the theme's card face, with its material where the theme gives one. */
 export function Card(props: CardProps) {
   const [, rest] = split(props, ['style', 'hoverStyle', 'children']);
   const look = cardLook;
+  // Read once (`check:ui`). The frame follows `surface("card")` across theme switches and keeps
+  // its children where they are (`SurfaceFrame`).
+  const kids = props.children;
+  // The card's ground, edge and corners are classes: its own and the theme's surface's, the app's
+  // `class` after them (and `SurfaceFrame` reads its corner from that class for the material).
+  const face = () => (terminal ? null : lookClasses(surface('card').style));
+  const skin = () => lookClasses(look.card);
   return (
-    <View
+    <SurfaceFrame
       {...rest}
-      ios={surface('card').platformProps.ios}
-      macos={surface('card').platformProps.macos}
-      windows={surface('card').platformProps.windows}
-      android={surface('card').platformProps.android}
-      style={[look.card, props.style ?? null]}
+      look={surface('card')}
+      class={joinClass(joinClass(face()?.class, skin().class), props.class)}
+      style={[face()?.rest ?? null, skin().rest, props.style ?? null]}
       hoverStyle={props.hoverStyle}
     >
-      {props.children}
-    </View>
+      {kids}
+    </SurfaceFrame>
   );
 }
 
@@ -103,12 +108,14 @@ export function CardTitle(props: CardTitleProps) {
     'style',
     'children',
   ]);
+  const look = () => lookClasses(cardLook.title);
   return (
     <Text
       {...rest}
       role={own.role ?? 'header'}
       accessibilityLevel={own.accessibilityLevel ?? 2}
-      style={[cardLook.title, props.style ?? null]}
+      class={joinClass(look().class, props.class)}
+      style={[look().rest, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -118,8 +125,13 @@ export function CardTitle(props: CardTitleProps) {
 /** A quieter line under a card's title. */
 export function CardDescription(props: CardDescriptionProps) {
   const [, rest] = split(props, ['style', 'children']);
+  const look = () => lookClasses(cardLook.description);
   return (
-    <Text {...rest} style={[cardLook.description, props.style ?? null]}>
+    <Text
+      {...rest}
+      class={joinClass(look().class, props.class)}
+      style={[look().rest, props.style ?? null]}
+    >
       {props.children}
     </Text>
   );

@@ -2,7 +2,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
-import { platform, Text, View } from 'nsh';
+import { Text, View } from 'nsh';
 import type { SelectEntry, SelectGroup } from 'nsh/base';
 
 import { disabledClass, pressedClass } from './feedback';
@@ -29,9 +29,7 @@ import {
   terminal,
 } from './theme';
 import type { Live } from './utils';
-import { read } from './utils';
-
-const pointer = platform.desktop;
+import { lookClasses, pointer, read } from './utils';
 
 /** Options of `listboxPopup` and `listboxProps`. */
 export interface ListboxPopupOptions {
@@ -58,7 +56,7 @@ export interface ListboxPopupOptions {
 export function listboxPopup(o?: ListboxPopupOptions): ViewStyle {
   return pointer
     ? {
-        ...popupSurface(),
+        ...popupSurface({ filter: true }),
         ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
         ...(o?.minWidth ? { minWidth: o.minWidth } : {}),
         ...popInStyles().style,
@@ -89,7 +87,7 @@ export function listboxPopupStarting(): ViewStyle | undefined {
  * row's content once per item and the highlight moves without drawing.
  */
 const optionBase = () =>
-  `group border border-transparent ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
+  `group border border-transparent text-foreground ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
 
 /**
  * What a select's or combobox's list takes besides its items (spread it):
@@ -100,22 +98,31 @@ export function listboxProps(o?: ListboxPopupOptions) {
   return {
     offset: 4,
     margin: 8,
-    get popupStyle() {
-      return listboxPopup(o);
+    get popupClass(): string {
+      return lookClasses(listboxPopup(o)).class;
+    },
+    get popupStyle(): ViewStyle {
+      return lookClasses(listboxPopup(o)).rest ?? {};
     },
     get popupStartingStyle() {
       return listboxPopupStarting();
     },
-    get backdropStyle() {
-      return backdrop();
+    get backdropClass(): string {
+      return lookClasses(backdrop()).class;
+    },
+    get backdropStyle(): ViewStyle {
+      return lookClasses(backdrop()).rest ?? {};
     },
     get itemClass(): string {
-      return read(o?.highlight) === false
-        ? optionBase()
-        : `${optionBase()} ${control('list').highlightClass(true)}`;
+      const row =
+        read(o?.highlight) === false
+          ? optionBase()
+          : `${optionBase()} ${control('list').highlightClass(true)}`;
+      return `${row} ${lookClasses(rounded(itemRadius())).class}`;
     },
     get itemStyle(): ViewStyle {
-      return rounded(itemRadius());
+      // The radius is the row's class; the curve a class cannot say stays here.
+      return lookClasses(rounded(itemRadius())).rest ?? {};
     },
   };
 }
@@ -243,20 +250,16 @@ export function OptionRow(props: {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           class="group-selected:font-semibold font-normal"
-          style={{
-            numberOfLines: 1,
-            fontSize: font.size('body'),
-            color: colors.foreground,
-          }}
+          style={{ numberOfLines: 1, fontSize: font.size('body') }}
         >
           {props.item.title}
         </Text>
         <If when={props.detail}>
           <Text
+            class="text-muted-foreground"
             style={{
               numberOfLines: 1,
               fontSize: font.size('detail'),
-              color: colors.mutedForeground,
             }}
           >
             {props.detail}
@@ -265,9 +268,9 @@ export function OptionRow(props: {
       </View>
       <If when={props.note}>
         <Text
+          class="text-faint"
           style={{
             fontSize: font.size('detail'),
-            color: colors.faint,
             fontVariant: ['tabular-nums'],
           }}
         >

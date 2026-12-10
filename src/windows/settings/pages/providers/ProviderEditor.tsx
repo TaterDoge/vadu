@@ -275,7 +275,7 @@ export function ProviderEditor(props: { profileId: string }) {
             accessibilityLabel="启用服务商"
             disabled={busy()}
             checked={draft().enabled}
-            onChange={({ checked }) => {
+            onCheckedChange={(checked) => {
               patchDraft({ enabled: checked });
               saveField('enabled', true);
             }}
@@ -286,7 +286,7 @@ export function ProviderEditor(props: { profileId: string }) {
           testID="provider-name"
           accessibilityLabel="名称（必填）"
           maxLength={100}
-          readonly={busy()}
+          readOnly={busy()}
           value={draft().name}
           onChange={({ value }) => patchDraft({ name: value })}
           onBlur={() => saveField('name')}
@@ -296,7 +296,7 @@ export function ProviderEditor(props: { profileId: string }) {
         <Text class={providerHeadingClass}>API 协议</Text>
         <Select
           value={draft().protocol}
-          onChange={({ value }) => {
+          onValueChange={(value) => {
             const protocol = protocols.find((item) => item.value === value);
             if (!protocol) return;
             patchDraft({ protocol: protocol.value });
@@ -325,7 +325,7 @@ export function ProviderEditor(props: { profileId: string }) {
           }
 
           maxLength={2000}
-          readonly={busy()}
+          readOnly={busy()}
           value={draft().baseUrl}
           onChange={({ value }) => patchDraft({ baseUrl: value })}
           onBlur={() => saveField('baseUrl')}

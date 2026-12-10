@@ -92,7 +92,7 @@ function ModelPickerSheet() {
   return (
     <Sheet
       open={model.modelPickerOpen()}
-      onOpenChange={({ open }) => model.changeModelPicker(open)}
+      onOpenChange={(open) => model.changeModelPicker(open)}
     >
       <SheetContent side="right" scroll={false} accessibilityLabel="管理模型">
         <SheetHeader>
@@ -135,7 +135,7 @@ function ModelPickerSheet() {
             </If>
           }
           onCancel={close}
-          onSelect={({ id }) => model.toggleModel(id)}
+          onSelect={(id) => model.toggleModel(id)}
         />
         <View class="flex-row items-center gap-2">
           <Input
@@ -143,7 +143,7 @@ function ModelPickerSheet() {
             accessibilityLabel="手动输入模型 ID"
             placeholder="输入模型 ID"
             maxLength={300}
-            readonly={model.busy()}
+            readOnly={model.busy()}
             value={model.manualModel()}
             onChange={({ value }) => model.manualModel.set(value)}
             onSubmit={model.addModel}

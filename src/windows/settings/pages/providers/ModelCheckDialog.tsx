@@ -19,7 +19,7 @@ export function ModelCheckDialog() {
   return (
     <Dialog
       open={model.modelCheckOpen()}
-      onOpenChange={({ open }) => {
+      onOpenChange={(open) => {
         if (!open) model.closeModelCheck();
       }}
     >
@@ -45,7 +45,7 @@ export function ModelCheckDialog() {
               value={model.checkModelId()}
               placeholder="暂无可检测的模型"
               disabled={model.busy() || model.availableModels().length === 0}
-              onChange={({ value }) => model.selectCheckModel(value)}
+              onValueChange={(value) => model.selectCheckModel(value)}
             >
               <SelectTrigger
                 testID="provider-health-model"
@@ -76,7 +76,7 @@ export function ModelCheckDialog() {
           </Button>
           <Button
             accessibilityLabel="开始"
-            busy={model.checking()}
+            pending={model.checking()}
             disabled={loadingModels() || model.checkModelId() === null}
             onPress={model.testModel}
           >

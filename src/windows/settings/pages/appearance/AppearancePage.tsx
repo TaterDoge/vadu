@@ -55,7 +55,7 @@ export function AppearancePage() {
                 accessibilityLabel={option().label}
                 disabled={!ready()}
                 checked={themePreferences().mode === option().value}
-                onChange={() => save({ mode: option().value })}
+                onCheckedChange={() => save({ mode: option().value })}
                 variant="tile"
                 indicator={false}
                 style={{ minWidth: 96, flex: 1 }}
@@ -82,7 +82,7 @@ export function AppearancePage() {
                 accessibilityLabel={option().label}
                 disabled={!ready()}
                 checked={themePreferences().accent === option().value}
-                onChange={() => save({ accent: option().value })}
+                onCheckedChange={() => save({ accent: option().value })}
                 variant="tile"
                 indicator={false}
                 style={{ minWidth: 80, flex: 1, justifyContent: 'flex-start' }}
@@ -113,7 +113,7 @@ export function AppearancePage() {
                 accessibilityLabel={option().label}
                 disabled={!ready()}
                 checked={themePreferences().style === option().value}
-                onChange={() => save({ style: option().value })}
+                onCheckedChange={() => save({ style: option().value })}
                 variant="tile"
                 indicator={false}
                 style={{ minWidth: 128, flexBasis: '30%', flexGrow: 1 }}

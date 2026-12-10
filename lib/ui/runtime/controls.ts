@@ -5,7 +5,13 @@
  */
 import type { ViewStyle } from 'nsh';
 
-import type { ColorExpr, ControlsSpec, ModeOrFlat, SlotSize } from '../schema';
+import type {
+  ColorExpr,
+  ControlsSpec,
+  ModeOrFlat,
+  SlotSize,
+  TrackSpec,
+} from '../schema';
 import { colors, resolveColor, resolveTokenAliases, tints } from './colors';
 import {
   buttonCorner,
@@ -19,11 +25,45 @@ import {
   type EdgeSides,
   faceColor,
   optionalEdgeShadow,
+  type ResolvedFace,
   resolveEdge,
   resolveFaceExpr,
   resolveShadow,
   surfaceShadow,
 } from './surfaces';
+
+/** A track as a component draws it: its parts, and the style that paints them. */
+export interface ResolvedTrack {
+  /** The fill; `null`, none. */
+  readonly face: string | null;
+  /** The edge's colour; `null`, none. */
+  readonly edge: string | null;
+  readonly corner: number;
+  /**
+   * The fill, the edge and the shade, each only when the theme draws it: a part a theme writes
+   * `"none"` sets no style, so a component spreads this and adds only its own geometry.
+   */
+  readonly style: ViewStyle;
+}
+
+/** One reading for every track (`tabs.track`, `toolbar.track`). */
+function resolveTrack(t: TrackSpec): ResolvedTrack {
+  const face = faceColor(t.face);
+  const edge = t.edge === 'none' ? null : resolveColor(t.edge);
+  const shadow = t.shade === 'none' ? undefined : surfaceShadow(t.shade);
+  return {
+    face,
+    edge,
+    corner: resolveCorner(t.corner),
+    style: {
+      ...(face === null ? {} : { backgroundColor: face }),
+      ...(edge === null
+        ? { borderWidth: 0 }
+        : { borderWidth: stroke.control, borderColor: edge }),
+      ...(shadow === undefined ? {} : { boxShadow: shadow }),
+    },
+  };
+}
 
 function resolveBoxSize(
   raw: SlotSize | { readonly pointer: SlotSize; readonly touch: SlotSize },
@@ -130,6 +170,7 @@ const RESOLVERS: ResolverMap = {
           ...(selFace?.style ?? {}),
         } satisfies ViewStyle,
         ink: resolveColor(b.selected.ink) ?? colors.primaryForeground,
+        face: selFace,
       },
       secondary: {
         style: {
@@ -137,8 +178,13 @@ const RESOLVERS: ResolverMap = {
           ...(secEdge ? edgeStyle(secEdge) : { borderColor: 'transparent' }),
           boxShadow: shadeStyle,
         } satisfies ViewStyle,
+        face: secFace,
       },
-      outline: { face: outFace?.color ?? null, edge: edgeStyle(outEdge) },
+      outline: {
+        face: outFace?.color ?? null,
+        resolvedFace: outFace,
+        edge: edgeStyle(outEdge),
+      },
       outlineEdge: outEdge.borderColor,
       destructive: {
         edge: desEdge,
@@ -255,12 +301,17 @@ const RESOLVERS: ResolverMap = {
     const knobPressed = resolveBoxSize(sw.knob.pressed, knob);
     const knobHover = resolveBoxSize(sw.knob.hover ?? 'same', knob);
     const shadow = resolveShadow(sw.knob.shadow);
-    const buildKnobStyle = (checked: boolean): ViewStyle => {
-      const bg = resolveColor(
-        checked && sw.knob.checkedBackground
-          ? sw.knob.checkedBackground
-          : sw.knob.background,
+    const knobFace = (checked: boolean) =>
+      resolveFaceExpr(
+        readMode(
+          checked && sw.knob.checkedBackground
+            ? sw.knob.checkedBackground
+            : sw.knob.background,
+        ),
       );
+    const buildKnobStyle = (checked: boolean): ViewStyle => {
+      const face = knobFace(checked);
+      const bg = face?.color ?? null;
       const border = resolveColor(
         checked && sw.knob.checkedBorder
           ? sw.knob.checkedBorder
@@ -280,6 +331,8 @@ const RESOLVERS: ResolverMap = {
         ...(shadow !== undefined ? { boxShadow: shadow } : {}),
       };
     };
+    const offFace = knobFace(false);
+    const onFace = knobFace(true);
     const offStyle = buildKnobStyle(false);
     const onStyle = buildKnobStyle(true);
     return {
@@ -306,6 +359,8 @@ const RESOLVERS: ResolverMap = {
       knobPressedOpacity: sw.knob.pressedOpacity ?? 1,
       knobStyle: (checked: boolean): ViewStyle =>
         checked ? onStyle : offStyle,
+      knobFace: (checked: boolean): ResolvedFace | null =>
+        checked ? onFace : offFace,
     };
   },
   rail(c) {
@@ -332,6 +387,11 @@ const RESOLVERS: ResolverMap = {
     const grad = readMode(sl.knob.gradient ?? null);
     const border = resolveColor(sl.knob.border);
     const shadow = resolveShadow(sl.knob.shadow);
+    const face = resolveFaceExpr(readMode(sl.knob.background));
+    const pressedFace =
+      sl.knob.pressedBackground === undefined
+        ? null
+        : resolveFaceExpr(readMode(sl.knob.pressedBackground));
     return {
       rail: readTiered(sl.rail),
       band: readTiered(sl.band),
@@ -341,11 +401,13 @@ const RESOLVERS: ResolverMap = {
       knobPressedHeight: pressed[1],
       knobPressedOpacity: sl.knob.pressedOpacity ?? 1,
       knobStyle: {
-        backgroundColor: resolveColor(sl.knob.background) ?? colors.card,
+        backgroundColor: face?.color ?? colors.card,
         ...(grad ? { backgroundImage: resolveTokenAliases(grad) } : {}),
         borderColor: border ?? 'transparent',
         ...(shadow !== undefined ? { boxShadow: shadow } : {}),
       } satisfies ViewStyle,
+      knobFace: face,
+      knobPressedBackground: pressedFace?.color ?? null,
       hasKnobEdge: border !== null && border !== 'transparent',
       knobEdgeColor: border,
       knobShadow: shadow,
@@ -374,16 +436,16 @@ const RESOLVERS: ResolverMap = {
     };
   },
   tabs(c) {
-    const tr = c.tabs.track;
     return {
-      face: faceColor(tr.face),
-      edge: tr.edge === 'none' ? null : resolveColor(tr.edge),
-      corner: resolveCorner(tr.corner),
+      track: resolveTrack(c.tabs.track),
       selectedWeight:
         c.tabs.selectedWeight === undefined
           ? null
           : readTiered(c.tabs.selectedWeight),
     };
+  },
+  toolbar(c) {
+    return { track: resolveTrack(c.toolbar.track) };
   },
   well(c) {
     return { edge: c.well.edge === 'none' ? null : resolveColor(c.well.edge) };
@@ -394,11 +456,19 @@ export interface ResolvedControlMap {
   button: {
     readonly corner: (size: 'sm' | 'default' | 'lg') => number;
     readonly shadow: ViewStyle['boxShadow'];
-    readonly selected: { readonly style: ViewStyle; readonly ink: string };
-    readonly secondary: { readonly style: ViewStyle };
-    /** The outline button's own face (`null` bare) and its whole edge, bevel included. */
+    readonly selected: {
+      readonly style: ViewStyle;
+      readonly ink: string;
+      readonly face: ResolvedFace | null;
+    };
+    readonly secondary: {
+      readonly style: ViewStyle;
+      readonly face: ResolvedFace | null;
+    };
+    /** The outline button's own face (`null` bare), full resolved face, and its whole edge, bevel included. */
     readonly outline: {
       readonly face: string | null;
+      readonly resolvedFace: ResolvedFace | null;
       readonly edge: ViewStyle;
     };
     /** The outline edge's side color, for a rule or a frame drawn beside outline buttons. */
@@ -493,6 +563,8 @@ export interface ResolvedControlMap {
     /** The knob's opacity while held (1: it stays opaque). */
     readonly knobPressedOpacity: number;
     readonly knobStyle: (checked: boolean) => ViewStyle;
+    /** The knob's resolved face (platform props and GPU effect of a `{ surface }` fill), or `null` when it has none. */
+    readonly knobFace: (checked: boolean) => ResolvedFace | null;
   };
   rail: {
     /** The groove's unfilled fill. */
@@ -513,6 +585,10 @@ export interface ResolvedControlMap {
     /** The knob's opacity while dragged (1: it stays opaque). */
     readonly knobPressedOpacity: number;
     readonly knobStyle: ViewStyle;
+    /** The knob's resolved face (platform props and GPU effect of a `{ surface }` fill), or `null`. */
+    readonly knobFace: ResolvedFace | null;
+    /** The knob's fill while dragged, or `null` to keep `knobStyle`'s. */
+    readonly knobPressedBackground: string | null;
     readonly hasKnobEdge: boolean;
     readonly knobEdgeColor: string | null;
     readonly knobShadow: string | undefined;
@@ -530,11 +606,10 @@ export interface ResolvedControlMap {
     readonly hover: string;
   };
   tabs: {
-    readonly face: string | null;
-    readonly edge: string | null;
-    readonly corner: number;
+    readonly track: ResolvedTrack;
     /** The selected label's weight; `null`, the `label` weight. */
     readonly selectedWeight: number | null;
   };
+  toolbar: { readonly track: ResolvedTrack };
   well: { readonly edge: string | null };
 }

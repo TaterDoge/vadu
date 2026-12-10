@@ -11,21 +11,26 @@ import {
   type PopoverProps as BasePopoverProps,
 } from 'nsh/base';
 
-import { PopIn, popoverSurface } from '../../lib/ui/popup';
 import {
+  PopIn,
+  popoverSurface,
+  type PopupPositioning,
+} from '../../lib/ui/popup';
+import {
+  type ChangeDetails,
   createOpenState,
   createSlot,
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { AsText, joinClass } from '../../lib/ui/utils';
+import { AsText, joinClass, lookClasses } from '../../lib/ui/utils';
 import {
   type ButtonProps,
   type ButtonSize,
   popupTriggerButton,
 } from './button';
 
-/** Why a popover closed (`onOpenChange`'s `reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
+/** Why a popover closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
 export type PopoverOpenChangeReason = OpenChangeReason;
 
 /** The root: it owns whether the popover is open, and the trigger slot. */
@@ -34,10 +39,10 @@ export type PopoverProps = {
   open?: boolean | null;
   defaultOpen?: boolean;
   children?: JSX.Element;
-  onOpenChange?: (event: {
-    open: boolean;
-    reason: PopoverOpenChangeReason;
-  }) => void;
+  onOpenChange?: (
+    open: boolean,
+    details: ChangeDetails<PopoverOpenChangeReason>,
+  ) => void;
   /**
    * The pointer resting on the trigger (or keyboard focus staying on it) opens the popover, and
    * moving away closes it; on a touch screen a press opens it.
@@ -70,8 +75,9 @@ export type PopoverProps = {
 /**
  * The panel. Every prop of `nsh/base`'s Popover passes through but the ones the root owns;
  * `popoverSurface` is the surface of the `PopIn` it comes in with, and `class` and `style` go
- * over it (shadcn's `className` on the content). `testID` names that painted surface. Defaults:
- * placement `bottom`. `closeOnEscape`,
+ * over it (shadcn's `className` on the content). `testID` names that painted surface. `side`
+ * (default `bottom`), `align`, `sideOffset` and `collisionPadding` place it as `nsh/base`'s
+ * `placement`, `align`, `offset` and `margin` do. `closeOnEscape`,
  * `closeOnPressOutside` and `onCancel` are press-mode props: in `openOnHover` mode they are not
  * passed to the base control.
  */
@@ -85,25 +91,29 @@ export type PopoverContentProps = Omit<
   | 'onClose'
   | 'onCancel'
   | 'children'
-> & {
-  /** A line or two: 12 points of padding and 4 between rows. */
-  compact?: boolean;
-  /** The panel's width; unset, as wide as its content. */
-  width?: number;
-  /** Classes of the panel's surface, over `popoverSurface`. */
-  class?: string;
-  /** Tailwind classes toggled on the panel's surface. */
-  classList?: Record<string, boolean | null | undefined>;
-  /** The panel's surface, over `popoverSurface` (`{ padding: 0 }` for content that brings its own). */
-  style?: StyleProp<ViewStyle>;
-  children?: JSX.Element;
-};
+  | 'placement'
+  | 'offset'
+  | 'margin'
+> &
+  PopupPositioning & {
+    /** A line or two: 12 points of padding and 4 between rows. */
+    compact?: boolean;
+    /** The panel's width; unset, as wide as its content. */
+    width?: number;
+    /** Classes of the panel's surface, over `popoverSurface`. */
+    class?: string;
+    /** Tailwind classes toggled on the panel's surface. */
+    classList?: Record<string, boolean | null | undefined>;
+    /** The panel's surface, over `popoverSurface` (`{ padding: 0 }` for content that brings its own). */
+    style?: StyleProp<ViewStyle>;
+    children?: JSX.Element;
+  };
 
 /**
  * What opens the popover: a button drawn by the trigger (a string is its label, `size="icon"` a
  * square one), or any other single element as the trigger itself (its press, focus, hover and
  * open state land on it, no view in between). An element child keeps its own look and press, so
- * the button props (`variant`, `size`, `icon`, `busy`, `disabled`, `expanded`) do not reach it;
+ * the button props (`variant`, `size`, `icon`, `pending`, `disabled`, `expanded`) do not reach it;
  * `class`, `classList`, `style`, `testID` and the accessibility props stay on it as given.
  */
 export type PopoverTriggerProps = Omit<ButtonProps, 'children' | 'size'> & {
@@ -133,7 +143,13 @@ export type PopoverDescriptionProps = PopoverTitleProps;
 
 /** The root of a popover's parts. */
 export function Popover(props: PopoverProps) {
-  const state = createOpenState<OpenChangeReason>(props);
+  const state = createOpenState<OpenChangeReason>({
+    get open() {
+      return props.open;
+    },
+    defaultOpen: props.defaultOpen,
+    onOpenChange: props.onOpenChange,
+  });
   const trigger = createSlot<JSX.Element>();
   // The trigger registers whether it is disabled; the content reads it when it would open.
   const disabledTrigger = { read: () => false };
@@ -186,25 +202,26 @@ export function PopoverContent(props: PopoverContentProps) {
     'class',
     'classList',
     'style',
-    'placement',
+    'side',
     'align',
-    'offset',
-    'margin',
+    'sideOffset',
+    'collisionPadding',
     'closeOnEscape',
     'closeOnPressOutside',
     'testID',
   ]);
-  const placement = () => props.placement ?? 'bottom';
+  const side = () => props.side ?? 'bottom';
+  // The panel's look as classes, read where it is drawn (a theme switch re-reads it); the width,
+  // the padding, the shadow and the material stay in the style.
+  const look = () =>
+    lookClasses(popoverSurface({ compact: props.compact, width: props.width }));
   const panel = () => (
     <PopIn
-      side={placement()}
+      side={side()}
       testID={props.testID}
-      class={joinClass(undefined, props.class)}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[
-        popoverSurface({ compact: props.compact, width: props.width }),
-        props.style ?? null,
-      ]}
+      style={[look().rest, props.style ?? null]}
     >
       {/* children-lint: the panel's contents, built when it opens, not before. */}
       {props.children}
@@ -219,15 +236,15 @@ export function PopoverContent(props: PopoverContentProps) {
           {...rest}
           open={ctx.disabled() ? false : ctx.open()}
           trigger={ctx.trigger.get() ?? <View />}
-          placement={placement()}
+          placement={side()}
           align={props.align}
-          offset={props.offset}
-          margin={props.margin}
+          offset={props.sideOffset}
+          margin={props.collisionPadding}
           closeOnEscape={props.closeOnEscape}
           closeOnPressOutside={props.closeOnPressOutside}
           onOpenChange={({ open, reason }) => {
             if (ctx.disabled()) return;
-            ctx.setOpen(open, reason);
+            ctx.setOpen(open, { reason });
           }}
           onOpen={ctx.onOpen}
           onClose={ctx.onClose}
@@ -241,15 +258,15 @@ export function PopoverContent(props: PopoverContentProps) {
         {...rest}
         open={ctx.disabled() ? false : ctx.open()}
         trigger={ctx.trigger.get() ?? <View />}
-        placement={placement()}
+        placement={side()}
         openDelay={ctx.openDelay()}
         closeDelay={ctx.closeDelay()}
         align={props.align}
-        offset={props.offset}
-        margin={props.margin}
+        offset={props.sideOffset}
+        margin={props.collisionPadding}
         onOpenChange={({ open, reason }) => {
           if (ctx.disabled()) return;
-          ctx.setOpen(open, reason);
+          ctx.setOpen(open, { reason });
         }}
         onOpen={ctx.onOpen}
         onClose={ctx.onClose}
@@ -307,7 +324,7 @@ export function PopoverDescription(props: PopoverDescriptionProps) {
 
 // Private helpers
 
-type PopoverContextValue = OpenState & {
+type PopoverContextValue = OpenState<OpenChangeReason> & {
   trigger: Slot<JSX.Element>;
   /** The trigger is disabled: the popover stays closed. Reads the trigger's latest value. */
   disabled: () => boolean;

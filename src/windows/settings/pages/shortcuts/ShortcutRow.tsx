@@ -140,7 +140,7 @@ export function ShortcutRow(props: {
             accessibilityLabel={'启用' + shortcut().title + '快捷键'}
             checked={props.binding()?.enabled ?? false}
             disabled={!isGlobal() || !props.ready || props.busy}
-            onChange={({ checked }) => props.onToggleEnabled(id(), checked)}
+            onCheckedChange={(checked) => props.onToggleEnabled(id(), checked)}
             size="sm"
           />
         </ItemActions>

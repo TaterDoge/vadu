@@ -17,6 +17,7 @@ import {
 } from '../../lib/ui/disclosure';
 import { RowDivider, RowLabel } from '../../lib/ui/rows';
 import {
+  type ChangeDetails,
   createOpenState,
   createSlot,
   type OpenState,
@@ -25,7 +26,7 @@ import {
 import { motion } from '../../lib/ui/theme';
 import { joinClass } from '../../lib/ui/utils';
 
-/** Why a collapsible opened or closed (`onOpenChange`'s `reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
+/** Why a collapsible opened or closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
 export type CollapsibleOpenChangeReason = DisclosureOpenChangeReason;
 
 /**
@@ -39,10 +40,10 @@ export type CollapsibleProps = {
   defaultOpen?: boolean;
   children?: JSX.Element;
   /** Told whenever it opens or closes, and why. */
-  onOpenChange?: (event: {
-    open: boolean;
-    reason: CollapsibleOpenChangeReason;
-  }) => void;
+  onOpenChange?: (
+    open: boolean,
+    details: ChangeDetails<CollapsibleOpenChangeReason>,
+  ) => void;
 };
 
 /** `nsh/base` Collapsible as content. `children` become the revealed panel. */
@@ -88,6 +89,8 @@ export type CollapsibleTriggerProps = {
   disabledStyle?: StyleProp<ViewStyle>;
   /** What screen readers say for the row; a string title names it already. */
   accessibilityLabel?: string | null;
+  /** Its test id, in the app's tests. */
+  testID?: string;
   /** The first row of its surface: no divider above it. Every other trigger draws one, inside the
    * row, so its hover fill meets the line. */
   first?: boolean;
@@ -97,7 +100,13 @@ export type CollapsibleTriggerProps = {
 
 /** Owns open state for `CollapsibleTrigger` and `CollapsibleContent`. */
 export function Collapsible(props: CollapsibleProps) {
-  const state = createOpenState<CollapsibleOpenChangeReason>(props);
+  const state = createOpenState<CollapsibleOpenChangeReason>({
+    get open() {
+      return props.open;
+    },
+    defaultOpen: props.defaultOpen,
+    onOpenChange: props.onOpenChange,
+  });
   const trigger = createSlot<JSX.Element>();
   return (
     <CollapsibleContext.Provider value={{ ...state, trigger }}>
@@ -223,7 +232,7 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
 
 // Private helpers & looks
 
-type CollapsibleContextValue = OpenState & {
+type CollapsibleContextValue = OpenState<CollapsibleOpenChangeReason> & {
   trigger: Slot<JSX.Element>;
 };
 

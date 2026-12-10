@@ -1,22 +1,30 @@
 import { base } from '../lib/ui/base';
 /**
- * Windows 11 WinUI 3 as a sparse Theme v5 override over `base` (`docs/theme.md`).
+ * Windows 11 WinUI 3 as a sparse Theme v6 override over `base` (`docs/theme.md`).
  */
 import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
 
-/** In-app Acrylic. Specular is the top highlight, so each appearance carries its own recipe. */
+/** In-app Fluent Acrylic. Specular is the top highlight, so each appearance carries its own recipe. */
 function winuiAcrylic(
+  variant: 'thin' | 'regular',
   blur: number,
   saturate: number,
-  minOpacity: number,
+  fallbackOpacity: number,
+  noise: number,
   mode: 'light' | 'dark',
 ): MaterialSpec {
   return {
-    kind: 'acrylic',
-    blur,
-    saturate,
-    minOpacity,
-    specular: mode === 'light' ? 'oklch(1 0 0 / 0.6)' : 'oklch(1 0 0 / 0.09)',
+    preset: `fluent-acrylic/${variant}`,
+    backdrop: { blur, saturate },
+    fallbackOpacity,
+    grain: { amount: noise },
+    sheen: [
+      {
+        y: 1,
+        blur: 0,
+        color: mode === 'light' ? 'oklch(1 0 0 / 0.6)' : 'oklch(1 0 0 / 0.09)',
+      },
+    ],
   };
 }
 
@@ -56,7 +64,7 @@ export const winui = defineTheme({
       accent: 'oklch(0.93705 0 0)',
       brand: 'oklch(0.38687 0.14996 259)',
       border: 'oklch(0.92191 0 0)',
-      line: 'oklch(0.92191 0 0)',
+      line: 'oklch(0.89 0 0)',
       input: 'oklch(0.62006 0 0)',
       ring: 'oklch(0.21779 0 0)',
       info: 'oklch(0.49147 0.15959 254.594)',
@@ -79,7 +87,7 @@ export const winui = defineTheme({
       accent: 'oklch(0.31714 0 0)',
       brand: 'oklch(0.8943 0.08425 214.859)',
       border: 'oklch(0.30919 0 0)',
-      line: 'oklch(0.31714 0 0)',
+      line: 'oklch(0.36 0 0)',
       input: 'oklch(0.68622 0 0)',
       ring: 'oklch(1 0 0)',
       info: 'oklch(0.80403 0.12199 230.822)',
@@ -146,8 +154,16 @@ export const winui = defineTheme({
       dark: { border: 'oklch(0 0 0 / 0.102)' },
     },
     chrome: {
-      light: { background: 'oklch(0.93911 0 0)', border: 'line' },
-      dark: { background: 'oklch(0.2178 0 0)', border: 'line' },
+      light: {
+        background: 'oklch(0.93911 0 0)',
+        border: 'line',
+        material: { preset: 'fluent-mica/base', fallbackOpacity: 0.94 },
+      },
+      dark: {
+        background: 'oklch(0.2178 0 0)',
+        border: 'line',
+        material: { preset: 'fluent-mica/base', fallbackOpacity: 0.95 },
+      },
     },
     inset: {
       shadow: null,
@@ -179,41 +195,38 @@ export const winui = defineTheme({
       dark: { background: 'card', border: 'transparent' },
     },
     overlay: {
-      effect: { kind: 'acrylic-noise', intensity: 0.04 },
       light: {
         background: { color: 'popover', alpha: 0.85 },
-        material: winuiAcrylic(30, 1.25, 0.85, 'light'),
+        material: winuiAcrylic('regular', 30, 1.25, 0.85, 0.04, 'light'),
         border: 'oklch(0 0 0 / 0.059)',
       },
       dark: {
         background: { color: 'popover', alpha: 0.9 },
-        material: winuiAcrylic(30, 1.25, 0.85, 'dark'),
+        material: winuiAcrylic('regular', 30, 1.25, 0.85, 0.04, 'dark'),
         border: 'oklch(0 0 0 / 0.2)',
       },
     },
     modal: {
       border: 'oklch(0.5624 0 0 / 0.4)',
-      effect: { kind: 'acrylic-noise', intensity: 0.025 },
       light: {
         background: { color: 'background', alpha: 0.94 },
-        material: winuiAcrylic(24, 1.15, 0.9, 'light'),
+        material: winuiAcrylic('regular', 24, 1.15, 0.9, 0.025, 'light'),
       },
       dark: {
         background: { color: 'background', alpha: 0.94 },
-        material: winuiAcrylic(24, 1.15, 0.9, 'dark'),
+        material: winuiAcrylic('regular', 24, 1.15, 0.9, 0.025, 'dark'),
       },
     },
     inverse: {
       border: 'line',
       shadow: 'md',
-      effect: { kind: 'acrylic-noise', intensity: 0.03 },
       light: {
         background: { color: 'popover', alpha: 0.88 },
-        material: winuiAcrylic(24, 1.2, 0.85, 'light'),
+        material: winuiAcrylic('regular', 24, 1.2, 0.85, 0.03, 'light'),
       },
       dark: {
         background: { color: 'popover', alpha: 0.92 },
-        material: winuiAcrylic(24, 1.2, 0.85, 'dark'),
+        material: winuiAcrylic('regular', 24, 1.2, 0.85, 0.03, 'dark'),
       },
     },
     glass: {
@@ -221,13 +234,12 @@ export const winui = defineTheme({
       shadow: null,
       // Clears the base `blur(20px)` so this layer's material writes `blur(32px) saturate(130%)`.
       backdropFilter: null,
-      effect: { kind: 'acrylic-noise', intensity: 0.045 },
       light: {
-        material: winuiAcrylic(32, 1.3, 0.78, 'light'),
+        material: winuiAcrylic('thin', 32, 1.3, 0.78, 0.045, 'light'),
       },
       dark: {
         background: { color: 'popover', alpha: 0.86 },
-        material: winuiAcrylic(32, 1.3, 0.78, 'dark'),
+        material: winuiAcrylic('thin', 32, 1.3, 0.78, 0.045, 'dark'),
       },
     },
     accent: {
@@ -450,9 +462,9 @@ export const winui = defineTheme({
   },
   meta: {
     overview:
-      'Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, layered Fluent 2 Acrylic (overlay, glass, inverse, modal) with backdrop blur, specular rim and acrylic-noise grain, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).',
+      'Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, layered Fluent 2 Acrylic (overlay, glass, inverse, modal) with backdrop blur, specular rim and acrylic noise grain, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).',
     elevationNote:
-      'WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. Acrylic layers: `overlay` blur 30 saturate 1.25 minOpacity 0.85 (noise 0.04), `glass` blur 32 saturate 1.3 minOpacity 0.78 (noise 0.045), `inverse` blur 24 saturate 1.2 minOpacity 0.85 (noise 0.03), `modal` blur 24 saturate 1.15 minOpacity 0.9 (noise 0.025). Each fill stays at or above its minOpacity. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.',
+      'WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. `fluent-acrylic` layers: `overlay` regular blur 30 saturate 1.25 fallbackOpacity 0.85 (noise 0.04), `glass` thin blur 32 saturate 1.3 fallbackOpacity 0.78 (noise 0.045), `inverse` regular blur 24 saturate 1.2 fallbackOpacity 0.85 (noise 0.03), `modal` regular blur 24 saturate 1.15 fallbackOpacity 0.9 (noise 0.025). Each fallback opacity keeps reading text legible without the GPU. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.',
     dos: [
       'Use `focus.style: "double"` (2px outer ring + 1px inner separator) and WinUI decelerate motion.',
     ],

@@ -4,6 +4,7 @@ import type { ViewProps, ViewStyle } from 'nsh';
 import { createMotion, reduceMotion, split, token, View } from 'nsh';
 
 import { rounded, shape, terminal } from '../../lib/ui/theme';
+import { joinClass, lookClasses } from '../../lib/ui/utils';
 
 /**
  * A skeleton's props. It has no axis of its own: every `nsh` view prop passes through, and the
@@ -26,12 +27,15 @@ export function Skeleton(props: SkeletonProps) {
   const pulse = terminal ? null : createMotion({ enter: 'glow' });
   const pulseStyle = (): ViewStyle | null =>
     pulse && !reduceMotion() ? pulse.style : null;
+  // The block's fill and corners are classes, so an app's `class` restyles them; the breathing
+  // stays the component's own style.
+  const look = () => lookClasses(skeletonLook());
   return (
     <View
       {...rest}
-      class={props.class}
+      class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[skeletonLook(), pulseStyle(), props.style ?? null]}
+      style={[look().rest, pulseStyle(), props.style ?? null]}
     />
   );
 }

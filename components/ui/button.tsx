@@ -3,9 +3,9 @@
 
 import type { JSX, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import {
+  computed,
   createAnimatedValue,
   effect,
-  platform,
   reduceMotion,
   signal,
   split,
@@ -19,14 +19,20 @@ import {
 
 import { disabledFade } from '../../lib/ui/feedback';
 import { Icon, IconLabel, type IconSource } from '../../lib/ui/icons';
-import { pressTransition } from '../../lib/ui/motion';
+import { buttonStateTransition } from '../../lib/ui/motion';
 import {
   pressStretch,
   PressStretchContent,
   pressStretchControl,
+  type PressStretchLook,
   pressStretchOwnsPress,
   withoutPressTransform,
 } from '../../lib/ui/press-stretch';
+import {
+  buttonMaterial,
+  classCornerStyle,
+  MaterialLayer,
+} from '../../lib/ui/surface';
 import {
   alpha,
   animate,
@@ -38,6 +44,7 @@ import {
   font,
   iconSize,
   motion,
+  type ResolvedSurface,
   rounded,
   stroke,
   surface,
@@ -47,7 +54,15 @@ import {
   tints,
 } from '../../lib/ui/theme';
 import type { AnyColorKey } from '../../lib/ui/theme';
-import { AsText, type Live, read } from '../../lib/ui/utils';
+import {
+  AsText,
+  joinClass,
+  type Live,
+  lookClasses,
+  pointer,
+  read,
+  tintClass,
+} from '../../lib/ui/utils';
 import { Spinner } from './spinner';
 
 // Public components
@@ -56,7 +71,7 @@ import { Spinner } from './spinner';
  * `nsh/base`'s Button in the look of `buttonLook`. Every base prop passes through; the style
  * props (`style`, `hoverStyle`, `activeStyle`, `focusVisibleStyle`, `disabledStyle`, `expandedStyle`) go over the look's.
  */
-export type ButtonProps = Omit<BaseButtonProps, 'children'> & {
+export type ButtonProps = Omit<BaseButtonProps, 'children' | 'busy'> & {
   /** Default `default`, the citrus fill: the main action.
    * @default "default"
    */
@@ -75,7 +90,7 @@ export type ButtonProps = Omit<BaseButtonProps, 'children'> & {
   /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed.
    * @default false
    */
-  busy?: boolean;
+  pending?: boolean;
   /**
    * Each string among the children is the label, in `buttonLabel`'s type (an icon before it
    * stays an icon); anything else is drawn as given. What the button draws is its name for
@@ -95,7 +110,7 @@ export function Button(props: ButtonProps) {
     'variant',
     'size',
     'icon',
-    'busy',
+    'pending',
     'expanded',
     'children',
     'onPress',
@@ -114,20 +129,29 @@ export function Button(props: ButtonProps) {
     size: () => props.size,
     selected: () => props.selected,
     disabled: () => props.disabled,
-    busy: () => props.busy,
+    pending: () => props.pending,
     pressed: pressing,
     expanded: () => isOpen(),
   };
   const look = buttonLook(variant, options);
   const glyph = buttonGlyph(variant, options);
-  const grow = growOn(() => (props.busy ? 'busy' : props.icon));
+  const grow = growOn(() => (props.pending ? 'pending' : props.icon));
   // Read once, here where the button is made: the icon and the label are the content the
   // stretch counter-scales, drawn bare or inside the counter-scale as the theme asks.
   const content = (
     <>
-      <If when={props.busy || (props.icon && !terminal)}>
+      <If when={props.pending || (props.icon && !terminal)}>
         <View style={grow}>
-          <If when={props.busy} else={<Icon icon={props.icon!} {...glyph} />}>
+          <If
+            when={props.pending}
+            else={
+              <Icon
+                icon={props.icon!}
+                {...glyph}
+                class={tintClass(props.class)}
+              />
+            }
+          >
             <Spinner diameter={glyph.size} tint={glyph.tint} />
           </If>
         </View>
@@ -139,14 +163,27 @@ export function Button(props: ButtonProps) {
     <BaseButton
       {...rest}
       {...pressStretchControl(stretch, props, look, {
-        pressable: () => !props.busy,
+        pressable: () => !props.pending,
         pressing: (on) => pressing.set(on),
       })}
-      busy={props.busy}
+      class={joinClass(look.class, props.class)}
+      busy={props.pending}
       // Busy, it keeps its focus and its look and takes no second press.
-      onPress={() => !props.busy && props.onPress?.()}
+      onPress={() => !props.pending && props.onPress?.()}
     >
-      <PressStretchContent stretch={stretch} layout={BUTTON_CONTENT}>
+      <MaterialLayer
+        look={() =>
+          buttonMaterial(variant(), !!props.selected, !!props.disabled)
+        }
+        corner={() => ({ ...look.corner, ...classCornerStyle(props.class) })}
+        uniforms={{ pressLight: stretch.light }}
+      />
+      <PressStretchContent
+        stretch={stretch}
+        layout={BUTTON_CONTENT}
+        host={[look.style, props.style ?? null]}
+        hostClass={props.class}
+      >
         {content}
       </PressStretchContent>
     </BaseButton>
@@ -160,7 +197,7 @@ export function Button(props: ButtonProps) {
  */
 export type IconButtonProps = Omit<
   BaseButtonProps,
-  'children' | 'accessibilityLabel'
+  'children' | 'accessibilityLabel' | 'busy'
 > & {
   /** Default `ghost`: bare until the pointer is over it; `secondary`: raised; `outline`: bare with a `border` edge; `destructive`: a dangerous action's.
    * @default "ghost"
@@ -206,7 +243,13 @@ export function IconButton(props: IconButtonProps) {
   };
   const look = iconButtonLook(options);
   const glyph = iconButtonGlyph(options);
-  return stretchButton(props, rest, look, glyph);
+  const material = () =>
+    buttonMaterial(
+      props.variant ?? 'ghost',
+      !!props.selected,
+      !!props.disabled,
+    );
+  return stretchButton(props, rest, look, glyph, material);
 }
 
 /**
@@ -216,7 +259,7 @@ export function IconButton(props: IconButtonProps) {
  */
 export type RoundButtonProps = Omit<
   BaseButtonProps,
-  'children' | 'accessibilityLabel'
+  'children' | 'accessibilityLabel' | 'busy'
 > & {
   /** Default `default`, the citrus fill; `secondary` raised.
    * @default "default"
@@ -265,7 +308,8 @@ export function RoundButton(props: RoundButtonProps) {
   };
   const look = roundButtonLook(variant, options);
   const glyph = roundButtonGlyph(variant, options);
-  return stretchButton(props, rest, look, glyph);
+  const material = () => buttonMaterial(variant(), false, !!props.disabled);
+  return stretchButton(props, rest, look, glyph, material);
 }
 
 /**
@@ -447,7 +491,7 @@ export interface ButtonLookOptions {
   /** No hover and no press feedback; dimmed to half (`disabledStyle`, shadcn's). */
   disabled?: Live<boolean | undefined>;
   /** Work started by it is going on: no hover and no press feedback, not dimmed. */
-  busy?: Live<boolean | undefined>;
+  pending?: Live<boolean | undefined>;
   /** Actively pressed down (managed by `Button` so pressed ink stays reactive). */
   pressed?: Live<boolean | undefined>;
   /** The anchored popup this button opens is shown: a quiet variant takes its hover fill. */
@@ -463,8 +507,6 @@ export interface ButtonDimensions {
   icon: number;
   pad: number;
 }
-
-const pointer = platform.desktop;
 
 /** The row a button's icon and label sit in: the look's own layout, and the stretch's counter-scale's. */
 const BUTTON_CONTENT: ViewStyle = {
@@ -540,14 +582,27 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
  * of transparency; pressed it sinks by the theme's `press.scale` (none with reduced motion) and
  * shades (a raised button's inner shade, a filled one dims). Keyboard
  * focus: `feedback.focusRing()`. Disabled: half opacity, no hover or press (a filled one on the secondary surface, dimmed with its label). Pair it with
- * `buttonLabel` for the label and `buttonGlyph` for an icon.
+ * `buttonLabel` for the label and `buttonGlyph` for an icon. Its fill, edge, corner, ink and opacity in every
+ * state are `class` (under NSH's state variants), so an app's `class` overrides them; the rest is style.
  */
 export function buttonLook(
   variant: Live<ButtonVariant> = 'secondary',
   o?: ButtonLookOptions,
 ) {
+  return lookAsClasses(
+    buttonStyles(variant, o),
+    () => rounded(buttonCorner(read(o?.size) ?? 'default')),
+    () => read(o?.style),
+  );
+}
+
+/** `buttonLook`'s states as styles, before the fill, edge, corner, ink and opacity become classes. */
+function buttonStyles(
+  variant: Live<ButtonVariant> = 'secondary',
+  o?: ButtonLookOptions,
+) {
   const v = () => read(variant) ?? 'secondary';
-  const idle = () => !!read(o?.disabled) || !!read(o?.busy);
+  const idle = () => !!read(o?.disabled) || !!read(o?.pending);
   return {
     get style(): ViewStyle {
       const dims = dimensions(o);
@@ -561,8 +616,7 @@ export function buttonLook(
         ...BUTTON_CONTENT,
         ...restLook(variant, !!read(o?.selected), !!read(o?.disabled)),
         ...(openFill(o, variant, idle()) ?? {}),
-        ...transition(),
-        ...read(o?.style),
+        ...buttonStateTransition(),
       };
     },
     get hoverStyle(): ViewStyle | undefined {
@@ -667,6 +721,11 @@ export interface IconButtonLookOptions {
  * motion). The terminal sizes it to its label.
  */
 export function iconButtonLook(o: IconButtonLookOptions = {}) {
+  return lookAsClasses(iconButtonStyles(o), () => rounded(iconButtonCorner(o)));
+}
+
+/** `iconButtonLook`'s states as styles, before the fill, edge, corner, ink and opacity become classes. */
+function iconButtonStyles(o: IconButtonLookOptions = {}) {
   const raised = () => read(o.variant) === 'secondary';
   const outline = () => read(o.variant) === 'outline';
   const destructive = () => read(o.variant) === 'destructive';
@@ -695,7 +754,7 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
                   backgroundColor: ghostFill(),
                   boxShadow: 'none',
                 }),
-          ...transition(),
+          ...buttonStateTransition(),
         };
       }
       return {
@@ -716,7 +775,7 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
               ...control('button').selected.style,
             }
           : {}),
-        ...transition(),
+        ...buttonStateTransition(),
       };
     },
     get hoverStyle(): ViewStyle | undefined {
@@ -871,10 +930,65 @@ function stateShade(style: ViewStyle): ViewStyle {
   return { ...style, boxShadow: control('button').shadow };
 }
 
-/** The properties a button's states change, eased over the theme's `motion.state`: the press's
- * sink (Design Guides, "Motion") and the hover's and press's colors. */
-const transition = () =>
-  pressTransition('background-color, border-color, box-shadow, opacity');
+/**
+ * A look's styles as the props a control wears: the fill, edge, corner, ink and opacity of the
+ * resting, `hover`, `active`, `focus-visible` and `disabled` states as `class` (so an app's `class`,
+ * which comes after it, overrides them, as in `hover:bg-destructive`), and the rest as style: what a
+ * class cannot say, such as a press transform or a shade. `corner` is the corners a material face under the content follows; `extra` is
+ * style the caller adds over the look's resting style.
+ */
+function lookAsClasses(
+  looks: PressStretchLook,
+  corner: () => ViewStyle,
+  extra?: () => ViewStyle | null | undefined,
+) {
+  // Each part of the look is split once per read: its class and its rest both come from that split.
+  const face = computed(() => lookClasses(looks.style));
+  const hoverClass = computed(() => lookClasses(looks.hoverStyle, 'hover'));
+  const activeClass = computed(() => lookClasses(looks.activeStyle, 'active'));
+  const focusVisible = computed(() => lookClasses(looks.focusVisibleStyle));
+  const focusVisibleClass = computed(() =>
+    lookClasses(looks.focusVisibleStyle, 'focus-visible'),
+  );
+  const disabled = computed(() => lookClasses(looks.disabledStyle));
+  const disabledClass = computed(() =>
+    lookClasses(looks.disabledStyle, 'disabled'),
+  );
+  return {
+    get class(): string {
+      return [
+        face().class,
+        hoverClass().class,
+        activeClass().class,
+        focusVisibleClass().class,
+        disabledClass().class,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+    get style(): ViewStyle {
+      return { ...face().rest, ...extra?.() };
+    },
+    get hoverStyle(): ViewStyle | undefined {
+      return hoverClass().rest;
+    },
+    get activeStyle(): ViewStyle | undefined {
+      return activeClass().rest;
+    },
+    get focusVisibleStyle(): ViewStyle | undefined {
+      return focusVisible().rest;
+    },
+    get disabledStyle(): ViewStyle | undefined {
+      return disabled().rest;
+    },
+    get corner(): ViewStyle {
+      return corner();
+    },
+    get hitSlop(): number | undefined {
+      return looks.hitSlop as number | undefined;
+    },
+  };
+}
 
 /** The style props a look fills: the shell writes each as its own prop, never as a
  * spread object, which is read once and keeps the appearance it was built in. */
@@ -890,6 +1004,7 @@ const STYLE_KEYS = [
 /** What `stretchButton` reads from the props of the button it wraps. */
 type StretchButtonProps = Pick<
   IconButtonProps,
+  | 'class'
   | 'disabled'
   | 'icon'
   | 'accessibilityLabel'
@@ -910,6 +1025,8 @@ type StretchButtonProps = Pick<
 /** The styles `stretchButton` wears: those of `iconButtonLook` or `roundButtonLook`. */
 type StretchButtonLook = Pick<
   ReturnType<typeof iconButtonLook>,
+  | 'class'
+  | 'corner'
   | 'style'
   | 'hoverStyle'
   | 'activeStyle'
@@ -926,8 +1043,8 @@ type StretchButtonGlyph = Pick<
 
 /**
  * The base button `IconButton` and `RoundButton` share: the press stretch (the button follows the
- * pointer and its glyph counter-scales), the host that reports the pointer, and the glyph in the
- * look's size and tint. `props` is the component's own, read where the node is drawn; `rest` is
+ * pointer and its glyph counter-scales), the host that reports the pointer, the theme's
+ * `material` under the glyph, and the glyph in the look's size and tint. `props` is the component's own, read where the node is drawn; `rest` is
  * every base prop the component leaves alone.
  */
 function stretchButton(
@@ -935,6 +1052,7 @@ function stretchButton(
   rest: BaseButtonProps,
   look: StretchButtonLook,
   glyph: StretchButtonGlyph,
+  material: () => ResolvedSurface | null,
 ): JSX.Element {
   const stretch = pressStretch({ compact: true });
   const content = (
@@ -945,14 +1063,29 @@ function stretchButton(
           label={props.accessibilityLabel}
           size={glyph.size}
           tint={glyph.tint}
+          class={tintClass(props.class)}
         />
       </If>
       {props.children}
     </>
   );
   return (
-    <BaseButton {...rest} {...pressStretchControl(stretch, props, look)}>
-      <PressStretchContent stretch={stretch} layout={ICON_CONTENT}>
+    <BaseButton
+      {...rest}
+      {...pressStretchControl(stretch, props, look)}
+      class={joinClass(look.class, props.class)}
+    >
+      <MaterialLayer
+        look={() => material()}
+        corner={() => ({ ...look.corner, ...classCornerStyle(props.class) })}
+        uniforms={{ pressLight: stretch.light }}
+      />
+      <PressStretchContent
+        stretch={stretch}
+        layout={ICON_CONTENT}
+        host={[look.style, props.style ?? null]}
+        hostClass={props.class}
+      >
         {content}
       </PressStretchContent>
     </BaseButton>
@@ -1151,6 +1284,16 @@ function roundButtonLook(
   variant: Live<RoundButtonVariant> = 'default',
   o: RoundButtonLookOptions = {},
 ) {
+  return lookAsClasses(roundButtonStyles(variant, o), () => ({
+    borderRadius: roundDiameter(o) / 2,
+  }));
+}
+
+/** `roundButtonLook`'s states as styles, before the fill, edge, corner, ink and opacity become classes. */
+function roundButtonStyles(
+  variant: Live<RoundButtonVariant> = 'default',
+  o: RoundButtonLookOptions = {},
+) {
   const primary = () => read(variant) === 'default';
   return {
     get style(): ViewStyle {
@@ -1168,7 +1311,7 @@ function roundButtonLook(
           : primary()
             ? surface('accent').style
             : secondaryStyle()),
-        ...transition(),
+        ...buttonStateTransition(),
       };
     },
     get hoverStyle(): ViewStyle | undefined {

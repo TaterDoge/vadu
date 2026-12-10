@@ -2,7 +2,7 @@ import { signal, Text, View } from 'nsh';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Slider } from '@/components/ui/slider';
+import { Slider, SliderValue } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 
 import { LanguagePicker } from '../../../../components/LanguagePicker';
@@ -56,7 +56,7 @@ export function SelectionSettings(props: {
               accessibilityLabel="划词后显示翻译图标"
               checked={props.settings.selectionTranslation}
               disabled={!props.ready}
-              onChange={({ checked }) =>
+              onCheckedChange={(checked) =>
                 void props.save({ selectionTranslation: checked })
               }
             />
@@ -96,13 +96,14 @@ export function SelectionSettings(props: {
               max={maxSelectionMinLength}
               step={1}
               disabled={disabled()}
-              showValue
               class="w-70"
-              onChange={({ value }) => {
+              onValueChange={(value) => {
                 if (typeof value === 'number') draftLength.set(value);
               }}
-              onChangeEnd={({ value }) => void saveLength(value)}
-            />
+              onValueCommit={(value) => void saveLength(value)}
+            >
+              <SliderValue />
+            </Slider>
           </View>
           <Separator />
           <View class="flex-row items-center justify-between">
@@ -113,7 +114,7 @@ export function SelectionSettings(props: {
               accessibilityLabel="仅点击图标触发"
               checked={props.settings.selectionClickOnly}
               disabled={disabled()}
-              onChange={({ checked }) =>
+              onCheckedChange={(checked) =>
                 void props.save({ selectionClickOnly: checked })
               }
             />
@@ -129,7 +130,7 @@ export function SelectionSettings(props: {
               accessibilityLabel="快捷键唤起时带入划词内容"
               checked={props.settings.selectionShortcutPrefill}
               disabled={!props.ready}
-              onChange={({ checked }) =>
+              onCheckedChange={(checked) =>
                 void props.save({ selectionShortcutPrefill: checked })
               }
             />

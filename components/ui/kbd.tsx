@@ -3,6 +3,7 @@
 import type { JSX, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, token, View } from 'nsh';
 
+import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { BAR_TEXT_CAP, capsuleHeight } from '../../lib/ui/sizes';
 import {
   colors,
@@ -13,7 +14,7 @@ import {
   terminal,
   TERMINAL_ROW,
 } from '../../lib/ui/theme';
-import { AsText, inkClass, joinClass, lookClasses } from '../../lib/ui/utils';
+import { AsText } from '../../lib/ui/utils';
 
 /** A key's props: a string is its name, drawn in the look's type; anything else (an icon) is drawn as given. */
 export type KbdProps = Omit<ViewProps, 'children'> & {
@@ -38,7 +39,7 @@ export function Kbd(props: KbdProps) {
       {...rest}
       class={joinClass(look.kbd.class, props.class)}
       classList={props.classList}
-      style={[look.kbd.rest, { pointerEvents: 'none' }, props.style ?? null]}
+      style={[look.kbd.rest, props.style ?? null]}
     >
       <AsText
         class={look.text.class}
@@ -80,13 +81,14 @@ interface KbdLook {
 }
 
 /** The side of a key: one line of small type with room above and below it. */
-const side = 24;
+const side = 20;
 
 /**
- * A key's look, after shadcn/ui's `Kbd`: 24 points with a pointer (one Cell row in the terminal), as wide as its name with a padding either side and at least a square, the theme's
+ * A key's look, after shadcn/ui's `Kbd`: one line high (20 points with a pointer, one Cell row in
+ * the terminal), as wide as its name with a padding either side and at least a square, the theme's
  * small corners, a hairline edge and the `muted` fill, the name small (12 points), medium and in
- * the muted ink. Its name and cap scale up to `BAR_TEXT_CAP`. The terminal draws no fill and no
- * edge, its keys standing in the row as their names in the
+ * the muted ink. A key cap cannot grow, so its name stops at `BAR_TEXT_CAP` and the cap grows with
+ * it. The terminal draws no fill and no edge, its keys standing in the row as their names in the
  * monospaced face.
  */
 const kbdLook: KbdLook = {
@@ -107,12 +109,12 @@ const kbdLook: KbdLook = {
   },
 };
 
-/** The cap on a pointer or a touch screen: a hairline and the muted fill. */
+/** The cap on a pointer or a touch screen: 20 points, a hairline, the muted fill. */
 function capStyle(): ViewStyle {
-  const size = capsuleHeight(side, BAR_TEXT_CAP);
   return {
-    height: size,
-    minWidth: size,
+    // A key cap cannot grow: its name takes the capped system step, and the cap grows with it.
+    height: capsuleHeight(side, BAR_TEXT_CAP),
+    minWidth: side,
     paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
@@ -129,8 +131,6 @@ function capStyle(): ViewStyle {
 function keyText(): TextStyle {
   return {
     fontSize: 12,
-    // 修饰键符号需要独立字体，避免等宽字体缺字。
-    fontFamily: token('font-key'),
     fontWeight: font.weight('label'),
     numberOfLines: 1,
   };

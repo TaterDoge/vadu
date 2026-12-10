@@ -11,6 +11,7 @@ import {
   type PopoverProps as BasePopoverProps,
 } from 'nsh/base';
 
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
   PopIn,
   popoverSurface,
@@ -23,7 +24,7 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { AsText, joinClass, lookClasses } from '../../lib/ui/utils';
+import { AsText } from '../../lib/ui/utils';
 import {
   type ButtonProps,
   type ButtonSize,

@@ -24,9 +24,10 @@ import {
   joinFieldState,
   useFieldControl,
 } from '../../lib/ui/field-state';
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import { createRejectShake } from '../../lib/ui/motion';
 import { control, terminal } from '../../lib/ui/theme';
-import { joinClass, lookClasses, read } from '../../lib/ui/utils';
+import { read } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s Input in the look of `inputLook`. Every base prop passes through; `class`, `style`,

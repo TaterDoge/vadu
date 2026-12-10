@@ -15,12 +15,8 @@ import {
 /** A node a document draws through `renderCustom`, from `nsh/base`. */
 export type { TextViewCustomNode } from 'nsh/base';
 
-import {
-  joinClass,
-  mergeClasses,
-  partTestID,
-  selectionClass,
-} from '../../lib/ui/utils';
+import { joinClass, mergeClasses, selectionClass } from '../../lib/ui/look';
+import { partTestID } from '../../lib/ui/utils';
 
 /** Every prop of `nsh/base` TextView; `streamingCaret` also takes `true`, the library's caret. Parsing stays in base. */
 export type TextViewProps = Omit<BaseTextViewProps, 'streamingCaret'> & {

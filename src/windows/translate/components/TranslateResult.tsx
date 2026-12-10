@@ -58,20 +58,12 @@ export function TranslateResult(props: { session: TranslationSession }) {
         <CollapsibleTrigger
           first
           chevron="down"
+          class="bg-muted px-2 py-1"
           accessibilityLabel={profile().name + '翻译内容'}
-          style={{
-            width: 32,
-            minHeight: 28,
-            flexShrink: 0,
-            marginHorizontal: 0,
-          }}
-        />
-        <CollapsibleContent
-          panel={{ paddingBottom: 4 }}
-          renderHeader={(trigger) => (
-            <TranslationResultHeader session={session} trigger={trigger} />
-          )}
         >
+          <TranslationResultHeader session={session} />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
           <View class="gap-1 p-2">
             <If when={session.error()}>
               <Alert variant="destructive">

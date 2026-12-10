@@ -14,9 +14,6 @@
   --color-on-media: var(--on-media);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-heading: var(--font-heading);
-  --font-key: var(--font-key);
-  --color-accent-amber-foreground: var(--accent-amber-foreground);
   --color-background: var(--background);
   --color-card: var(--card);
   --color-popover: var(--popover);
@@ -38,12 +35,4 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent-blue: var(--accent-blue);
-  --color-accent-emerald: var(--accent-emerald);
-  --color-accent-amber: var(--accent-amber);
-  --color-accent-rose: var(--accent-rose);
-  --color-accent-violet: var(--accent-violet);
-  --color-accent-color-foreground: var(--accent-color-foreground);
-  --color-accent-neutral: var(--accent-neutral);
 }

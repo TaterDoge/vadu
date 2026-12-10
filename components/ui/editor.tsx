@@ -25,11 +25,11 @@ import {
   ReplaceAll,
   X,
 } from '../../lib/ui/icons';
+import { joinClass, lookClasses, mergeClasses } from '../../lib/ui/look';
 import { popupSurface } from '../../lib/ui/popup';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import { BackdropLayer } from '../../lib/ui/surface';
 import { control, font, surface, surfaceShadow } from '../../lib/ui/theme';
-import { joinClass, lookClasses, mergeClasses } from '../../lib/ui/utils';
 import { buttonGlyph } from './button';
 import {
   InputGroup,
@@ -396,7 +396,7 @@ const editorClasses: EditorClasses = {
 function editorFrame(): { class: string; style: ViewStyle } {
   const field = control('field');
   const look = lookClasses({
-    ...(field.ground ? { backgroundColor: field.ground } : {}),
+    ...(field.face ? { backgroundColor: field.face } : {}),
     ...fieldEdgeWidths(field),
     ...fieldRestEdge(field, surfaceShadow('inset')),
     ...fieldCorners(field),

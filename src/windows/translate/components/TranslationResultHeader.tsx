@@ -1,5 +1,4 @@
 import { CirclePause, Server } from 'lucide';
-import type { JSX } from 'nsh';
 import { Text, View } from 'nsh';
 
 import { IconButton } from '@/components/ui/button';
@@ -12,7 +11,6 @@ import { useTranslationWorkspace } from '../translation-workspace';
 
 export function TranslationResultHeader(props: {
   session: TranslationSession;
-  trigger: JSX.Element;
 }) {
   const { pending, selectModel } = useTranslationWorkspace();
   const { session } = props;
@@ -21,7 +19,7 @@ export function TranslationResultHeader(props: {
     profile().model.length > 1 && !session.unavailable();
 
   return (
-    <View class="min-w-0 flex-row items-center gap-2 bg-muted px-2 py-1">
+    <View class="min-w-0 flex-row items-center gap-2">
       <View class="min-w-0 flex-1 flex-row items-center gap-2">
         <View class="h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
           <Icon icon={Server} size={14} tint={colors.primaryForeground} />
@@ -72,7 +70,6 @@ export function TranslationResultHeader(props: {
           onPress={() => session.cancel()}
         />
       </If>
-      {props.trigger}
     </View>
   );
 }

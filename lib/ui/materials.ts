@@ -85,6 +85,15 @@ export interface ResolvedMaterial {
   readonly ink?: ColorExpr;
 }
 
+/**
+ * Whether a resolved material is a lens: it refracts what is behind it (the `liquid-glass`
+ * optics). Only the `glass` surface and the switch's and slider's thumbs may wear one; a material
+ * anywhere else draws a blur and a tint, never a lens (`scripts/theme/invariants.ts`).
+ */
+export function isLens(material: ResolvedMaterial | null | undefined): boolean {
+  return material?.optics != null;
+}
+
 /** What a preset asks of each platform. `ios` is always on; the rest only when `native` is set. */
 interface PlatformRecipe {
   readonly ios?: IosBackdropMaterial;
@@ -163,6 +172,7 @@ const GLASS_OPTICS: Record<'clear' | 'regular', ResolvedGlassOptics> = {
     rim: { width: 14, shine: { light: 0.82, dark: 0.62 } },
     fresnel: 0.55,
     caustic: 0.38,
+    adaptive: 0,
   },
   regular: {
     mode: 'bezel',
@@ -178,6 +188,7 @@ const GLASS_OPTICS: Record<'clear' | 'regular', ResolvedGlassOptics> = {
     rim: { width: 12, shine: { light: 0.72, dark: 0.52 } },
     fresnel: 0.48,
     caustic: 0.28,
+    adaptive: 0,
   },
 };
 
@@ -475,6 +486,7 @@ function glassOptics(
     inner: spec.inner ?? base.inner,
     fresnel: spec.fresnel ?? base.fresnel,
     caustic: spec.caustic ?? base.caustic,
+    adaptive: spec.adaptive ?? base.adaptive,
     rim: {
       width: spec.rim?.width ?? base.rim.width,
       shine: spec.rim?.shine ?? base.rim.shine,

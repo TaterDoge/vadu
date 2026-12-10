@@ -11,6 +11,7 @@ import type {
 } from 'nsh';
 import { createAnimatedValue, reduceMotion, View } from 'nsh';
 
+import { createMeasure, type Measure } from './measure';
 import { motion, press, terminal } from './theme';
 import { type Live, read } from './utils';
 
@@ -114,6 +115,8 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
   let middle = { x: 0, y: 0 };
   let reach = 0;
   let epoch = 0;
+  // The press's box, made on the first press that needs it: a theme with no stretch measures nothing.
+  let geometry: Measure | null = null;
 
   const sink = () => {
     const own = read(o?.sink);
@@ -165,15 +168,14 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
   const measure = (then: () => void) => {
     const current = epoch;
     if (!view) return;
-    void view.measure().then((box) => {
-      if (current !== epoch || !box) return;
-      const width = box.bounds.size.width;
-      const height = box.bounds.size.height;
+    const box = (geometry ??= createMeasure());
+    void box.measure(view).then((bounds) => {
+      if (current !== epoch || !bounds) return;
       middle = {
-        x: box.pagePosition.x + width / 2,
-        y: box.pagePosition.y + height / 2,
+        x: (bounds.pagePosition?.x ?? 0) + bounds.width / 2,
+        y: (bounds.pagePosition?.y ?? 0) + bounds.height / 2,
       };
-      reach = Math.min(width, height) / 2;
+      reach = Math.min(bounds.width, bounds.height) / 2;
       measured = true;
       then();
     });
@@ -397,20 +399,53 @@ const CONTENT_LAYOUT = [
  * The layout of the counter-scale wrapper: it fills the host's content box and lays the children
  * out as the host's own style does (the last layer that says a key wins), so a row stays a row, a
  * `flex: 1` child still takes the rest and `justifyContent` still applies with the stretch on.
+ *
+ * It grows along the host's main axis only where there is room to fill: a row, or a column with a
+ * height of its own (`height`, `minHeight`, a `flex` share). A column that takes its height
+ * from its content has nothing to fill, and there a growing child makes `nsh/base`'s `Button`
+ * grow across its own parent's row: a bare `Pressable` beside a `flex: 1` field took half the
+ * row.
  */
-function hostLayout(style: StyleProp<ViewStyle>): ViewStyle {
-  const layout: Record<string, unknown> = { flexGrow: 1, alignSelf: 'stretch' };
+function hostLayout(
+  style: StyleProp<ViewStyle>,
+  base: ViewStyle | undefined,
+  hostClass: string | undefined,
+): ViewStyle {
+  const layout: Record<string, unknown> = { alignSelf: 'stretch' };
+  let direction = base?.flexDirection;
+  let sized = false;
   const visit = (part: StyleProp<ViewStyle>) => {
     if (Array.isArray(part))
       for (const item of part) visit(item as StyleProp<ViewStyle>);
     else if (part && typeof part === 'object') {
-      for (const key of CONTENT_LAYOUT)
-        if (key in part) layout[key] = (part as ViewStyle)[key];
+      const s = part as ViewStyle;
+      for (const key of CONTENT_LAYOUT) if (key in s) layout[key] = s[key];
+      if (s.flexDirection) direction = s.flexDirection;
+      for (const key of MAIN_SIZE) if (s[key] != null) sized = true;
     }
   };
   visit(style);
+  for (const name of hostClass?.split(/\s+/) ?? []) {
+    const flow = /^flex-(row|col)/.exec(name);
+    if (flow) direction = flow[1] === 'row' ? 'row' : 'column';
+    if (MAIN_SIZE_CLASS.test(name)) sized = true;
+  }
+  if (direction === 'row' || direction === 'row-reverse' || sized)
+    layout.flexGrow = 1;
   return layout as ViewStyle;
 }
+
+/** The keys that give a column host a height of its own for the wrapper to fill. */
+const MAIN_SIZE = [
+  'height',
+  'minHeight',
+  'flex',
+  'flexGrow',
+  'flexBasis',
+] as const;
+
+/** The same as classes. */
+const MAIN_SIZE_CLASS = /^(h-|min-h-|size-|flex-1$|flex-auto$|grow|basis-)/;
 
 /** The classes of a host's `class` that lay out its children: the same keys as `CONTENT_LAYOUT`. */
 const CONTENT_LAYOUT_CLASS =
@@ -425,7 +460,10 @@ function hostLayoutClass(value: string | undefined): string | undefined {
 
 /**
  * A control's content, counter-scaled while the surface stretches so the label keeps its resting
- * size; where the stretch is off it is drawn bare, with no wrapper. The wrapper is transparent to
+ * size. The wrapper stays while the stretch is off (a theme with none, reduced motion), so a theme
+ * switch or a motion setting that turns the stretch on or off never moves the content to a new
+ * parent: a moved icon's canvas kept drawing at its old place, off the button's middle. Only the
+ * terminal, which never stretches, draws the content bare. The wrapper is transparent to
  * layout: it fills the host's content box and carries the host's own layout (`host`, the style
  * layers the host draws, and `hostClass`), so the children sit where they would with the stretch
  * off. `layout` is the row (or column) the label is laid out in where the host says nothing.
@@ -450,12 +488,12 @@ export function PressStretchContent(props: {
       .filter(Boolean)
       .join(' ') || undefined;
   return (
-    <If when={props.stretch.on} else={content}>
+    <If when={!terminal} else={content}>
       <View
         class={classes()}
         style={[
           props.layout ?? null,
-          hostLayout(props.host),
+          hostLayout(props.host, props.layout, props.hostClass),
           props.stretch.contentStyle,
         ]}
       >

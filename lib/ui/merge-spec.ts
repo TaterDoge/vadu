@@ -45,6 +45,8 @@ export const isAtomicThemeValue = (v: Record<string, unknown>): boolean =>
  */
 export function mergeSpec<T>(base: T, patch: unknown): T {
   if (patch === undefined) return base;
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch))
+    return patch as T;
   if (!isPlainObject(base) || !isPlainObject(patch)) return patch as T;
   if (isAtomicThemeValue(patch) || isAtomicThemeValue(base)) return patch as T;
   const out: Record<string, unknown> = { ...base };

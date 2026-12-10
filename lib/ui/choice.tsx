@@ -5,6 +5,7 @@ import { reduceMotion, View } from 'nsh';
 // What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
 import { disabledStyle } from './feedback';
 import { Check, Icon, type IconNode, Minus } from './icons';
+import { lookClasses } from './look';
 import { compactSinkClass, cssMotion, motionClass, pressSink } from './motion';
 import {
   colors,
@@ -23,7 +24,7 @@ import {
   tints,
 } from './theme';
 import type { ResolvedControlMap } from './theme';
-import { type Live, lookClasses, read } from './utils';
+import { type Live, read } from './utils';
 
 /** A choice control resolved recipe (`control("choice")`). */
 export type ChoiceLook = ResolvedControlMap['choice'];
@@ -66,44 +67,25 @@ export const choiceWell = (o?: {
 export const choiceSink = (): string =>
   `${motionClass('transform')} ${compactSinkClass('group-active')}`.trim();
 
-/** A face that states no edge colour, or a transparent one, over a solid background. */
-const edgeless = (face: ViewStyle): boolean =>
-  typeof face.backgroundColor === 'string' &&
-  (face.borderColor === undefined || face.borderColor === 'transparent');
-
 /**
- * The fill of a box or ring that is on, over the empty one and covering its edge: it fades in and out
- * as the value changes. Gradients do not interpolate, so the finish fades whole rather than its
- * colors.
+ * The keys of a checked face that colour the box itself: its fill, image and the edge it fills its
+ * own border with (a face that states no edge is filled edge to edge, as a light over the box was).
  */
-export function ChoiceLight(props: {
-  on: AnimatedValue;
-  radius: number;
-  border?: number;
-  /** The face the recipe turns over to (`ChoiceLook.checkedStyle`); the accent where it states none. */
-  fill?: ViewStyle | null;
-}) {
-  const b = () => props.border ?? stroke.control;
-  const face = () => props.fill ?? surface('accent').style;
-  return (
-    <View
-      style={{
-        pointerEvents: 'none',
-        position: 'absolute',
-        top: -b(),
-        left: -b(),
-        right: -b(),
-        bottom: -b(),
-        borderRadius: props.radius,
-        borderWidth: stroke.control,
-        ...face(),
-        // A face with no edge of its own (a colour, or a finish whose edge is transparent) fills its
-        // edge too: a transparent ring would let the empty box's edge show round the fill.
-        ...(edgeless(face()) ? { borderColor: face().backgroundColor } : {}),
-        opacity: props.on,
-      }}
-    />
-  );
+export function choiceFaceStyle(
+  face: ViewStyle | null | undefined,
+): ViewStyle | undefined {
+  if (!face) return undefined;
+  const edge = face.borderColor;
+  return {
+    backgroundColor: face.backgroundColor,
+    backgroundImage: face.backgroundImage,
+    borderColor:
+      edge !== undefined && edge !== 'transparent'
+        ? edge
+        : typeof face.backgroundColor === 'string'
+          ? face.backgroundColor
+          : 'transparent',
+  };
 }
 
 /**
@@ -166,7 +148,7 @@ export interface ChoiceOptions {
   /** Disabled, as the control is (`checkboxLook`): its edge stays drawn under the row's half opacity in dark. A
    * function is read where the look is applied. */
   disabled?: Live<boolean>;
-  /** True while checked or indeterminate, so the resting unchecked border does not bleed around `ChoiceLight`. */
+  /** True while checked or indeterminate, so the checked face's shadow joins the resting one. */
   lit?: Live<boolean>;
   /** Rejected by the app: the box takes the danger edge and focus ring. */
   invalid?: Live<boolean>;
@@ -212,20 +194,14 @@ const MARK_WEIGHT = 3.84;
  * reduced motion.
  */
 export function CheckboxMark(
-  props: { mark: CheckboxMarkKind } & ChoiceOptions,
+  props: { mark: CheckboxMarkKind; testID?: string } & ChoiceOptions,
 ) {
   const look = () => choiceLook();
   const d = () => choiceDims(read(props.scale));
-  const border = () => look().edge.width;
-  const innerW = () => d().control - 2 * border();
-  const innerH = () => d().height - 2 * border();
-  const radius = () =>
-    read(props.round)
-      ? d().control / 2
-      : Math.round(look().corner * (read(props.scale) ?? 1));
+  const innerW = () => d().control - 2 * look().edge.width;
+  const innerH = () => d().height - 2 * look().edge.width;
   // Each part stays mounted while it fades out (unmounting it on the value
   // showed only the fade in).
-  const on = follow(() => (props.mark ? 1 : 0));
   const check = follow(() => (props.mark === 'check' ? 1 : 0));
   const dash = follow(() => (props.mark === 'dash' ? 1 : 0));
   /** A mark: centered in the box, growing a little as it fades in. */
@@ -248,7 +224,7 @@ export function CheckboxMark(
       <Icon
         icon={icon}
         size={d().check}
-        tint={surface('accent').ink}
+        tint={surface('primary').ink}
         weight={MARK_WEIGHT}
       />
     </View>
@@ -257,15 +233,7 @@ export function CheckboxMark(
   // slot's content sits in a holder view sized to it, so layers placed only
   // absolutely made it 0 × 0 and the fill a speck at the box's middle.
   return (
-    <View style={{ width: innerW(), height: innerH() }}>
-      <ChoiceLight
-        on={on}
-        // `ChoiceLight` expands over the indicator's border (`top/left/right/bottom: -b`), so it
-        // wears the outer box's corner radius rather than subtracting `border`.
-        radius={radius()}
-        border={border()}
-        fill={look().checkedStyle}
-      />
+    <View testID={props.testID} style={{ width: innerW(), height: innerH() }}>
       {glyph(check, Check)}
       {glyph(dash, Minus)}
     </View>

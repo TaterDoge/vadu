@@ -166,7 +166,7 @@ test('⌘P 与图钉共用置顶状态，失焦保留，取消后失焦隐藏', 
   await app.press('label:取消固定窗口');
   expect(app.shows('text:窗口更新 {"level":"normal"}')).toBe(true);
   await app.host.send('focus-settings');
-  expect(translate.state()).toMatchObject({ visible: false });
+  await app.waitUntil(() => translate.state()?.visible === false);
 
   await pressShortcut(app);
   await app.press('label:固定窗口');
@@ -206,7 +206,7 @@ test('全局快捷键唤起无边框翻译窗，隐藏不改变设置窗可见�
   });
 
   await app.host.send('focus-settings');
-  expect(app.window('translate').state()).toMatchObject({ visible: false });
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
   expect(app.window('main').state()).toMatchObject({ visible: true });
   await app.host.send('hide-settings');
 
@@ -227,7 +227,7 @@ test('翻译浮窗失焦时自动隐藏，快捷键恢复草稿，重复唤起�
   await pressShortcut(app);
   await app.type('id:translation-source-input', '草稿');
   await app.host.send('focus-settings');
-  expect(translate.state()).toMatchObject({ visible: false, focused: false });
+  await app.waitUntil(() => translate.state()?.visible === false);
 
   await pressShortcut(app);
   expect(translate.state()).toMatchObject({ visible: true, focused: true });

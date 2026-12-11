@@ -19,9 +19,6 @@ type LanguagePickerProps = {
   items: { value: string; title: string }[];
   value: string;
   onChange: (value: string) => void;
-  /** 受控开合；省略时组件自己维护。 */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
   disabled: boolean;
   accessibilityLabel: string;
   testID: string;
@@ -32,12 +29,8 @@ export function LanguagePicker(props: LanguagePickerProps) {
   const availableHeight = signal<number>();
   const uncontrolledOpen = signal(false);
   let command: CommandRef | undefined;
-  const open = () => props.open ?? uncontrolledOpen();
-
-  function changeOpen(next: boolean) {
-    if (props.open === undefined) uncontrolledOpen.set(next);
-    props.onOpenChange?.(next);
-  }
+  const open = () => uncontrolledOpen();
+  const changeOpen = (next: boolean) => uncontrolledOpen.set(next);
 
   return (
     <View
@@ -49,7 +42,6 @@ export function LanguagePicker(props: LanguagePickerProps) {
         onOpenChange={(open) => changeOpen(open)}
         onOpen={() => {
           command?.highlight(props.value);
-          command?.focus();
         }}
         onClose={() => availableHeight.set(undefined)}
       >
@@ -98,6 +90,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
                 label: title,
                 checked: value === props.value,
               }))}
+              autoFocus
               style={{ flexShrink: 1, minHeight: 0 }}
               searchStyle={{ height: 36 }}
               empty={<CommandEmpty label="没有匹配的语言" />}

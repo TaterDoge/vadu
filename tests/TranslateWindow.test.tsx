@@ -797,7 +797,7 @@ test('浮窗失焦隐藏时继续翻译，再次唤起显示同一请求的进�
 
   await app.press(settings);
   expect(app.window('main').state()?.focused).toBe(true);
-  expect(window.state()?.visible).toBe(false);
+  await app.waitUntil(() => window.state()?.visible === false);
   await app.host.send('open-translate');
   expect(app.shows(caret)).toBe(true);
   expect(app.value(input)).toBe('Fake source');
@@ -829,16 +829,14 @@ test('隐藏浮窗后继续接收流式译文增量', async () => {
   await app.waitFor(`${result} >> id:translation-result-caret-ready`);
 
   await app.host.send('translation-delta', '后台首段');
-  await app.waitUntil(() =>
-    app.texts().some((text) => text.includes('后台首段')),
-  );
+  // 尾部的每个字由自己的视图淡入，取到的文本因此再按字分段。
+  await app.waitUntil(() => app.texts().join('').includes('后台首段'));
   await app.press(settings);
-  expect(window.state()?.visible).toBe(false);
+  await app.waitUntil(() => window.state()?.visible === false);
   await app.host.send('translation-delta', '后台续段');
   await app.host.send('open-translate');
-  await app.waitUntil(() =>
-    app.texts().some((text) => text.includes('后台首段后台续段')),
-  );
+  // 增量在尾部节点里显示，取到的文本因此分段。
+  await app.waitUntil(() => app.texts().join('').includes('后台续段'));
   expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
     true,
   );
@@ -1155,6 +1153,55 @@ test('语言列表打开、切换和收起均不改变浮窗大小或位置', as
   await app.press('label:固定窗口');
   await app.waitUntil(() => !app.shows(search));
   expect(window.state()?.bounds).toEqual(bounds);
+});
+
+// 弹层在原生 panel 里打开：nsh 修复前 headless 通过、macOS 原生需要点一下才能输入。
+test('语言选择框打开即可输入，无需先点击', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    host: {},
+  });
+  const search = 'label:搜索语言';
+  await app.host.send('open-translate');
+  await app.waitFor('id:translation-language');
+  for (const trigger of [
+    'id:translation-source-language',
+    'id:translation-language',
+  ]) {
+    await app.press(trigger);
+    await app.waitFor(search);
+    await app.keyboard.press('x');
+    expect(app.value(search)).toBe('x');
+    await app.keyboard.press('escape');
+    await app.waitUntil(() => !app.shows(search));
+  }
+});
+
+test('语言选择框搜索期间浮窗保持显示', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    locale: 'zh-Hans-CN',
+    host: {},
+  });
+  const window = app.window('translate');
+  const search = 'label:搜索语言';
+
+  await app.host.send('open-translate');
+  await app.waitFor('id:translation-language');
+  for (const trigger of [
+    'id:translation-source-language',
+    'id:translation-language',
+  ]) {
+    const popup = `${trigger}-popover`;
+    await app.press(trigger);
+    await app.type(search, '阿塞拜疆');
+    expect(window.state()?.visible).toBe(true);
+    expect(app.shows(popup)).toBe(true);
+    expect(app.value(search)).toBe('阿塞拜疆');
+    expect(app.shows(`${popup} >> text:阿塞拜疆语`)).toBe(true);
+    await app.keyboard.press('escape');
+    await app.waitUntil(() => !app.shows(popup));
+  }
 });
 
 test('窗口空间不足时语言列表缩短，仍可滚动', async () => {

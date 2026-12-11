@@ -9,6 +9,7 @@ import { setupSelectionTranslation } from './src/windows/selection/SelectionIcon
 import {
   hideSettings,
   openSettings,
+  settingsFocusChanged,
   settingsOpen,
 } from './src/windows/settings/open';
 import { SettingsWindow } from './src/windows/settings/SettingsWindow';
@@ -57,9 +58,7 @@ function App() {
       titleBar={{ style: 'hidden', height: 52 }}
       closeOnPress={false}
       onClosePress={hideSettings}
-      onFocusChange={({ focused }) => {
-        if (!focused) hideSettings();
-      }}
+      onFocusChange={({ focused }) => settingsFocusChanged(focused)}
     >
       <SettingsWindow />
     </Window>

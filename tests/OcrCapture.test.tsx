@@ -67,11 +67,6 @@ test('框选和取图前隐藏所有窗口，取图后设置保持隐藏', async
   for (const id of visibleWindows) {
     expect(app.window(id).state()?.visible).toBe(false);
   }
-  await app.host.send('reopen-translate');
-  await app.host.send('reopen-settings');
-  await app.waitUntil(() =>
-    ['main', 'translate'].every((id) => app.window(id).state()?.visible),
-  );
   await app.drag('id:ocr-overlay', { x: 120, y: 80 });
   expect(await readResult(app)).toMatchObject({ width: 240 });
   expect(captures).toHaveLength(1);
@@ -83,6 +78,37 @@ test('框选和取图前隐藏所有窗口，取图后设置保持隐藏', async
   expect(app.window('hidden').state()?.visible).toBe(false);
   await app.host.send('reopen-settings');
   expect(app.window('main').state()?.visible).toBe(true);
+});
+
+test('框选期间重开的窗口保持可见，裁切仍用冻结帧', async () => {
+  const { app } = await openCapture();
+  await openCaptureWindows(app);
+  await startCapture(app);
+  await app.host.send('reopen-translate');
+  await app.host.send('reopen-settings');
+  await app.waitUntil(() =>
+    ['main', 'translate'].every((id) => app.window(id).state()?.visible),
+  );
+  await app.drag('id:ocr-overlay', { x: 120, y: 80 });
+  expect(await readResult(app)).toMatchObject({ width: 240 });
+  const line = app.texts().find((text) => text.startsWith('取图时可见窗口 '))!;
+  const visible = JSON.parse(line.slice('取图时可见窗口 '.length)) as string[];
+  expect(visible).toContain('translate');
+  expect(visible).toContain('main');
+  expect(app.window('main').state()?.visible).toBe(true);
+  expect(app.window('translate').state()?.visible).toBe(true);
+});
+
+test('松开鼠标先开窗，裁切完成前窗口已可见', async () => {
+  const { app } = await openCapture();
+  await app.host.send('hold-crop');
+  await app.press('id:ocr-start-early');
+  await app.waitFor('id:ocr-overlay');
+  await app.drag('id:ocr-overlay', { x: 120, y: 80 });
+  await app.waitUntil(() => app.window('translate').state()?.visible === true);
+  expect(app.texts().some((text) => text.startsWith('OCR 结果 '))).toBe(false);
+  await app.host.send('release-crop');
+  expect(await readResult(app)).toEqual({ width: 240, height: 160 });
 });
 
 test('截图失败后设置也保持隐藏', async () => {

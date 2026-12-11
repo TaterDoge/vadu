@@ -219,10 +219,9 @@ test('模型准备期间翻译窗保持可见并显示识别状态', async () =>
   await waitForEvent(app, 'prepare');
   expect(app.window('translate').state()?.visible).toBe(true);
   await app.waitFor('text:正在识别…');
-  expect(events(app)).not.toContain('recognize:spatial');
-  expect(events(app)).not.toContain('capture-ready');
-  await app.host.send('release-prepare');
   await waitForEvent(app, 'capture-ready');
+  expect(events(app)).not.toContain('recognize:spatial');
+  await app.host.send('release-prepare');
   await waitForEvent(app, 'recognize:spatial');
 });
 
@@ -338,8 +337,8 @@ test('模型准备与框选并行；Spatial 布局要求可与自定义指令同
   await app.waitUntil(() => app.requests().length > 0);
   expect(events(app).slice(0, 4)).toEqual([
     'capture',
-    'prepare',
     'capture-ready',
+    'prepare',
     'recognize:spatial',
   ]);
   expect(app.value('id:translation-source-input')).toBe('Hello OCR');
@@ -364,8 +363,8 @@ for (const outcome of ['written', 'requested'] as const) {
     expect(writes).toEqual(['Hello OCR']);
     expect(events(app).slice(0, 4)).toEqual([
       'capture',
-      'prepare',
       'capture-ready',
+      'prepare',
       'recognize:spatial',
     ]);
     expect(app.window('translate').state()).toBeNull();

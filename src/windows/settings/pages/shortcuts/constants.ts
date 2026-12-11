@@ -1,4 +1,4 @@
-import { Copy, Keyboard, Pin, ScanText, Settings } from 'lucide';
+import { Copy, EyeOff, Keyboard, Pin, ScanText, Settings } from 'lucide';
 
 export const shortcutGroups = [
   {
@@ -38,6 +38,13 @@ export const shortcutGroups = [
         title: '浮窗内切换固定窗口',
         description: '固定后保持置顶，再按一次恢复失焦自动隐藏',
         icon: Pin,
+      },
+      {
+        id: 'hide-translate',
+        title: '隐藏翻译浮窗',
+        description: '快速连按两次 Esc，仅翻译浮窗聚焦时生效',
+        icon: EyeOff,
+        fixedKeys: ['Esc', 'Esc'],
       },
     ],
   },

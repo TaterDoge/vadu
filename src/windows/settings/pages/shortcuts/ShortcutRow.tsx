@@ -49,17 +49,20 @@ export function ShortcutRow(props: {
   const id = () => shortcut().id;
   const isRecording = () => recording() === id();
   const isGlobal = () => isGlobalShortcut(id());
+  const fixedKeys = () => shortcut().fixedKeys;
   const status = () => (isGlobal() ? shortcutStatus()[id()] : undefined);
   const showPrompt = () => isRecording() || props.binding()?.keystroke === null;
   const label = () => {
     if (isRecording()) return '请按下快捷键';
+    const fixed = fixedKeys();
+    if (fixed) return '依次按 ' + fixed.join('、');
     const binding = props.binding();
     if (!binding) return '不可用';
     return binding.keystroke === null
       ? '点击录入'
       : keymap.label(binding.keystroke);
   };
-  const keys = () => label().match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘+]+/g) ?? [];
+  const keys = () => fixedKeys() ?? label().match(/[⌃⌥⇧⌘]|[^⌃⌥⇧⌘+]+/g) ?? [];
   let field: ViewRef | undefined;
   const recordingButton = buttonLook('ghost', { size: 'lg' });
 
@@ -126,7 +129,15 @@ export function ShortcutRow(props: {
               else={
                 <KbdGroup>
                   <Each of={keys()}>
-                    {(key) => <Kbd class="size-6 min-h-6">{key()}</Kbd>}
+                    {(key) => (
+                      <Kbd
+                        class={
+                          fixedKeys() ? 'h-6 min-h-6 min-w-6' : 'size-6 min-h-6'
+                        }
+                      >
+                        {key()}
+                      </Kbd>
+                    )}
                   </Each>
                 </KbdGroup>
               }
@@ -148,7 +159,9 @@ export function ShortcutRow(props: {
           <Switch
             testID={'shortcut-' + id() + '-enabled'}
             accessibilityLabel={'启用' + shortcut().title + '快捷键'}
-            checked={props.binding()?.enabled ?? false}
+            checked={
+              fixedKeys() !== undefined || (props.binding()?.enabled ?? false)
+            }
             disabled={!isGlobal() || !props.ready || props.busy}
             onCheckedChange={(checked) => props.onToggleEnabled(id(), checked)}
             size="sm"

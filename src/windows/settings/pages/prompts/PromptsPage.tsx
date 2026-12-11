@@ -23,6 +23,7 @@ import {
   pickPromptJson,
 } from '../../../../feature/settings/prompts/files';
 import { useSettingsPage } from '../../hooks/use-settings-page';
+import { holdSettingsFocus } from '../../open';
 import { PromptEditor } from './PromptEditor';
 
 type Editor = { prompt?: TranslationPrompt; builtin?: boolean };
@@ -67,14 +68,32 @@ export function PromptsPage() {
   }
 
   async function importPrompts() {
-    const json = await pickPromptJson();
-    if (json === null) return;
-    await Settings.importTranslationPrompts(json);
-    showSuccess('已导入提示词。');
+    // 系统文件对话框会让主窗失焦，期间不能按失焦隐藏，否则对话框随窗口一起取消。
+    const release = holdSettingsFocus();
+    try {
+      const json = await pickPromptJson();
+      if (json === null) return;
+      await Settings.importTranslationPrompts(json);
+      showSuccess('已导入提示词。');
+    } finally {
+      release();
+    }
   }
 
   async function exportPrompts() {
-    const name = await exportPromptJson(settings().custom);
+    const custom = settings().custom;
+    // 空列表不调用原生导出，避免无反馈地进入忙碌态。
+    if (!custom.length) {
+      if (mounted) {
+        toast.info('暂无可导出的自定义提示词，请先创建。', {
+          id: toastId,
+          testID: toastId,
+          duration: 3000,
+        });
+      }
+      return;
+    }
+    const name = await exportPromptJson(custom);
     showSuccess('已保存到下载目录：' + name);
   }
 
@@ -108,7 +127,7 @@ export function PromptsPage() {
               testID="prompt-export"
               icon={Download}
               variant="ghost"
-              disabled={!ready() || busy() || !settings().custom.length}
+              disabled={!ready() || busy()}
               onPress={() => void commit(exportPrompts)}
             >
               导出 JSON

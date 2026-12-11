@@ -238,10 +238,12 @@ test('取消文件选择保持配置，过大的 JSON 显示错误', async () =>
 test('导出文件只包含自定义模板，写入失败可重试', async () => {
   let exported = '';
   let writable = false;
+  let writes = 0;
   const app = await openPrompts({
     modules: {
       'vadu-prompt-export': {
         'PromptExport.write': (json: string) => {
+          writes++;
           if (!writable) throw new Error('private path');
           exported = json;
           return 'vadu-prompts-2.json';
@@ -249,7 +251,12 @@ test('导出文件只包含自定义模板，写入失败可重试', async () =>
       },
     },
   });
-  expect(app.enabled('id:prompt-export')).toBe(false);
+  await app.press('id:prompt-export');
+  await app.waitFor(
+    'id:prompt-toast >> text:暂无可导出的自定义提示词，请先创建。',
+  );
+  expect(writes).toBe(0);
+  expect(app.enabled('id:prompt-add')).toBe(true);
   await create(app, '技术文档');
   await app.press('id:prompt-export');
   await app.waitFor('text:无法保存提示词 JSON，请检查下载目录是否可写。');
@@ -286,4 +293,18 @@ test('保存失败时保留草稿和上次保存的配置', async () => {
   expect(app.enabled(save)).toBe(true);
   expect(app.storage()).toEqual(storage);
   expect(app.texts().join(' ')).not.toContain('private');
+});
+
+test('系统文件对话框期间挂起失焦隐藏，结束后恢复', async () => {
+  const { holdSettingsFocus, settingsFocusHeld } =
+    await import('../src/windows/settings/open');
+  expect(settingsFocusHeld()).toBe(false);
+  const release = holdSettingsFocus();
+  expect(settingsFocusHeld()).toBe(true);
+  const releaseAnother = holdSettingsFocus();
+  release();
+  release();
+  expect(settingsFocusHeld()).toBe(true);
+  releaseAnother();
+  expect(settingsFocusHeld()).toBe(false);
 });

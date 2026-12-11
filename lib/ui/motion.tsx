@@ -2,7 +2,13 @@
 // rolling counters, press sink transforms, and touch hit-target expansion.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { StyleProp, TextStyle, ViewStyle } from 'nsh';
+import type {
+  MotionName,
+  MotionSpec,
+  StyleProp,
+  TextStyle,
+  ViewStyle,
+} from 'nsh';
 import {
   createMotion,
   effect,
@@ -11,6 +17,8 @@ import {
   shadersAvailable,
   signal,
   Text,
+  untracked,
+  View,
 } from 'nsh';
 
 import {
@@ -66,6 +74,18 @@ export function motionClass(
     ? `ease-[cubic-bezier(${curve.join(',')})]`
     : 'ease-out';
   return `transition-${property} duration-[${timing.duration}ms] ${ease} motion-reduce:transition-none`;
+}
+
+/**
+ * A style that plays `enter` once when the view mounts; spread it into `style`. Call it in a
+ * component body, never inside a binding that re-runs: a motion plays when it is created, so one
+ * made per render would replay on every change. Reduced motion lands at once.
+ */
+export function enterStyle(
+  enter: MotionName | MotionSpec,
+  delay = 0,
+): ViewStyle {
+  return untracked(() => createMotion({ enter, delay }).style);
 }
 
 /**
@@ -247,6 +267,128 @@ export function Roll(props: {
     >
       {props.children}
     </Text>
+  );
+}
+
+/** The easing of `BlurText`'s pieces, ReactBits' `EASE_OUT`. */
+const BLUR_EASE = 'cubic-bezier(0.33, 1, 0.68, 1)';
+
+/** A character of a script written without spaces: each is a piece of its own. */
+const UNSPACED = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+
+/** One drawn piece of `BlurText`: a word, a character, or the whitespace between them. */
+export interface BlurPieceValue {
+  readonly text: string;
+  /** Its turn in the stagger, or `-1` for whitespace, which is not animated. */
+  readonly rank: number;
+}
+
+/**
+ * The text as pieces: each word, or each character of Chinese, Japanese, Korean and the like
+ * (which have no spaces to split at), with the whitespace between them kept as it is.
+ */
+export function blurPieces(text: string): BlurPieceValue[] {
+  let rank = 0;
+  return text.split(/(\s+)/).flatMap((part) => {
+    if (!part) return [];
+    if (!part.trim()) return [{ text: part, rank: -1 }];
+    const chars = Array.from(part);
+    return (chars.some((char) => UNSPACED.test(char)) ? chars : [part]).map(
+      (text) => ({ text, rank: rank++ }),
+    );
+  });
+}
+
+/**
+ * Props of `BlurText`.
+ */
+export interface BlurTextProps {
+  /** The text to draw. */
+  readonly text: string;
+  readonly class?: string;
+  readonly style?: StyleProp<TextStyle>;
+  readonly testID?: string;
+  /** Milliseconds between two pieces' starts (200). */
+  readonly delay?: number;
+  /** Milliseconds each piece takes to settle (350). */
+  readonly duration?: number;
+  /** Blur radius in points each piece starts from (10). */
+  readonly blur?: number;
+  /** Points each piece starts above its place (50). */
+  readonly distance?: number;
+}
+
+/**
+ * Text that comes in a piece at a time, as ReactBits' BlurText does: each word starts blurred and
+ * above its place, then sharpens and settles into it, one after the next over `delay`. A span of
+ * text takes no filter or transform, so each piece is a view of its own (an inline attachment,
+ * which wraps like a word does). Reduced motion draws the text in place at once.
+ */
+export function BlurText(props: BlurTextProps) {
+  return (
+    <Text class={props.class} style={props.style} testID={props.testID}>
+      <Each
+        of={blurPieces(props.text)}
+        key={(piece, index) => `${index}:${piece.text}`}
+      >
+        {(piece) => (
+          <BlurPiece
+            text={piece().text}
+            rank={piece().rank}
+            delay={props.delay ?? 200}
+            duration={props.duration ?? 350}
+            blur={props.blur ?? 10}
+            distance={props.distance ?? 50}
+          />
+        )}
+      </Each>
+    </Text>
+  );
+}
+
+/**
+ * One `BlurText` piece: its own view, blurred and above its place until the first frame is drawn,
+ * then a transition into it. Its delay is its rank in the stagger. Whitespace is plain text.
+ *
+ * The text is keyed by its content, so new text in place makes a new piece and plays again.
+ */
+function BlurPiece(props: {
+  readonly text: string;
+  readonly rank: number;
+  readonly delay: number;
+  readonly duration: number;
+  readonly blur: number;
+  readonly distance: number;
+}) {
+  if (props.rank < 0) return <Text>{props.text}</Text>;
+  const shown = signal(reduceMotion());
+  effect(() => {
+    if (shown()) return;
+    // Two frames: the first draws the blurred, transparent piece, the second starts it.
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => shown.set(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  });
+  return (
+    <View
+      copyText={props.text}
+      style={{
+        filter: shown() ? 'blur(0px)' : `blur(${props.blur}px)`,
+        opacity: shown() ? 1 : 0,
+        transform: [{ translateY: shown() ? 0 : -props.distance }],
+        transitionProperty: 'filter, opacity, transform',
+        transitionDuration: props.duration,
+        transitionTimingFunction: BLUR_EASE,
+        transitionDelay: props.rank * props.delay,
+      }}
+    >
+      <Text>{props.text}</Text>
+    </View>
   );
 }
 

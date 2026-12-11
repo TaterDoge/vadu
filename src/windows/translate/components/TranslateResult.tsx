@@ -8,12 +8,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { TextView, TextViewCaret } from '@/components/ui/text-view';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
+import { StreamingTextView } from './StreamingTextView';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 import { TranslationResultHeader } from './TranslationResultHeader';
 
@@ -83,21 +83,17 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 session.result() || (!session.error() && !session.cancelled())
               }
             >
-              <TextView
+              <StreamingTextView
                 testID={`translation-result-text-${id}`}
                 selectable
                 class={`text-sm leading-5 ${session.result() ? 'text-foreground' : 'text-muted-foreground'}`}
                 markdown={session.result() || summary()}
+                streaming={session.pending()}
                 options={{
                   streaming: session.pending(),
                   // 译文必须按源行显示，Markdown 默认会把单个换行折成空格。
                   preserveLineBreaks: true,
                 }}
-                streamingCaret={
-                  session.pending() ? (
-                    <TextViewCaret testID={`translation-result-caret-${id}`} />
-                  ) : undefined
-                }
               />
             </If>
           </View>

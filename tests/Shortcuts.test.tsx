@@ -63,6 +63,20 @@ test('首次打开全局键位为空，录入后重开读取自定义组合，�
   );
 });
 
+test('局内快捷键显示只读的双击 Esc 隐藏浮窗', async () => {
+  const app = await openShortcuts();
+  const row = 'id:shortcut-hide-translate';
+  expect(app.shows(`${row} >> text:隐藏翻译浮窗`)).toBe(true);
+  expect(
+    app.count(`${row} >> id:shortcut-hide-translate-input >> text:Esc`),
+  ).toBe(2);
+  expect(app.enabled('id:shortcut-hide-translate-input')).toBe(false);
+  expect(app.enabled('id:shortcut-hide-translate-enabled')).toBe(false);
+  expect(JSON.parse(app.storage()['vadu.config']).settings.shortcuts).toEqual(
+    defaultShortcuts,
+  );
+});
+
 test('重置反馈使用 Toast，重复重置刷新提示并自动关闭', async () => {
   const app = await openShortcuts({ clock: {} });
   const toast = 'id:shortcut-toast';

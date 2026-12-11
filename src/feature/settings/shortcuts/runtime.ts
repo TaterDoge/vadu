@@ -45,6 +45,8 @@ const shortcutActions = [
   },
 ] as const;
 
+const doubleEscapeIntervalMs = 350;
+
 export const shortcutRecording = signal(false);
 /** 每个全局动作独立的注册状态；旧动作的派生状态保持不变。 */
 export const shortcutStatus = signal<Record<string, string>>({});
@@ -117,6 +119,27 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
         if (action.scope === 'global') setStatus(action.id, message);
       }
     }
+  });
+
+  effect(() => {
+    if (shortcutRecording()) return;
+    const window = Window.get(translateWindowId);
+    const state = window?.state();
+    if (!window || !state?.visible || !state.focused) return;
+
+    let lastEscape = -Infinity;
+    return keymap.bind(
+      'escape',
+      () => {
+        const now = performance.now();
+        if (now - lastEscape <= doubleEscapeIntervalMs) {
+          lastEscape = -Infinity;
+          window.hide();
+        } else lastEscape = now;
+      },
+      // 单按 Esc 仍交给弹层或输入控件处理。
+      { when: 'always', passThrough: true },
+    );
   });
 
   for (const action of shortcutActions) {

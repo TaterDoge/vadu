@@ -15,6 +15,8 @@ const visibleAtCapture = signal<string[] | null>(null);
 const duplicateIgnored = signal(false);
 const freezeCount = signal(0);
 const releaseCount = signal(0);
+let holdCrop = false;
+const pendingCrop: (() => void)[] = [];
 const transparentPng =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
@@ -35,9 +37,16 @@ function showResult(result: unknown) {
   );
 }
 
-async function runCapture() {
+async function runCapture(openWindow = false) {
   try {
-    const output = await captureScreenRegion();
+    const output = await captureScreenRegion(
+      undefined,
+      openWindow
+        ? () => {
+            Window.open(() => <Text>Translate</Text>, { id: 'translate' });
+          }
+        : undefined,
+    );
     showResult(output && { width: output.width, height: output.height });
   } catch (error) {
     const code =
@@ -71,12 +80,15 @@ function OcrCaptureFixture() {
     };
   };
   const cropFrozen = ScreenCapture.cropFrozen;
-  ScreenCapture.cropFrozen = (id, region) => {
+  ScreenCapture.cropFrozen = async (id, region) => {
     visibleAtCapture.set(
       windows()
         .filter((window) => window.state()?.visible)
         .map((window) => window.id),
     );
+    if (holdCrop) {
+      await new Promise<void>((resolve) => pendingCrop.push(resolve));
+    }
     return cropFrozen(id, region);
   };
   const releaseFrozen = ScreenCapture.releaseFrozen;
@@ -94,6 +106,12 @@ function OcrCaptureFixture() {
     });
     Window.open(() => <Text>原本隐藏</Text>, { id: 'hidden' }).hide();
   });
+  host.on('hold-crop', () => {
+    holdCrop = true;
+  });
+  host.on('release-crop', () => {
+    pendingCrop.shift()?.();
+  });
   host.on('reopen-settings', () => Window.get('main')?.focus());
   host.on('reopen-translate', () => Window.get('translate')?.show());
   host.on('cancel-capture', () => void cancelOcrCapture());
@@ -106,6 +124,9 @@ function OcrCaptureFixture() {
     <View class="flex-1 gap-3 p-4">
       <Button testID="ocr-start" onPress={() => void runCapture()}>
         开始框选
+      </Button>
+      <Button testID="ocr-start-early" onPress={() => void runCapture(true)}>
+        开始框选并先开窗
       </Button>
       <Button
         testID="ocr-geometry"

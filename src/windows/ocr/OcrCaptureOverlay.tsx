@@ -384,7 +384,7 @@ async function hideAppWindows(
 
 export async function captureScreenRegion(
   signal?: AbortSignal,
-  onCaptureReady?: () => void | Promise<void>,
+  onCaptureReady?: () => void,
 ): Promise<CaptureOutput | null> {
   if (captureActive || signal?.aborted) return null;
   const available = displays();
@@ -452,19 +452,14 @@ export async function captureScreenRegion(
     }
     if (!result || !closed || signal?.aborted) return null;
 
-    // 框选期间可能重新打开窗口。关闭选择层后，取图前再确认一次。
-    await hideAppWindows(restoreWindows, () => signal?.aborted === true);
+    // 先开窗再裁切：大选区裁切可能耗时数秒，不能推迟翻译浮窗。
+    // 裁切只读取冻结帧，此时显示的窗口不会进入识别图像。
+    onCaptureReady?.();
     if (signal?.aborted || !frozen) return null;
     const capture = frozen;
     // 冻结帧只裁切一次，随后立即释放原生截图像素。
     const output = await ScreenCapture.cropFrozen(capture.id, result.region);
     frozen = undefined;
-    try {
-      await onCaptureReady?.();
-    } catch (cause) {
-      output.png.fill(0);
-      throw cause;
-    }
     if (!signal?.aborted) {
       try {
         showCaptureCompletion(result);

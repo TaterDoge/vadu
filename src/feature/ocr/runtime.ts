@@ -24,7 +24,7 @@ class OcrFailure extends Error {
 export const ocrRuntime = {
   capture: captureScreenRegion as (
     signal?: AbortSignal,
-    onCaptureReady?: () => void | Promise<void>,
+    onCaptureReady?: () => void,
   ) => Promise<CaptureOutput | null>,
   cacheDirectory: modelCacheDirectory,
   prepare: (cacheDir: string, requestId: string) =>
@@ -125,11 +125,11 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       }
       return { settings, cacheDir };
     })();
-    const onCaptureReady = async () => {
+    // 框选结束就开窗；模型准备与裁切在后台继续，结果异步回填。
+    const onCaptureReady = () => {
       if (action === 'ocr-translate' && !stale()) {
         finishTranslation = beginOcrTranslation(signal, cancelOcr);
       }
-      await preparation;
     };
     const capture = ocrRuntime.capture(signal, onCaptureReady).then((shot) => {
       if (!shot) {

@@ -12,7 +12,7 @@
 
 ## 2. 窗口与运行时
 
-主窗口通过 `src/tray.ts` 使用 `nsh/desktop` 的原生托盘，不新增 Rust 桥接。启动不显示设置窗口；托盘、Dock reopen 或浮内快捷键通过 `openSettings()` 打开并聚焦，关闭或失焦（含切换桌面 Space）只隐藏，隐藏不卸载视图，切回原 Space 不自动显示。NSH window model v2 中，启动可见性由根组件的受控 `open` 信号决定。生命周期配置见 [菜单栏托盘](../../README.md#菜单栏托盘)。
+主窗口通过 `src/tray.ts` 使用 `nsh/desktop` 的原生托盘，不新增 Rust 桥接。启动不显示设置窗口；托盘、Dock reopen 或浮内快捷键通过 `openSettings()` 打开并聚焦，关闭或失焦（含切换桌面 Space）只隐藏，失焦后等焦点交接结束再按最终焦点决定（弹层在独立 panel 中抢键盘时窗口不隐藏），隐藏不卸载视图，切回原 Space 不自动显示。NSH window model v2 中，启动可见性由根组件的受控 `open` 信号决定。生命周期配置见 [菜单栏托盘](../../README.md#菜单栏托盘)。
 
 应用启动、设置页和翻译窗通过 `Settings.load()` 等待同一次初始化，并从 `Settings.current()` 响应式读取已提交的配置。修改通过 Settings 命令校验并保存。
 
@@ -26,9 +26,9 @@
 
 两窗口共享 shadcn-nsh v0.18.1 的运行时主题。`lib/ui/preset.ts` 导出构建预设 NSH Gallery，`themes/` 提供另外五套主题。`src/feature/settings/appearance/theme.ts` 读取 `settings.appearance`，通过 `selectTheme` 应用完整主题，通过 `setColorScheme` 应用显示模式。选择自定义主题色时，用 `defineTheme` 在所选主题上覆盖主色、前景色和品牌色；调色板在 `src/feature/settings/appearance/palette.ts`。`theme.json` 只保存构建时配色，不放应用自定义 token。组件尺寸和交互样式由所选主题定义。按钮的键盘焦点沿用预设的 `feedback.focusRing()` 样式。设置页输入框使用当前强调色绘制焦点边框。翻译浮窗的原文编辑区与下方工具栏共用 1pt 外边框。面板内有焦点时外边框使用 `border` 色，其余时间透明。文本光标提示编辑位置，工具按钮保留独立的键盘焦点轮廓。输入、弹层、通知和图标使用 registry 组件或其样式工具。registry 组件与上游 registry 保持一致，不加本地改动：升级时直接重装，不做重贴。组件内置文案来自 `locales/ui.yml`。模型抽屉由 `Command` 管理列表滚动，通过 `scroll={false}` 关闭 `SheetContent` 的外层滚动。
 
-翻译浮窗顶部用 `View` 排布两个 `IconButton`，左右对齐原文面板边缘，通过 `desktop.windowDrag` 支持拖动窗口。设置窗口的拖拽区域覆盖可滚动的侧栏，横向 `TitleBar` 无法覆盖这块区域，`SettingsSidebar` 因此透传 `desktop.windowDrag`。快捷键录入使用 `Kbd`，外层 NSH `View` 在失焦时取消录入。服务商列表每行只有一个 Tab 焦点，`buttonLook` 的焦点环包住拖拽手柄、名称和状态。手柄通过原生 responder 拖拽排序，整行提供上移 / 下移辅助操作。列表与详情的滚动区各为焦点环预留 4 点。翻译浮窗除顶栏外的整块内容（原文区、目标语言、服务商卡片）放在同一个原生 `Scroll` 内，其上限取所在屏幕可用高度减去顶栏；窗口在 `boundsChange` 后按工作区的布局高度校正原生窗口，保留手动调整的宽度，不留下拦截点击的透明区域。若窗口底部超出屏幕可用区域，再按校正后的外框高度上移。每张卡片用可选文本呈现流式译文，与原文区共用文本工具栏。托盘使用 `nsh/desktop` 的 `Tray` 和原生图像。
+翻译浮窗顶部用 `View` 排布两个 `IconButton`，左右对齐原文面板边缘，通过 `desktop.windowDrag` 支持拖动窗口。设置窗口的拖拽区域覆盖可滚动的侧栏，横向 `TitleBar` 无法覆盖这块区域，`SettingsSidebar` 因此透传 `desktop.windowDrag`。快捷键录入使用 `Kbd`，外层 NSH `View` 在失焦时取消录入。服务商列表每行只有一个 Tab 焦点，`buttonLook` 的焦点环包住拖拽手柄、名称和状态。手柄通过原生 responder 拖拽排序，整行提供上移 / 下移辅助操作。列表与详情的滚动区各为焦点环预留 4 点。翻译浮窗除顶栏外的整块内容（原文区、目标语言、服务商卡片）放在同一个原生 `Scroll` 内，其上限取所在屏幕可用高度减去顶栏；窗口在 `boundsChange` 后按工作区的布局高度校正原生窗口，保留手动调整的宽度，不留下拦截点击的透明区域。若窗口底部超出屏幕可用区域，再按校正后的外框高度上移。每张卡片用可选文本呈现流式译文，与原文区共用文本工具栏。增量文字经 `StreamingTextView` 以自定义节点交给 `BlurText` 逐词模糊淡入（词间错开，主题 `motion.default`，减少动态效果时直接出现），末块放不下尾部时单独占一行；光标画在尾部节点内，避免 `nsh/base` 在自定义节点段落里把光标放到文字开头。流式结束后并回同一段可选文本。托盘使用 `nsh/desktop` 的 `Tray` 和原生图像。
 
-翻译浮窗的源语言和目标语言与设置通用页的默认目标语言、第二目标语言、排除语言共用 `src/components/LanguagePicker.tsx`，以 `Popover` 承载可搜索、可滚动的 `Command` 列表。弹层与按钮同宽，最多 280 点高，优先向下展开。macOS 上，Popover 在窗口内绘制。空间不足时弹层翻向或缩短可滚动列表，保持浮窗的尺寸和位置。设置页省略受控开合状态，由组件自行管理；弹层跟随触发按钮宽度，不撑出设置窗口。
+翻译浮窗的源语言和目标语言与设置通用页的默认目标语言、第二目标语言、排除语言共用 `src/components/LanguagePicker.tsx`，以 `Popover` 承载可搜索、可滚动的 `Command` 列表。弹层与按钮同宽，最多 280 点高，优先向下展开。macOS 上，Popover 在窗口的独立非激活 panel 中绘制；搜索框接管键盘时主窗口会先报一次失焦再恢复，浮窗因此把隐藏推迟到焦点交接结束，按最终焦点决定去留。开合由 `Popover` 自己管理，点击别处即收起，源、目标两个选择器天然互斥。弹层跟随触发按钮宽度，不撑出设置窗口。
 
 通用页将翻译浮窗位置保存到 `settings.general.translatePosition`。首次打开在内容布局与原生外框同步后按实际尺寸定位一次。隐藏后恢复复用当前尺寸，可见时重复唤起只聚焦。`pointer` 在唤起时通过 `ext/vadu-pointer` 读取 macOS 指针坐标，按所在屏幕可用区域放置浮窗。坐标不可用或当前平台不支持时采用居中。
 

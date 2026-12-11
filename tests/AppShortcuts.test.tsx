@@ -204,7 +204,48 @@ test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输�
   expect(app.value('id:translation-source-input')).toBe('ab');
 });
 
-test('Command + W 隐藏窗口不取消翻译，重新唤起后显示结果', async () => {
+test('翻译浮窗快速连按两次 Esc 才隐藏，重新唤起保留草稿', async () => {
+  const app = await openWindows({ clock: {} });
+  const translate = app.window('translate');
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.type(input, '草稿');
+
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(true);
+  await app.clock!.runFor(400);
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(true);
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(false);
+
+  await app.host.send('open-translate');
+  expect(app.value(input)).toBe('草稿');
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(true);
+});
+
+test('翻译浮窗失焦时不响应 Esc，重新聚焦后重新计数', async () => {
+  const app = await openWindows({ clock: {} });
+  const translate = app.window('translate');
+  await app.host.send('open-translate');
+  await app.press('label:固定窗口');
+  await app.keyboard.press('escape');
+  await app.host.send('open-settings');
+  expect(translate.state()).toMatchObject({ visible: true, focused: false });
+
+  await app.keyboard.press('escape');
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(true);
+
+  await app.host.send('open-translate');
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(true);
+  await app.keyboard.press('escape');
+  expect(translate.state()?.visible).toBe(false);
+});
+
+test('双击 Esc 隐藏窗口不取消翻译，重新唤起后显示结果', async () => {
   const app = await openWindows({
     storage: providerStorageWithKeys(provider('ready', '本轮服务')),
     clock: {},
@@ -218,17 +259,17 @@ test('Command + W 隐藏窗口不取消翻译，重新唤起后显示结果', as
   });
   const input = 'id:translation-source-input';
   const result = 'id:translation-result-ready';
-  const caret = `${result} >> id:translation-result-caret-ready`;
   await app.host.send('open-translate');
   await app.type(input, 'Fake source');
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
-  await app.keyboard.press('cmd+w');
+  await app.keyboard.press('escape');
+  await app.keyboard.press('escape');
   await app.waitUntil(() => app.window('translate').state()?.visible === false);
 
   await app.wait(500);
   await app.host.send('open-translate');
-  expect(app.shows(caret)).toBe(true);
+  expect(app.enabled(input)).toBe(false);
   await app.waitFor(`${result} >> text:迟到译文`);
   expect(app.shows(`${result} >> text:已取消翻译`)).toBe(false);
   expect(app.enabled(input)).toBe(true);

@@ -23,15 +23,12 @@ import type { TranslateWindowStore } from './translate-window-store';
 import type { TranslationSession } from './translation-session';
 
 const sourceSpeechId = Symbol('source-speech');
-type LanguageSide = 'source' | 'target';
-
 export function createTranslationWorkspace(store: TranslateWindowStore) {
   const window = currentWindow();
   let inputRef: InputRef | undefined;
   const focusInput = () => inputRef?.focus();
   const source = signal('');
   const target = signal<LanguageCode>(defaultGeneral.defaultTargetLanguage);
-  const languagePicker = signal<LanguageSide | null>(null);
   const detection = useLanguageDetection(() => source());
   const speech = useTranslationSpeech();
   const translation = useTranslationSessions(speech);
@@ -47,19 +44,14 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   const configError = signal('');
   const { submission, ocr, pinned } = store;
   let mounted = true;
+  let blurTimer: ReturnType<typeof setTimeout> | undefined;
   let wasVisible = false;
   let syncedDefaultTarget: LanguageCode | null = null;
   // 上次自动选出的目标只用于显示，不能成为下一次提交的手动选择。
   let selectedTarget: LanguageCode | null = null;
 
-  function setLanguagePicker(side: LanguageSide, open: boolean) {
-    if (open) languagePicker.set(side);
-    else if (languagePicker() === side) languagePicker.set(null);
-  }
-
   function clearTransientState() {
     viewport.stopReturnToTop();
-    languagePicker.set(null);
     submission.set(null);
     ocr()?.();
     speech.stop();
@@ -104,7 +96,6 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   function translate(text: string, targetOverride?: LanguageCode) {
     const ready = available();
     if (configError() || !ready.length) return;
-    languagePicker.set(null);
     speech.stop();
     const from = resolveSourceLanguage(text);
     const language =
@@ -146,6 +137,8 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   // 隐藏时只丢弃尚未处理的提交，已启动的翻译继续接收结果。
   effect(() => {
     const visible = window.state()?.visible === true;
+    // 只在窗口重新出现时把键盘交给原文输入；聚焦事件里抢焦点会和点击输入框的落点打架。
+    if (visible && !wasVisible) untracked(focusInput);
     if (!visible && wasVisible) {
       untracked(clearTransientState);
     }
@@ -170,21 +163,42 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     });
   });
 
+  function cancelBlurHide() {
+    if (blurTimer !== undefined) {
+      clearTimeout(blurTimer);
+      blurTimer = undefined;
+    }
+  }
+
+  // 弹层在窗口之外的原生 panel 里拿键盘时主窗口会先报失焦，
+  // 等焦点交接结束再按最终状态决定去留。
+  const blurSettle = 150;
+
+  function hideNow() {
+    if (!mounted || pinned()) return;
+    viewport.stopReturnToTop();
+    window.hide();
+  }
+
+  function hideAfterBlur() {
+    blurTimer = undefined;
+    if (window.state()?.focused) return;
+    hideNow();
+  }
+
   cleanup(window.on('close', closeWorkspace));
   cleanup(() => {
     mounted = false;
+    cancelBlurHide();
     closeWorkspace();
     pinned.set(false);
   });
 
   cleanup(
     window.on('focusChange', ({ focused }) => {
-      if (focused) focusInput();
-      else {
-        viewport.stopReturnToTop();
-        languagePicker.set(null);
-        if (!pinned()) window.hide();
-      }
+      cancelBlurHide();
+      if (focused) return;
+      blurTimer = setTimeout(hideAfterBlur, blurSettle);
     }),
   );
 
@@ -214,8 +228,6 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       ocr()?.();
       submission.set({ text });
     },
-    languagePicker,
-    setLanguagePicker,
     detection,
     selectSource(value: LanguageCode | 'auto') {
       speech.stop(sourceSpeechId);

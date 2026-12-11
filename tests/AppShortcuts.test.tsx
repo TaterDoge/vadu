@@ -22,7 +22,7 @@ test('翻译窗口 Command + 逗号恢复设置窗口并保留分类', async () 
   await app.keyboard.press('cmd+,');
   expect(main.state()).toMatchObject({ visible: true, focused: true });
   expect(app.count('label:外观')).toBe(2);
-  expect(app.window('translate').state()).toMatchObject({ visible: false });
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
 
   await app.host.send('minimize-settings');
   await app.waitUntil(() => main.state()?.minimized === true);
@@ -45,7 +45,7 @@ test('单击翻译窗设置按钮恢复设置窗口并保留分类', async () =>
   await app.press('id:translation-toolbar >> label:打开设置');
   expect(main.state()).toMatchObject({ visible: true, focused: true });
   expect(app.count('label:外观')).toBe(2);
-  expect(app.window('translate').state()).toMatchObject({ visible: false });
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
 });
 
 test('翻译服务空状态可打开设置并保留原文草稿', async () => {
@@ -62,7 +62,7 @@ test('翻译服务空状态可打开设置并保留原文草稿', async () => {
     visible: true,
     focused: true,
   });
-  expect(app.window('translate').state()?.visible).toBe(false);
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
 
   await app.host.send('open-translate');
   expect(app.value(input)).toBe('草稿');
@@ -224,7 +224,7 @@ test('Command + W 隐藏窗口不取消翻译，重新唤起后显示结果', as
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1);
   await app.keyboard.press('cmd+w');
-  expect(app.window('translate').state()?.visible).toBe(false);
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
 
   await app.wait(500);
   await app.host.send('open-translate');

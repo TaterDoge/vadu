@@ -377,6 +377,26 @@ test('结果卡可单独停止服务商翻译，其他请求继续并可重新�
   expect(app.shows(`${result} >> text:已取消翻译`)).toBe(false);
 });
 
+test('结果卡标题上下留白一致，模型选择框与折叠箭头之间留出间距', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: providerStorageWithKeys(
+      provider('ready', '本轮服务', { model: ['model-a', 'model-b'] }),
+    ),
+  });
+  const card = app.layout(result)!;
+  const header = app.layout(`${result} >> label:本轮服务翻译内容`)!;
+  const model = app.layout('id:translation-model-ready')!;
+  expect({
+    top: model.y - header.y,
+    bottom: header.y + header.height - model.y - model.height,
+  }).toEqual({ top: 4, bottom: 4 });
+  // 至少留出折叠箭头的 12 点宽度、8 点间隔和右侧 8 点内边距。
+  expect(card.x + card.width - model.x - model.width).toBeGreaterThanOrEqual(
+    28,
+  );
+});
+
 test('并行翻译、折叠及复制互不串卡，重新展开可查看译文', async () => {
   const other = provider('other', '第二个服务', {
     baseUrl: 'https://second.example.com/v1',

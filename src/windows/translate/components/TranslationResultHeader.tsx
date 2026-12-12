@@ -19,7 +19,7 @@ export function TranslationResultHeader(props: {
     profile().model.length > 1 && !session.unavailable();
 
   return (
-    <View class="min-w-0 flex-row items-center gap-2">
+    <View class="min-w-0 flex-row items-center gap-2" style={{ paddingEnd: 8 }}>
       <View class="min-w-0 flex-1 flex-row items-center gap-2">
         <View class="h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
           <Icon icon={Server} size={14} tint={colors.primaryForeground} />

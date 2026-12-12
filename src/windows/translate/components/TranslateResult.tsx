@@ -58,7 +58,9 @@ export function TranslateResult(props: { session: TranslationSession }) {
         <CollapsibleTrigger
           first
           chevron="down"
-          class="bg-muted px-2 py-1"
+          class="bg-muted"
+          // 标题行贴合卡片边缘，逐边覆盖列表行的纵向内边距。
+          style={{ marginHorizontal: 0, paddingTop: 4, paddingBottom: 4 }}
           accessibilityLabel={profile().name + '翻译内容'}
         >
           <TranslationResultHeader session={session} />

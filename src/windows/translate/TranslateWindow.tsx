@@ -33,8 +33,9 @@ export function TranslateWindow(props: {
   store: TranslateWindowStore;
 }) {
   const workspace = createTranslationWorkspace(props.store);
-  const { viewport, configError, settingsLoaded, sessions, recognizing } =
+  const { viewport, configError, settingsLoaded, translation, recognizing } =
     workspace;
+  const { sessions } = translation;
   const layout = useTranslateWindowLayout(
     props.openingPosition,
     settingsLoaded,

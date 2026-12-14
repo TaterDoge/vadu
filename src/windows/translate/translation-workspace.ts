@@ -1,54 +1,55 @@
-import {
-  batch,
-  cleanup,
-  context,
-  effect,
-  type InputRef,
-  signal,
-  untracked,
-} from 'nsh';
-import { currentWindow } from 'nsh/desktop';
+import { batch, cleanup, context, effect, signal, untracked } from 'nsh';
 
 import { Settings, settingsErrorMessage } from '../../feature/settings';
-import {
-  defaultGeneral,
-  resolveAutomaticTarget,
-} from '../../feature/settings/general/config';
 import type { LanguageCode } from '../../languages';
-import { useLanguageDetection } from './hooks/use-language-detection';
+import { useTranslationInput } from './hooks/use-translation-input';
+import { useTranslationLanguages } from './hooks/use-translation-languages';
 import { useTranslationScroll } from './hooks/use-translation-scroll';
 import { useTranslationSessions } from './hooks/use-translation-sessions';
 import { useTranslationSpeech } from './hooks/use-translation-speech';
-import type { TranslateWindowStore } from './translate-window-store';
+import { useWindowLifecycle } from './hooks/use-window-lifecycle';
+import type {
+  TranslateWindowStore,
+  TranslationSubmission,
+} from './translate-window-store';
 import type { TranslationSession } from './translation-session';
 
 const sourceSpeechId = Symbol('source-speech');
-export function createTranslationWorkspace(store: TranslateWindowStore) {
-  const window = currentWindow();
-  let inputRef: InputRef | undefined;
-  const focusInput = () => inputRef?.focus();
-  const source = signal('');
-  const target = signal<LanguageCode>(defaultGeneral.defaultTargetLanguage);
-  const detection = useLanguageDetection(() => source());
-  const speech = useTranslationSpeech();
-  const translation = useTranslationSessions(speech);
-  const { sessions, available, pending, hasResults } = translation;
-  const viewport = useTranslationScroll(
-    pending,
-    () => {
-      for (const session of sessions()) session.result();
-    },
-    focusInput,
-  );
+
+function useTranslationSettings() {
   const settingsLoaded = signal(false);
   const configError = signal('');
-  const { submission, ocr, pinned } = store;
   let mounted = true;
-  let blurTimer: ReturnType<typeof setTimeout> | undefined;
-  let wasVisible = false;
-  let syncedDefaultTarget: LanguageCode | null = null;
-  // 上次自动选出的目标只用于显示，不能成为下一次提交的手动选择。
-  let selectedTarget: LanguageCode | null = null;
+  cleanup(() => {
+    mounted = false;
+  });
+
+  void Settings.load()
+    .catch((cause) => {
+      if (mounted)
+        configError.set(
+          settingsErrorMessage(cause, '无法读取翻译服务商配置。'),
+        );
+    })
+    .then(() => {
+      if (mounted) settingsLoaded.set(true);
+    });
+
+  return { settingsLoaded, configError };
+}
+
+export function createTranslationWorkspace(store: TranslateWindowStore) {
+  const { submission, ocr } = store;
+  const { settingsLoaded, configError } = useTranslationSettings();
+  const input = useTranslationInput();
+  const languages = useTranslationLanguages(input.source);
+  const speech = useTranslationSpeech();
+  const translation = useTranslationSessions(speech);
+  const viewport = useTranslationScroll(
+    translation.pending,
+    translation.readResults,
+    input.focus,
+  );
 
   function clearTransientState() {
     viewport.stopReturnToTop();
@@ -57,189 +58,110 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     speech.stop();
   }
 
-  function closeWorkspace() {
-    translation.cancel();
-    clearTransientState();
-  }
+  const window = useWindowLifecycle(store.pinned, {
+    onShow: input.focus,
+    onHide: clearTransientState,
+    onClose() {
+      translation.cancel();
+      clearTransientState();
+    },
+  });
 
   function updateSource(text: string) {
-    if (text === source()) return;
+    if (text === input.source()) return;
     speech.stop(sourceSpeechId);
     batch(() => {
-      source.set(text);
-      detection.schedule(text);
+      input.setSource(text);
+      languages.schedule(text);
     });
   }
 
-  function clearResults() {
-    submission.set(null);
-    translation.clear();
+  function execute(request: TranslationSubmission) {
+    batch(() => {
+      updateSource(request.text);
+      languages.prepare(request);
+      if (configError() || !translation.available().length) return;
+      speech.stop();
+      const pair = languages.resolve(request.target);
+      viewport.prepareSubmission();
+      translation.submit({ ...pair, text: request.text });
+    });
   }
 
-  function resolveSourceLanguage(text: string) {
-    const selected = detection.sourceLanguage();
-    return selected === 'auto' ? detection.detect(text) : selected;
+  function submit(text: string) {
+    if (translation.pending() || !text.trim()) return;
+    ocr()?.();
+    if (!settingsLoaded() || !window.visible()) {
+      submission.set({ text });
+      return;
+    }
+    execute({ text });
   }
+
+  effect(() => {
+    if (!window.visible() || !settingsLoaded()) return;
+    const request = submission();
+    if (!request) return;
+    untracked(() => {
+      submission.set(null);
+      execute(request);
+    });
+  });
 
   function selectModel(session: TranslationSession, value: string | null) {
     session.selectModel(value, () => {
-      const text = source();
+      const text = input.source();
       if (!text.trim()) return;
       return {
-        source: resolveSourceLanguage(text) ?? 'auto',
-        target: target(),
+        source: languages.resolveSource() ?? 'auto',
+        target: languages.target(),
         text,
       };
     });
   }
 
-  function translate(text: string, targetOverride?: LanguageCode) {
-    const ready = available();
-    if (configError() || !ready.length) return;
-    speech.stop();
-    const from = resolveSourceLanguage(text);
-    const language =
-      targetOverride ??
-      selectedTarget ??
-      resolveAutomaticTarget(
-        from,
-        Settings.current()?.general ?? defaultGeneral,
-      );
-    viewport.stopReturnToTop();
-    batch(() => {
-      target.set(language);
-      viewport.atBottom.set(true);
-      for (const session of ready)
-        session.submit({ source: from ?? 'auto', target: language, text });
-    });
-  }
-
-  void Settings.load()
-    .catch((cause) => {
-      if (mounted) {
-        configError.set(
-          settingsErrorMessage(cause, '无法读取翻译服务商配置。'),
-        );
-      }
-    })
-    .then(() => {
-      if (mounted) settingsLoaded.set(true);
-    });
-
-  effect(() => {
-    const defaultTarget = Settings.current()?.general.defaultTargetLanguage;
-    if (!defaultTarget || defaultTarget === syncedDefaultTarget) return;
-    syncedDefaultTarget = defaultTarget;
-    selectedTarget = null;
-    target.set(defaultTarget);
-  });
-
-  // 隐藏时只丢弃尚未处理的提交，已启动的翻译继续接收结果。
-  effect(() => {
-    const visible = window.state()?.visible === true;
-    // 只在窗口重新出现时把键盘交给原文输入；聚焦事件里抢焦点会和点击输入框的落点打架。
-    if (visible && !wasVisible) untracked(focusInput);
-    if (!visible && wasVisible) {
-      untracked(clearTransientState);
-    }
-    wasVisible = visible;
-    if (!visible || !settingsLoaded()) return;
-
-    const request = submission();
-    if (request === null) return;
-    untracked(() => {
-      submission.set(null);
-      if (request.automaticLanguages) detection.select('auto');
-      if (request.automaticLanguages || request.target) {
-        selectedTarget = null;
-        target.set(
-          request.target ??
-            syncedDefaultTarget ??
-            defaultGeneral.defaultTargetLanguage,
-        );
-      }
-      updateSource(request.text);
-      translate(request.text, request.target);
-    });
-  });
-
-  function cancelBlurHide() {
-    if (blurTimer !== undefined) {
-      clearTimeout(blurTimer);
-      blurTimer = undefined;
-    }
-  }
-
-  // 弹层在窗口之外的原生 panel 里拿键盘时主窗口会先报失焦，
-  // 等焦点交接结束再按最终状态决定去留。
-  const blurSettle = 150;
-
-  function hideNow() {
-    if (!mounted || pinned()) return;
-    viewport.stopReturnToTop();
-    window.hide();
-  }
-
-  function hideAfterBlur() {
-    blurTimer = undefined;
-    if (window.state()?.focused) return;
-    hideNow();
-  }
-
-  cleanup(window.on('close', closeWorkspace));
-  cleanup(() => {
-    mounted = false;
-    cancelBlurHide();
-    closeWorkspace();
-    pinned.set(false);
-  });
-
-  cleanup(
-    window.on('focusChange', ({ focused }) => {
-      cancelBlurHide();
-      if (focused) return;
-      blurTimer = setTimeout(hideAfterBlur, blurSettle);
-    }),
-  );
-
   return {
+    window,
     viewport,
     settingsLoaded,
     configError,
-    sessions,
-    pending,
-    hasResults,
-    source,
     recognizing: () => ocr() !== null,
-    sourceSpeech: () =>
-      speech.controls(sourceSpeechId, source(), detection.resolved()),
     speech,
-    setInputRef: (node: InputRef) => {
-      inputRef = node;
+    input: {
+      source: input.source,
+      setRef: input.setRef,
+      focus: input.focus,
+      speech: () =>
+        speech.controls(sourceSpeechId, input.source(), languages.detected()),
+      change(text: string) {
+        ocr()?.();
+        updateSource(text);
+      },
+      clear() {
+        ocr()?.();
+        updateSource('');
+        submission.set(null);
+        translation.clear();
+        input.focus();
+      },
     },
-    changeSource(text: string) {
-      ocr()?.();
-      updateSource(text);
+    languages: {
+      source: languages.source,
+      sourceItems: languages.sourceItems,
+      target: languages.target,
+      selectTarget: languages.selectTarget,
+      selectSource(value: LanguageCode | 'auto') {
+        speech.stop(sourceSpeechId);
+        languages.selectSource(value);
+      },
     },
-    clearResults,
-    selectModel,
-    submit(text: string) {
-      if (pending() || !text.trim()) return;
-      ocr()?.();
-      submission.set({ text });
+    translation: {
+      sessions: translation.sessions,
+      pending: translation.pending,
+      hasResults: translation.hasResults,
+      submit,
+      selectModel,
     },
-    detection,
-    selectSource(value: LanguageCode | 'auto') {
-      speech.stop(sourceSpeechId);
-      detection.select(value);
-    },
-    target,
-    selectTarget(value: LanguageCode) {
-      selectedTarget = value;
-      target.set(value);
-    },
-    pinned,
-    togglePin: () => pinned.update((value) => !value),
   };
 }
 

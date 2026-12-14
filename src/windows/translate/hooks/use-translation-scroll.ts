@@ -44,7 +44,10 @@ export function useTranslationScroll(
   }
 
   return {
-    atBottom,
+    prepareSubmission() {
+      returningToTop = false;
+      atBottom.set(true);
+    },
     showBackToTop,
     setScrollRef: (value: ScrollRef | undefined) => {
       scrollRef = value;

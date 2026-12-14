@@ -3,6 +3,7 @@ import { batch, computed, effect, signal, untracked } from 'nsh';
 import { Settings } from '../../../feature/settings';
 import {
   createTranslationSession,
+  type TranslationInput,
   type TranslationSession,
 } from '../translation-session';
 import type { TranslationSpeech } from './use-translation-speech';
@@ -62,5 +63,22 @@ export function useTranslationSessions(speech: TranslationSpeech) {
     for (const session of sessions()) session.clear();
   }
 
-  return { sessions, available, pending, hasResults, cancel, clear };
+  function readResults() {
+    for (const session of sessions()) session.result();
+  }
+
+  function submit(input: TranslationInput) {
+    for (const session of available()) session.submit(input);
+  }
+
+  return {
+    sessions,
+    available,
+    pending,
+    hasResults,
+    readResults,
+    submit,
+    cancel,
+    clear,
+  };
 }

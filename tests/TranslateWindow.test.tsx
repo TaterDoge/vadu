@@ -1183,7 +1183,7 @@ test('语言选择框打开即可输入，无需先点击', async () => {
   });
   const search = 'label:搜索语言';
   await app.host.send('open-translate');
-  await app.waitFor('id:translation-language');
+  await app.waitUntil(() => app.window('translate').state()?.focused === true);
   for (const trigger of [
     'id:translation-source-language',
     'id:translation-language',
@@ -1197,6 +1197,34 @@ test('语言选择框打开即可输入，无需先点击', async () => {
   }
 });
 
+test('语言选择框打开后点击原文收起列表，浮窗保持聚焦并继续输入', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    host: {},
+  });
+  const window = app.window('translate');
+  const input = 'id:translation-source-input';
+  const search = 'label:搜索语言';
+  await app.host.send('open-translate');
+  await app.waitUntil(() => window.state()?.focused === true);
+  for (const trigger of [
+    'id:translation-source-language',
+    'id:translation-language',
+  ]) {
+    await app.press(trigger);
+    await app.waitFor(search);
+    await app.keyboard.press('a');
+    expect(app.value(search)).toBe('a');
+    await app.press(input);
+    await app.waitUntil(() => !app.shows(search));
+    await app.wait(250);
+    expect(window.state()).toMatchObject({ visible: true, focused: true });
+    const before = app.value(input);
+    await app.keyboard.press('x');
+    expect(app.value(input)).toBe(before + 'x');
+  }
+});
+
 test('语言选择框搜索期间浮窗保持显示', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
@@ -1207,14 +1235,16 @@ test('语言选择框搜索期间浮窗保持显示', async () => {
   const search = 'label:搜索语言';
 
   await app.host.send('open-translate');
-  await app.waitFor('id:translation-language');
+  await app.waitUntil(() => app.window('translate').state()?.focused === true);
   for (const trigger of [
     'id:translation-source-language',
     'id:translation-language',
   ]) {
     const popup = `${trigger}-popover`;
     await app.press(trigger);
+    await app.waitFor(search);
     await app.type(search, '阿塞拜疆');
+    await app.wait(250);
     expect(window.state()?.visible).toBe(true);
     expect(app.shows(popup)).toBe(true);
     expect(app.value(search)).toBe('阿塞拜疆');

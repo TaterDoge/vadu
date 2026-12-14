@@ -1,4 +1,4 @@
-import { type InputRef, View } from 'nsh';
+import { View } from 'nsh';
 
 import { Input } from '@/components/ui/input';
 import { colors } from '@/lib/ui/theme';
@@ -7,24 +7,7 @@ import { useTranslationWorkspace } from '../translation-workspace';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 
 export function TranslateInput() {
-  const {
-    setInputRef,
-    source,
-    pending,
-    hasResults,
-    recognizing,
-    sourceSpeech,
-    changeSource,
-    clearResults,
-    submit,
-  } = useTranslationWorkspace();
-  let input: InputRef | undefined;
-
-  function clearSource() {
-    changeSource('');
-    clearResults();
-    input?.focus();
-  }
+  const { input, translation, recognizing } = useTranslationWorkspace();
 
   return (
     <View
@@ -37,15 +20,13 @@ export function TranslateInput() {
         // 原文编辑区与工具栏共用外层焦点边框；静止时也去掉描边，否则失焦时
         // 描边宽度先恢复、颜色仍在过渡，会闪一下焦点边框。
         focusStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
-        ref={(node) => {
-          input = node;
-          setInputRef(node);
-        }}
-        value={source()}
-        onChange={({ value }) => changeSource(value)}
+        ref={input.setRef}
+        onPress={input.focus}
+        value={input.source()}
+        onChange={({ value }) => input.change(value)}
         submitBehavior="submit"
-        onSubmit={({ text }) => submit(text)}
-        readOnly={pending()}
+        onSubmit={({ text }) => translation.submit(text)}
+        readOnly={translation.pending()}
         maxLength={50_000}
         testID="translation-source-input"
         accessibilityLabel="原文"
@@ -58,13 +39,13 @@ export function TranslateInput() {
         style={{ minHeight: 80, maxHeight: 400, outlineWidth: 0 }}
       />
       <TranslateTextToolbar
-        value={source()}
+        value={input.source()}
         label="原文"
         recognizing={recognizing()}
-        speech={sourceSpeech()}
+        speech={input.speech()}
         clear={{
-          disabled: !source().trim() && !hasResults(),
-          onPress: clearSource,
+          disabled: !input.source().trim() && !translation.hasResults(),
+          onPress: input.clear,
         }}
       />
     </View>

@@ -1235,8 +1235,12 @@ test('窗口空间不足时语言列表缩短，仍可滚动', async () => {
   const panel = app.layout(popup)!;
   expect(panel.y + panel.height).toBeLessThan(app.layout(trigger)!.y);
   expect(app.layout('label:搜索语言')?.clipped).toBe(false);
-  await app.scroll('label:目标语言列表', 96);
-  expect(app.layout(`${popup} >> text:阿布哈西亚语`)?.clipped).toBe(false);
+  const list = 'label:目标语言列表';
+  const target = `${popup} >> text:阿布哈西亚语`;
+  const item = app.layout(target)!;
+  expect(item.clipped).toBe(true);
+  await app.scroll(list, item.y - app.layout(list)!.y - item.height);
+  expect(app.layout(target)?.clipped).toBe(false);
 
   await app.setViewport(560, 600);
   const button = app.layout(trigger)!;

@@ -1,30 +1,47 @@
-# vadu 文档
+# Vadu 开发指南
 
-本目录只维护当前 NSH 项目需要的范围与设计，不保留 Electron 文档副本。当前已实现设置导航、主题切换与重启恢复、快捷键录入、流式翻译与 NSH Storage 持久化。第三方插件与备份恢复属于目标设计。
+[使用说明](../README.md) 介绍服务商配置和翻译入口。[架构说明](architecture.md) 介绍窗口状态、任务取消和数据存储。
 
-## 从这里开始
+## 本地开发
 
-| 要做的事                                       | 阅读                                       |
-| ---------------------------------------------- | ------------------------------------------ |
-| 查看运行命令与工程入口                         | [项目 README](../README.md)                |
-| 查看已完成内容、导航边界与下一步验证           | [迁移范围与进度](./nsh-migration.md)       |
-| 理解窗口、运行时、核心分层、数据与信任边界     | [NSH 架构](./nsh/architecture.md)          |
-| 查阅业务调用、任务流、取消或错误               | [平台 API 与任务契约](./nsh/native-api.md) |
-| 接入持久化偏好、理解配置格式与后续整包备份恢复 | [配置存储设计](./nsh/storage.md)           |
-| 写插件、接入 AI 服务商、修改配置 schema 或权限 | [NSH 插件规范](./nsh/plugin-spec.md)       |
+在仓库根目录执行以下命令。Bun 安装前端依赖并检查格式，NSH 构建 TSX 应用和 [nsh.json](../nsh.json) 声明的 Rust 原生模块。保留 [.cargo/config.toml](../.cargo/config.toml) 中的本地依赖补丁。
 
-## 文档分工
+```sh
+nsh --version
+bun install
+nsh run
+```
 
-- `nsh-migration.md` 只维护状态、范围与验证顺序，不复制接口。
-- `nsh/architecture.md` 维护职责、运行时与数据边界。
-- `nsh/native-api.md` 维护业务调用、错误码与任务生命周期。
-- `nsh/plugin-spec.md` 是插件运行契约、权限与 AI 协议组织的唯一设计来源。
-- `nsh/storage.md` 维护配置文档、存储承诺与整包备份恢复设计。
+启动后从托盘打开设置。NSH 会生成 `.nsh/`，根目录的 `tsconfig.json` 继承其中的类型配置。首次检出时若编辑器提示找不到 NSH 类型，先执行 `nsh check`。
 
-文档区分“已实现”“目标设计”和“待验证”。行为变更与文档同次更新；通过类型检查与发布构建验证后，再将草案标为可用 SDK。
+## 检查与测试
 
-## 历史资料
+```sh
+bun fmt --check
+nsh check
+nsh test
+```
 
-旧 Electron 的 IPC、架构、插件、AI 与里程碑文档已从本分支移除，必要业务原则并入上述 NSH 文档。不再使用旧目录、Electron API、Bun 脚本或旧路线图指导本分支开发。
+`nsh test` 默认运行无界面测试。可传入文件名缩小范围，例如 `nsh test "tests/OcrShortcuts.test.tsx"`。原生模块的 Rust 测试可用 Cargo 单独运行，例如 `cargo test --manifest-path ext/vadu-ocr/Cargo.toml`。
 
-需要查历史时，查看 `main` 或 [`electron-final`](https://github.com/TaterDoge/vadu/tree/electron-final)；不承诺旧插件、备份或配置数据自动兼容。
+| 行为                           | 测试入口                                                                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 设置导航、侧栏滚动与键盘操作   | [App.test.tsx](../App.test.tsx)                                                                                                          |
+| 配置校验、凭据与提示词导入导出 | [Settings](../tests/Settings.test.tsx)、[Providers](../tests/Providers.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                   |
+| 全局热键、划词与外部链接       | [GlobalShortcuts](../tests/GlobalShortcuts.test.tsx)、[Selection](../tests/Selection.test.tsx)、[UrlScheme](../tests/UrlScheme.test.tsx) |
+| 结果卡、流式响应与取消         | [TranslateWindow](../tests/TranslateWindow.test.tsx)、[TranslationTask](../tests/TranslationTask.test.tsx)                               |
+| 冻结屏幕、裁切、识别与复制     | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                               |
+
+macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。
+
+## 打包与原生验收
+
+- macOS 运行 `nsh package --target macos`，应用包位于 `.nsh/out/vadu.app`。
+- Windows 运行 `python3 scripts/package-windows.py`。[打包脚本](../scripts/package-windows.py) 核对压缩包内的协议注册信息，输出 `.nsh/out/vadu-windows.zip`。
+
+在目标系统上用打包后的应用验证以下行为。
+
+1. **启动与恢复** 从托盘打开设置，修改外观和快捷键，退出后重启。确认设置恢复，切换到其他应用后热键仍能唤起浮窗。开启登录启动后检查系统登录项与静默启动。
+2. **链接与焦点** 分别在应用退出和运行时打开 `vadu://translate?text=Hello&target=zh-Hans`。确认只显示翻译浮窗，第二次提交替换原文。macOS 可用 `open 'vadu://translate?text=Hello&target=zh-Hans'`。
+3. **翻译与取消** 用测试文本同时请求两个服务商。停止一张卡片，确认另一张继续输出。隐藏再唤起浮窗检查进度。用可观察请求状态的测试服务检查取消后的断连时机和系统代理行为。
+4. **权限与截图** 在 macOS 分别检查辅助功能和屏幕录制权限被拒绝、获准后的行为。首次下载模型后断网测试 OCR 复制，检查多屏拖选、取消和剪贴板内容。Linux 分别在 X11 与 Wayland 下验证取屏和桌面门户授权。

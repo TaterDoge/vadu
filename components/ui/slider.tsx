@@ -17,6 +17,7 @@ import {
 import {
   Slider as BaseSlider,
   type SliderProps as BaseSliderProps,
+  SliderRef,
   type SliderValue as BaseSliderValue,
 } from 'nsh/base';
 
@@ -85,7 +86,7 @@ export function Slider(props: SliderProps) {
   ]);
   const vertical = () => props.axis === 'vertical';
   const field = joinFieldState({ disabled: () => !!props.disabled });
-  const fieldRef = signal<ViewRef | undefined>(undefined);
+  const fieldRef = signal<SliderRef | undefined>(undefined);
   // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
   const control = useFieldControl(props, {
     focus: () => {

@@ -23,31 +23,34 @@ function launchTranslation(
   placement?: Point | 'center',
 ) {
   if (request) ocr()?.();
-  const existing = Window.get(translateWindowId);
-  const state = existing?.state();
+  // 获取 translate 窗口
+  const translateWindow = Window.get(translateWindowId);
+  // 获取 translate 窗口状态
+  const windowState = translateWindow?.state();
+  const isShow = windowState?.visible;
   const usePointer =
-    !state?.visible && generalSettings().translatePosition === 'pointer';
+    !isShow && generalSettings().translatePosition === 'pointer';
   const position =
     placement === 'center'
       ? null
       : (placement ?? (usePointer ? pointerPosition() : null));
-  if (!state?.visible || placement !== undefined) {
+  if (!isShow || placement !== undefined) {
     pointerPermissionMissing.set(position === 'denied' && !ocr());
   }
   const point = position === 'denied' ? null : position;
-  if (existing && (!state?.visible || (point && placement))) {
+  if (translateWindow && (!isShow || (point && placement))) {
     if (point) {
-      existing.setBounds({
+      translateWindow.setBounds({
         origin: atPointer(
           point,
-          state?.bounds.size ?? windowDefaultSize,
+          windowState?.bounds.size ?? windowDefaultSize,
           displays(),
         ),
       });
-    } else existing.center();
+    } else translateWindow.center();
   }
   const window =
-    existing ??
+    translateWindow ??
     Window.open(
       () => (
         <TranslateWindow

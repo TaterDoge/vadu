@@ -12,11 +12,11 @@
 
 ## 翻译任务
 
-1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 管理原文、语种和窗口状态。每个启用的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
+1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
 2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发 `delta`，最后只发送一次 `done`、`error` 或 `cancelled`。
 3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 读取地址绑定的凭据。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
 
-停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。失焦隐藏保留会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
+停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。[窗口生命周期](../src/windows/translate/hooks/use-window-lifecycle.ts) 统一处理固定层级和失焦隐藏。应用活跃且原生弹层交接焦点时保留浮窗。焦点转到其他窗口或应用失活时，未固定的浮窗隐藏，清除未消费的提交并保留已启动的会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
 
 ## 截图识别
 

@@ -70,8 +70,6 @@ test('侧栏显示品牌与七个分类，切换时不显示公共标题与说�
 
 test('先打开翻译浮窗，默认宽度的设置侧栏仍展开', async () => {
   const app = await open('./tests/fixtures/SettingsSidebar.tsx', {
-    width: 960,
-    height: 620,
     platform: 'macos',
   });
   const settings = app.window('main');

@@ -164,7 +164,7 @@ test('⌘P 与图钉共用置顶状态，失焦保留，取消后失焦隐藏', 
   await app.keyboard.press('cmd+p');
   await pressShortcut(app);
   await app.press('label:取消固定窗口');
-  expect(app.shows('text:窗口更新 {"level":"normal"}')).toBe(true);
+  expect(app.shows('text:窗口更新 {"level":"floating"}')).toBe(true);
   await app.host.send('focus-settings');
   await app.waitUntil(() => translate.state()?.visible === false);
 
@@ -172,7 +172,7 @@ test('⌘P 与图钉共用置顶状态，失焦保留，取消后失焦隐藏', 
   await app.press('label:固定窗口');
   expect(app.shows('text:窗口更新 {"level":"aboveDock"}')).toBe(true);
   await app.keyboard.press('cmd+p');
-  expect(app.shows('text:窗口更新 {"level":"normal"}')).toBe(true);
+  expect(app.shows('text:窗口更新 {"level":"floating"}')).toBe(true);
   await app.press('label:固定窗口');
   await app.host.send('close-translate');
   await app.waitUntil(() => translate.state() === null);
@@ -188,7 +188,7 @@ test('全局快捷键唤起无边框翻译窗，隐藏不改变设置窗可见�
   expect(app.shows('id:translation-workspace')).toBe(true);
   const text = app.texts().find((text) => text.startsWith('窗口参数 '));
   const options = JSON.parse(text?.slice('窗口参数 '.length) ?? 'null');
-  expect(options?.level ?? 'normal').toBe('normal');
+  expect(options?.level).toBe('floating');
   expect(options).toMatchObject({
     id: 'translate',
     title: 'vadu 翻译',
@@ -221,13 +221,22 @@ test('全局快捷键唤起无边框翻译窗，隐藏不改变设置窗可见�
   });
 });
 
+test('语言选择框打开时切换到其他应用，未固定浮窗隐藏', async () => {
+  const app = await openFixture();
+  await pressShortcut(app);
+  await app.press('id:translation-language');
+  await app.waitFor('label:搜索语言');
+  await app.setLifecycle('inactive');
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
+});
+
 test('翻译浮窗失焦时自动隐藏，快捷键恢复草稿，重复唤起保持显示', async () => {
   const app = await openFixture();
   const translate = app.window('translate');
   await pressShortcut(app);
   await app.type('id:translation-source-input', '草稿');
   await app.host.send('focus-settings');
-  await app.waitUntil(() => translate.state()?.visible === false);
+  expect(translate.state()?.visible).toBe(false);
 
   await pressShortcut(app);
   expect(translate.state()).toMatchObject({ visible: true, focused: true });

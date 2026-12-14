@@ -7,7 +7,10 @@ import { Translation } from '../../api/translation-task';
 import type { ProviderProfile } from '../../feature/settings/providers/config';
 import type { LanguageCode } from '../../languages';
 
-type TranslationInput = Pick<TranslationRequest, 'source' | 'target' | 'text'>;
+export type TranslationInput = Pick<
+  TranslationRequest,
+  'source' | 'target' | 'text'
+>;
 
 export function createTranslationSession(initialProfile: ProviderProfile) {
   const profile = signal(initialProfile);

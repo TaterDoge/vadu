@@ -65,7 +65,7 @@ export function ResizablePanel(props: ResizablePanelProps) {
 
 /**
  * The thumb of a resize handle (`handleThumbClass`), as gpui-component
- * draws it: none at rest, so the hairlines stay quiet; a faint pill grows
+ * draws it: none at rest, so the hairlines stay quiet; a quiet pill grows
  * in under the pointer, and a long solid one while pressed or dragged.
  */
 export const handleThumb = (): string =>

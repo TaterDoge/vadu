@@ -117,7 +117,7 @@ const pair = (light: number, dark: number) => ({ light, dark }) as const;
  */
 export const GLASS_EDGE = { light: '#FFFFFF99', dark: '#FFFFFF2E' } as const;
 
-/** The lit top edge of a vibrancy material: one point of white, fainter in the dark. */
+/** The lit top edge of a vibrancy material: one point of white, quieter in the dark. */
 const VIBRANCY_SHEEN = {
   light: [{ y: 1, blur: 0, color: 'oklch(1 0 0 / 0.5)' }],
   dark: [{ y: 1, blur: 0, color: 'oklch(1 0 0 / 0.3)' }],

@@ -12,6 +12,7 @@
  * L2 fields and does not store `paradigm` on the resolved `ThemeSpec`.
  */
 
+import { parseCssColorToRgba } from './effects';
 import { mergeSpec } from './merge-spec';
 import {
   expandParadigm,
@@ -37,21 +38,18 @@ export interface Tiered<T> {
 export type TieredOrFlat<T> = T | Tiered<T>;
 export type ModeOrFlat<T> = T | Appearance<T>;
 
-/** The 21 per-appearance color keys in `theme.json` (`brand` is optional in source, defaulting to `var(--primary)`). */
+/** The 18 core per-appearance color keys in `theme.json`. */
 export type CoreColorKey =
   | 'background'
   | 'card'
   | 'popover'
   | 'muted'
-  | 'surface'
   | 'foreground'
   | 'muted-foreground'
-  | 'faint'
   | 'primary'
   | 'primary-foreground'
   | 'secondary'
   | 'accent'
-  | 'brand'
   | 'border'
   | 'line'
   | 'input'
@@ -67,25 +65,53 @@ export type FixedColorKey = 'scrim' | 'media' | 'on-media';
 /** Standard status tone keys. */
 export type ToneColorKey = 'info' | 'success' | 'warning' | 'destructive';
 
-/** Any color key declared in `theme.json`. */
-export type AnyColorKey = CoreColorKey | FixedColorKey;
+/**
+ * Paired foreground keys emitted for the surfaces and the `secondary` / `accent` fills. Optional in
+ * source; a theme that says nothing gets `var(--foreground)`.
+ */
+export type PairedForegroundKey =
+  | 'card-foreground'
+  | 'popover-foreground'
+  | 'secondary-foreground'
+  | 'accent-foreground';
 
-/** Palette written by each theme per appearance (`brand` defaults to `primary`). */
+/**
+ * Ink keys emitted for each status fill. Optional in source; a theme that says nothing gets the ink
+ * with the highest WCAG contrast against the fill.
+ */
+export type StatusForegroundKey =
+  | 'destructive-foreground'
+  | 'info-foreground'
+  | 'success-foreground'
+  | 'warning-foreground';
+
+/** The 5 chart series keys, derived from `primary`, `info`, `success`, `warning` and `destructive`. */
+export type ChartColorKey =
+  'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5';
+
+/** Keys `theme.json` derives instead of reading them from a palette. */
+export type DerivedColorKey =
+  PairedForegroundKey | StatusForegroundKey | ChartColorKey;
+
+/** The 31 per-appearance color keys in `theme.json`: 18 core, 4 paired inks, 4 status inks, 5 chart. */
+export type AppearanceColorKey = CoreColorKey | DerivedColorKey;
+
+/** Any color key a recipe may reference: the core and fixed keys, plus the paired and status inks. */
+export type AnyColorKey =
+  CoreColorKey | FixedColorKey | PairedForegroundKey | StatusForegroundKey;
+
+/** Palette written by each theme per appearance. */
 export interface CorePalette {
   readonly background: string;
   readonly card: string;
   readonly popover: string;
   readonly muted: string;
-  readonly surface: string;
   readonly foreground: string;
   readonly 'muted-foreground': string;
-  readonly faint: string;
   readonly primary: string;
   readonly 'primary-foreground': string;
   readonly secondary: string;
   readonly accent: string;
-  /** Brand ink for links, carets, active markers; defaults to `var(--primary)` when omitted. */
-  readonly brand?: string;
   readonly border: string;
   readonly line: string;
   readonly input: string;
@@ -94,6 +120,16 @@ export interface CorePalette {
   readonly success: string;
   readonly warning: string;
   readonly destructive: string;
+  /** Optional ink for the surface fills; omitted, `var(--foreground)`. */
+  readonly 'card-foreground'?: string;
+  readonly 'popover-foreground'?: string;
+  readonly 'secondary-foreground'?: string;
+  readonly 'accent-foreground'?: string;
+  /** Optional ink for each status fill; omitted, the fill's most readable ink is computed. */
+  readonly 'destructive-foreground'?: string;
+  readonly 'info-foreground'?: string;
+  readonly 'success-foreground'?: string;
+  readonly 'warning-foreground'?: string;
 }
 
 /** Reference to a color inside theme recipes. */
@@ -101,7 +137,7 @@ export type ColorExpr =
   | AnyColorKey
   | (string & {})
   | { readonly color: AnyColorKey; readonly alpha: number }
-  | { readonly tint: 'brand' | ToneColorKey; readonly alpha?: number };
+  | { readonly tint: 'primary' | ToneColorKey; readonly alpha?: number };
 
 /**
  * Reference to a surface or color face in a control slot. `{ surface }` takes that surface layer's
@@ -488,11 +524,7 @@ export interface TokensSpec {
   readonly tintAlpha: Appearance<number>;
   /** Optional solid/custom tint overrides per appearance/tone (e.g. Material/WinUI tonal surfaces). */
   readonly tints?: Partial<
-    Appearance<Partial<Record<'brand' | ToneColorKey, string>>>
-  >;
-  /** Optional 5-color chart ramp override; defaults to `[brand, info, success, warning, destructive]`. */
-  readonly chart?: Appearance<
-    readonly [ColorExpr, ColorExpr, ColorExpr, ColorExpr, ColorExpr]
+    Appearance<Partial<Record<'primary' | ToneColorKey, string>>>
   >;
 }
 
@@ -560,8 +592,8 @@ export interface FeedbackSpec {
     readonly destructiveTint: number;
     /** Secondary/raised control pressed surface. */
     readonly surface: SurfaceSpec;
-    /** Filled accent button/control press behavior. */
-    readonly accent: {
+    /** Filled primary button/control press behavior. */
+    readonly primary: {
       readonly opacity: number;
       readonly background?: ModeOrFlat<ColorExpr> | null;
       readonly foreground?: ModeOrFlat<ColorExpr> | null;
@@ -747,7 +779,7 @@ export interface ControlsSpec {
     readonly focus: {
       readonly line: boolean;
       readonly width: number;
-      readonly color: 'brand' | 'ring';
+      readonly color: 'primary' | 'ring';
       /** The face while the field has the keys; `"none"` keeps the resting one. */
       readonly face: ModeOrFlat<ColorExpr | 'none'>;
     };
@@ -922,7 +954,7 @@ export type DeepPartial<T> = T extends readonly unknown[]
     ? { readonly pointer?: DeepPartial<P>; readonly touch?: DeepPartial<Q> }
     : T extends
           | { readonly color: AnyColorKey; readonly alpha: number }
-          | { readonly tint: 'brand' | ToneColorKey }
+          | { readonly tint: 'primary' | ToneColorKey }
           | { readonly surface: SurfaceRole }
           | { readonly duration: number; readonly easing: string }
           | MotionSpringSpec
@@ -964,26 +996,23 @@ export interface NshThemeFile {
 export interface AppTheme {
   readonly id: string;
   readonly label: string;
-  /** Compiled `theme.json` for NSH `setTheme` (shared radii and fonts, plus 21 colors per appearance). */
+  /** Compiled `theme.json` for NSH `setTheme` (shared radii and fonts, plus 32 colors per appearance). */
   readonly theme: NshThemeFile;
   /** Resolved semantic spec (`tokens` + `metrics` + `surfaces` + `feedback` + `motion` + `controls`). */
   readonly spec: ThemeSpec;
 }
 
-const APPEARANCE_KEYS: readonly (keyof CorePalette)[] = [
+const CORE_KEYS: readonly CoreColorKey[] = [
   'background',
   'card',
   'popover',
   'muted',
-  'surface',
   'foreground',
   'muted-foreground',
-  'faint',
   'primary',
   'primary-foreground',
   'secondary',
   'accent',
-  'brand',
   'border',
   'line',
   'input',
@@ -994,19 +1023,144 @@ const APPEARANCE_KEYS: readonly (keyof CorePalette)[] = [
   'destructive',
 ];
 
+const PAIRED_FOREGROUNDS: readonly PairedForegroundKey[] = [
+  'card-foreground',
+  'popover-foreground',
+  'secondary-foreground',
+  'accent-foreground',
+];
+
+/** Each status ink and the fill it is read on. */
+const STATUS_FOREGROUNDS: readonly (readonly [
+  StatusForegroundKey,
+  ToneColorKey,
+])[] = [
+  ['destructive-foreground', 'destructive'],
+  ['info-foreground', 'info'],
+  ['success-foreground', 'success'],
+  ['warning-foreground', 'warning'],
+];
+
+const CHART_KEYS: readonly ChartColorKey[] = [
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-5',
+];
+
+/** The chart ramp: `primary` leads, then the four status inks. */
+const CHART_RAMP: readonly CoreColorKey[] = [
+  'primary',
+  'info',
+  'success',
+  'warning',
+  'destructive',
+];
+
+/** The inks a status fill is weighed against, in tie-breaking order. */
+const THEME_INKS = ['var(--foreground)', 'var(--background)'] as const;
+
+/** Only when neither of the theme's own inks clears AA against the fill. */
+const LITERAL_INKS = ['oklch(1 0 0)', 'oklch(0 0 0)'] as const;
+
+const MIN_INK_CONTRAST = 4.5;
+
+type Rgba = readonly [number, number, number, number];
+
+/**
+ * Read a palette value as a literal colour, following `var(--key)` through the appearance's own
+ * palette; `undefined` when the value does not end at a literal this compiler can read.
+ */
+function localColor(
+  value: string,
+  vars: Record<string, string>,
+  depth = 0,
+): string | undefined {
+  const text = value.trim();
+  const reference = /^var\(--([a-z0-9-]+)\)$/i.exec(text);
+  if (!reference) return text.includes('var(') ? undefined : text;
+  if (depth >= 8) return undefined;
+  const next = vars[reference[1]!];
+  return next === undefined ? undefined : localColor(next, vars, depth + 1);
+}
+
+/** WCAG 2.2 relative luminance of an sRGB-encoded colour. */
+function relativeLuminance([r, g, b]: Rgba): number {
+  const linear = (channel: number) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+function contrastRatio(a: Rgba, b: Rgba): number {
+  const [high, low] = [relativeLuminance(a), relativeLuminance(b)].sort(
+    (x, y) => y - x,
+  );
+  return (high! + 0.05) / (low! + 0.05);
+}
+
+/** `foreground` over `background`, so a fill stated with alpha is weighed as it lands. */
+function overBackground(fill: Rgba, ground: Rgba): Rgba {
+  const a = fill[3];
+  return [
+    fill[0] * a + ground[0] * (1 - a),
+    fill[1] * a + ground[1] * (1 - a),
+    fill[2] * a + ground[2] * (1 - a),
+    1,
+  ];
+}
+
+/**
+ * The ink a status fill is read in: the theme's own foreground or background, whichever separates
+ * better from the fill, as long as it clears AA (`4.5`); white and black only when neither of the
+ * theme's inks does. Keeping the theme's ink is what makes a status fill read like the rest of the
+ * surface instead of flipping to pure black or white. A source value wins over it.
+ */
+function onFillInk(fill: string, vars: Record<string, string>): string {
+  const read = (value: string): Rgba | undefined => {
+    const literal = localColor(value, vars);
+    return literal === undefined ? undefined : parseCssColorToRgba(literal);
+  };
+  const ground = read(vars.background ?? '#ffffff');
+  const stated = read(fill);
+  if (!stated) return 'var(--foreground)';
+  const fillRgba = ground ? overBackground(stated, ground) : stated;
+  const best = (candidates: readonly string[]) => {
+    let ink = candidates[0]!;
+    let ratio = -1;
+    for (const candidate of candidates) {
+      const rgba = read(candidate);
+      if (!rgba) continue;
+      const candidateRatio = contrastRatio(rgba, fillRgba);
+      if (candidateRatio > ratio) {
+        ratio = candidateRatio;
+        ink = candidate;
+      }
+    }
+    return { ink, ratio };
+  };
+  const theme = best(THEME_INKS);
+  return theme.ratio >= MIN_INK_CONTRAST ? theme.ink : best(LITERAL_INKS).ink;
+}
+
 function compilePalette(palette: CorePalette): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const key of APPEARANCE_KEYS) {
-    if (key === 'brand') {
-      out.brand = palette.brand ?? 'var(--primary)';
-    } else {
-      out[key] = palette[key];
-    }
+  for (const key of CORE_KEYS) {
+    out[key] = palette[key];
   }
+  for (const key of PAIRED_FOREGROUNDS) {
+    out[key] = palette[key] ?? 'var(--foreground)';
+  }
+  for (const [key, fill] of STATUS_FOREGROUNDS) {
+    out[key] = palette[key] ?? onFillInk(out[fill]!, out);
+  }
+  CHART_KEYS.forEach((key, index) => {
+    out[key] = `var(--${CHART_RAMP[index]})`;
+  });
   return out;
 }
 
-/** Compile a `ThemeSpec`'s `tokens` into the minimal NSH `theme.json` structure. */
+/** Compile a `ThemeSpec`'s `tokens` into the NSH `theme.json` structure. */
 export function compileNshTheme(spec: ThemeSpec): NshThemeFile {
   const { font, radius, fixed, light, dark } = spec.tokens;
   const themeVars: Record<string, string> = {
@@ -1095,9 +1249,9 @@ function withParadigm(base: ThemeSpec, patch: ParadigmPatch): ThemeSpec {
 
 /**
  * Merge a sparse token patch onto its parent. A patch that states a palette (`light` or `dark`)
- * replaces the parent's derived colours with its own: `brand`, `tints` and `chart` are not
- * inherited then, because they are computed for the new palette and have to be stated with it.
- * A patch that states no palette keeps the parent's `brand`, `tints` and `chart`.
+ * replaces the parent's derived colours with its own: `tints` are not inherited then, because
+ * they are computed for the new palette and have to be stated with it. A patch that states no
+ * palette keeps the parent's `tints`.
  */
 function mergeTokens(
   base: TokensSpec,
@@ -1107,14 +1261,7 @@ function mergeTokens(
   if (!patch?.light && !patch?.dark) return merged;
   return {
     ...merged,
-    light: patch.light
-      ? { ...merged.light, brand: patch.light.brand }
-      : merged.light,
-    dark: patch.dark
-      ? { ...merged.dark, brand: patch.dark.brand }
-      : merged.dark,
     tints: patch.tints,
-    chart: patch.chart as TokensSpec['chart'],
   };
 }
 

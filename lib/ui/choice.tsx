@@ -243,7 +243,7 @@ export function CheckboxMark(
 /**
  * A choice card, whose whole surface is the checkbox or radio: the `Checkbox` and `RadioGroupItem` shells
  * use it when their `variant` is `tile`; `on` is read where the look is applied, so a card follows
- * it. Raised while off, its edge the faint text color under the pointer; edged in the
+ * it. Raised while off, its edge the muted text color under the pointer; edged in the
  * accent over its tint while on, the change faded. It sinks by `press.scale` while
  * pressed, natively (`pressSink`). Cards share a row (`flex: 1`).
  */
@@ -272,9 +272,9 @@ export function choiceTileLook(
       borderColor: read(o?.invalid)
         ? colors.destructive
         : on
-          ? colors.brand
+          ? colors.primary
           : colors.border,
-      backgroundColor: on ? tints.brand : colors.surface,
+      backgroundColor: on ? tints.primary : colors.secondary,
       boxShadow: on ? 'none' : surfaceShadow('raised'),
       transitionProperty: reduceMotion()
         ? 'none'
@@ -287,7 +287,9 @@ export function choiceTileLook(
     choiceInvalidFocus(!!read(o?.invalid), feedback.focusRing());
   const disabled = (): string => lookClasses(disabledStyle(), 'disabled').class;
   const hover = (): ViewStyle | undefined =>
-    read(o?.disabled) || lit() ? undefined : { borderColor: colors.faint };
+    read(o?.disabled) || lit()
+      ? undefined
+      : { borderColor: colors.mutedForeground };
   return {
     get class(): string {
       return [

@@ -357,8 +357,8 @@ function matchLabel(
 
 /**
  * An editor's parts, as classes: line numbers and fold markers muted, the lines with a caret
- * and their numbers in the text color, the caret's line a faint `muted` band behind the text,
- * selected text a tint of the brand, the carets and the indent guides in the text and border
+ * and their numbers in the text color, the caret's line a quiet `muted` band behind the text,
+ * selected text a tint of the primary, the carets and the indent guides in the text and border
  * colors, the placeholder muted, search matches in the warning tone (the one on the selection
  * stronger), and diagnostics underlined in the theme's semantic colors — `destructive` for an
  * error, `warn` for a warning, `info` for information, `muted-foreground` for a hint.
@@ -369,7 +369,7 @@ const editorClasses: EditorClasses = {
   activeLineNumber: 'text-foreground',
   foldMarker: 'text-muted-foreground',
   activeLine: 'bg-muted/50',
-  selection: 'bg-brand/25',
+  selection: 'bg-primary/25',
   caret: 'bg-foreground',
   composition: 'text-foreground',
   searchMatch: 'bg-warning/25',

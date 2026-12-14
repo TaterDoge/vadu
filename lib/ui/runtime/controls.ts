@@ -12,7 +12,13 @@ import type {
   SlotSize,
   TrackSpec,
 } from '../schema';
-import { colors, resolveColor, resolveTokenAliases, tints } from './colors';
+import {
+  colors,
+  pairedInk,
+  resolveColor,
+  resolveTokenAliases,
+  tints,
+} from './colors';
 import {
   buttonCorner,
   resolveCorner,
@@ -90,10 +96,10 @@ function resolveBoxSize(
 function paintClass(
   color: ModeOrFlat<ColorExpr>,
   variant: 'bg' | 'border',
-  state: 'focus' | 'hover',
+  state?: 'focus' | 'hover' | 'selected',
 ): string {
-  const resolved = resolveColor(color) ?? colors.brand;
-  return `${state}:${variant}-[color:${resolved.replace(/\s+/g, '_')}]`;
+  const resolved = resolveColor(color) ?? colors.primary;
+  return `${state ? `${state}:` : ''}${variant}-[color:${resolved.replace(/\s+/g, '_')}]`;
 }
 
 /**
@@ -183,6 +189,14 @@ const RESOLVERS: ResolverMap = {
           boxShadow: shadeStyle,
         } satisfies ViewStyle,
         face: secFace,
+        /**
+         * Its content's ink: the face's own where it is a surface (`surface(role).ink`), the pair the
+         * theme names where it fills with `secondary` itself, else the text's.
+         */
+        ink:
+          secFace?.ink ??
+          pairedInk(secFace?.color, 'secondary') ??
+          colors.foreground,
       },
       outline: {
         face: outFace?.color ?? null,
@@ -424,16 +438,26 @@ const RESOLVERS: ResolverMap = {
     return { corner: resolveCorner(c.popup.corner) };
   },
   list(c) {
-    const bgCls = paintClass(c.list.item.highlight, 'bg', 'focus');
+    const highlight = c.list.item.highlight;
+    const bgCls = paintClass(highlight, 'bg', 'focus');
     const edge = c.list.item.edge;
-    const edgeCls =
-      edge === 'none' ? null : paintClass(edge, 'border', 'focus');
+    const edgeFill = edge === 'none' ? null : paintClass(edge, 'border');
+    const edgeCls = edgeFill === null ? null : `focus:${edgeFill}`;
     const hover = resolveColor(c.list.item.hover) ?? colors.accent;
     return {
       highlightClass: (withEdge = true) =>
         (withEdge && edgeCls ? `${edgeCls} ` : '') + bgCls,
+      selectedClass: paintClass(highlight, 'bg', 'selected'),
+      fillClass: paintClass(highlight, 'bg'),
+      /**
+       * The highlight's edge with no state prefix, for a component that composes its own variant
+       * around it (`group-focus-visible:` over a calendar day); `null` where the theme draws none.
+       */
+      edgeClass: edgeFill,
       hoverClass: paintClass(c.list.item.hover, 'bg', 'hover'),
       hover,
+      highlightInk:
+        pairedInk(resolveColor(highlight), 'accent') ?? colors.foreground,
     };
   },
   tabs(c) {
@@ -465,6 +489,8 @@ export interface ResolvedControlMap {
     };
     readonly secondary: {
       readonly style: ViewStyle;
+      /** Its content's ink: the face's own, the `secondary-foreground` pair, or the text's. */
+      readonly ink: string;
       readonly face: ResolvedFace | null;
     };
     /** The outline button's own face (`null` bare), full resolved face, and its whole edge, bevel included. */
@@ -602,10 +628,28 @@ export interface ResolvedControlMap {
   popup: { readonly corner: number };
   list: {
     readonly highlightClass: (withEdge?: boolean) => string;
+    /**
+     * The highlight fill under `selected:`, for a quiet persistent selection (a tree's row, a
+     * table's row, a sidebar's item). No edge: the edge marks the transient highlight only.
+     */
+    readonly selectedClass: string;
+    /**
+     * The same highlight fill with no state prefix, for a slot map whose key already names the
+     * state (a table's `rowSelected`): the app applies it where the row is selected.
+     */
+    readonly fillClass: string;
+    /** The highlight's edge with no state prefix, for a component that composes its own variant
+     * around it; `null` where the theme draws none. */
+    readonly edgeClass: string | null;
     /** Pointer-over wash (`list.item.hover`), defaulting to the accent token. */
     readonly hoverClass: string;
     /** The same wash as a color, for a row that paints it inline. */
     readonly hover: string;
+    /**
+     * The ink the highlight's fill takes: `accent-foreground` where the theme fills with `accent`
+     * itself, else the text's own ink (a tint or a wash of another colour names no pair).
+     */
+    readonly highlightInk: string;
   };
   tabs: {
     readonly track: ResolvedTrack;

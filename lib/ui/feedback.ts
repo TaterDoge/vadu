@@ -4,6 +4,7 @@
 
 import type { ViewStyle } from 'nsh';
 
+import { lookClasses, type LookVariant, stateClass } from './look';
 import {
   activeSpec,
   colors,
@@ -17,8 +18,8 @@ import {
 /** The states a focus ring can hang on. */
 export type FocusState = 'focus' | 'focus-within' | 'focus-visible';
 
-/** The theme role a ring draws in: the accent `ring`, a field's `brand`, or the danger tone. */
-export type FocusTone = 'ring' | 'brand' | 'destructive';
+/** The theme role a ring draws in: the accent `ring`, a field's `primary`, or the danger tone. */
+export type FocusTone = 'ring' | 'primary' | 'destructive';
 
 /** Options of `focusRingClass`. */
 export interface FocusRingClassOptions {
@@ -28,7 +29,7 @@ export interface FocusRingClassOptions {
   offset?: number;
   /** Draw the ring inside the node: its offset is its width, negated. */
   inset?: boolean;
-  /** Draw another ring than the active `feedback.focus` (a field's brand outline). */
+  /** Draw another ring than the active `feedback.focus` (a field's primary outline). */
   values?: FocusRingValues;
   /** Include the invisible ring at rest, so a field's edge can fade into it. */
   rest?: boolean;
@@ -121,4 +122,17 @@ export function disabledClass(state = 'disabled'): string {
  */
 export function pressedClass(state = 'active'): string {
   return `${state}:opacity-[${feedback.passive.pressedOpacity}]`;
+}
+
+/**
+ * The ink a fill brings, as a class in `state` — nothing where the ink is the page's own, since that
+ * class would say nothing and would still outrank an app's plain class on the same row.
+ */
+export function fillInkClass(
+  ink: string | undefined,
+  state?: LookVariant,
+): string {
+  if (!ink || ink === resolveColor(colors.foreground)) return '';
+  const plain = lookClasses({ color: ink }).class;
+  return state ? stateClass(plain, state) : plain;
 }

@@ -42,7 +42,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
       role="region"
       accessibilityLabel={profile().name + '翻译结果'}
       style={{
-        backgroundColor: colors.surface,
+        backgroundColor: colors.secondary,
         paddingVertical: 0,
         gap: 0,
         flexShrink: 0,

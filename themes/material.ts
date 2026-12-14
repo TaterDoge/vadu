@@ -33,10 +33,8 @@ export const material = defineTheme({
       card: 'oklch(0.96728 0.01181 313.217)',
       popover: 'oklch(0.95363 0.01471 312.243)',
       muted: 'oklch(0.91401 0.01366 314.754)',
-      surface: 'oklch(0.96728 0.01181 313.217)',
       foreground: 'oklch(0.22652 0.00999 303.714)',
       'muted-foreground': 'oklch(0.39805 0.01736 303.721)',
-      faint: 'oklch(0.56675 0.01627 308.142)',
       primary: 'oklch(0.49552 0.13046 293.709)',
       'primary-foreground': 'oklch(1 0 0)',
       secondary: 'oklch(0.91633 0.03651 303.106)',
@@ -55,10 +53,8 @@ export const material = defineTheme({
       card: 'oklch(0.22652 0.00999 303.714)',
       popover: 'oklch(0.24451 0.01344 298.463)',
       muted: 'oklch(0.32979 0.01247 298.761)',
-      surface: 'oklch(0.22652 0.00999 303.714)',
       foreground: 'oklch(0.91401 0.01366 314.754)',
       'muted-foreground': 'oklch(0.82875 0.01776 308.223)',
-      faint: 'oklch(0.65664 0.01531 304.011)',
       primary: 'oklch(0.83493 0.09457 298.018)',
       'primary-foreground': 'oklch(0.3251 0.13529 291.152)',
       secondary: 'oklch(0.40052 0.034 298.591)',
@@ -75,35 +71,19 @@ export const material = defineTheme({
     tintAlpha: { light: 0.12, dark: 0.12 },
     tints: {
       light: {
-        brand: 'oklch(0.91633 0.03651 303.106)',
+        primary: 'oklch(0.91633 0.03651 303.106)',
         info: 'oklch(0.91193 0.03956 260.147)',
         success: 'oklch(0.91127 0.05956 154.016)',
         warning: 'oklch(0.91552 0.08943 84.528)',
         destructive: 'oklch(0.92215 0.03006 22.785)',
       },
       dark: {
-        brand: 'oklch(0.40052 0.034 298.591)',
+        primary: 'oklch(0.40052 0.034 298.591)',
         info: 'oklch(0.40933 0.16258 260.602)',
         success: 'oklch(0.38633 0.10043 148.599)',
         warning: 'oklch(0.37398 0.08342 65.748)',
         destructive: 'oklch(0.42005 0.14731 28.135)',
       },
-    },
-    chart: {
-      light: [
-        'primary',
-        'oklch(0.49039 0.06053 358.445)',
-        'success',
-        'warning',
-        'info',
-      ],
-      dark: [
-        'primary',
-        'oklch(0.8367 0.06656 359.427)',
-        'success',
-        'warning',
-        'info',
-      ],
     },
   },
   metrics: {
@@ -190,11 +170,12 @@ export const material = defineTheme({
         shadow: 'sm',
         elevation: 1,
         light: {
-          background: 'surface',
+          // The `chrome` layer's neutral: a lifted face over the page, not a tonal control fill.
+          background: 'oklch(0.96728 0.01181 313.217)',
           border: 'transparent',
         },
         dark: {
-          background: 'surface',
+          background: 'oklch(0.22652 0.00999 303.714)',
           border: 'transparent',
         },
       },
@@ -205,10 +186,16 @@ export const material = defineTheme({
       surface: {
         shadow: 'sm',
         elevation: 1,
-        light: { background: 'surface', border: 'transparent' },
-        dark: { background: 'surface', border: 'transparent' },
+        light: {
+          background: 'oklch(0.96728 0.01181 313.217)',
+          border: 'transparent',
+        },
+        dark: {
+          background: 'oklch(0.22652 0.00999 303.714)',
+          border: 'transparent',
+        },
       },
-      accent: { opacity: 1 },
+      primary: { opacity: 1 },
     },
     focus: { style: 'outline', offset: 2 },
     disabled: {
@@ -292,7 +279,7 @@ export const material = defineTheme({
       thumb: {
         on: { pointer: 20, touch: 24 },
         press: { pointer: 22, touch: 28 },
-        face: { light: 'muted-foreground', dark: 'faint' },
+        face: 'muted-foreground',
         gradient: null,
         edge: 'transparent',
         shadow: null,
@@ -326,7 +313,7 @@ export const material = defineTheme({
         shadow: null,
         elevation: 0,
         light: { background: 'secondary', border: 'transparent' },
-        dark: { background: 'secondary', border: 'transparent' },
+        dark: { border: 'transparent' },
       },
     },
     well: { edge: 'none' },

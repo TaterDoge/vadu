@@ -55,7 +55,7 @@ export type ItemProps = ViewProps & {
    */
   size?: ItemSize;
   /** The row's words — its title and its description — are selected and copied together (default
-   * `true`), in the brand's tint; `false` leaves them to the platform, as a row that is itself
+   * `true`), in the primary's tint; `false` leaves them to the platform, as a row that is itself
    * pressable needs (its drag is the press).
    * @default true
    */

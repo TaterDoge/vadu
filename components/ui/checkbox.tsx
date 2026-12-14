@@ -224,7 +224,7 @@ interface CheckboxLook {
  * sinking by `press.compactScale` while its row (the `group`) is pressed. `CheckboxMark` fills it.
  */
 function checkboxLook(o?: ChoiceOptions): CheckboxLook {
-  /** The face a chosen box turns over to; the accent where the theme states none. */
+  /** The face a chosen box turns over to; the `primary` surface where the theme states none. */
   const face = (): ViewStyle =>
     choiceLook().checkedStyle ?? surface('primary').style;
   const box = (): ViewStyle => {

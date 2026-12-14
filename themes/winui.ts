@@ -54,15 +54,12 @@ export const winui = defineTheme({
       card: 'oklch(0.98809 0 0)',
       popover: 'oklch(0.98212 0 0)',
       muted: 'oklch(0.94912 0 0)',
-      surface: 'oklch(0.98809 0 0)',
       foreground: 'oklch(0.21779 0 0)',
       'muted-foreground': 'oklch(0.47478 0 0)',
-      faint: 'oklch(0.62006 0 0)',
       primary: 'oklch(0.49147 0.15959 254.594)',
       'primary-foreground': 'oklch(1 0 0)',
       secondary: 'oklch(0.98809 0 0)',
       accent: 'oklch(0.93705 0 0)',
-      brand: 'oklch(0.38687 0.14996 259)',
       border: 'oklch(0.92191 0 0)',
       line: 'oklch(0.89 0 0)',
       input: 'oklch(0.62006 0 0)',
@@ -77,15 +74,12 @@ export const winui = defineTheme({
       card: 'oklch(0.28908 0 0)',
       popover: 'oklch(0.29313 0 0)',
       muted: 'oklch(0.22645 0 0)',
-      surface: 'oklch(0.29716 0 0)',
       foreground: 'oklch(1 0 0)',
       'muted-foreground': 'oklch(0.84522 0 0)',
-      faint: 'oklch(0.67312 0 0)',
       primary: 'oklch(0.80403 0.12199 230.822)',
       'primary-foreground': 'oklch(0 0 0)',
       secondary: 'oklch(0.29716 0 0)',
       accent: 'oklch(0.31714 0 0)',
-      brand: 'oklch(0.8943 0.08425 214.859)',
       border: 'oklch(0.30919 0 0)',
       line: 'oklch(0.36 0 0)',
       input: 'oklch(0.68622 0 0)',
@@ -97,23 +91,19 @@ export const winui = defineTheme({
     },
     tints: {
       light: {
-        brand: 'oklch(0.91469 0.01564 247.999)',
+        primary: 'oklch(0.91469 0.01564 247.999)',
         info: 'oklch(0.9521 0.01859 242.967)',
         warning: 'oklch(0.96621 0.05066 93.747)',
         destructive: 'oklch(0.9462 0.02418 11.286)',
         success: 'oklch(0.94958 0.04104 143.026)',
       },
       dark: {
-        brand: 'oklch(0.30508 0.01746 227.257)',
+        primary: 'oklch(0.30508 0.01746 227.257)',
         info: 'oklch(0.30996 0.04454 249.438)',
         warning: 'oklch(0.33731 0.04713 83.238)',
         destructive: 'oklch(0.30954 0.04407 22.054)',
         success: 'oklch(0.34726 0.05298 114.732)',
       },
-    },
-    chart: {
-      light: ['primary', 'success', 'warning', 'destructive', 'input'],
-      dark: ['primary', 'success', 'warning', 'destructive', 'input'],
     },
   },
   metrics: {
@@ -282,7 +272,7 @@ export const winui = defineTheme({
           border: 'oklch(1 0 0 / 0.071)',
         },
       },
-      accent: {
+      primary: {
         opacity: 1,
         background: {
           light: 'oklch(0.5773 0.13223 250.006)',
@@ -467,8 +457,8 @@ export const winui = defineTheme({
           'WinUI ControlStrokeColorDefault / TextControlBorderBrush: a 1px stroke; the field fill does not separate from a card, so the stroke stays below 3:1',
       },
       {
-        fg: 'feedback.press.accent.foreground',
-        bg: 'feedback.press.accent.background',
+        fg: 'feedback.press.primary.foreground',
+        bg: 'feedback.press.primary.background',
         source:
           'WinUI TextOnAccentFillColorSecondary on AccentFillColorTertiary while pressed',
       },

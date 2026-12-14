@@ -51,7 +51,7 @@ export const ALERT_ICON = 16;
  * terminal draws no icons), then `AlertTitle` and `AlertDescription`.
  *
  * The notice is one selection: a drag or Select All takes its title and its note together, in the
- * brand's tint (`selectionClass`), and `selectable={false}` leaves the texts to the platform. An
+ * primary's tint (`selectionClass`), and `selectable={false}` leaves the texts to the platform. An
  * icon and anything else the app draws are not text, so they never join it.
  */
 export function Alert(props: AlertProps) {
@@ -179,7 +179,8 @@ const alertLook: AlertLook = {
     gridRowStart: 1,
     fontSize: density.body,
     fontWeight: font.weight('label'),
-    color: variant === 'destructive' ? colors.destructive : colors.foreground,
+    color:
+      variant === 'destructive' ? colors.destructive : colors.cardForeground,
     numberOfLines: 1,
   }),
   descriptionFrame: (): ViewStyle => ({

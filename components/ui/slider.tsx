@@ -50,7 +50,7 @@ import {
 /**
  * `nsh/base`'s Slider on the theme's slider recipe, with `sliderFill` for a run of your own.
  * Every base prop passes through; the look's classes / styles are defaults the caller can override.
- * Put a {@link SliderValue} among its children to print the value beside the rail.
+ * Put a {@link SliderValue} among its children to print the value beside the track.
  */
 export type SliderProps = Omit<BaseSliderProps, 'onChange' | 'onChangeEnd'> & {
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this slider. */
@@ -61,7 +61,7 @@ export type SliderProps = Omit<BaseSliderProps, 'onChange' | 'onChangeEnd'> & {
   onValueCommit?: (value: SliderValue, details: ChangeDetails) => void;
 };
 
-/** A slider on the shared rail and citrus fill. */
+/** A slider on the shared `track` and the primary fill. */
 export function Slider(props: SliderProps) {
   const [, rest] = split(props, [
     'id',
@@ -207,7 +207,7 @@ type SliderContextValue = {
 const SliderContext = context<SliderContextValue | null>(null);
 
 /**
- * The slider's value, among the `Slider`'s children: beside a horizontal rail, or above a vertical
+ * The slider's value, among the `Slider`'s children: beside a horizontal track, or above a vertical
  * one. `format` prints each number (`(value) => `${value}%``); a range formats each end and joins
  * them with an en dash.
  */
@@ -221,7 +221,7 @@ export function SliderValue(props: {
 }) {
   const ctx = SliderContext();
   // The horizontal column keeps its 42-point width. A vertical readout is only as wide as
-  // its digits and sits centered over the rail.
+  // its digits and sits centered over the track.
   const column = () =>
     `${
       ctx?.vertical()
@@ -244,9 +244,9 @@ export function SliderValue(props: {
 }
 
 // The look the shell wears: not exported, as no caller paints a slider of its own. `sliderFill` is
-// the one part a caller spreads, for a run that starts past the rail's start.
+// the one part a caller spreads, for a run that starts past the track's start.
 
-/** Default vertical slider rail length per tier. */
+/** Default vertical slider track length per tier. */
 const VERTICAL_LENGTH = { pointer: 128, touch: 144 } as const;
 
 /** The thumb a slider draws: the theme's `slider` recipe. Its groove is `control("track")`. */
@@ -254,7 +254,7 @@ const slots = () => control('slider');
 
 /** Options of `sliderLook`. */
 interface SliderLookOptions {
-  /** A vertical slider: rotated rail, and a track band as tall as the thumb. */
+  /** A vertical slider: rotated track, and a band as tall as the thumb. */
   vertical: () => boolean;
 }
 
@@ -301,8 +301,8 @@ function sliderLook(o: SliderLookOptions) {
   };
 
   return {
-    // A vertical value sits above the rail (`flex-col-reverse`: the slider is the first child).
-    // It does not take `flex-1`: the rail keeps the height its band asks for.
+    // A vertical value sits above the track (`flex-col-reverse`: the slider is the first child).
+    // It does not take `flex-1`: the track keeps the height its band asks for.
     get class(): string | undefined {
       return o.vertical()
         ? 'flex-col-reverse items-center gap-1'
@@ -329,12 +329,12 @@ function sliderLook(o: SliderLookOptions) {
     },
     get indicatorClass(): string {
       const h = slots();
-      const rail = o.vertical()
+      const band = o.vertical()
         ? `w-[${h.height}px] h-full`
         : `h-[${h.height}px]`;
       const r = control('track');
       return [
-        `${rail} rounded-full`,
+        `${band} rounded-full`,
         lookClasses({ backgroundColor: r.face }).class,
       ]
         .filter(Boolean)
@@ -344,14 +344,14 @@ function sliderLook(o: SliderLookOptions) {
       const r = control('track');
       return r.shadow === undefined ? {} : { boxShadow: r.shadow };
     },
-    /** The rail's run: the accent along it, edged where the rail is graved in. */
+    /** The track's run: the primary along it, edged where the track is graved in. */
     get rangeClass(): string {
-      return ['rounded-full', lookClasses(accentFill(o.vertical())).class]
+      return ['rounded-full', lookClasses(primaryFill(o.vertical())).class]
         .filter(Boolean)
         .join(' ');
     },
     get rangeStyle(): ViewStyle {
-      return lookClasses(accentFill(o.vertical())).rest ?? {};
+      return lookClasses(primaryFill(o.vertical())).rest ?? {};
     },
     // The keyboard's ring on the thumb that has the focus (`focus-visible:`:
     // not after a press or a drag).
@@ -397,7 +397,7 @@ function sliderLook(o: SliderLookOptions) {
           .filter(Boolean)
           .join(' ');
       }
-      // A glass thumb turns clear while it is held (`draggingOpacity`), so the rail shows through it;
+      // A glass thumb turns clear while it is held (`draggingOpacity`), so the track shows through it;
       // one whose material is drawn clears in the shader instead (`createThumbGlass`).
       const lift =
         h.thumbDraggingOpacity === 1 || thumbMaterial()
@@ -458,25 +458,25 @@ function createThumbGlass() {
 }
 
 /**
- * A `Slider`'s fill (`rangeStyle`): the accent's run along the rail, a
+ * A `Slider`'s fill (`rangeStyle`): the primary's run along the track, a
  * little lighter at the top, edged a shade deeper. `from` and `to` are the
  * two ends, from 0 to 1.
  *
- * When `from` is at or before the rail's start, only the color comes back.
+ * When `from` is at or before the track's start, only the color comes back.
  * nsh then sizes the run itself — a single value from the start, a range
  * between the thumbs — and an inline edge would freeze that while a thumb
  * is dragged. When `from` is past the start, the fill's own edges are set
  * too (an equalizer lit from the middle). The two arguments are ordered by
  * `min` / `max`, so a span that reaches back to the start still places
  * itself when the farther end is passed first (`sliderFill(0.5, 0, true)`
- * lights the bottom half of a vertical rail).
+ * lights the bottom half of a vertical track).
  */
 export function sliderFill(
   from: number,
   to: number,
   vertical = false,
 ): ViewStyle {
-  const color = accentFill(vertical);
+  const color = primaryFill(vertical);
   if (from <= 0) return color;
   return { ...color, ...fillSpan(from, to, vertical) };
 }
@@ -484,7 +484,7 @@ export function sliderFill(
 // Private helpers
 
 /** The value column's label (`<Text class={sliderValueClass}>`): 42 points, right aligned,
- * monospaced, its line as tall as its type so it centers on the rail. */
+ * monospaced, its line as tall as its type so it centers on the track. */
 const sliderValueClass =
   'w-[42px] text-right font-mono text-[11px] leading-none';
 
@@ -493,10 +493,10 @@ const sliderValueInk = () =>
   inkClass(alpha(colors.foreground, feedback.passive.valueOpacity));
 
 /**
- * The `fill` finish's color and edge. A vertical rail turns the theme's gradient a quarter turn. A
- * groove that is graved in (`track.shade`) edges its run, so the run sits in the hollow the rail is.
+ * The `fill` finish's color and edge. A vertical track turns the theme's gradient a quarter turn. A
+ * groove that is graved in (`track.shade`) edges its run, so the run sits in the hollow the track is.
  */
-function accentFill(vertical: boolean): ViewStyle {
+function primaryFill(vertical: boolean): ViewStyle {
   const fill = fillStyle();
   const graved = control('track').hasShade;
   return {
@@ -523,7 +523,7 @@ function fillSpan(from: number, to: number, vertical: boolean): ViewStyle {
   return vertical
     ? { bottom: start, top: end, left: 0, right: 0 }
     : {
-        // physical: a horizontal rail measures from the left, not the reading direction.
+        // physical: a horizontal track measures from the left, not the reading direction.
         left: start,
         right: end,
         top: 0,

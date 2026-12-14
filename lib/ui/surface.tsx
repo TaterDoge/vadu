@@ -714,10 +714,8 @@ function progressiveBlurStyle(options?: ProgressiveBlurOptions): ViewStyle {
   const edge = options?.edge ?? 'top';
   const blur = options?.blur ?? 20;
   const fadeStop = Math.round((options?.fadeStop ?? 0.68) * 100);
-  const mask =
-    edge === 'bottom'
-      ? `linear-gradient(to top, black 0%, transparent ${fadeStop}%)`
-      : `linear-gradient(to bottom, black 0%, transparent ${fadeStop}%)`;
+  // color: mask coverage (opaque at the edge), not a paint
+  const mask = `linear-gradient(${edge === 'bottom' ? 'to top' : 'to bottom'}, black 0%, transparent ${fadeStop}%)`;
   return {
     backdropFilter: `blur(${blur}px)`,
     maskImage: mask,

@@ -5,6 +5,13 @@ import { base } from '../lib/ui/base';
  */
 import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
 
+/**
+ * `systemBlue` is the platform's own link and accent ink; it is 4.02:1 on the light page and 3.82:1
+ * on the dark popover, so it stays as Apple draws it rather than being darkened into another blue.
+ */
+const APPLE_ACCENT_INK =
+  "Apple systemBlue (#007AFF) links and accents: the platform's colour stays as drawn at 4.02:1 on the light page (3.82:1 on the dark popover), below the 4.5 text floor";
+
 const sheen = (mode: 'light' | 'dark') =>
   [
     {
@@ -57,10 +64,8 @@ export const apple = defineTheme({
       card: 'oklch(1 0 0)',
       popover: 'oklch(1 0 0)',
       muted: 'oklch(0.93459 0.00268 286.348)',
-      surface: 'oklch(0.95241 0.00133 286.375)',
       foreground: 'oklch(0 0 0)',
       'muted-foreground': 'oklch(0.6347 0.0059 286.23)',
-      faint: 'oklch(0.82403 0.00276 286.339)',
       primary: 'oklch(0.60276 0.21771 257.424)',
       'primary-foreground': 'oklch(1 0 0)',
       secondary: 'oklch(0.95241 0.00133 286.375)',
@@ -81,10 +86,8 @@ export const apple = defineTheme({
       card: 'oklch(0.22728 0.00382 286.092)',
       popover: 'oklch(0.2939 0.00358 286.177)',
       muted: 'oklch(0.31868 0.00703 285.994)',
-      surface: 'oklch(0.31868 0.00703 285.994)',
       foreground: 'oklch(1 0 0)',
       'muted-foreground': 'oklch(0.68188 0.01016 286.127)',
-      faint: 'oklch(0.46933 0.00797 286.089)',
       primary: 'oklch(0.62425 0.20558 255.486)',
       'primary-foreground': 'oklch(1 0 0)',
       secondary: 'oklch(0.31868 0.00703 285.994)',
@@ -99,22 +102,6 @@ export const apple = defineTheme({
       destructive: 'oklch(0.6633 0.22361 28.292)',
     },
     tintAlpha: { light: 0.12, dark: 0.12 },
-    chart: {
-      light: [
-        'oklch(0.60276 0.21771 257.424)',
-        'oklch(0.73032 0.19438 147.444)',
-        'oklch(0.76524 0.17521 62.574)',
-        'oklch(0.61489 0.21292 312.411)',
-        'oklch(0.65421 0.23214 28.659)',
-      ],
-      dark: [
-        'oklch(0.62425 0.20558 255.486)',
-        'oklch(0.75555 0.20825 146.984)',
-        'oklch(0.78237 0.17106 67.223)',
-        'oklch(0.65605 0.22741 312.416)',
-        'oklch(0.6633 0.22361 28.292)',
-      ],
-    },
   },
   metrics: {
     height: { touch: { md: 44, lg: 56 } },
@@ -156,7 +143,7 @@ export const apple = defineTheme({
       dark: { background: 'oklch(0.29471 0.00718 285.951)' },
     },
     raised: {
-      background: { color: 'surface', alpha: 0.72 },
+      background: { color: 'secondary', alpha: 0.72 },
       light: {
         border: 'transparent',
         material: appleVibrancy('thin', 'light'),
@@ -249,7 +236,7 @@ export const apple = defineTheme({
           border: 'transparent',
         },
       },
-      accent: { opacity: 0.72 },
+      primary: { opacity: 0.72 },
     },
     disabled: {
       contentOpacity: 0.4,
@@ -280,13 +267,13 @@ export const apple = defineTheme({
       },
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
       pressed: { face: 'primary' },
-      secondary: { face: 'surface', edge: 'none' },
+      secondary: { face: 'secondary', edge: 'none' },
       destructive: { edge: 'none' },
       shade: 'none',
     },
     badge: { corner: 'full', field: { corner: 'full' } },
     field: {
-      face: { dark: 'surface' },
+      face: { dark: 'secondary' },
       edge: {
         color: { light: 'border', dark: 'input' },
         bottom: { light: 'border', dark: 'input' },
@@ -296,7 +283,7 @@ export const apple = defineTheme({
     choice: {
       corner: { pointer: 4 },
       cell: 'full',
-      face: { light: 'muted', dark: 'surface' },
+      face: { light: 'muted', dark: 'secondary' },
       shade: 'none',
       edge: { color: 'none', disabled: 'none' },
     },
@@ -414,11 +401,6 @@ export const apple = defineTheme({
         source: 'Apple secondaryLabel (#3C3C43 at 60%)',
       },
       {
-        fg: 'muted-foreground',
-        bg: 'surface',
-        source: 'Apple secondaryLabel (#3C3C43 at 60%)',
-      },
-      {
         fg: 'primary-foreground',
         bg: 'primary',
         source: 'white on Apple systemBlue',
@@ -428,7 +410,9 @@ export const apple = defineTheme({
         bg: 'surface.primary',
         source: 'white on Apple systemBlue',
       },
-      { fg: 'brand', bg: 'background', source: 'Apple systemBlue links' },
+      { fg: 'primary', bg: 'background', source: APPLE_ACCENT_INK },
+      { fg: 'primary', bg: 'card', source: APPLE_ACCENT_INK },
+      { fg: 'primary', bg: 'popover', source: APPLE_ACCENT_INK },
     ],
   },
 });

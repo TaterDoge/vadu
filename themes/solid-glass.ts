@@ -69,15 +69,12 @@ export const solidGlass = defineTheme({
       card: 'oklch(0.95776 0.00577 264.532)',
       popover: 'oklch(0.98192 0.00286 264.542)',
       muted: 'oklch(0.3 0.02 265 / 0.07)',
-      surface: 'oklch(1 0 0 / 0.55)',
       foreground: 'oklch(0.16 0 0)',
       'muted-foreground': 'oklch(0.47 0 0)',
-      faint: 'oklch(0.7 0 0)',
       primary: 'oklch(0.2 0 0)',
       'primary-foreground': 'oklch(0.985 0 0)',
       secondary: 'oklch(1 0 0 / 0.55)',
       accent: 'oklch(0.3 0.02 265 / 0.09)',
-      brand: 'oklch(0.49 0.12 165)',
       border: 'oklch(0.3 0.02 265 / 0.13)',
       line: 'var(--border)',
       input: 'oklch(0.3 0.02 265 / 0.14)',
@@ -92,15 +89,12 @@ export const solidGlass = defineTheme({
       card: 'oklch(0.23075 0 0)',
       popover: 'oklch(0.21779 0 0)',
       muted: 'oklch(1 0 0 / 0.07)',
-      surface: 'oklch(1 0 0 / 0.07)',
       foreground: 'oklch(0.985 0 0)',
       'muted-foreground': 'oklch(0.72 0 0)',
-      faint: 'oklch(0.52 0 0)',
       primary: 'oklch(0.94 0 0)',
       'primary-foreground': 'oklch(0.18 0 0)',
       secondary: 'oklch(1 0 0 / 0.07)',
       accent: 'oklch(1 0 0 / 0.08)',
-      brand: 'oklch(0.78 0.13 166)',
       border: 'oklch(1 0 0 / 0.11)',
       line: 'var(--border)',
       input: 'oklch(1 0 0 / 0.08)',
@@ -112,24 +106,10 @@ export const solidGlass = defineTheme({
     },
     tintAlpha: { dark: 0.1 },
     tints: {
-      light: { brand: 'oklch(0.68 0.13 165 / 0.12)' },
-      dark: { brand: 'oklch(0.78 0.13 166 / 0.15)' },
-    },
-    chart: {
-      light: [
-        'oklch(0.7 0 0)',
-        'oklch(0.54 0 0)',
-        'oklch(0.44 0 0)',
-        'oklch(0.35 0 0)',
-        'oklch(0.27 0 0)',
-      ],
-      dark: [
-        'oklch(0.94 0 0)',
-        'oklch(0.83 0 0)',
-        'oklch(0.69 0 0)',
-        'oklch(0.56 0 0)',
-        'oklch(0.44 0 0)',
-      ],
+      // Monochrome, like the rest of the theme: the primary's own grey, not a hue, so a
+      // `tone="primary"` badge is a grey wash under the near-black ink.
+      light: { primary: 'oklch(0.2 0 0 / 0.12)' },
+      dark: { primary: 'oklch(0.94 0 0 / 0.15)' },
     },
   },
   elevation: {
@@ -218,12 +198,12 @@ export const solidGlass = defineTheme({
       },
     },
     glass: {
-      background: 'surface',
+      background: 'secondary',
       border: 'line',
       // Clears the base `blur(20px)` so this layer uses the `liquid-glass` WGSL shader directly.
       backdropFilter: null,
       light: {
-        background: 'surface',
+        background: 'secondary',
         material: solidLiquidGlass(
           'clear',
           { light: 0.14, dark: 0.12 },
@@ -231,8 +211,8 @@ export const solidGlass = defineTheme({
           'light',
         ),
       },
-      // Dark `surface` is white at 0.07. The fallback opacity is 0.76, so this face uses the
-      // dark card at 0.72 instead of raising the shared `surface` token.
+      // Dark `secondary` is white at 0.07. The fallback opacity is 0.76, so this face uses the
+      // dark card at 0.72 instead of raising the shared translucent token.
       dark: {
         background: { color: 'card', alpha: 0.72 },
         material: solidLiquidGlass(

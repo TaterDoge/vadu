@@ -30,9 +30,9 @@ import {
   Minus,
   Plus,
 } from '../../lib/ui/icons';
-import { inkClass, joinClass } from '../../lib/ui/look';
+import { inkClass, joinClass, strokeWidthClass } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
-import { colors, control, terminal } from '../../lib/ui/theme';
+import { colors, control, stroke, terminal } from '../../lib/ui/theme';
 import { type Live, pointer } from '../../lib/ui/utils';
 
 /**
@@ -161,11 +161,14 @@ export function NumberInput(props: NumberInputProps) {
 
 // Private number-input primitives.
 
-/** The step buttons' feedback: lit under the pointer, darker while pressed, faded where a step does nothing. */
+/** The step buttons' feedback: lit under the pointer, darker while pressed, faded where a step does nothing.
+ * Their wash is the neutral one (`muted`, then the control surface), not the accent: a glyph's ink is
+ * a prop (a node strokes on a canvas) and cannot follow a state class, so it keeps the muted ink it
+ * is drawn for and the fill behind it stays a ground `muted-foreground` is read on. */
 const stepPress = () =>
   terminal
     ? `justify-center ${disabledClass()}`
-    : `items-center justify-center ${motionClass('colors')} enabled:hover:bg-accent active:bg-surface ${disabledClass()}`;
+    : `items-center justify-center ${motionClass('colors')} enabled:hover:bg-muted active:bg-secondary ${disabledClass()}`;
 
 /**
  * A number input's parts as classes (`NumberInput`'s `class` and its
@@ -201,11 +204,14 @@ const numberInputClasses = {
   get press(): string {
     return stepPress();
   },
-  stepBefore: (width: string) => `${width} ${stepPress()} border-r border-line`,
-  stepAfter: (width: string) => `${width} ${stepPress()} border-l border-line`,
-  pair: (width: string) => `${width} border-l border-line`,
+  stepBefore: (width: string) =>
+    `${width} ${stepPress()} ${strokeWidthClass('right', stroke.hairline)} border-line`,
+  stepAfter: (width: string) =>
+    `${width} ${stepPress()} ${strokeWidthClass('left', stroke.hairline)} border-line`,
+  pair: (width: string) =>
+    `${width} ${strokeWidthClass('left', stroke.hairline)} border-line`,
   pairButton: (top: boolean) =>
-    `flex-1 ${stepPress()}${top ? ' border-b border-line' : ''}`,
+    `flex-1 ${stepPress()}${top ? ` ${strokeWidthClass('bottom', stroke.hairline)} border-line` : ''}`,
 };
 
 // Private helpers & looks

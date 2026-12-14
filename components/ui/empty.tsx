@@ -19,7 +19,7 @@ export type EmptyMediaVariant = 'default' | 'icon';
 
 /** An empty state's props: every `nsh` view prop passes through; `style` goes over the look's. */
 export type EmptyProps = ViewProps & {
-  /** Its words are selected and copied together (default `true`), in the brand's tint; `false` leaves them to the platform.
+  /** Its words are selected and copied together (default `true`), in the primary's tint; `false` leaves them to the platform.
    * @default true
    */
   selectable?: boolean;

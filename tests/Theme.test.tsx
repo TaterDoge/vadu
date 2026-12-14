@@ -148,7 +148,7 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       await app.press('id:accent-' + accent);
       const selected = status(app);
       expect(selected.primary).toBe(selected[accent]);
-      expect(selected.brand).toBe(selected.primary);
+      expect(selected.chartPrimary).toBe(selected.primary);
       expect(selected.accentSurface).toBe(selected.primary);
       expect(selected.border).toBe(preset.border);
       expect(selected.focus).toEqual(preset.focus);
@@ -161,7 +161,7 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
     expect(status(app)).toMatchObject({
       primary: preset.primary,
       primaryForeground: preset.primaryForeground,
-      brand: preset.brand,
+      chartPrimary: preset.primary,
       accentSurface: preset.accentSurface,
     });
   }

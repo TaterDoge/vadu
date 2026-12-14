@@ -409,7 +409,7 @@ function toastCloseLook() {
   };
 }
 
-/** The bar's track: the theme's rail, 4 points high in the toast's corners. */
+/** The bar's track: the theme's `track` recipe, 4 points high in the toast's corners. */
 function toastProgressTrack(): ViewStyle {
   return {
     height: 4,

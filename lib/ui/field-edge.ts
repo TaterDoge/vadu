@@ -5,6 +5,7 @@
 import type { ViewStyle } from 'nsh';
 
 import { focusRingClass } from './feedback';
+import { lookClasses } from './look';
 import { motionClass } from './motion';
 import {
   activeSpec,
@@ -86,11 +87,14 @@ export function fieldEdgeWidths(field: FieldLook): ViewStyle {
     : { borderWidth: width };
 }
 
-/** `fieldEdgeWidths` for a frame drawn in classes: `border` all round, `border-b` for a line, or empty when borderless. */
+/** `fieldEdgeWidths` for a frame drawn in classes: the theme's field edge width on every side, on
+ * its bottom edge alone for a line, or empty when borderless. */
 export function fieldEdgeClass(field: FieldLook): string {
   const look = fieldDrawn(field);
   if (look.width === 0) return '';
-  return look.edges === 'bottom' ? 'border-b' : 'border';
+  return look.edges === 'bottom'
+    ? lookClasses({ borderBottomWidth: look.width }).class
+    : lookClasses({ borderWidth: look.width }).class;
 }
 
 /** Total vertical edge thickness in points (both top and bottom, bottom alone, or 0 when borderless). */
@@ -181,20 +185,20 @@ function fieldFocusLine(state: EdgeFocus): string {
   return line;
 }
 
-/** The focus colour for a field: `destructive` when invalid, `ring` when `field.focus.colour` names it, else `brand`. */
+/** The focus colour for a field: `destructive` when invalid, `ring` when `field.focus.colour` names it, else `primary`. */
 export function fieldFocusTone(field: FieldLook, invalid = false): string {
   if (invalid) return colors.destructive;
   const look = fieldDrawn(field);
-  if (look.focusLine) return colors.brand;
+  if (look.focusLine) return colors.primary;
   if (look.focusUsesRing) return colors.ring;
-  return colors.brand;
+  return colors.primary;
 }
 
 /**
- * A field whose focus is its brand outline (`field.focus.color: brand`): two control strokes wide,
+ * A field whose focus is its primary outline (`field.focus.color: primary`): two control strokes wide,
  * one stroke inside the edge, both read from `stroke.control` rather than written as a number.
  */
-const brandFocus = (): FocusRingValues => ({
+const primaryFocus = (): FocusRingValues => ({
   style: 'outline',
   width: 2 * stroke.control,
   offset: -stroke.control,
@@ -215,7 +219,7 @@ export function fieldFocusEdge(field: FieldLook, tone: string): ViewStyle {
     };
   }
   if (!look.focusUsesRing) {
-    const ring = brandFocus();
+    const ring = primaryFocus();
     return {
       outlineStyle: 'solid',
       outlineWidth: ring.width,
@@ -238,7 +242,7 @@ export function fieldFocusFace(field: FieldLook): ViewStyle {
 interface EdgeOptions {
   /** The edge at rest: a border color class (`border-input`). */
   rest: string;
-  /** Draw the edge under the pointer (`border-faint`); none for a field that takes no hover. */
+  /** Draw the edge under the pointer (`border-muted-foreground`); none for a field that takes no hover. */
   hover?: boolean;
   /** The variant the hover takes (`hover`, `enabled:hover`). */
   hoverVariant?: string;
@@ -253,66 +257,66 @@ interface EdgeOptions {
 const FOCUS_CLASSES = {
   focus: {
     border: {
-      brand: 'focus:border-brand',
+      primary: 'focus:border-primary',
       ring: 'focus:border-ring',
       destructive: 'focus:border-destructive',
     },
     bottom: {
-      brand: 'focus:border-b-brand',
+      primary: 'focus:border-b-primary',
       destructive: 'focus:border-b-destructive',
     },
     hoverBorder: {
       hover: {
-        brand: 'hover:focus:border-brand',
+        primary: 'hover:focus:border-primary',
         ring: 'hover:focus:border-ring',
         destructive: 'hover:focus:border-destructive',
       },
       'enabled:hover': {
-        brand: 'enabled:hover:focus:border-brand',
+        primary: 'enabled:hover:focus:border-primary',
         ring: 'enabled:hover:focus:border-ring',
         destructive: 'enabled:hover:focus:border-destructive',
       },
     },
     hoverBottom: {
       hover: {
-        brand: 'hover:focus:border-b-brand',
+        primary: 'hover:focus:border-b-primary',
         destructive: 'hover:focus:border-b-destructive',
       },
       'enabled:hover': {
-        brand: 'enabled:hover:focus:border-b-brand',
+        primary: 'enabled:hover:focus:border-b-primary',
         destructive: 'enabled:hover:focus:border-b-destructive',
       },
     },
   },
   'focus-within': {
     border: {
-      brand: 'focus-within:border-brand',
+      primary: 'focus-within:border-primary',
       ring: 'focus-within:border-ring',
       destructive: 'focus-within:border-destructive',
     },
     bottom: {
-      brand: 'focus-within:border-b-brand',
+      primary: 'focus-within:border-b-primary',
       destructive: 'focus-within:border-b-destructive',
     },
     hoverBorder: {
       hover: {
-        brand: 'hover:focus-within:border-brand',
+        primary: 'hover:focus-within:border-primary',
         ring: 'hover:focus-within:border-ring',
         destructive: 'hover:focus-within:border-destructive',
       },
       'enabled:hover': {
-        brand: 'enabled:hover:focus-within:border-brand',
+        primary: 'enabled:hover:focus-within:border-primary',
         ring: 'enabled:hover:focus-within:border-ring',
         destructive: 'enabled:hover:focus-within:border-destructive',
       },
     },
     hoverBottom: {
       hover: {
-        brand: 'hover:focus-within:border-b-brand',
+        primary: 'hover:focus-within:border-b-primary',
         destructive: 'hover:focus-within:border-b-destructive',
       },
       'enabled:hover': {
-        brand: 'enabled:hover:focus-within:border-b-brand',
+        primary: 'enabled:hover:focus-within:border-b-primary',
         destructive: 'enabled:hover:focus-within:border-b-destructive',
       },
     },
@@ -320,8 +324,8 @@ const FOCUS_CLASSES = {
 } as const;
 
 const HOVER_EDGE_CLASS = {
-  hover: 'hover:border-faint',
-  'enabled:hover': 'enabled:hover:border-faint',
+  hover: 'hover:border-muted-foreground',
+  'enabled:hover': 'enabled:hover:border-muted-foreground',
 } as const;
 
 /**
@@ -341,8 +345,8 @@ export function wellEdgeClasses(o: EdgeOptions): string {
   const line = drawn.focusLine;
   const borderless = drawn.width === 0;
   const usesRing = !line && drawn.focusUsesRing;
-  const lineTone = o.invalid ? 'destructive' : 'brand';
-  const ringTone = o.invalid ? 'destructive' : usesRing ? 'ring' : 'brand';
+  const lineTone = o.invalid ? 'destructive' : 'primary';
+  const ringTone = o.invalid ? 'destructive' : usesRing ? 'ring' : 'primary';
   const hoverEdge = own && (split || borderless) ? false : o.hover === true;
   // A field whose sides and bottom differ keeps both: the side color all round, the bottom's over it.
   const restClass =
@@ -362,7 +366,7 @@ export function wellEdgeClasses(o: EdgeOptions): string {
       ? ''
       : focusRingClass(focus, {
           tone: ringTone,
-          values: usesRing ? undefined : brandFocus(),
+          values: usesRing ? undefined : primaryFocus(),
           rest: true,
         });
   return [

@@ -4,7 +4,6 @@ import { Scrollbar } from '@/components/ui/scrollbar';
 import { presetTheme } from '@/lib/ui/preset';
 import { type AppTheme, defineTheme } from '@/lib/ui/schema';
 import { selectTheme } from '@/lib/ui/theme';
-import baseTheme from '@/theme.json';
 import apple from '@/themes/apple';
 import material from '@/themes/material';
 import shadcn from '@/themes/shadcn';
@@ -41,7 +40,6 @@ export function setupTheme() {
 function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
   const palette = accentPalettes[scheme];
   return {
-    brand: 'var(--primary)',
     primary: palette[accent],
     'primary-foreground':
       accent === 'amber' ? amberForeground : palette.foreground,
@@ -62,28 +60,7 @@ function applyTheme({ style, accent, mode }: AppearanceSettings) {
             dark: accentPalette(accent, 'dark'),
           },
         });
-  const baseVars = baseTheme.cssVars;
-  const selectedVars = selected.theme.cssVars;
-  selectTheme({
-    ...selected,
-    theme: {
-      ...selected.theme,
-      // 补回构建时主题的共用 token；品牌色跟随主色，切换强调色时一起变。
-      cssVars: {
-        theme: { ...baseVars.theme, ...selectedVars.theme },
-        light: {
-          ...baseVars.light,
-          ...selectedVars.light,
-          brand: 'var(--primary)',
-        },
-        dark: {
-          ...baseVars.dark,
-          ...selectedVars.dark,
-          brand: 'var(--primary)',
-        },
-      },
-    },
-  });
+  selectTheme(selected);
   setColorScheme(mode);
 }
 

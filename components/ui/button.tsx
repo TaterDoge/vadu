@@ -584,8 +584,8 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
  * shades (a raised button's inner shade, a filled one dims). Keyboard
  * focus: `feedback.focusRing()`. Disabled: half opacity, no hover or press (a filled one on the secondary surface, dimmed with its label). Pair it with
  * `buttonLabel` for the label and `buttonGlyph` for an icon. Its fill, edge, corner, ink, weight and opacity in every
- * state are `class` (under NSH's state variants), so an app's `class` overrides them — `selected:bg-brand` on a chosen
- * button, `text-brand` on its label; the rest is style.
+ * state are `class` (under NSH's state variants), so an app's `class` overrides them — `selected:bg-primary` on a chosen
+ * button, `text-primary` on its label; the rest is style.
  */
 export function buttonLook(
   variant: Live<ButtonVariant> = 'secondary',
@@ -714,7 +714,7 @@ function buttonStyles(
           ? outlinePress()
           : (() => {
               const intent = filled(variant)
-                ? 'accent'
+                ? 'primary'
                 : variant === 'destructive'
                   ? 'destructive'
                   : 'surface';
@@ -741,7 +741,7 @@ function buttonStyles(
 /**
  * The label of a `buttonLook` of the same options: 13 points with a pointer, 15 on a touch screen
  * (`sm` 12 / 14, `lg` 14 / 17). Its ink and its weight are the button's classes, which the label
- * inherits: `<Button class="text-brand font-bold">` restyles it.
+ * inherits: `<Button class="text-primary font-bold">` restyles it.
  */
 export function buttonLabel(o?: ButtonLookOptions): TextStyle {
   return {
@@ -825,7 +825,8 @@ function iconButtonClasses(o: IconButtonLookOptions): (string | undefined)[] {
 function iconButtonInk(o: IconButtonLookOptions, selected = false): string {
   if (selected) return control('button').pressed.ink;
   if (read(o.variant) === 'destructive') return colors.destructive;
-  return read(o.variant) === 'secondary' || read(o.variant) === 'outline'
+  if (read(o.variant) === 'secondary') return control('button').secondary.ink;
+  return read(o.variant) === 'outline'
     ? colors.foreground
     : colors.mutedForeground;
 }
@@ -883,7 +884,7 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
       if (read(o.disabled)) return undefined;
       const selected = !!read(o.selected);
       const intent = selected
-        ? 'accent'
+        ? 'primary'
         : destructive()
           ? 'destructive'
           : raised() || (outline() && control('button').outline.face)
@@ -990,7 +991,7 @@ function roundButtonInk(
 /**
  * The resting fill of a ghost control: none, bare until the pointer is over
  * it; in the terminal, which shows no hover until the pointer is there and no
- * outline to hint at one, a faint `secondary` band, so it reads as pressable.
+ * outline to hint at one, a soft `secondary` band, so it reads as pressable.
  */
 const ghostFill = () => (terminal ? token('secondary') : 'transparent');
 
@@ -1216,6 +1217,11 @@ const dimensions = (o?: ButtonLookOptions) =>
 const filled = (variant: ButtonVariant) => variant === 'default';
 
 /** A button's label ink, as the token the state layers mix (a theme that swaps fills draws none). */
+/**
+ * The ink a state layer mixes into a button's face: the pair of the face it is drawn on. A filled
+ * button's is its primary face's, a secondary button's the `secondary` fill's own where the theme
+ * fills with that colour (else the text's), and a bare variant's the text's.
+ */
 const buttonInk = (variant: ButtonVariant, selected = false): AnyColorKey =>
   filled(variant)
     ? 'primary-foreground'
@@ -1223,7 +1229,10 @@ const buttonInk = (variant: ButtonVariant, selected = false): AnyColorKey =>
       ? 'destructive'
       : (variant === 'secondary' || variant === 'outline') && selected
         ? 'primary-foreground'
-        : 'foreground';
+        : variant === 'secondary' &&
+            control('button').secondary.face?.color === colors.secondary
+          ? 'secondary-foreground'
+          : 'foreground';
 
 /** A secondary button's resting layer: its face, edge, and shade (`none` where flat). */
 function secondaryStyle(): ViewStyle {
@@ -1308,14 +1317,18 @@ function buttonInkAt(variant: ButtonVariant, state: ButtonInkState): string {
   if (state === 'disabled') return feedback.disabled.ink;
   if (filled(variant)) {
     return state === 'active'
-      ? feedback.pressedInk('accent')
+      ? feedback.pressedInk('primary')
       : surface('primary').ink;
   }
   if (variant === 'destructive') return control('button').destructive.ink;
   // Every other variant wears the theme's `button.pressed.*` ground while chosen, so its ink.
   if (state === 'selected') return control('button').pressed.ink;
   if (state === 'active') return feedback.pressedInk('surface');
-  return colors.foreground;
+  // A secondary button sits on the theme's secondary face, whose ink the theme states (the raised
+  // surface's, or the `secondary` fill's pair); the bare variants take the text's.
+  return variant === 'secondary'
+    ? control('button').secondary.ink
+    : colors.foreground;
 }
 
 /** The color of a button's icon now: the state the button is in, read where the icon is drawn. */
@@ -1441,7 +1454,7 @@ function roundButtonStyles(
     },
     get activeStyle(): ViewStyle | undefined {
       if (read(o.disabled)) return undefined;
-      const pressed = feedback.press(primary() ? 'accent' : 'surface', {
+      const pressed = feedback.press(primary() ? 'primary' : 'surface', {
         compact: true,
         ink: 'primary-foreground',
       }).activeStyle;

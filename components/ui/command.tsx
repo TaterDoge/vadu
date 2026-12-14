@@ -14,9 +14,18 @@ import {
 } from 'nsh/base';
 import { t } from 'nsh/i18n';
 
-import { disabledClass, pressedClass } from '../../lib/ui/feedback';
+import {
+  disabledClass,
+  fillInkClass,
+  pressedClass,
+} from '../../lib/ui/feedback';
 import { Check, Icon, type IconSource, Search } from '../../lib/ui/icons';
-import { joinClass, lookClasses } from '../../lib/ui/look';
+import {
+  hairlineSize,
+  joinClass,
+  lookClasses,
+  strokeWidthClass,
+} from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import {
   itemRadius,
@@ -27,7 +36,14 @@ import {
 } from '../../lib/ui/popup';
 import { controlSize } from '../../lib/ui/sizes';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
-import { colors, control, font, rounded, terminal } from '../../lib/ui/theme';
+import {
+  colors,
+  control,
+  font,
+  rounded,
+  stroke,
+  terminal,
+} from '../../lib/ui/theme';
 import { Kbd } from './kbd';
 
 /** Every prop of `nsh/base` Command, its row choice in the standard's form. */
@@ -66,7 +82,7 @@ function CommandKeys(props: {
   );
 }
 
-/** A section's heading: small capitals in the faint color. */
+/** A section's heading: small capitals in the muted text color. */
 export function CommandHeading(props: {
   group: CommandGroup;
   /** Tailwind classes on the heading. The look is style, so these stand alone. */
@@ -79,7 +95,7 @@ export function CommandHeading(props: {
   return (
     // Small capitals: an 11-point header, tracked out a little to read as a label.
     <Text
-      class={joinClass('text-faint', props.class)}
+      class={joinClass('text-muted-foreground', props.class)}
       classList={props.classList}
       style={[
         {
@@ -99,7 +115,7 @@ export function CommandHeading(props: {
 /**
  * A row's content: an icon, the label (and a `detail` under it), a `note`
  * at the end, the shortcut's keys with a pointer, and a check for the
- * item in effect. The icon and label take the brand color while
+ * item in effect. The icon and label take the primary color while
  * highlighted (`group-focus:`).
  */
 export function CommandRow(props: {
@@ -150,7 +166,7 @@ export function CommandRow(props: {
       </View>
       {props.note ? (
         <Text
-          class="text-faint"
+          class="text-muted-foreground"
           style={{ fontSize: size.detail, fontVariant: ['tabular-nums'] }}
         >
           {props.note}
@@ -306,7 +322,7 @@ const commandClasses = {
    * field is a raised band: the band spans the row, as the rows' do, and
    * its own padding sets its text where theirs starts.
    */
-  searchBar: `flex-row flex-nowrap items-center gap-2 border-b border-line ${terminal ? '' : 'px-3'}`,
+  searchBar: `flex-row flex-nowrap items-center gap-2 ${strokeWidthClass('bottom', stroke.hairline)} border-line ${terminal ? '' : 'px-3'}`,
   /**
    * The search field: shadcn/ui's `h-11` and `text-sm` with a pointer (44 and 14), NSH Gallery's
    * taller 48 and 16 on a touch screen.
@@ -314,17 +330,18 @@ const commandClasses = {
    * density: 44/48 with 14/16 text; no `metrics.height` step is 44/48 and no type role is 14/16
    * (`label` is 14/15).
    */
-  search: `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11 text-sm' : 'h-12 text-base'} text-foreground placeholder:text-muted-foreground`,
+  search: `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11 text-sm' : 'h-12 text-base'} text-popover-foreground placeholder:text-muted-foreground`,
   /** A section's header: its sides are the group's padding. */
   group: 'pt-2.5 pb-1',
   /** Between two sections: its sides are the separator's margin. */
-  separator: 'my-1 h-px bg-line',
-  /** A row: quiet until hovered (`list.item.hover`), focused per `list.item.highlight`, dimmed
-   * while disabled; its corners are the item's radius. */
+  separator: `my-1 ${hairlineSize(stroke.hairline)} bg-line`,
+  /** A row, drawn as a Select or Combobox option is: a transparent edge at rest; while highlighted
+   * (`focus:`, the keys or the pointer on it) the `list.item.highlight` tint and the theme's
+   * `list.item.edge`; dimmed while disabled; its corners are the item's radius. */
   get item(): string {
     return (
-      `group text-foreground ${motionClass('colors')} ` +
-      `${control('list').hoverClass} ${control('list').highlightClass(false)} ${pressedClass()} ${disabledClass()} ` +
+      `group ${strokeWidthClass('all', stroke.hairline)} border-transparent text-popover-foreground ${motionClass('colors')} ` +
+      `${control('list').highlightClass(true)} ${fillInkClass(control('list').highlightInk, 'focus')} ${pressedClass()} ${disabledClass()} ` +
       lookClasses(rounded(itemRadius())).class
     );
   },

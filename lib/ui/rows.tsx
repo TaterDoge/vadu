@@ -63,17 +63,21 @@ export interface ListRowLook {
  * so nothing moves.
  *
  * Its corner and its `accent` hover, pressed and disabled states are `class` (a `hover:`
- * `bg-…`), so the app's `class` overrides them (`<Checkbox {...listRow()} class="bg-destructive">`);
+ * `bg-…`), and the ink that hover names (`hover:text-accent-foreground`) is the row's own, so its
+ * content takes it by inheritance and the app's `class` overrides both
+ * (`<Checkbox {...listRow()} class="bg-destructive">`);
  * the row's layout, and the focus ring (an outline, which a class cannot say yet), are style.
  */
 export function listRow(o?: ListRowOptions): ListRowLook {
   return {
     get class(): string {
       return [
+        'text-foreground',
         lookClasses(listRowStyle(o)).class,
         read(o?.disabled)
           ? undefined
           : lookClasses(listRowHover(), 'hover').class,
+        read(o?.disabled) ? undefined : listRowHoverInk(),
         lookClasses(listRowActive(), 'active').class,
         lookClasses(listRowDisabled(), 'disabled').class,
       ]
@@ -118,6 +122,14 @@ function listRowStyle(o?: ListRowOptions): ViewStyle {
 /** The fill under the pointer. */
 function listRowHover(): ViewStyle {
   return { backgroundColor: colors.accent };
+}
+
+/**
+ * The ink that fill names: the accent's own pair. On the row, not on its label, so every view the row
+ * holds takes it by inheritance (`RowLabel` leaves its ink to the row it is in).
+ */
+function listRowHoverInk(): string {
+  return 'hover:text-accent-foreground';
 }
 
 /** The face while pressed. */
@@ -168,10 +180,11 @@ const DETAIL_WIDTH = 24 * TERMINAL_COLUMN;
 
 /**
  * A row's label and a quieter line under it (after it in the terminal):
- * `controlSize.label` in the text color, regular weight (`strong`: 600, the
+ * `controlSize.label`, regular weight (`strong`: 600, the
  * row that leads others, as a "Select all"), the detail 12 points with a
  * pointer, 13 on a touch screen, muted, wrapping rather than cut short
- * beside a control.
+ * beside a control. Its ink is the row's, inherited: a row states it (`listRow`'s
+ * `text-foreground`, and the accent pair under the pointer), so the label follows the fill it lies on.
  */
 export function RowLabel(props: {
   label: string;
@@ -189,7 +202,6 @@ export function RowLabel(props: {
       }
     >
       <Text
-        class={inkClass(colors.foreground)}
         style={{
           minWidth: terminal ? LABEL_WIDTH + TERMINAL_GAP : undefined,
           // The gap is the label's own end padding, so a label longer than its column still keeps

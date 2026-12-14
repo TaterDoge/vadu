@@ -56,7 +56,7 @@ export const HALO_ALPHA = 0.3;
  */
 export const RING_SEPARATOR = 1;
 
-/** A focus ring's shape: what `feedback.focus` states, or a control's own (a field's brand outline). */
+/** A focus ring's shape: what `feedback.focus` states, or a control's own (a field's primary outline). */
 export interface FocusRingValues {
   /** `halo` a translucent ring, `outline` a solid one, `double` a solid ring with a separator inside. */
   style: 'halo' | 'outline' | 'double';
@@ -74,7 +74,7 @@ export interface FocusRingOptions {
   offset?: number;
   /** Draw the ring inside the node: its offset is its width, negated. */
   inset?: boolean;
-  /** Draw another ring than the active `feedback.focus` (a field's brand outline). */
+  /** Draw another ring than the active `feedback.focus` (a field's primary outline). */
   values?: FocusRingValues;
 }
 
@@ -126,11 +126,11 @@ export const feedback = {
   },
   /**
    * Press interaction style (`activeStyle` + `transition`).
-   * Unifies press scale/translateY, Material state layer, secondary press surface swap, and accent press.
+   * Unifies press scale/translateY, Material state layer, secondary press surface swap, and primary press.
    */
   press(
     intent:
-      'surface' | 'accent' | 'ghost' | 'outline' | 'destructive' = 'surface',
+      'surface' | 'primary' | 'ghost' | 'outline' | 'destructive' = 'surface',
     o?: {
       compact?: boolean;
       also?: string;
@@ -153,19 +153,19 @@ export const feedback = {
     let shade: ViewStyle = {};
     if (p.overlay > 0) {
       shade = stateLayerStyle('pressed', o?.ink ?? 'foreground');
-    } else if (intent === 'accent') {
-      const pressedBg = resolveColor(p.accent.background);
+    } else if (intent === 'primary') {
+      const pressedBg = resolveColor(p.primary.background);
       if (pressedBg !== null) {
         shade = {
           ...surface('primary').style,
-          opacity: p.accent.opacity,
+          opacity: p.primary.opacity,
           backgroundColor: pressedBg,
           backgroundImage: 'none',
           borderColor: 'transparent',
           boxShadow: surfaceShadow('primary') ?? 'none',
         };
       } else {
-        shade = { ...surface('primary').style, opacity: p.accent.opacity };
+        shade = { ...surface('primary').style, opacity: p.primary.opacity };
       }
     } else if (intent === 'destructive') {
       shade = {
@@ -193,17 +193,17 @@ export const feedback = {
       transition,
     };
   },
-  /** Ink when accent or surface control is pressed. */
-  pressedInk(intent: 'accent' | 'surface'): string {
+  /** Ink when a primary-filled or surface control is pressed. */
+  pressedInk(intent: 'primary' | 'surface'): string {
     const p = activeSpec().feedback.press;
-    if (intent === 'accent') {
-      return resolveColor(p.accent.foreground) ?? surface('primary').ink;
+    if (intent === 'primary') {
+      return resolveColor(p.primary.foreground) ?? surface('primary').ink;
     }
     return compileSurfaceLayer(mergeSurfaceSpec(p.surface)).ink;
   },
   /**
    * Keyboard focus ring (`halo`, `outline`, or `double`) as a style: the theme's `feedback.focus`,
-   * or another ring a control states (`values`: a field's brand outline). The ring draws in `ring`
+   * or another ring a control states (`values`: a field's primary outline). The ring draws in `ring`
    * unless the caller names its `ink`, sits at the theme's offset, and shows its full ring inside the
    * node with `inset`.
    */

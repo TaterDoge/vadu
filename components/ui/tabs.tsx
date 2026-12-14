@@ -394,7 +394,7 @@ export function TabTitle(props: {
   const listVariant = ListVariantContext();
   const chosenInk = () =>
     listVariant() === 'line' || props.underline
-      ? colors.brand
+      ? colors.primary
       : colors.foreground;
   const away = on.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   // The count's capsule: its fill, edge, corner and ink as classes (an app restyles them with
@@ -711,7 +711,7 @@ function underlineTabsLook(o?: {
   // The accent line, and the hairline under the strip.
   const line = (): ViewStyle => ({
     borderRadius: TAB_LINE / 2,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.primary,
   });
   const rule = (): ViewStyle => ({ backgroundColor: colors.line });
   return {
@@ -772,7 +772,7 @@ function underlineTabsLook(o?: {
           return [
             lookClasses(face()).class,
             inkClass(colors.mutedForeground),
-            inkClass(colors.brand, 'selected'),
+            inkClass(colors.primary, 'selected'),
             weightClass(font.weight('label')),
             control('tabs').selectedWeight
               ? weightClass(control('tabs').selectedWeight, 'selected')

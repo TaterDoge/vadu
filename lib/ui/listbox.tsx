@@ -5,10 +5,16 @@ import type { JSX, ViewStyle } from 'nsh';
 import { Text, View } from 'nsh';
 import type { SelectEntry, SelectGroup } from 'nsh/base';
 
-import { disabledClass, pressedClass } from './feedback';
+import { disabledClass, fillInkClass, pressedClass } from './feedback';
 import { fieldSize } from './field-look';
 import { Check, ChevronRight, Icon, X } from './icons';
-import { inkClass, joinClass, lookClasses, weightClass } from './look';
+import {
+  inkClass,
+  joinClass,
+  lookClasses,
+  strokeWidthClass,
+  weightClass,
+} from './look';
 import { motionClass } from './motion';
 import {
   backdrop,
@@ -27,6 +33,7 @@ import {
   font,
   rounded,
   shape,
+  stroke,
   terminal,
 } from './theme';
 import type { Live } from './utils';
@@ -86,9 +93,12 @@ export function listboxPopupStarting(): ViewStyle | undefined {
  * the fill and edge fading between rows as the highlight moves, dimmed while
  * disabled. Every state is the row's class (`group`), so the list draws a
  * row's content once per item and the highlight moves without drawing.
+ *
+ * The row's ink is the ink of the face it lies on: the popup's with a pointer (`popover-foreground`),
+ * the card's where a touch screen turns the list into a sheet.
  */
 const optionBase = () =>
-  `group border border-transparent text-foreground ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
+  `group ${strokeWidthClass('all', stroke.hairline)} border-transparent ${pointer ? 'text-popover-foreground' : 'text-card-foreground'} ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
 
 /**
  * What a select's or combobox's list takes besides its items (spread it):
@@ -118,7 +128,7 @@ export function listboxProps(o?: ListboxPopupOptions) {
       const row =
         read(o?.highlight) === false
           ? optionBase()
-          : `${optionBase()} ${control('list').highlightClass(true)}`;
+          : `${optionBase()} ${control('list').highlightClass(true)} ${fillInkClass(control('list').highlightInk, 'focus')}`;
       return `${row} ${lookClasses(rounded(itemRadius())).class}`;
     },
     get itemStyle(): ViewStyle {
@@ -182,7 +192,7 @@ export interface ClearButtonOptions {
 export function clearButtonLook(o?: ClearButtonOptions) {
   return {
     clearButtonClass:
-      'items-center justify-center rounded-full enabled:hover:bg-foreground/8 active:bg-surface',
+      'items-center justify-center rounded-full enabled:hover:bg-foreground/8 active:bg-secondary',
     get clearButtonStyle(): ViewStyle | undefined {
       return terminal
         ? undefined
@@ -269,7 +279,7 @@ export function OptionRow(props: {
       </View>
       <If when={props.note}>
         <Text
-          class="text-faint"
+          class="text-muted-foreground"
           style={{
             fontSize: font.size('detail'),
             fontVariant: ['tabular-nums'],
@@ -282,7 +292,7 @@ export function OptionRow(props: {
         class="group-selected:opacity-100 opacity-0"
         style={{ width: 16, alignItems: 'center' }}
       >
-        <Icon icon={Check} size={14} tint={colors.brand} />
+        <Icon icon={Check} size={14} tint={colors.primary} />
       </View>
     </View>
   );

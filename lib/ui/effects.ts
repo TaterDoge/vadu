@@ -323,7 +323,7 @@ fn shade(uv: vec2f) -> vec4f {
   let inside = smoothstep(0.5, -0.5, sd);
   let n = hash(floor(uv * size * scale)) - 0.5;
   let toned = uniforms.tone.a > 0.001;
-  // A tone washes the whole face faintly and speckles in itself; neutral speckles are white or black.
+  // A tone washes the whole face softly and speckles in itself; neutral speckles are white or black.
   let wash_a = select(0.0, clamp(uniforms.amount * 0.65, 0.0, 1.0), toned) * inside;
   let speck_rgb = select(
     select(vec3f(0.0), vec3f(1.0), n > 0.0),

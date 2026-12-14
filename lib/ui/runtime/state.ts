@@ -46,12 +46,20 @@ const BLURRING_OS: ReadonlySet<string> = new Set([
   'web',
 ]);
 
+/** The Android API level that blurs: `blur()` and `backdropFilter` need API 31 (Android 12). */
+const ANDROID_BLUR_API = 31;
+
 /**
- * Whether the OS blurs what is behind a view (`backdropFilter`). Android does not, and neither does
- * any OS this library does not know: there a material draws its fill at `fallbackOpacity`.
+ * Whether the OS blurs what is behind a view (`backdropFilter`). Android does from API 31 (Android 12;
+ * there `version` is the API level). Below that, with an unknown version (`"0"` headless), or on an
+ * OS this library does not know, a material draws its fill at `fallbackOpacity`.
  * Without the GPU an OS that does blur still draws a material's CSS channels as they are.
  */
-export function backdropAvailable(os: string = platform.os): boolean {
+export function backdropAvailable(
+  os: string = platform.os,
+  version: string = platform.version,
+): boolean {
+  if (os === 'android') return Number.parseInt(version, 10) >= ANDROID_BLUR_API;
   return BLURRING_OS.has(os);
 }
 

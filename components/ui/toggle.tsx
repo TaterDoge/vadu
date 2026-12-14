@@ -360,7 +360,7 @@ function toggleLook(o?: ToggleLookOptions) {
     if (read(o?.disabled)) return undefined;
     const pressed =
       feedback.pressOverlay > 0
-        ? feedback.press(read(o?.on) ? 'accent' : 'surface', {
+        ? feedback.press(read(o?.on) ? 'primary' : 'surface', {
             compact: true,
             ink: read(o?.on) ? 'primary-foreground' : 'foreground',
           }).activeStyle

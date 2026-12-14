@@ -27,7 +27,7 @@
     },
     "windows": {
       "kinds": ["normal", "panel", "overlay"],
-      "levels": ["normal", "floating", "aboveDock"],
+      "levels": ["normal", "floating", "aboveDock", "screenSaver"],
       "overlay": true
     },
     "notifications": true,

@@ -1,0 +1,42 @@
+# Vadu 架构
+
+[App.tsx](../App.tsx) 设置显式退出模式，初始化托盘、主题、快捷键和划词监听，处理系统重新打开应用与 `vadu://` 链接事件。NSH 管理桌面窗口和系统接口，TypeScript 组织业务流程，Rust 模块处理语言识别、模型协议、截图识别、指针定位和提示词导出。
+
+## 窗口与输入
+
+设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。关闭时隐藏窗口，保留当前分类。系统打开翻译链接时可能同时触发重新打开事件，根组件会短暂延后显示设置，避免设置窗口覆盖翻译浮窗。
+
+[快捷键管理器](../src/feature/settings/shortcuts/runtime.ts) 在配置加载后注册全局动作。浮窗内的操作只在浮窗聚焦时生效。录入组合键期间暂停绑定，结束后恢复。保存的键位和系统实际注册结果分别维护。
+
+[浮窗入口](../src/windows/translate/open.tsx) 负责创建或复用窗口。划词浮标在提交前复核选区和权限。[链接入口](../src/windows/translate/url.ts) 只接受主机为 `translate`、路径为空或 `/`、不含用户名和密码的 `vadu` 链接。外部调用可指定原文和目标语言，服务商和模型由应用配置决定。
+
+## 翻译任务
+
+1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 管理原文、语种和窗口状态。每个启用的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
+2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发 `delta`，最后只发送一次 `done`、`error` 或 `cancelled`。
+3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 读取地址绑定的凭据。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
+
+停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。失焦隐藏保留会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
+
+## 截图识别
+
+[OCR 调度器](../src/feature/ocr/runtime.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。用户看到的是冻结帧，松开鼠标后从同一帧裁切，因此新出现的浮窗不会进入截图。
+
+Rust 模块使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
+
+- OCR 复制将结果写入剪贴板，不打开翻译浮窗。
+- OCR 翻译在选区确认后立即显示识别进度。识别期间隐藏或关闭浮窗、编辑原文都会取消识别。成功后将文字交给翻译工作区，并在请求中提示模型保留布局。此后按翻译任务的取消规则处理。
+
+## 配置和文件
+
+界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置、校验并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。配置缺失或校验失败时，应用会将整份普通配置重置为默认值，服务商列表随之清空。
+
+| 位置                                 | 内容与生命周期                                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storage 键 `vadu.config`             | `settings` 保存通用、外观、快捷键、朗读服务和翻译提示词，`profiles` 保存翻译服务商配置。                                                    |
+| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。   |
+| 应用数据目录 `ocr-models/rusto/`     | 首次下载的模型文件，供后续本地识别复用。                                                                                                    |
+| 应用数据目录 `speech/`               | [音频播放](../src/windows/translate/hooks/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                               |
+| 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。 |
+
+应用 ID 决定数据目录。登录启动状态从系统登录项读取。日志和错误报告应排除密钥、授权头、原文、译文和上游响应正文。磁盘恢复与网络断连的验证步骤见[开发指南](README.md)。

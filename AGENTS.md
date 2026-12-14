@@ -1,15 +1,15 @@
 # vadu 开发指南
 
-vadu 是用 NSH TSX 和 TypeScript 实现的桌面翻译应用。判断功能是否可用，先查当前工作树的实现和测试。旧 Electron 行为可查 `electron-final` 标签，迁移时保留业务契约，不复刻 IPC、preload 或 React renderer。功能进度与待验证项见[迁移记录](docs/nsh-migration.md)。
+vadu 是用 NSH TSX 和 TypeScript 实现的桌面翻译应用。判断功能是否可用，先查当前工作树的实现和测试。运行和原生验收步骤见[开发指南](docs/README.md)。
 
 ## 开发与验证
 
 界面使用 TSX，业务与存储使用 TypeScript，平台能力使用 NSH 提供的 API。
 
-在仓库根目录执行。`nsh --version` 可查 CLI 版本。Bun 安装 TSX 依赖并负责格式化，应用由 NSH 构建。`ext/vadu-language` 是语种识别的 Rust nshm，构建它需要 Rust 工具链。
+在仓库根目录执行。`nsh --version` 可查 CLI 版本。Bun 安装 TSX 依赖并负责格式化，应用由 NSH 构建。`ext/` 下的原生模块需要 Rust 工具链。
 
 ```sh
-bun install                   # 首次构建前安装图标库和格式化依赖
+bun install                   # 安装前端依赖
 bun fmt --check               # 检查格式，写回用 bun fmt
 nsh run                       # 启动本机开发宿主
 nsh check                     # 检查 TS/TSX 类型
@@ -24,8 +24,9 @@ nsh package --target macos    # 默认输出到 .nsh/out/
 
 ## 按任务找入口
 
-- **设置与托盘**　`App.tsx` 根组件初始化托盘、主题与快捷键，并用受控 `open` 信号声明静默启动的设置主窗口，设置页实现在 `src/windows/settings/SettingsWindow.tsx`，侧栏导航在 `src/windows/settings/SettingsSidebar.tsx`（上游 0.13 移除 sidebar，改由应用拼装）。设置页放在 `src/windows/settings/pages/`。一级分类用 `nav.replace`，选中态取自路由栈。保留侧栏独立滚动。`src/tray.ts` 只负责托盘菜单；主窗口关闭时隐藏由 `<Window>` 的 `closeOnPress={false}` 与 `onClosePress` 实现，托盘、Dock reopen 与浮内快捷键统一走 `src/windows/settings/open.ts` 的 `openSettings()`。
-- **快捷键与翻译浮窗**　动作、作用域、注册和清理集中在 `src/feature/settings/shortcuts/runtime.ts`。录入期间暂停绑定，局内动作仅在浮窗聚焦时生效，全局动作显示实际注册结果。快捷键通过 `src/windows/translate/open.tsx` 唤起或聚焦独立浮窗。`TranslateWindow.tsx` 负责界面组合，`translation-workspace.ts` 管理窗口内状态与命令。
+- **设置与托盘**　`App.tsx` 根组件初始化托盘、主题与快捷键，并用受控 `open` 信号声明静默启动的设置主窗口，设置页实现在 `src/windows/settings/SettingsWindow.tsx`，侧栏导航在 `src/windows/settings/SettingsSidebar.tsx`。设置页放在 `src/windows/settings/pages/`。一级分类用 `nav.replace`，选中态取自路由栈。保留侧栏独立滚动。`src/tray.ts` 只负责托盘菜单；主窗口关闭时隐藏由 `<Window>` 的 `closeOnPress={false}` 与 `onClosePress` 实现，托盘、Dock reopen 与浮内快捷键统一走 `src/windows/settings/open.ts` 的 `openSettings()`。
+- **快捷键与翻译浮窗**　动作、作用域、注册和清理集中在 `src/feature/settings/shortcuts/runtime.ts`。录入期间暂停绑定，浮窗内动作仅在浮窗聚焦时生效，全局动作显示实际注册结果。快捷键通过 `src/windows/translate/open.tsx` 唤起或聚焦独立浮窗。`TranslateWindow.tsx` 负责界面组合，`translation-workspace.ts` 管理窗口内状态与命令。
+- **输入与识别**　划词入口在 `src/windows/selection/SelectionIcon.tsx`，外部链接解析在 `src/windows/translate/url.ts`。`src/feature/ocr/runtime.ts` 调度模型准备、框选与结果交付，`src/windows/ocr/` 管理选区层，`ext/vadu-ocr` 负责冻结、裁切和识别。隐藏浮窗时取消未完成的 OCR。
 - **界面与主题**　优先使用 `components/ui/` 的 shadcn-nsh 组件和 `lib/ui/theme.ts` 的语义样式。用 `bunx --bun shadcn-nsh@0.18.1 add <组件名>` 按需添加，registry 版本取 `nsh-ui.json`。组件私有状态留在组件内。页面或窗口内多个层级共用的状态由该工作区的 store 持有，通过 NSH `context` 提供 `signal` / `computed` 和修改命令。应用配置从 `Settings.current()` 读取，初始化使用 `Settings.load()`。组件副作用用 `effect` / `cleanup` 管理，条件和列表优先用 `<If>`、`<Each>`。界面图标通过 `lib/ui/icons.tsx` 渲染 `lucide` 图标，尺寸以点指定。保留可访问名称、shadcn-nsh 预设键盘焦点样式和原生拖拽。注释用中文说明原因。
 - **样式覆盖**　业务界面的样式调整只在调用处通过组件公开的 `class`、`style` 等属性或外层布局实现，禁止改动 `lib/ui/` 内的组件代码。
 - **服务商与翻译**　服务商编辑在 `src/windows/settings/pages/providers/`。`src/feature/settings/providers/` 管理 Profile、接口地址校验及与地址绑定的密钥。请求实现集中在 `src/api/`。`connection.ts` 读取绑定凭据，`request.ts` 为 Rig 提供 NSH `fetch` 传输。`models.ts` 和 `translation.ts` 组织业务请求，`ext/vadu-llm` 通过 Rig 实现 Chat Completions、Responses 和 Anthropic Messages，`translation-task.ts` 管理翻译生命周期。在线朗读接口位于 `src/api/speech/`。
@@ -36,10 +37,10 @@ nsh package --target macos    # 默认输出到 .nsh/out/
 - **配置写入**　UI 通过 `src/feature/settings/index.ts` 提交单项修改。`src/feature/settings/` 下的外观、快捷键、服务商模块各自维护结构、默认值和校验。`store.ts` 在同一 engine 内串行读取最新 `vadu.config`，组合各模块并统一提交。页面处理 `SettingsError` 和 Promise 拒绝。缺失或不符合当前结构的数据在同一队列内直接按默认配置初始化并写回。修改结构时同步校验和测试。
 - **用户数据**　NSH Storage 后台写盘，写入成功不能证明已 fsync。修改 `nsh.json` 的应用 ID 会切换数据目录。删除 Profile 或凭据、卸载伴随数据清理、恢复覆盖前，须让用户明确确认。旧配置、插件与备份的兼容性需单独验证。
 - **密钥**　`src/feature/settings/providers/commands.ts` 通过 NSH `Storage` 将 API Key 明文存入本地 `storage.json` 的独立键 `vadu.secret.<profileId>`，并校验绑定的 Base URL。地址由用户自行填写，连接前不再弹窗确认。仅在用户主动查看时临时显示已保存的密钥，隐藏、切换服务商、保存或窗口失焦时清除显示值，新输入值提交后清空。普通配置和备份不得含密钥，不直接复制 `storage.json` 做备份。日志与崩溃报告不得含密钥、Authorization、原文、译文或上游响应正文。
-- **翻译与插件**　请求使用用户明确选择的 Profile，厂商协议留在适配器内。按 `requestId` 路由增量结果，每个已受理请求只有一个终态。主动取消、清空原文、关窗或卸载要向 NSH `fetch` 传递中止信号并清理回调；隐藏或失焦不得中断已受理的翻译。平台代理和断连行为见[原生 API](docs/nsh/native-api.md)。第三方插件不得在 UI 中用 `eval` 或 `new Function` 执行；开放安装前须验证运行时隔离，新增权限须经宿主校验和用户确认。
+- **翻译与插件**　请求使用用户明确选择的 Profile，厂商协议留在适配器内。按 `requestId` 路由增量结果，每个已受理请求只有一个终态。主动取消、清空原文、关窗或卸载要向 NSH `fetch` 传递中止信号并清理回调；隐藏或失焦不得中断已受理的翻译。在目标系统验证代理和断连行为。第三方插件不得在 UI 中用 `eval` 或 `new Function` 执行；开放安装前须验证运行时隔离，新增权限须经宿主校验和用户确认。
 
 ## 文档维护
 
-行为变更时同步更新对应契约，区分已实现、目标设计与待验证。窗口和信任边界见[架构](docs/nsh/architecture.md)，业务接口与取消见[平台 API](docs/nsh/native-api.md)，配置格式与恢复见[存储设计](docs/nsh/storage.md)，插件权限见[插件规范](docs/nsh/plugin-spec.md)。本文件只维护开发入口、命令和跨模块约束。
+用户操作变更同步更新 [README](README.md)，构建与验收步骤写入[开发指南](docs/README.md)，窗口、任务与存储契约写入[架构说明](docs/architecture.md)。本文件只维护开发入口、命令和跨模块约束。
 
-修改前核对调用方、测试及 fixture，保留工作树中已有改动。GitHub 操作用 `gh`，浏览器验证用 yab MCP。
+修改前核对调用方、测试及 fixture，保留工作树中已有改动。

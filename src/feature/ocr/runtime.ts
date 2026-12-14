@@ -7,7 +7,9 @@ import { type CaptureOutput, Ocr } from 'vadu-ocr';
 
 import { detectLanguage } from '../../language-detection';
 import { captureScreenRegion } from '../../windows/ocr/OcrCaptureOverlay';
+import { showScreenRecordingPermissionDialog } from '../../windows/ocr/screen-recording-permission';
 import { beginOcrTranslation } from '../../windows/translate/open';
+import { screenRecordingPermissionMissing } from '../permissions/screen-recording';
 import { Settings } from '../settings';
 import { resolveAutomaticTarget } from '../settings/general/config';
 import { notifyOcrFailure } from './errors';
@@ -112,6 +114,10 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
   }
 
   try {
+    if (await screenRecordingPermissionMissing()) {
+      await showScreenRecordingPermissionDialog();
+      return;
+    }
     const preparation = (async () => {
       const settings = await loadOcrSettings();
       if (stale()) return null;

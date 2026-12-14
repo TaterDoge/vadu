@@ -40,11 +40,16 @@ function ocrStorage() {
 }
 
 async function openOcr(options: OpenOptions = {}) {
+  const { modules, ...rest } = options;
   return open('./fixtures/OcrShortcuts.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
-    ...options,
+    ...rest,
+    modules: {
+      ...screenRecordingStub,
+      ...modules,
+    },
   });
 }
 
@@ -79,6 +84,10 @@ function ocrShortcutStorage() {
   return { ...storage, 'vadu.config': JSON.stringify(document) };
 }
 
+const screenRecordingStub = {
+  'vadu-ocr': { 'ScreenCapture.screenRecordingGranted': () => true },
+};
+
 const pointerStub = {
   'vadu-pointer': {
     'Pointer.position': null,
@@ -86,6 +95,50 @@ const pointerStub = {
     'Pointer.requestAccessibility': true,
   },
 };
+
+test('缺少屏幕录制权限时弹窗引导，不进入截图流程', async () => {
+  const app = await openOcr({
+    storage: ocrStorage(),
+    modules: {
+      'vadu-ocr': { 'ScreenCapture.screenRecordingGranted': () => false },
+    },
+  });
+  app.onDialog(() => '打开系统设置');
+  await app.press('id:ocr-translate');
+  await app.waitUntil(() => app.openedUrls().length === 1);
+  expect(app.dialogs()).toEqual([
+    {
+      title: '需要屏幕录制权限',
+      message:
+        '请前往「系统设置 → 隐私与安全性 → 录屏与系统录音」页面，为 vadu 启用权限。',
+      buttons: ['取消', '打开系统设置'],
+      cancelable: false,
+      sheet: false,
+    },
+  ]);
+  expect(app.openedUrls()).toEqual([
+    'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+  ]);
+  expect(events(app)).toEqual([]);
+  expect(app.window('translate').state()).toBeNull();
+});
+
+test('屏幕录制权限检测抛错时继续框选，不误弹授权提示', async () => {
+  const app = await openOcr({
+    storage: ocrStorage(),
+    modules: {
+      'vadu-ocr': {
+        'ScreenCapture.screenRecordingGranted': () => {
+          throw new Error('private detection failure');
+        },
+      },
+    },
+  });
+  await app.press('id:ocr-translate');
+  await waitForEvent(app, 'capture');
+  expect(app.dialogs()).toEqual([]);
+  expect(app.texts().join(' ')).not.toContain('private');
+});
 
 test('OCR 原文是默认目标语言时使用第二目标语言', async () => {
   const app = await openOcr({
@@ -161,7 +214,7 @@ test('真实全局 OCR 翻译快捷键进入 Spatial OCR 和翻译流程', async
         body: translationBody('译文'),
       },
     },
-    modules: pointerStub,
+    modules: { ...pointerStub, ...screenRecordingStub },
   });
   await app.host.send('press-shortcut', 'alt+shift+t');
   await app.waitUntil(() => app.window('translate').state()?.visible === true);
@@ -183,6 +236,7 @@ test('真实全局 OCR 复制快捷键不打开翻译窗', async () => {
     storage: ocrShortcutStorage(),
     modules: {
       ...pointerStub,
+      ...screenRecordingStub,
       nsh: {
         'Clipboard.writeText': (text: string) => {
           writes.push(text);

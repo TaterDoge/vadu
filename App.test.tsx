@@ -188,7 +188,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
       expect(row.width).toBe(row.height);
       expect(Math.abs(row.x + row.width / 2 - center)).toBeLessThanOrEqual(1);
     }
-    const logo = app.layout('text:v')!;
+    const logo = app.layout('id:settings-logo')!;
     expect(logo.clipped).toBe(false);
     expect(Math.abs(logo.x + logo.width / 2 - center)).toBeLessThanOrEqual(1);
     const toggle = app.layout('label:展开侧栏')!;

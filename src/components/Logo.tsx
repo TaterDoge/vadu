@@ -1,4 +1,6 @@
-import { Text, View } from 'nsh';
+import { Image, Text, View } from 'nsh';
+
+import appIcon from '@/assets/icon.png';
 
 /** 品牌区：展开时显示名称，折叠时只留居中的图标。 */
 export function Logo(props: { expanded: () => boolean }) {
@@ -10,13 +12,13 @@ export function Logo(props: { expanded: () => boolean }) {
         paddingHorizontal: props.expanded() ? 20 : 0,
       }}
     >
-      <View
-        class="h-8 w-8 items-center justify-center rounded-xl bg-primary"
+      <Image
+        testID="settings-logo"
+        src={appIcon}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-      >
-        <Text class="text-lg font-bold text-primary-foreground">v</Text>
-      </View>
+        style={{ width: 32, height: 32 }}
+      />
       <If when={props.expanded()}>
         <View>
           <Text class="text-base font-semibold text-foreground">vadu</Text>

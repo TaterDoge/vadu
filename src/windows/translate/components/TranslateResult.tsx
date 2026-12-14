@@ -8,6 +8,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { TextViewCaret } from '@/components/ui/text-view';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
@@ -91,6 +92,11 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 class={`text-sm leading-5 ${session.result() ? 'text-foreground' : 'text-muted-foreground'}`}
                 markdown={session.result() || summary()}
                 streaming={session.pending()}
+                streamingCaret={
+                  session.pending() ? (
+                    <TextViewCaret testID={`translation-result-caret-${id}`} />
+                  ) : undefined
+                }
                 options={{
                   streaming: session.pending(),
                   // 译文必须按源行显示，Markdown 默认会把单个换行折成空格。

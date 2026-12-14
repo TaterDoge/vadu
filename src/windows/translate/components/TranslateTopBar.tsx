@@ -1,6 +1,5 @@
 import { Pin, Settings as SettingsIcon } from 'lucide';
-import { effect, View } from 'nsh';
-import { currentWindow } from 'nsh/desktop';
+import { View } from 'nsh';
 
 import { IconButton } from '@/components/ui/button';
 
@@ -10,11 +9,7 @@ import { useTranslationWorkspace } from '../translation-workspace';
 export const toolbarHeight = 28;
 
 export function TranslateTopBar() {
-  const { pinned, togglePin } = useTranslationWorkspace();
-  const window = currentWindow();
-
-  // 未固定也保持非 normal 层级，避免平铺窗口管理器接管浮窗。
-  effect(() => window.set({ level: pinned() ? 'aboveDock' : 'floating' }));
+  const { pinned, togglePin } = useTranslationWorkspace().window;
 
   return (
     <View

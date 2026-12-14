@@ -12,7 +12,7 @@ import { useTranslationWorkspace } from '../translation-workspace';
 export function TranslationResultHeader(props: {
   session: TranslationSession;
 }) {
-  const { pending, selectModel } = useTranslationWorkspace();
+  const { pending, selectModel } = useTranslationWorkspace().translation;
   const { session } = props;
   const { profile } = session;
   const canSelectModel = () =>

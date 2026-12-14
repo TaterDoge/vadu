@@ -32,7 +32,7 @@ nsh test
 | 结果卡、流式响应与取消         | [TranslateWindow](../tests/TranslateWindow.test.tsx)、[TranslationTask](../tests/TranslationTask.test.tsx)                               |
 | 冻结屏幕、裁切、识别与复制     | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                               |
 
-macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。
+macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 语言选择框 --target macos --foreground` 验证语言搜索和点击原文后的焦点切换。
 
 ## 打包与原生验收
 

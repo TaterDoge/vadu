@@ -291,7 +291,7 @@ export function overlayOptions(display: Display): WindowOptions {
     closeOnPress: false,
     closeOnEscape: false,
     closeOnBlur: false,
-    level: 'aboveDock',
+    level: 'screenSaver',
     taskbar: false,
     workspaces: 'all',
     sizeToContent: false,

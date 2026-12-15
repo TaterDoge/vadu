@@ -12,8 +12,8 @@ use nsh_core::prelude::*;
 mod capture;
 mod recognize;
 mod sensitive;
-
-use sensitive::SensitiveBytes;
+#[cfg(target_os = "macos")]
+mod vision;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SafeError {
@@ -116,7 +116,7 @@ fn capture_error(error: capture::CaptureError) -> JsError {
     JsError::Error(message.to_owned()).with_code(code)
 }
 
-/// 本地 PP-OCRv6 Tiny FP32 识别入口。
+/// 本地截图识别。
 #[module]
 pub struct Ocr;
 
@@ -128,32 +128,52 @@ impl Ocr {
     }
 
     /// 初始化或下载默认模型；冻结帧在快捷键触发时保存，识别在模型准备完成后开始。
-    pub async fn prepare(cache_dir: String, request_id: String) -> Result<(), JsError> {
+    pub async fn prepare(
+        cache_dir: String,
+        engine: String,
+        request_id: String,
+    ) -> Result<(), JsError> {
+        let engine = recognize::Engine::parse(&engine).map_err(SafeError::into_js)?;
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
         blocking(move || {
             let guard = guard;
-            recognize::prepare(Path::new(&cache_dir), &guard.cancelled)
+            recognize::prepare(Path::new(&cache_dir), engine, &guard.cancelled)
         })
         .await
         .map_err(|_| SafeError::ModelsUnavailable.into_js())?
         .map_err(SafeError::into_js)
     }
 
-    /// 识别内存中的 PNG；结果按 Spatial 格式返回，截图不写入磁盘。
+    /// 消费指定冻结帧，只将识别文本返回窗口。
     pub async fn recognize(
         cache_dir: String,
-        image_png: Vec<u8>,
+        id: String,
+        region: capture::ScreenRegion,
+        engine: String,
         request_id: String,
     ) -> Result<String, JsError> {
-        let encoded = SensitiveBytes::new(image_png);
+        let engine = recognize::Engine::parse(&engine).map_err(SafeError::into_js)?;
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
+        let snapshot = {
+            let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
+            if frozen.as_ref().is_some_and(|(current, _)| current == &id) {
+                frozen.take().map(|(_, snapshot)| snapshot)
+            } else {
+                None
+            }
+        };
+        let Some(snapshot) = snapshot else {
+            return Err(capture_error(capture::CaptureError::Failed));
+        };
         blocking(move || {
             let guard = guard;
-            recognize::run(Path::new(&cache_dir), encoded, &guard.cancelled)
+            recognize::check_cancelled(&guard.cancelled).map_err(SafeError::into_js)?;
+            let crop = capture::crop_frozen(snapshot, region).map_err(capture_error)?;
+            recognize::run(Path::new(&cache_dir), crop, engine, &guard.cancelled)
+                .map_err(SafeError::into_js)
         })
         .await
         .map_err(|_| SafeError::InferenceFailed.into_js())?
-        .map_err(SafeError::into_js)
     }
 }
 
@@ -227,28 +247,6 @@ impl ScreenCapture {
         let id = format!("frozen-{}", NEXT_FREEZE.fetch_add(1, Ordering::Relaxed));
         *FROZEN.lock().unwrap_or_else(|error| error.into_inner()) = Some((id.clone(), snapshot));
         Ok(capture::FrozenCapture { id, displays })
-    }
-
-    /// 从冻结画面裁切选区；冻结画面使用一次后立即释放并清零。
-    pub async fn crop_frozen(
-        id: String,
-        region: capture::ScreenRegion,
-    ) -> Result<capture::CaptureOutput, JsError> {
-        let snapshot = {
-            let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
-            if frozen.as_ref().is_some_and(|(current, _)| current == &id) {
-                frozen.take().map(|(_, snapshot)| snapshot)
-            } else {
-                None
-            }
-        };
-        let Some(snapshot) = snapshot else {
-            return Err(capture_error(capture::CaptureError::Failed));
-        };
-        blocking(move || capture::crop_frozen(snapshot, region))
-            .await
-            .map_err(|_| capture_error(capture::CaptureError::Failed))?
-            .map_err(capture_error)
     }
 
     /// 放弃未裁切的冻结画面，释放截图像素。

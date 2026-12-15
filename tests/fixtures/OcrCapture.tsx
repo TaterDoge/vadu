@@ -1,6 +1,6 @@
 import { host, mount, signal, Text, View } from 'nsh';
 import { displays, GlobalShortcut, Window, windows } from 'nsh/desktop';
-import { ScreenCapture } from 'vadu-ocr';
+import { Ocr, ScreenCapture } from 'vadu-ocr';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -38,15 +38,29 @@ function showResult(result: unknown) {
 
 async function runCapture(openWindow = false) {
   try {
-    const output = await captureScreenRegion(
-      undefined,
-      openWindow
-        ? () => {
-            Window.open(() => <Text>Translate</Text>, { id: 'translate' });
-          }
-        : undefined,
-    );
-    showResult(output && { width: output.width, height: output.height });
+    const output = await captureScreenRegion(undefined, () => {
+      visibleAtCapture.set(
+        windows()
+          .filter((window) => window.state()?.visible)
+          .map((window) => window.id),
+      );
+      if (openWindow)
+        Window.open(() => <Text>Translate</Text>, { id: 'translate' });
+    });
+    if (!output) return showResult(null);
+    try {
+      const text = await Ocr.recognize(
+        '',
+        output.id,
+        output.region,
+        'vision',
+        'capture-test',
+      );
+      showResult(JSON.parse(text));
+    } catch (error) {
+      ScreenCapture.releaseFrozen(output.id);
+      throw error;
+    }
   } catch (error) {
     const code =
       error && typeof error === 'object' && 'code' in error
@@ -78,17 +92,12 @@ function OcrCaptureFixture() {
       })),
     };
   };
-  const cropFrozen = ScreenCapture.cropFrozen;
-  ScreenCapture.cropFrozen = async (id, region) => {
-    visibleAtCapture.set(
-      windows()
-        .filter((window) => window.state()?.visible)
-        .map((window) => window.id),
-    );
+  const recognize = Ocr.recognize;
+  Ocr.recognize = async (...args) => {
     if (holdCrop) {
       await new Promise<void>((resolve) => pendingCrop.push(resolve));
     }
-    return cropFrozen(id, region);
+    return recognize(...args);
   };
   const releaseFrozen = ScreenCapture.releaseFrozen;
   ScreenCapture.releaseFrozen = (id) => {

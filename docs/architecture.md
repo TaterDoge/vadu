@@ -22,9 +22,9 @@
 
 ## 截图识别
 
-[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。用户看到的是冻结帧，松开鼠标后从同一帧裁切，因此新出现的浮窗不会进入截图。
+[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧并裁切，Vision 直接读取 RGBA 像素，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
 
-Rust 模块使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
+`vadu-ocr` 按通用设置选择识别引擎。macOS 默认使用系统 Vision 本地识别；也可选择 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，非 macOS 使用该模型。模型识别返回保留行列间距的 Spatial 文本，Vision 按视觉行分桶拼接文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 
 - OCR 复制将结果写入剪贴板，不打开翻译浮窗。
 - OCR 翻译在选区确认后立即显示识别进度。识别期间隐藏或关闭浮窗、编辑原文都会取消识别。成功后将文字交给翻译工作区，并在请求中提示模型保留布局。此后按翻译任务的取消规则处理。
@@ -37,7 +37,7 @@ Rust 模块使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器�
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Storage 键 `vadu.config`             | `settings` 保存通用、外观、快捷键、朗读服务和翻译提示词，`profiles` 保存翻译服务商配置。                                                    |
 | Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。   |
-| 应用数据目录 `ocr-models/rusto/`     | 首次下载的模型文件，供后续本地识别复用。                                                                                                    |
+| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                               |
 | 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                        |
 | 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。 |
 

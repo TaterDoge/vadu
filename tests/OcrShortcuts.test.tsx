@@ -202,6 +202,29 @@ for (const [name, text, source] of [
   });
 }
 
+test('识别引擎取自通用设置', async () => {
+  const storage = ocrStorage();
+  const document = JSON.parse(storage['vadu.config']);
+  document.settings.general.ocrEngine = 'vision';
+  const app = await openOcr({
+    storage: { ...storage, 'vadu.config': JSON.stringify(document) },
+  });
+  await app.host.send('set-hold', true);
+  await app.press('id:ocr-copy');
+  await waitForEvent(app, 'recognize:spatial');
+  await app.host.send('read-engines');
+  await app.waitUntil(() =>
+    app.texts().some((text) => text.startsWith('OCR 引擎 ')),
+  );
+  const line = app.texts().find((text) => text.startsWith('OCR 引擎 '))!;
+  expect(JSON.parse(line.slice('OCR 引擎 '.length))).toEqual([
+    'prepare:vision',
+    'recognize:vision',
+  ]);
+  await app.press('id:ocr-cancel');
+  await app.host.send('release');
+});
+
 test('真实全局 OCR 翻译快捷键进入 Spatial OCR 和翻译流程', async () => {
   const app = await open('./fixtures/Shortcuts.tsx', {
     width: 1200,
@@ -314,10 +337,7 @@ test('截图进行中隐藏翻译窗会丢弃迟到的截图', async () => {
   expect(app.shows('text:正在识别…')).toBe(false);
   expect(events(app)).not.toContain('recognize:spatial');
   expect(app.requests()).toHaveLength(0);
-  await app.host.send('read-screenshot');
-  expect(app.texts().find((line) => line.startsWith('截图字节 '))).toBe(
-    '截图字节 [0,0,0]',
-  );
+  await waitForEvent(app, 'release:1');
 });
 
 test('推理时隐藏翻译窗会取消 OCR，不提交迟到的结果', async () => {
@@ -425,15 +445,12 @@ for (const outcome of ['written', 'requested'] as const) {
   });
 }
 
-test('OCR 结束后立刻清零截图内存', async () => {
+test('OCR 结束后释放冻结帧', async () => {
   const writes: string[] = [];
   const app = await openOcr({ modules: clipboardStub(writes, 'written') });
   await app.press('id:ocr-copy');
   await app.waitUntil(() => writes.length === 1);
-  await app.host.send('read-screenshot');
-  expect(app.texts().find((line) => line.startsWith('截图字节 '))).toBe(
-    '截图字节 [0,0,0]',
-  );
+  await waitForEvent(app, 'release:1');
 });
 
 test('文本为空时安全通知且不交付', async () => {
@@ -471,10 +488,7 @@ test('取消后丢弃迟到 OCR 结果并清理截图', async () => {
   await app.wait(50);
   expect(writes).toEqual([]);
   expect(events(app)).toContain('cancel-native');
-  await app.host.send('read-screenshot');
-  expect(app.texts().find((line) => line.startsWith('截图字节 '))).toBe(
-    '截图字节 [0,0,0]',
-  );
+  await waitForEvent(app, 'release:1');
 });
 
 test('已取消的 OCR 晚于新任务返回时不交付结果或释放新任务', async () => {

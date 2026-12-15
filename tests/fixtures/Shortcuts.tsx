@@ -135,8 +135,9 @@ ocrRuntime.prepare = async () => {
 ocrRuntime.capture = async (_signal, onCaptureReady) => {
   recordOcr('capture');
   await onCaptureReady?.();
-  return { png: new Uint8Array([1, 2, 3]), width: 2, height: 2, scale: 1 };
+  return { id: 'frame', region: { x: 0, y: 0, width: 2, height: 2 } };
 };
+ocrRuntime.release = () => true;
 ocrRuntime.recognize = async () => {
   recordOcr('recognize:spatial');
   const text = host.params.ocrText;

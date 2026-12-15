@@ -1,4 +1,4 @@
-import { locale, localeSettings } from 'nsh';
+import { locale, localeSettings, platform } from 'nsh';
 
 import { hasFields } from '../../../lib/utils/record';
 import { isLanguage, type LanguageCode } from '../../language/catalog';
@@ -11,6 +11,19 @@ export const translatePositions = [
 ] as const;
 
 export const maxSelectionMinLength = 50;
+
+export const visionOcrSupported = platform.os === 'macos';
+
+export const ocrEngines = [
+  { value: 'vision', title: 'macOS Vision' },
+  { value: 'rusto', title: 'PP-OCRv6 Tiny' },
+] as const;
+
+export type OcrEngine = (typeof ocrEngines)[number]['value'];
+
+export const defaultOcrEngine: OcrEngine = visionOcrSupported
+  ? 'vision'
+  : 'rusto';
 
 export function languageCodeFromLocale(value: string): LanguageCode {
   const parts = value.replaceAll('_', '-').split('-');
@@ -44,6 +57,7 @@ export type GeneralSettings = {
   selectionShortcutPrefill: boolean;
   defaultTargetLanguage: LanguageCode;
   secondTargetLanguage: LanguageCode;
+  ocrEngine: OcrEngine;
 };
 
 export function excludedLanguageForTarget(
@@ -63,6 +77,7 @@ export const defaultGeneral: GeneralSettings = {
   selectionShortcutPrefill: true,
   defaultTargetLanguage,
   secondTargetLanguage: 'en',
+  ocrEngine: defaultOcrEngine,
 };
 
 export function resolveAutomaticTarget(
@@ -85,6 +100,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionShortcutPrefill,
     defaultTargetLanguage,
     secondTargetLanguage,
+    ocrEngine,
   } = value;
   if (
     typeof selectionTranslation !== 'boolean' ||
@@ -113,6 +129,11 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionShortcutPrefill,
     defaultTargetLanguage,
     secondTargetLanguage,
+    ocrEngine: decodeOption(
+      ocrEngine,
+      ocrEngines,
+      '通用配置含有不支持的 OCR 引擎。',
+    ),
     translatePosition: decodeOption(
       translatePosition,
       translatePositions,

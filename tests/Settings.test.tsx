@@ -108,10 +108,16 @@ function snapshot(shortcuts: Record<string, unknown>[]) {
   }));
 }
 
-function defaultSettings() {
+function generalFor(platform: 'macos' | 'windows' | 'linux') {
+  return platform === 'macos'
+    ? defaultGeneral
+    : { ...defaultGeneral, ocrEngine: 'rusto' as const };
+}
+
+function defaultSettings(platform: 'macos' | 'windows' | 'linux' = 'macos') {
   return {
     appearance: defaultAppearance,
-    general: defaultGeneral,
+    general: generalFor(platform),
     shortcuts: snapshot(defaults),
     speechProvider: 'youdao',
     translationPrompts: defaultTranslationPrompts,
@@ -126,8 +132,10 @@ async function expectInitialized(
 ) {
   const app = await open('fixtures/Settings.tsx', { platform, storage });
   await app.press('id:read');
-  expect(status(app).settings).toEqual(defaultSettings());
-  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(config());
+  expect(status(app).settings).toEqual(defaultSettings(platform));
+  const expected = config();
+  expected.settings.general = generalFor(platform);
+  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(expected);
 }
 
 const invalidDocuments = [
@@ -249,6 +257,7 @@ const invalidDocuments = [
       ['快捷键带入开关不是布尔值', { selectionShortcutPrefill: 'true' }],
       ['默认目标语言无法识别', { defaultTargetLanguage: 'xx' }],
       ['第二目标语言无法识别', { secondTargetLanguage: 'xx' }],
+      ['OCR 引擎无法识别', { ocrEngine: 'unknown' }],
     ] as const
   ).map(([name, fields]) => ({
     name,
@@ -378,6 +387,7 @@ for (const [first, second] of [
 for (const platform of ['macos', 'windows', 'linux'] as const) {
   test(`${platform} 两项并发保存不互相覆盖，键表可绑定且无重复`, async () => {
     const apple = platform === 'macos';
+    const general = generalFor(platform);
     const app = await open('fixtures/Settings.tsx', {
       platform,
       host: { params: { first: apple ? 'Command+Alt+K' : 'CTRL+SHIFT+K' } },
@@ -399,15 +409,15 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         ...settings,
         shortcuts: snapshot(settings.shortcuts),
         appearance: defaultAppearance,
-        general: defaultGeneral,
+        general,
         speechProvider: 'youdao',
         translationPrompts: defaultTranslationPrompts,
         profiles: [],
       },
     });
-    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
-      config(settings.shortcuts),
-    );
+    const saved = config(settings.shortcuts);
+    saved.settings.general = general;
+    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(saved);
     await app.press('id:check-keys');
     expect(status(app)).toEqual({
       unique: true,

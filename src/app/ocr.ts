@@ -3,14 +3,17 @@ import process from 'process';
 
 import { Clipboard } from 'nsh';
 import { Application } from 'nsh/desktop';
-import { Ocr } from 'vadu-ocr';
+import { Ocr, ScreenCapture } from 'vadu-ocr';
 
 import { detectLanguage } from '../feature/language/detection';
 import { notifyOcrFailure } from '../feature/ocr/errors';
 import { screenRecordingPermissionMissing } from '../feature/permissions/screen-recording';
 import { Settings } from '../feature/settings';
 import { resolveAutomaticTarget } from '../feature/settings/general/config';
-import { captureScreenRegion } from '../windows/ocr/OcrCaptureOverlay';
+import {
+  captureScreenRegion,
+  type FrozenRegion,
+} from '../windows/ocr/OcrCaptureOverlay';
 import { showScreenRecordingPermissionDialog } from '../windows/ocr/screen-recording-permission';
 import { beginOcrTranslation } from '../windows/translate/open';
 
@@ -26,13 +29,16 @@ class OcrFailure extends Error {
 export const ocrRuntime = {
   capture: captureScreenRegion,
   cacheDirectory: modelCacheDirectory,
-  prepare: (cacheDir: string, requestId: string) =>
-    Ocr.prepare(cacheDir, requestId),
+  prepare: (cacheDir: string, engine: string, requestId: string) =>
+    Ocr.prepare(cacheDir, engine, requestId),
   recognize: (
     cacheDir: string,
-    png: Uint8Array,
+    shot: FrozenRegion,
+    engine: string,
     requestId: string,
-  ): Promise<string> => Ocr.recognize(cacheDir, png, requestId),
+  ): Promise<string> =>
+    Ocr.recognize(cacheDir, shot.id, shot.region, engine, requestId),
+  release: (id: string) => ScreenCapture.releaseFrozen(id),
   cancelNative: (requestId: string) => Ocr.cancel(requestId),
   copy: (text: string) => Clipboard.writeText(text),
   notify: notifyOcrFailure,
@@ -94,10 +100,11 @@ async function copyResult(text: string): Promise<void> {
 async function prepareModel(run: OcrRun) {
   const settings = await loadOcrSettings();
   run.controller.signal.throwIfAborted();
-  const cacheDir = ocrRuntime.cacheDirectory();
+  const engine = settings.general.ocrEngine;
+  const cacheDir = engine === 'rusto' ? ocrRuntime.cacheDirectory() : '';
   run.nativePending = true;
   try {
-    await ocrRuntime.prepare(cacheDir, run.requestId);
+    await ocrRuntime.prepare(cacheDir, engine, run.requestId);
     return { settings, cacheDir };
   } finally {
     run.nativePending = false;
@@ -116,7 +123,7 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
   activeRun = run;
   run.detachQuit = watchQuit();
   let failure: unknown = null;
-  let screenshot: Uint8Array | undefined;
+  let frozenId: string | undefined;
   let finishTranslation: ReturnType<typeof beginOcrTranslation> | undefined;
 
   try {
@@ -139,29 +146,27 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
         return null;
       }
       if (signal.aborted) {
-        shot.png.fill(0);
+        ocrRuntime.release(shot.id);
         return null;
       }
-      screenshot = shot.png;
+      frozenId = shot.id;
       return shot;
     });
 
     const [shot, prepared] = await Promise.all([capture, preparation]);
     if (!shot || signal.aborted) return;
-    const png = shot.png;
 
     let result: string;
     run.nativePending = true;
     try {
       result = await ocrRuntime.recognize(
         prepared.cacheDir,
-        png,
+        shot,
+        prepared.settings.general.ocrEngine,
         run.requestId,
       );
     } finally {
       run.nativePending = false;
-      png.fill(0);
-      screenshot = undefined;
     }
     if (signal.aborted) return;
     if (!result.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
@@ -178,7 +183,7 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
     }
   } finally {
     finishTranslation?.();
-    screenshot?.fill(0);
+    if (frozenId) ocrRuntime.release(frozenId);
     if (activeRun === run) {
       activeRun = undefined;
       run.detachQuit?.();

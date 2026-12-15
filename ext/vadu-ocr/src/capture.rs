@@ -26,14 +26,6 @@ pub struct ScreenRegion {
     pub height: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, JsObject)]
-pub struct CaptureOutput {
-    pub png: Vec<u8>,
-    pub width: u32,
-    pub height: u32,
-    pub scale: f64,
-}
-
 /// 冻结画面中的一块显示器图片，`src` 直接供框选遮罩显示。
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct FrozenDisplay {
@@ -444,21 +436,14 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
 pub(crate) fn crop_frozen(
     snapshot: FrozenSnapshot,
     region: ScreenRegion,
-) -> Result<CaptureOutput, CaptureError> {
+) -> Result<SensitiveRgbaImage, CaptureError> {
     let plan = plan_capture(region, &snapshot.displays)?;
-    let output = compose_images(&plan, &snapshot.displays, &snapshot.images);
-    Ok(CaptureOutput {
-        png: encode_png(&output)?.into_inner(),
-        width: plan.width,
-        height: plan.height,
-        scale: plan.scale,
-    })
+    Ok(compose_images(&plan, &snapshot.displays, &snapshot.images))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::GenericImageView;
 
     fn display(x: f64, y: f64, width: f64, height: f64, scale: f64) -> DisplayInfo {
         DisplayInfo {
@@ -636,24 +621,39 @@ mod tests {
             images: vec![SensitiveRgbaImage::new(image)],
         };
         let output = crop_frozen(snapshot, region(20.0, 30.0, 10.0, 10.0)).unwrap();
-        let decoded = image::load_from_memory(&output.png).unwrap();
-        assert_eq!(decoded.dimensions(), (10, 10));
+        assert_eq!(output.image().dimensions(), (10, 10));
         assert_eq!(
-            decoded.to_rgba8().get_pixel(0, 0),
+            output.image().get_pixel(0, 0),
             &image::Rgba([0, 0, 255, 255])
         );
     }
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn vision_reads_frozen_region() {
+        let sample = image::load_from_memory(include_bytes!("../tests/fixtures/hello.png"))
+            .unwrap()
+            .to_rgba8();
+        let mut frame = RgbaImage::new(1000, 400);
+        imageops::replace(&mut frame, &sample, 50, 60);
+        let snapshot = FrozenSnapshot {
+            displays: vec![display(0., 0., 1000., 400., 1.)],
+            images: vec![SensitiveRgbaImage::new(frame)],
+        };
+        let pixels = crop_frozen(snapshot, region(50., 60., 900., 260.)).unwrap();
+        let text =
+            crate::vision::recognize(pixels, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        assert!(text.to_lowercase().contains("hello"));
+    }
+
     #[test]
     #[ignore = "requires screen recording permission on the native host"]
-    fn real_freeze_and_crop_smoke_returns_png() {
+    fn real_freeze_and_crop_smoke_returns_pixels() {
         let (frozen, snapshot) = freeze_displays().unwrap();
         assert!(!frozen.is_empty());
         let display = &frozen[0];
         let side = display.point_width.min(display.point_height).min(100.0);
         let output = crop_frozen(snapshot, region(display.x, display.y, side, side)).unwrap();
-        let decoded = image::load_from_memory(&output.png).unwrap();
-        assert_eq!(decoded.width(), output.width);
-        assert_eq!(decoded.height(), output.height);
+        assert!(output.image().width() > 0 && output.image().height() > 0);
     }
 }

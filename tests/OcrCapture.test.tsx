@@ -15,15 +15,14 @@ async function openCapture({ fail = false } = {}) {
           id: `freeze-${++freezeId}`,
           displays: [],
         }),
-        'ScreenCapture.cropFrozen': (id: string, region: ScreenRegion) => {
+        'Ocr.recognize': (_cache: string, id: string, region: ScreenRegion) => {
+          expect(id).toBe('freeze-' + freezeId);
           captures.push(region);
           if (fail) throw new Error('capture failed');
-          return {
-            png: new Uint8Array([1, 2, 3]),
+          return JSON.stringify({
             width: Math.round(region.width * 2),
             height: Math.round(region.height * 2),
-            scale: 2,
-          };
+          });
         },
         'ScreenCapture.releaseFrozen': () => true,
       },

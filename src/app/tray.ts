@@ -3,7 +3,7 @@ import { Tray } from 'nsh/desktop';
 
 import trayIcon from '@/assets/tray-translate.svg';
 
-import { openSettings } from './windows/settings/open';
+import { openSettings } from '../windows/settings/open';
 
 export function setupTray() {
   Tray.set({

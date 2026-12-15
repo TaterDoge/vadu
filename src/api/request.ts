@@ -64,6 +64,40 @@ function checkStatus(response: Response) {
   }
 }
 
+async function openResponse(
+  request: FetchRequest,
+  customHeaders: string,
+  streaming: boolean,
+  signal: AbortSignal,
+) {
+  const headers = new Headers(JSON.parse(customHeaders || '{}'));
+  for (const { name, value } of request.headers) {
+    headers.set(name, value);
+  }
+  headers.set('Accept', streaming ? 'text/event-stream' : 'application/json');
+  const response = await fetch(request.url, {
+    method: request.method,
+    headers,
+    body: request.body ?? undefined,
+    signal,
+    redirect: 'manual',
+    credentials: 'omit',
+  });
+  checkStatus(response);
+  const contentType = response.headers.get('content-type');
+  if (
+    !response.body ||
+    (streaming &&
+      contentType?.split(';')[0].trim().toLowerCase() !== 'text/event-stream')
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    head: { status: response.status, contentType },
+    reader: response.body.getReader(),
+  };
+}
+
 export async function withProviderFetch<T>(
   customHeaders: string,
   cancellation: AbortSignal | undefined,
@@ -115,53 +149,36 @@ export async function withProviderFetch<T>(
     }
   };
 
+  function open(request: FetchRequest) {
+    return runFetch(async () => {
+      const response = await openResponse(
+        request,
+        customHeaders,
+        streaming,
+        signal,
+      );
+      reader = response.reader;
+      return response.head;
+    });
+  }
+
+  function read() {
+    return runFetch(async () => {
+      if (!reader) return null;
+      const { done, value } = await reader.read();
+      if (done) {
+        reader.releaseLock();
+        reader = undefined;
+        return null;
+      }
+      size += value.byteLength;
+      if (size > limit) throw invalidResponse();
+      return value;
+    });
+  }
+
   try {
-    const result = await run(
-      (request) =>
-        runFetch(async () => {
-          const headers = new Headers(JSON.parse(customHeaders || '{}'));
-          for (const { name, value } of request.headers) {
-            headers.set(name, value);
-          }
-          headers.set(
-            'Accept',
-            streaming ? 'text/event-stream' : 'application/json',
-          );
-          const response = await fetch(request.url, {
-            method: request.method,
-            headers,
-            body: request.body ?? undefined,
-            signal,
-            redirect: 'manual',
-            credentials: 'omit',
-          });
-          checkStatus(response);
-          const contentType = response.headers.get('content-type');
-          if (
-            !response.body ||
-            (streaming &&
-              contentType?.split(';')[0].trim().toLowerCase() !==
-                'text/event-stream')
-          ) {
-            throw invalidResponse();
-          }
-          reader = response.body.getReader();
-          return { status: response.status, contentType };
-        }),
-      () =>
-        runFetch(async () => {
-          if (!reader) return null;
-          const { done, value } = await reader.read();
-          if (done) {
-            reader.releaseLock();
-            reader = undefined;
-            return null;
-          }
-          size += value.byteLength;
-          if (size > limit) throw invalidResponse();
-          return value;
-        }),
-    );
+    const result = await run(open, read);
     signal.throwIfAborted();
     return result;
   } catch (cause) {

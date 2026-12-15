@@ -7,7 +7,7 @@ import {
   Settings,
   settingsErrorMessage,
 } from '../../../../feature/settings';
-import { shortcutRecording } from '../../../../feature/settings/shortcuts/runtime';
+import { shortcutRecording } from '../../../../feature/settings/shortcuts/state';
 
 export function useShortcutSettings() {
   const ready = signal(false);

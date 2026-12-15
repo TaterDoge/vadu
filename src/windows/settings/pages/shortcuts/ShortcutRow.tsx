@@ -30,7 +30,7 @@ import {
   isGlobalShortcut,
   type ShortcutBinding,
 } from '../../../../feature/settings';
-import { shortcutStatus } from '../../../../feature/settings/shortcuts/runtime';
+import { shortcutStatus } from '../../../../feature/settings/shortcuts/state';
 import type { shortcutGroups } from './constants';
 
 export function ShortcutRow(props: {

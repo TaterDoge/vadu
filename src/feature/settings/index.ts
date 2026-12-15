@@ -9,7 +9,7 @@ import {
 import {
   duplicateProfile,
   orderProfiles,
-  readProfile,
+  readProfileConnection,
   readProfileKey,
   removeProfile,
   saveProfile,
@@ -28,7 +28,11 @@ export {
   captureShortcutKeys,
   isGlobalShortcut,
 } from './shortcuts/config';
-export { type SpeechProvider, systemSpeechSupported } from './speech/config';
+export {
+  type SpeechProvider,
+  speechProviders,
+  systemSpeechSupported,
+} from './speech/config';
 export type { AppSettings } from './store';
 export { SettingsError, settingsErrorMessage } from './validation';
 
@@ -48,7 +52,7 @@ export const Settings = {
   importTranslationPrompts,
   checkProfile,
   duplicateProfile,
-  readProfile,
+  readProfileConnection,
   readProfileKey,
   saveProfile,
   removeProfile,

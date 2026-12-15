@@ -1,4 +1,4 @@
-import { isLanguage } from '../../languages';
+import { isLanguage } from '../../feature/language/catalog';
 import { translateText } from './open';
 
 export function translateFromUrl(value: string) {

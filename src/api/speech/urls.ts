@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 
-import { getLanguage, type LanguageCode } from '../../languages';
+import { getLanguage, type LanguageCode } from '../../feature/language/catalog';
 import { speechChunks } from './chunks';
 
 export function* googleSpeechUrls(text: string, language: LanguageCode) {

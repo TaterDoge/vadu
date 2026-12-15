@@ -3,18 +3,18 @@ import process from 'process';
 
 import { Clipboard } from 'nsh';
 import { Application } from 'nsh/desktop';
-import { type CaptureOutput, Ocr } from 'vadu-ocr';
+import { Ocr } from 'vadu-ocr';
 
-import { detectLanguage } from '../../language-detection';
-import { captureScreenRegion } from '../../windows/ocr/OcrCaptureOverlay';
-import { showScreenRecordingPermissionDialog } from '../../windows/ocr/screen-recording-permission';
-import { beginOcrTranslation } from '../../windows/translate/open';
-import { screenRecordingPermissionMissing } from '../permissions/screen-recording';
-import { Settings } from '../settings';
-import { resolveAutomaticTarget } from '../settings/general/config';
-import { notifyOcrFailure } from './errors';
+import { detectLanguage } from '../feature/language/detection';
+import { notifyOcrFailure } from '../feature/ocr/errors';
+import { screenRecordingPermissionMissing } from '../feature/permissions/screen-recording';
+import { Settings } from '../feature/settings';
+import { resolveAutomaticTarget } from '../feature/settings/general/config';
+import { captureScreenRegion } from '../windows/ocr/OcrCaptureOverlay';
+import { showScreenRecordingPermissionDialog } from '../windows/ocr/screen-recording-permission';
+import { beginOcrTranslation } from '../windows/translate/open';
 
-export type OcrAction = 'ocr-translate' | 'ocr-copy';
+type OcrAction = 'ocr-translate' | 'ocr-copy';
 
 class OcrFailure extends Error {
   constructor(readonly code: string) {
@@ -24,10 +24,7 @@ class OcrFailure extends Error {
 
 /** 运行期替换点：测试覆盖原生截图、推理、取消和结果交付。 */
 export const ocrRuntime = {
-  capture: captureScreenRegion as (
-    signal?: AbortSignal,
-    onCaptureReady?: () => void,
-  ) => Promise<CaptureOutput | null>,
+  capture: captureScreenRegion,
   cacheDirectory: modelCacheDirectory,
   prepare: (cacheDir: string, requestId: string) =>
     Ocr.prepare(cacheDir, requestId),
@@ -38,7 +35,7 @@ export const ocrRuntime = {
   ): Promise<string> => Ocr.recognize(cacheDir, png, requestId),
   cancelNative: (requestId: string) => Ocr.cancel(requestId),
   copy: (text: string) => Clipboard.writeText(text),
-  notify: notifyOcrFailure as (cause: unknown) => Promise<void>,
+  notify: notifyOcrFailure,
 };
 
 type OcrRun = {
@@ -94,6 +91,19 @@ async function copyResult(text: string): Promise<void> {
   if (outcome === 'failed') throw new OcrFailure('ERR_VADU_OCR_CLIPBOARD');
 }
 
+async function prepareModel(run: OcrRun) {
+  const settings = await loadOcrSettings();
+  run.controller.signal.throwIfAborted();
+  const cacheDir = ocrRuntime.cacheDirectory();
+  run.nativePending = true;
+  try {
+    await ocrRuntime.prepare(cacheDir, run.requestId);
+    return { settings, cacheDir };
+  } finally {
+    run.nativePending = false;
+  }
+}
+
 export async function runOcrAction(action: OcrAction): Promise<void> {
   if (activeRun) return;
   const controller = new AbortController();
@@ -109,40 +119,26 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
   let screenshot: Uint8Array | undefined;
   let finishTranslation: ReturnType<typeof beginOcrTranslation> | undefined;
 
-  function stale() {
-    return signal.aborted;
-  }
-
   try {
-    if (await screenRecordingPermissionMissing()) {
+    const missingPermission = await screenRecordingPermissionMissing();
+    if (signal.aborted) return;
+    if (missingPermission) {
       await showScreenRecordingPermissionDialog();
       return;
     }
-    const preparation = (async () => {
-      const settings = await loadOcrSettings();
-      if (stale()) return null;
-      const cacheDir = ocrRuntime.cacheDirectory();
-      // 模型准备与框选并行，截图前等待模型就绪，避免长时间持有截图。
-      run.nativePending = true;
-      try {
-        await ocrRuntime.prepare(cacheDir, run.requestId);
-      } finally {
-        run.nativePending = false;
-      }
-      return { settings, cacheDir };
-    })();
+    const preparation = prepareModel(run);
     // 框选结束就开窗；模型准备与裁切在后台继续，结果异步回填。
     const onCaptureReady = () => {
-      if (action === 'ocr-translate' && !stale()) {
+      if (action === 'ocr-translate' && !signal.aborted) {
         finishTranslation = beginOcrTranslation(signal, cancelOcr);
       }
     };
     const capture = ocrRuntime.capture(signal, onCaptureReady).then((shot) => {
       if (!shot) {
-        if (!stale()) cancelOcr();
+        if (!signal.aborted) cancelOcr();
         return null;
       }
-      if (stale()) {
+      if (signal.aborted) {
         shot.png.fill(0);
         return null;
       }
@@ -151,9 +147,8 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
     });
 
     const [shot, prepared] = await Promise.all([capture, preparation]);
-    if (!shot || stale() || !prepared) return;
+    if (!shot || signal.aborted) return;
     const png = shot.png;
-    screenshot = png;
 
     let result: string;
     run.nativePending = true;
@@ -168,7 +163,7 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       png.fill(0);
       screenshot = undefined;
     }
-    if (stale()) return;
+    if (signal.aborted) return;
     if (!result.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
 
     if (finishTranslation) {
@@ -177,10 +172,9 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       finishTranslation({ text: result, target });
     } else await copyResult(result);
   } catch (cause) {
-    if (!stale()) {
+    if (!signal.aborted) {
       failure = cause;
-      controller.abort();
-      if (run.nativePending) ocrRuntime.cancelNative(run.requestId);
+      cancelOcr();
     }
   } finally {
     finishTranslation?.();

@@ -1,7 +1,7 @@
 import { host, mount, signal, Text } from 'nsh';
 
 import { bingSpeechChunks } from '../../src/api/speech/bing';
-import type { LanguageCode } from '../../src/languages';
+import type { LanguageCode } from '../../src/feature/language/catalog';
 
 function BingSpeechFixture() {
   const status = signal('等待音频');

@@ -1,11 +1,11 @@
 import { effect, signal } from 'nsh';
 
+import type { LanguageCode } from '../../../feature/language/catalog';
 import { Settings } from '../../../feature/settings';
 import {
   defaultGeneral,
   resolveAutomaticTarget,
 } from '../../../feature/settings/general/config';
-import type { LanguageCode } from '../../../languages';
 import type { TranslationSubmission } from '../translate-window-store';
 import { useLanguageDetection } from './use-language-detection';
 

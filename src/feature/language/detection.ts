@@ -1,6 +1,6 @@
 import { LanguageDetection } from 'vadu-language';
 
-import { isLanguage, type LanguageCode } from './languages';
+import { isLanguage, type LanguageCode } from './catalog';
 
 export const detectableLanguages =
   LanguageDetection.supportedLanguages().filter(isLanguage);

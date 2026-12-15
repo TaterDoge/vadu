@@ -433,9 +433,7 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
   await app.submit('id:translation-source-input');
   await app.waitFor(otherResult + ' >> id:translation-result-text-other');
   expect(app.accessibility(disclosure)?.expanded).toBe(true);
-  expect(app.shows(result + ' >> id:translation-result-caret-ready')).toBe(
-    true,
-  );
+  expect(app.shows(result + ' >> label:停止翻译')).toBe(true);
   expect(app.enabled(result + ' >> label:复制译文')).toBe(false);
   const expandedHeight = app.layout(result)?.height ?? 0;
   await app.press(disclosure);
@@ -647,7 +645,7 @@ async function openReadyTranslation(network: OpenOptions['network']) {
   return app;
 }
 
-test('译文分段流式渲染 Markdown，完成后隐藏光标且复制原始文本', async () => {
+test('译文分段流式渲染 Markdown，完成后结束流式状态且复制原始文本', async () => {
   const markdown = '# 译题\n\n**重点**\n\n- 第一项\n\n```txt\n代码\n```';
   const splitAt = markdown.indexOf('重点');
   const delta = (content: string) =>
@@ -664,9 +662,11 @@ test('译文分段流式渲染 Markdown，完成后隐藏光标且复制原始�
   });
   await app.setViewport(480, 580);
   await app.submit('id:translation-source-input');
-  const caret = `${result} >> id:translation-result-caret-ready`;
-  await app.waitFor(caret);
-  expect(app.shows(caret)).toBe(true);
+  const pending = `${result} >> label:停止翻译`;
+  await app.waitFor(pending);
+  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
+    false,
+  );
 
   await app.waitFor(`${result} >> text:重点`);
   await app.waitUntil(() => app.enabled('id:translation-source-input'));
@@ -676,7 +676,7 @@ test('译文分段流式渲染 Markdown，完成后隐藏光标且复制原始�
   for (const syntax of ['# 译题', '**重点**', '```txt']) {
     expect(app.shows(`${result} >> text:${syntax}`)).toBe(false);
   }
-  expect(app.shows(caret)).toBe(false);
+  expect(app.shows(pending)).toBe(false);
   await app.press(`${result} >> label:复制译文`);
   await app.waitUntil(() => app.clipboard() === markdown);
 });
@@ -732,9 +732,7 @@ test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安
   await app.submit('id:translation-source-input');
   await app.waitFor(`${result} >> text:服务商返回的响应格式无效或不完整。`);
   expect(app.shows(`${result} >> text:原`)).toBe(true);
-  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
-    false,
-  );
+  expect(app.shows(`${result} >> label:停止翻译`)).toBe(false);
   expect(app.enabled('id:translation-source-input')).toBe(true);
 });
 
@@ -806,7 +804,7 @@ test('浮窗失焦隐藏时继续翻译，再次唤起显示同一请求的进�
     },
   });
   const input = 'id:translation-source-input';
-  const caret = `${result} >> id:translation-result-caret-ready`;
+  const pending = `${result} >> label:停止翻译`;
   const settings = 'id:translation-toolbar >> label:打开设置';
   const window = app.window('translate');
 
@@ -819,7 +817,7 @@ test('浮窗失焦隐藏时继续翻译，再次唤起显示同一请求的进�
   expect(app.window('main').state()?.focused).toBe(true);
   await app.waitUntil(() => window.state()?.visible === false);
   await app.host.send('open-translate');
-  expect(app.shows(caret)).toBe(true);
+  expect(app.shows(pending)).toBe(true);
   expect(app.value(input)).toBe('Fake source');
 
   await app.press(settings);
@@ -827,7 +825,7 @@ test('浮窗失焦隐藏时继续翻译，再次唤起显示同一请求的进�
   expect(window.state()?.visible).toBe(false);
   await app.host.send('open-translate');
   await app.waitFor(`${result} >> text:后台完成的译文`);
-  expect(app.shows(caret)).toBe(false);
+  expect(app.shows(pending)).toBe(false);
   expect(app.requests()).toHaveLength(1);
 });
 
@@ -846,7 +844,7 @@ test('隐藏浮窗后继续接收流式译文增量', async () => {
   await app.host.send('open-translate');
   await app.type(input, 'Fake source');
   await app.submit(input);
-  await app.waitFor(`${result} >> id:translation-result-caret-ready`);
+  await app.waitFor(`${result} >> label:停止翻译`);
 
   await app.host.send('translation-delta', '后台首段');
   // 尾部的每个字由自己的视图淡入，取到的文本因此再按字分段。
@@ -857,17 +855,13 @@ test('隐藏浮窗后继续接收流式译文增量', async () => {
   await app.host.send('open-translate');
   // 增量在尾部节点里显示，取到的文本因此分段。
   await app.waitUntil(() => app.texts().join('').includes('后台续段'));
-  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
-    true,
-  );
+  expect(app.shows(`${result} >> label:停止翻译`)).toBe(true);
 
   await app.press(settings);
   await app.host.send('translation-done', '完整后台译文');
   await app.host.send('open-translate');
   await app.waitFor(`${result} >> text:完整后台译文`);
-  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
-    false,
-  );
+  expect(app.shows(`${result} >> label:停止翻译`)).toBe(false);
 });
 
 test('清空原文同时清除译文并收起结果卡片', async () => {

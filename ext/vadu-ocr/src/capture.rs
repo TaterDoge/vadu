@@ -56,7 +56,7 @@ pub struct FrozenCapture {
 /// 原生侧保留的冻结像素；裁切后立即释放并清零。
 pub(crate) struct FrozenSnapshot {
     displays: Vec<DisplayInfo>,
-    images: Vec<Option<SensitiveRgbaImage>>,
+    images: Vec<SensitiveRgbaImage>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -303,18 +303,12 @@ impl Write for BoundedWriter<'_> {
 fn compose_images(
     plan: &CapturePlan,
     displays: &[DisplayInfo],
-    images: &[Option<SensitiveRgbaImage>],
+    images: &[SensitiveRgbaImage],
 ) -> SensitiveRgbaImage {
     let mut output = SensitiveRgbaImage::new(RgbaImage::new(plan.width, plan.height));
     for piece in &plan.pieces {
-        let Some(Some(source)) = images.get(piece.display_index) else {
-            continue;
-        };
-        let source = source.image();
+        let source = images[piece.display_index].image();
         let display = &displays[piece.display_index];
-        if source.width() == 0 || source.height() == 0 {
-            continue;
-        }
         let ratio_x = f64::from(source.width()) / display.width;
         let ratio_y = f64::from(source.height()) / display.height;
         let (source_left, source_width) = pixel_range(
@@ -327,22 +321,21 @@ fn compose_images(
             ((piece.intersection.bottom - display.y) * ratio_y).ceil(),
             source.height(),
         );
-        let cropped = SensitiveRgbaImage::new(
-            imageops::crop_imm(source, source_left, source_top, source_width, source_height)
-                .to_image(),
-        );
+        let cropped =
+            imageops::crop_imm(source, source_left, source_top, source_width, source_height);
+        let x = i64::from(piece.target_x);
+        let y = i64::from(piece.target_y);
+        if (source_width, source_height) == (piece.target_width, piece.target_height) {
+            imageops::replace(output.image_mut(), &*cropped, x, y);
+            continue;
+        }
         let resized = SensitiveRgbaImage::new(imageops::resize(
-            cropped.image(),
+            &*cropped,
             piece.target_width,
             piece.target_height,
             imageops::FilterType::Lanczos3,
         ));
-        imageops::replace(
-            output.image_mut(),
-            resized.image(),
-            i64::from(piece.target_x),
-            i64::from(piece.target_y),
-        );
+        imageops::replace(output.image_mut(), resized.image(), x, y);
     }
     output
 }
@@ -369,11 +362,8 @@ pub(crate) fn request_screen_recording() -> bool {
     }
 }
 
-fn encode_png(
-    image: &SensitiveRgbaImage,
-    width: u32,
-    height: u32,
-) -> Result<SensitiveBytes, CaptureError> {
+fn encode_png(image: &SensitiveRgbaImage) -> Result<SensitiveBytes, CaptureError> {
+    let (width, height) = image.image().dimensions();
     let mut png = SensitiveBytes::new(Vec::new());
     let mut exceeded_limit = false;
     let encoded = PngEncoder::new(BoundedWriter {
@@ -392,21 +382,6 @@ fn encode_png(
     }
     encoded.map_err(|_| CaptureError::Failed)?;
     Ok(png)
-}
-
-fn render_capture(
-    image: &SensitiveRgbaImage,
-    width: u32,
-    height: u32,
-    scale: f64,
-) -> Result<CaptureOutput, CaptureError> {
-    let png = encode_png(image, width, height)?;
-    Ok(CaptureOutput {
-        png: png.into_inner(),
-        width,
-        height,
-        scale,
-    })
 }
 
 /// 快捷键按下时立即冻结所有显示器，返回遮罩图片与可裁切的原生像素。
@@ -438,7 +413,7 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
             return Err(CaptureError::TooLarge);
         }
         displays.push(display);
-        images.push(Some(image));
+        images.push(image);
     }
 
     if displays.is_empty() {
@@ -447,10 +422,9 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
 
     let mut frozen = Vec::with_capacity(displays.len());
     for (display, image) in displays.iter().zip(&images) {
-        let image = image.as_ref().ok_or(CaptureError::Failed)?;
         let width = image.image().width();
         let height = image.image().height();
-        let png = encode_png(image, width, height)?;
+        let png = encode_png(image)?;
         frozen.push(FrozenDisplay {
             src: format!("data:image/png;base64,{}", STANDARD.encode(png.as_slice())),
             width,
@@ -473,7 +447,12 @@ pub(crate) fn crop_frozen(
 ) -> Result<CaptureOutput, CaptureError> {
     let plan = plan_capture(region, &snapshot.displays)?;
     let output = compose_images(&plan, &snapshot.displays, &snapshot.images);
-    render_capture(&output, plan.width, plan.height, plan.scale)
+    Ok(CaptureOutput {
+        png: encode_png(&output)?.into_inner(),
+        width: plan.width,
+        height: plan.height,
+        scale: plan.scale,
+    })
 }
 
 #[cfg(test)]
@@ -606,13 +585,43 @@ mod tests {
         let output = compose_images(
             &plan,
             &displays,
-            &[None, Some(SensitiveRgbaImage::new(right))],
+            &[
+                SensitiveRgbaImage::new(RgbaImage::new(100, 100)),
+                SensitiveRgbaImage::new(right),
+            ],
         );
         assert_eq!(output.image().dimensions(), (40, 40));
         assert_eq!(
             output.image().get_pixel(0, 0),
             &image::Rgba([0, 0, 255, 255])
         );
+    }
+
+    #[test]
+    fn mixed_scale_crop_preserves_pixels_across_display_boundary() {
+        let displays = [
+            display(-2.0, 0.0, 2.0, 2.0, 1.0),
+            display(0.0, 0.0, 2.0, 2.0, 2.0),
+        ];
+        let plan = plan_capture(region(-1.0, 0.0, 2.0, 2.0), &displays).unwrap();
+        let images = [
+            SensitiveRgbaImage::new(RgbaImage::from_fn(2, 2, |x, _| {
+                image::Rgba([x as u8, 0, 0, 255])
+            })),
+            SensitiveRgbaImage::new(RgbaImage::from_fn(4, 4, |x, y| {
+                image::Rgba([0, x as u8, y as u8, 255])
+            })),
+        ];
+        let output = compose_images(&plan, &displays, &images);
+        assert_eq!(output.image().dimensions(), (4, 4));
+        for (x, y, pixel) in output.image().enumerate_pixels() {
+            let expected = if x < 2 {
+                [1, 0, 0, 255]
+            } else {
+                [0, (x - 2) as u8, y as u8, 255]
+            };
+            assert_eq!(pixel.0, expected);
+        }
     }
 
     #[test]
@@ -624,7 +633,7 @@ mod tests {
             .for_each(|pixel| *pixel = image::Rgba([0, 0, 255, 255]));
         let snapshot = FrozenSnapshot {
             displays: displays.to_vec(),
-            images: vec![Some(SensitiveRgbaImage::new(image))],
+            images: vec![SensitiveRgbaImage::new(image)],
         };
         let output = crop_frozen(snapshot, region(20.0, 30.0, 10.0, 10.0)).unwrap();
         let decoded = image::load_from_memory(&output.png).unwrap();

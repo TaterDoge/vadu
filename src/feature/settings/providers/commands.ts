@@ -1,12 +1,8 @@
 import { Storage } from 'nsh';
 
+import { hasFields, isRecord } from '../../../lib/utils/record';
 import { updateSettings, withSettings } from '../store';
-import {
-  hasFields,
-  invalidConfig,
-  isRecord,
-  SettingsError,
-} from '../validation';
+import { invalidConfig, SettingsError } from '../validation';
 import {
   apiKeyError,
   checkProfile,
@@ -15,10 +11,25 @@ import {
   type ProviderProfile,
 } from './config';
 
-export function readProfile(id: string) {
-  return withSettings(({ profiles }) =>
-    profiles.find((profile) => profile.id === id),
-  );
+function requireProfile(profiles: ProviderProfile[], id: string) {
+  const profile = profiles.find((item) => item.id === id);
+  if (!profile) {
+    throw new SettingsError('INVALID_CONFIG', '服务商配置不存在或已损坏。');
+  }
+  return profile;
+}
+
+export function readProfileConnection(
+  id: string,
+  signal: AbortSignal | undefined,
+) {
+  return withSettings(async ({ profiles }) => {
+    signal?.throwIfAborted();
+    const profile = requireProfile(profiles, id);
+    const key = await readBoundKey(id, profile.baseUrl);
+    signal?.throwIfAborted();
+    return { profile, key };
+  });
 }
 
 function secretStorageKey(id: string) {
@@ -28,10 +39,7 @@ function secretStorageKey(id: string) {
 export function readProfileKey(id: string, baseUrl: string) {
   // 地址校验与密钥读取之间不能插入服务商保存或删除。
   return withSettings(async ({ profiles }) => {
-    const profile = profiles.find((item) => item.id === id);
-    if (!profile) {
-      throw new SettingsError('INVALID_CONFIG', '服务商配置不存在或已损坏。');
-    }
+    const profile = requireProfile(profiles, id);
     if (baseUrl !== profile.baseUrl) {
       throw new SettingsError(
         'INVALID_CONFIG',

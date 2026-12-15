@@ -1,15 +1,19 @@
-import { cleanup, computed, effect, keymap, platform, signal } from 'nsh';
+import { cleanup, computed, effect, keymap, platform } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
-import { openSettings } from '../../../windows/settings/open';
-import { openTranslateWindow } from '../../../windows/translate/open';
+import {
+  shortcutRecording,
+  shortcutStatus,
+} from '../feature/settings/shortcuts/state';
+import { type AppSettings, currentSettings } from '../feature/settings/store';
+import { SettingsError } from '../feature/settings/validation';
+import { openSettings } from '../windows/settings/open';
+import { openTranslateWindow } from '../windows/translate/open';
 import {
   toggleTranslatePin,
   translateWindowId,
-} from '../../../windows/translate/translate-window-store';
-import { cancelOcr, runOcrAction } from '../../ocr/runtime';
-import { type AppSettings, currentSettings } from '../store';
-import { SettingsError } from '../validation';
+} from '../windows/translate/translate-window-store';
+import { cancelOcr, runOcrAction } from './ocr';
 
 const shortcutActions = [
   {
@@ -46,13 +50,6 @@ const shortcutActions = [
 ] as const;
 
 const doubleEscapeIntervalMs = 350;
-
-export const shortcutRecording = signal(false);
-/** 每个全局动作独立的注册状态；旧动作的派生状态保持不变。 */
-export const shortcutStatus = signal<Record<string, string>>({});
-export const translateShortcutStatus = computed(
-  () => shortcutStatus()['toggle-translate'] ?? '正在读取快捷键配置…',
-);
 
 function setStatus(id: string, text: string) {
   shortcutStatus.update((current) => ({ ...current, [id]: text }));

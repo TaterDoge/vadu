@@ -1,4 +1,5 @@
-import { hasFields, invalidConfig } from '../validation';
+import { hasFields } from '../../../lib/utils/record';
+import { invalidConfig } from '../validation';
 
 export type PromptDraft = {
   name: string;

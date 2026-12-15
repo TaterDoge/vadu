@@ -2,10 +2,10 @@ import { batch, type Point } from 'nsh';
 import { displays, Window } from 'nsh/desktop';
 import { Selection } from 'vadu-pointer';
 
+import type { LanguageCode } from '../../feature/language/catalog';
 import { pointerPosition } from '../../feature/permissions/accessibility';
 import { Settings } from '../../feature/settings';
 import { defaultGeneral } from '../../feature/settings/general/config';
-import type { LanguageCode } from '../../languages';
 import { atPointer } from './position';
 import {
   desktopTranslation,

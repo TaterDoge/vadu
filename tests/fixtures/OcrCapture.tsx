@@ -6,10 +6,9 @@ import { Button } from '@/components/ui/button';
 import {
   cancelOcrCapture,
   captureScreenRegion,
-  intersectRegion,
   overlayOptions,
-  selectionRegion,
 } from '@/src/windows/ocr/OcrCaptureOverlay';
+import { intersectRegion, selectionRegion } from '@/src/windows/ocr/selection';
 
 const visibleAtCapture = signal<string[] | null>(null);
 const duplicateIgnored = signal(false);

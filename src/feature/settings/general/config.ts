@@ -1,8 +1,9 @@
 import { locale, localeSettings } from 'nsh';
 
-import { detectableLanguages } from '../../../language-detection';
-import { isLanguage, type LanguageCode } from '../../../languages';
-import { decodeOption, hasFields, invalidConfig } from '../validation';
+import { hasFields } from '../../../lib/utils/record';
+import { isLanguage, type LanguageCode } from '../../language/catalog';
+import { detectableLanguages } from '../../language/detection';
+import { decodeOption, invalidConfig } from '../validation';
 
 export const translatePositions = [
   { value: 'center', label: '屏幕居中' },

@@ -14,7 +14,7 @@ const SETTINGS_SIDEBAR_WIDTH = 216;
 const SETTINGS_SIDEBAR_COLLAPSED_WIDTH = 72;
 const SETTINGS_SIDEBAR_ROW_HEIGHT = 40;
 
-export type SettingsSidebarPage = {
+type SettingsSidebarPage = {
   readonly id: string;
   readonly label: string;
   readonly icon: IconNode;

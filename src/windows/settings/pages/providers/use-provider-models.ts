@@ -36,8 +36,11 @@ export function useProviderModels(options: ModelControllerOptions) {
   const checkSelection = signal<string | null>(null);
   const checking = signal(false);
   const checkStatus = signal('');
+  const selectedModels = computed(() => options.draft().model);
+  const selectedIds = computed(() => new Set(selectedModels()));
+  const isSelected = (id: string) => selectedIds().has(id);
   const availableModels = computed(() => [
-    ...new Set([...models(), ...options.draft().model]),
+    ...new Set([...models(), ...selectedModels()]),
   ]);
   const checkModelId = computed(
     () => checkSelection() ?? options.draft().model[0] ?? models()[0] ?? null,
@@ -45,7 +48,7 @@ export function useProviderModels(options: ModelControllerOptions) {
   const canAddModel = () =>
     !options.busy() &&
     isValidModelId(manualModel().trim()) &&
-    !options.draft().model.includes(manualModel().trim());
+    !isSelected(manualModel().trim());
   const canFetchModels = computed(
     () =>
       !!options.draft().baseUrl.trim() &&
@@ -131,8 +134,6 @@ export function useProviderModels(options: ModelControllerOptions) {
     }
   }
 
-  const selectedModels = () => options.draft().model;
-
   function addModel() {
     if (!canAddModel()) return;
     options.changeModel([...selectedModels(), manualModel().trim()]);
@@ -144,7 +145,7 @@ export function useProviderModels(options: ModelControllerOptions) {
   }
 
   function toggleModel(id: string) {
-    if (selectedModels().includes(id)) removeModel(id);
+    if (isSelected(id)) removeModel(id);
     else options.changeModel([...selectedModels(), id]);
   }
 
@@ -198,6 +199,7 @@ export function useProviderModels(options: ModelControllerOptions) {
 
   return {
     selectedModels,
+    isSelected,
     busy: options.busy,
     modelPickerOpen,
     manualModel,

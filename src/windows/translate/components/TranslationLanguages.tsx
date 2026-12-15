@@ -5,7 +5,7 @@ import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
 import { LanguagePicker } from '../../../components/LanguagePicker';
-import { isLanguage, languages } from '../../../languages';
+import { isLanguage, languages } from '../../../feature/language/catalog';
 import { useTranslationWorkspace } from '../translation-workspace';
 
 export function TranslationLanguages() {

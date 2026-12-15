@@ -22,21 +22,14 @@ import { colors } from '@/lib/ui/theme';
 import {
   Settings,
   type SpeechProvider,
+  speechProviders,
   systemSpeechSupported,
 } from '../../../../feature/settings';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 
-const providers: {
-  value: SpeechProvider;
-  title: string;
-  disabled?: boolean;
-}[] = [
-  { value: 'youdao', title: '有道' },
-  { value: 'google', title: 'google' },
-  { value: 'bing', title: 'bing' },
-  { value: 'baidu', title: 'baidu' },
-  { value: 'system', title: '系统', disabled: !systemSpeechSupported },
-];
+function disabled(provider: SpeechProvider) {
+  return provider === 'system' && !systemSpeechSupported;
+}
 
 export function SpeechProviders() {
   const { ready, error, run } = useSettingsPage();
@@ -76,8 +69,10 @@ export function SpeechProviders() {
             placeholder="选择朗读服务"
             disabled={!ready() || pending()}
             onValueChange={(value) => {
-              const option = providers.find((item) => item.value === value);
-              if (option && !option.disabled) {
+              const option = speechProviders.find(
+                (item) => item.value === value,
+              );
+              if (option && !disabled(option.value)) {
                 void save(option.value);
               }
             }}
@@ -87,9 +82,12 @@ export function SpeechProviders() {
               accessibilityLabel="朗读服务"
             />
             <SelectContent cover={false}>
-              <Each of={providers}>
+              <Each of={speechProviders}>
                 {(item) => (
-                  <SelectItem value={item().value} disabled={item().disabled}>
+                  <SelectItem
+                    value={item().value}
+                    disabled={disabled(item().value)}
+                  >
                     {item().title}
                   </SelectItem>
                 )}

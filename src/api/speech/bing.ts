@@ -1,4 +1,4 @@
-import { getLanguage, type LanguageCode } from '../../languages';
+import { getLanguage, type LanguageCode } from '../../feature/language/catalog';
 import { speechChunks } from './chunks';
 
 const origin = 'https://www.bing.com';

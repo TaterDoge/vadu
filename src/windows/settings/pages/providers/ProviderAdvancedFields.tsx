@@ -9,7 +9,7 @@ import { Editor } from '@/components/ui/editor';
 import { NumberInput } from '@/components/ui/number-input';
 
 import type { ProviderProfile } from '../../../../feature/settings/providers/config';
-import { hintClass, providerHeadingClass } from './providerStyles';
+import { hintClass, providerHeadingClass } from './provider-styles';
 
 export type AdvancedFields = Pick<
   ProviderProfile,

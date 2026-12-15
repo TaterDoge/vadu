@@ -1,13 +1,19 @@
 import { computed, effect, signal, untracked } from 'nsh';
 
 import {
+  getLanguage,
+  type LanguageCode,
+} from '../../../feature/language/catalog';
+import {
   Settings,
   type SpeechProvider,
   systemSpeechSupported,
 } from '../../../feature/settings';
-import { getLanguage, type LanguageCode } from '../../../languages';
-import { type OnlineSpeechProvider, playOnlineSpeech } from './online-speech';
-import { startSystemSpeech } from './system-speech';
+import {
+  type OnlineSpeechProvider,
+  playOnlineSpeech,
+} from '../../../feature/speech/online-speech';
+import { startSystemSpeech } from '../../../feature/speech/system-speech';
 
 type SpeechId = string | symbol;
 type Playback = { id: SpeechId; cancel?: () => void };

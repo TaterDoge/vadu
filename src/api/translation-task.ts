@@ -1,5 +1,6 @@
+import { isLanguage } from '../feature/language/catalog';
 import { SettingsError } from '../feature/settings';
-import { isLanguage } from '../languages';
+import { exceedsCodePointLimit } from '../lib/utils/text-length';
 import { ProviderRequestError } from './request';
 import { streamTranslation, type TranslationRequest } from './translation';
 
@@ -39,7 +40,7 @@ function start(
       '请选择支持的源语言。',
     );
   }
-  if (!text.trim() || text.length > 100_000 || [...text].length > 50_000) {
+  if (!text.trim() || exceedsCodePointLimit(text, 50_000)) {
     return new ProviderRequestError(
       'INVALID_CONFIG',
       '请输入原文，最多 50,000 字符。',

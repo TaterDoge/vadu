@@ -15,8 +15,6 @@ export function TranslationResultHeader(props: {
   const { pending, selectModel } = useTranslationWorkspace().translation;
   const { session } = props;
   const { profile } = session;
-  const canSelectModel = () =>
-    profile().model.length > 1 && !session.unavailable();
 
   return (
     <View class="min-w-0 flex-row items-center gap-2" style={{ paddingEnd: 8 }}>
@@ -33,7 +31,7 @@ export function TranslationResultHeader(props: {
           </Text>
         </View>
         <If
-          when={canSelectModel()}
+          when={profile().model.length > 1}
           else={<SelectedModelLabel session={session} />}
         >
           <Select

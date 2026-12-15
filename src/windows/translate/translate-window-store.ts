@@ -1,6 +1,6 @@
 import { signal } from 'nsh';
 
-import type { LanguageCode } from '../../languages';
+import type { LanguageCode } from '../../feature/language/catalog';
 
 export const translateWindowId = 'translate';
 

@@ -1,14 +1,4 @@
-import {
-  cleanup,
-  computed,
-  effect,
-  Image,
-  keymap,
-  type Point,
-  signal,
-  Text,
-  View,
-} from 'nsh';
+import { cleanup, computed, effect, Image, keymap, Text, View } from 'nsh';
 import {
   type Display,
   displays,
@@ -23,32 +13,23 @@ import {
   type FrozenCapture,
   type FrozenDisplay,
   ScreenCapture,
-  type ScreenRegion,
 } from 'vadu-ocr';
 
 import { Check, Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
-type RegionRect = { x: number; y: number; width: number; height: number };
-type SelectionMode = 'mouse' | 'pan';
-type SelectionResult = { region: ScreenRegion; display: Display; point: Point };
+import {
+  createSelection,
+  displayRect,
+  type SelectionResult,
+} from './selection';
 
 // 取图和窗口恢复结束后才允许下一次框选。
-let captureActive = false;
 let cancelSelection: (() => void) | undefined;
 let completionId = 0;
 
 export function cancelOcrCapture() {
   cancelSelection?.();
-}
-
-function displayRect(display: Display): RegionRect {
-  return {
-    x: display.bounds.origin.x,
-    y: display.bounds.origin.y,
-    width: display.bounds.size.width,
-    height: display.bounds.size.height,
-  };
 }
 
 function findFrozenDisplay(
@@ -64,91 +45,6 @@ function findFrozenDisplay(
       Math.abs(item.pointHeight - size.height) < 1 &&
       Math.abs(item.scale - display.scaleFactor) < 0.01,
   );
-}
-
-export function selectionRegion(origin: Point, current: Point): RegionRect {
-  return {
-    x: Math.min(origin.x, current.x),
-    y: Math.min(origin.y, current.y),
-    width: Math.abs(current.x - origin.x),
-    height: Math.abs(current.y - origin.y),
-  };
-}
-
-export function intersectRegion(
-  a: RegionRect,
-  b: RegionRect,
-): RegionRect | null {
-  const left = Math.max(a.x, b.x);
-  const top = Math.max(a.y, b.y);
-  const right = Math.min(a.x + a.width, b.x + b.width);
-  const bottom = Math.min(a.y + a.height, b.y + b.height);
-  if (right <= left || bottom <= top) return null;
-  return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
-function createSelection() {
-  const drag = signal<{
-    origin: Point;
-    current: Point;
-    mode: SelectionMode;
-  } | null>(null);
-  let done = false;
-  let resolve!: (result: SelectionResult | null) => void;
-  const result = new Promise<SelectionResult | null>((finish) => {
-    resolve = finish;
-  });
-
-  function finish(selection: SelectionResult | null) {
-    if (done) return;
-    done = true;
-    drag.set(null);
-    resolve(selection);
-  }
-
-  function screenPoint(display: Display, point: Point): Point {
-    const { x, y } = display.bounds.origin;
-    return { x: x + point.x, y: y + point.y };
-  }
-
-  return {
-    result,
-    done: () => done,
-    cancel: () => finish(null),
-    start(display: Display, point: Point, mode: SelectionMode) {
-      if (done || drag()?.mode === mode) return;
-      const origin = screenPoint(display, point);
-      drag.set({ origin, current: origin, mode });
-    },
-    update(display: Display, point: Point) {
-      const current = drag();
-      if (current)
-        drag.set({ ...current, current: screenPoint(display, point) });
-    },
-    complete(display: Display, point: Point, mode?: SelectionMode) {
-      const current = drag();
-      if (!current || (mode && mode !== current.mode)) return;
-      const region = selectionRegion(
-        current.origin,
-        screenPoint(display, point),
-      );
-      finish(
-        region.width >= 1 && region.height >= 1
-          ? { region, display, point }
-          : null,
-      );
-    },
-    localRegion(display: Display) {
-      const current = drag();
-      return (
-        current &&
-        intersectRegion(
-          selectionRegion(current.origin, current.current),
-          displayRect(display),
-        )
-      );
-    },
-  };
 }
 
 function OcrCaptureOverlay(props: {
@@ -386,7 +282,7 @@ export async function captureScreenRegion(
   signal?: AbortSignal,
   onCaptureReady?: () => void,
 ): Promise<CaptureOutput | null> {
-  if (captureActive || signal?.aborted) return null;
+  if (cancelSelection || signal?.aborted) return null;
   const available = displays();
   if (available.length === 0) return null;
 
@@ -396,7 +292,6 @@ export async function captureScreenRegion(
   let unbindEscape: (() => void) | undefined;
   let globalEscapeRegistered = false;
   let frozen: FrozenCapture | undefined;
-  captureActive = true;
   cancelSelection = selection.cancel;
 
   try {
@@ -419,21 +314,20 @@ export async function captureScreenRegion(
 
       // 先冻结当前屏幕；之后框选和模型准备期间画面变化都不影响 OCR。
       frozen = await ScreenCapture.freeze();
-      if (selection.done() || signal?.aborted) return null;
-      const snapshots = available.map((display) =>
-        findFrozenDisplay(display, frozen!.displays),
-      );
-      if (snapshots.some((snapshot) => !snapshot)) {
-        selection.cancel();
-        return null;
+      if (selection.done()) return null;
+      const snapshots = [];
+      for (const display of available) {
+        const snapshot = findFrozenDisplay(display, frozen.displays);
+        if (!snapshot) return null;
+        snapshots.push({ display, snapshot });
       }
 
-      for (const [index, display] of available.entries()) {
+      for (const { display, snapshot } of snapshots) {
         const window = Window.open(
           () => (
             <OcrCaptureOverlay
               display={display}
-              snapshot={snapshots[index]!}
+              snapshot={snapshot}
               selection={selection}
             />
           ),
@@ -455,10 +349,9 @@ export async function captureScreenRegion(
     // 先开窗再裁切：大选区裁切可能耗时数秒，不能推迟翻译浮窗。
     // 裁切只读取冻结帧，此时显示的窗口不会进入识别图像。
     onCaptureReady?.();
-    if (signal?.aborted || !frozen) return null;
-    const capture = frozen;
+    if (signal?.aborted) return null;
     // 冻结帧只裁切一次，随后立即释放原生截图像素。
-    const output = await ScreenCapture.cropFrozen(capture.id, result.region);
+    const output = await ScreenCapture.cropFrozen(frozen.id, result.region);
     frozen = undefined;
     if (!signal?.aborted) {
       try {
@@ -476,7 +369,6 @@ export async function captureScreenRegion(
       }
     } finally {
       cancelSelection = undefined;
-      captureActive = false;
     }
   }
 }

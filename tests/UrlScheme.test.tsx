@@ -50,9 +50,7 @@ test('冷启动接收原文与目标语言，运行中复用浮窗并替换翻�
   const firstMessages = JSON.parse(app.requests()[0].body!).messages;
   expect(firstMessages[0].content).toContain('from English to Japanese');
   expect(firstMessages[1].content).toContain(firstText);
-  expect(app.shows(`${result} >> id:translation-result-caret-ready`)).toBe(
-    true,
-  );
+  expect(app.shows(`${result} >> label:停止翻译`)).toBe(true);
   await app.press('label:固定窗口');
 
   await app.openWithUrl(`${link(nextText)}&command=ignored&profile=ignored`);

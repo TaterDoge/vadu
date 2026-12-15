@@ -9,10 +9,10 @@ import {
   windows,
 } from 'nsh/desktop';
 import {
-  type CaptureOutput,
   type FrozenCapture,
   type FrozenDisplay,
   ScreenCapture,
+  type ScreenRegion,
 } from 'vadu-ocr';
 
 import { Check, Icon } from '@/lib/ui/icons';
@@ -278,10 +278,12 @@ async function hideAppWindows(
   }
 }
 
+export type FrozenRegion = { id: string; region: ScreenRegion };
+
 export async function captureScreenRegion(
   signal?: AbortSignal,
   onCaptureReady?: () => void,
-): Promise<CaptureOutput | null> {
+): Promise<FrozenRegion | null> {
   if (cancelSelection || signal?.aborted) return null;
   const available = displays();
   if (available.length === 0) return null;
@@ -350,8 +352,7 @@ export async function captureScreenRegion(
     // 裁切只读取冻结帧，此时显示的窗口不会进入识别图像。
     onCaptureReady?.();
     if (signal?.aborted) return null;
-    // 冻结帧只裁切一次，随后立即释放原生截图像素。
-    const output = await ScreenCapture.cropFrozen(frozen.id, result.region);
+    const output = { id: frozen.id, region: result.region };
     frozen = undefined;
     if (!signal?.aborted) {
       try {

@@ -6,9 +6,13 @@ import { cancelOcr, ocrRuntime, runOcrAction } from '@/src/app/ocr';
 import { notifyOcrFailure, ocrErrorCode } from '@/src/feature/ocr/errors';
 
 const events = signal<string[]>([]);
+const seenEnginesSignal = signal<string[]>([]);
 const record = (event: string) => events.set([...events(), event]);
-const screenshotBytes = signal<number[]>([]);
-let capturedScreenshot: Uint8Array | null = null;
+let frameId = 0;
+ocrRuntime.release = (id) => {
+  record('release:' + id);
+  return true;
+};
 let recognizeText = 'Hello OCR';
 let hold = false;
 let holdCapture = false;
@@ -18,7 +22,9 @@ const pendingCapture: (() => void)[] = [];
 const pendingPrepare: (() => void)[] = [];
 
 ocrRuntime.cacheDirectory = () => '/models';
-ocrRuntime.prepare = async () => {
+const seenEngines: string[] = [];
+ocrRuntime.prepare = async (_cacheDir, engine) => {
+  seenEngines.push(`prepare:${engine}`);
   record('prepare');
   if (holdPrepare) {
     await new Promise<void>((resolve) => {
@@ -35,15 +41,10 @@ ocrRuntime.capture = async (_signal, onCaptureReady) => {
       pendingCapture.push(resolve);
     });
   }
-  capturedScreenshot = new Uint8Array([1, 2, 3]);
-  return {
-    png: capturedScreenshot,
-    width: 2,
-    height: 2,
-    scale: 1,
-  };
+  return { id: String(++frameId), region: { x: 0, y: 0, width: 2, height: 2 } };
 };
-ocrRuntime.recognize = async () => {
+ocrRuntime.recognize = async (_cacheDir, _shot, engine) => {
+  seenEngines.push(`recognize:${engine}`);
   record('recognize:spatial');
   if (hold) {
     await new Promise<void>((resolve) => {
@@ -79,13 +80,13 @@ function OcrShortcutsFixture() {
   host.on('release-prepare', () => {
     pendingPrepare.shift()?.();
   });
+  host.on('read-engines', () => {
+    seenEnginesSignal.set([...seenEngines]);
+  });
   host.on('release', () => {
     pendingRecognition.shift()?.();
   });
   host.on('hide-translate', () => Window.get('translate')?.hide());
-  host.on('read-screenshot', () => {
-    screenshotBytes.set(Array.from(capturedScreenshot ?? []));
-  });
   host.on<unknown>('notify', async (cause) => {
     await notifyOcrFailure(cause);
     record('notified');
@@ -106,7 +107,7 @@ function OcrShortcutsFixture() {
         取消
       </Button>
       <Text testID="ocr-events">{`任务事件 ${JSON.stringify(events())}`}</Text>
-      <Text testID="ocr-screenshot">{`截图字节 ${JSON.stringify(screenshotBytes())}`}</Text>
+      <Text testID="ocr-engines">{`OCR 引擎 ${JSON.stringify(seenEnginesSignal())}`}</Text>
     </View>
   );
 }

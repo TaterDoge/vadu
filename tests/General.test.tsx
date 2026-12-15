@@ -162,3 +162,37 @@ test('通用页保存浮窗位置', async () => {
         .translatePosition === 'pointer',
   );
 });
+
+test('通用页默认使用 macOS Vision 并可切换 OCR 引擎', async () => {
+  const app = await open('../App.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    storage: {},
+  });
+  const general = () =>
+    JSON.parse(app.storage()['vadu.config']).settings.general;
+
+  await reopenSettings(app);
+  expect(general().ocrEngine).toBe('vision');
+  expect(app.accessibility('id:ocr-engine-vision')?.checked).toBe('true');
+  await app.press('id:ocr-engine-rusto');
+  await app.waitUntil(() => general().ocrEngine === 'rusto');
+  expect(app.accessibility('id:ocr-engine-rusto')?.checked).toBe('true');
+});
+
+test('非 macOS 默认使用本地模型并禁用 macOS Vision', async () => {
+  const app = await open('../App.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'windows',
+    storage: {},
+  });
+  const general = () =>
+    JSON.parse(app.storage()['vadu.config']).settings.general;
+
+  await reopenSettings(app);
+  expect(general().ocrEngine).toBe('rusto');
+  expect(app.enabled('id:ocr-engine-vision')).toBe(false);
+  expect(app.accessibility('id:ocr-engine-rusto')?.checked).toBe('true');
+});

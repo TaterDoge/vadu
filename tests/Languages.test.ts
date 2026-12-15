@@ -1,8 +1,12 @@
 import { expect, test } from 'nsh/test';
 
+import {
+  getLanguage,
+  isLanguage,
+  languages,
+} from '../src/feature/language/catalog';
+import { detectLanguage } from '../src/feature/language/detection';
 import { languageCodeFromLocale } from '../src/feature/settings/general/config';
-import { detectLanguage } from '../src/language-detection';
-import { getLanguage, isLanguage, languages } from '../src/languages';
 
 test('BCP 47 系统语言映射为翻译语言代码', () => {
   expect(languageCodeFromLocale('en-US')).toBe('en');

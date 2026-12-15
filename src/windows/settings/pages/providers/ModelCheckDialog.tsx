@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 
-import { hintClass, providerHeadingClass } from './providerStyles';
+import { hintClass, providerHeadingClass } from './provider-styles';
 import { useProviderModelStore } from './use-provider-models';
 
 export function ModelCheckDialog() {

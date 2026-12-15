@@ -1,6 +1,7 @@
 import { keymap, platform } from 'nsh';
 
-import { hasFields, invalidConfig, SettingsError } from '../validation';
+import { hasFields } from '../../../lib/utils/record';
+import { invalidConfig, SettingsError } from '../validation';
 
 /** `global` 为全局动作：可录入、可开关、可重置，键位为空表示未绑定。 */
 export type ShortcutBinding = {
@@ -10,7 +11,7 @@ export type ShortcutBinding = {
   global: boolean;
 };
 
-export const DEFAULT_SHORTCUTS = [
+const DEFAULT_SHORTCUTS = [
   { id: 'toggle-translate', keystroke: null, enabled: true, global: true },
   { id: 'open-settings', keystroke: 'mod+,', enabled: true, global: false },
   { id: 'pin-translate', keystroke: 'mod+p', enabled: true, global: false },

@@ -1,7 +1,7 @@
 import { Notifications } from 'nsh';
 
 /** 失败通知固定 ID：重复失败只替换同一条通知。 */
-export const OCR_NOTIFICATION_ID = 'vadu-ocr-failure';
+const OCR_NOTIFICATION_ID = 'vadu-ocr-failure';
 const NOTIFICATION_TITLE = 'OCR 识别失败';
 
 const safeBodies: Record<string, string> = {
@@ -30,17 +30,13 @@ export function ocrErrorCode(cause: unknown): string {
   return 'ERR_VADU_OCR_UNKNOWN';
 }
 
-export function ocrErrorBody(cause: unknown): string {
-  return safeBodies[ocrErrorCode(cause)] ?? FALLBACK_BODY;
-}
-
 /** 通知权限不可用时静默失败，不阻断后续重试。 */
 export async function notifyOcrFailure(cause: unknown): Promise<void> {
   try {
     await Notifications.show({
       id: OCR_NOTIFICATION_ID,
       title: NOTIFICATION_TITLE,
-      body: ocrErrorBody(cause),
+      body: safeBodies[ocrErrorCode(cause)] ?? FALLBACK_BODY,
       silent: true,
     });
   } catch {

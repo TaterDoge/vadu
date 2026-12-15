@@ -28,7 +28,7 @@ import {
 import { Icon } from '@/lib/ui/icons';
 
 import { ModelCheckDialog } from './ModelCheckDialog';
-import { hintClass, providerHeadingClass } from './providerStyles';
+import { hintClass, providerHeadingClass } from './provider-styles';
 import { useProviderModelStore } from './use-provider-models';
 
 export function ProviderModelPicker() {
@@ -109,7 +109,7 @@ function ModelPickerSheet() {
           items={model.availableModels().map((id) => ({
             id,
             label: id,
-            checked: model.selectedModels().includes(id),
+            checked: model.isSelected(id),
             disabled: model.busy(),
           }))}
           listStyle={{ flex: 1, minHeight: 0 }}

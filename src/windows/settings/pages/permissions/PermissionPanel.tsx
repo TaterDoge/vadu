@@ -69,7 +69,7 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
 
   const hint = () => {
     if (linkFailed()) {
-      return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.settingsLocation}”。`;
+      return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.title}”。`;
     }
     switch (status()) {
       case 'requested':

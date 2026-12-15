@@ -1,6 +1,6 @@
 import { spawn } from 'process';
 
-import { getLanguage, type LanguageCode } from '../../../languages';
+import { getLanguage, type LanguageCode } from '../language/catalog';
 
 export function startSystemSpeech(
   text: string,

@@ -7,20 +7,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-export type ProviderConfirmation = {
-  title: string;
-  description: string;
-  button: string;
-};
-
-export function ProviderConfirmationDialog(props: {
-  value: ProviderConfirmation | null;
+export function DeleteProviderDialog(props: {
+  name: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const description = () => `删除「${props.name}」及其 API Key。`;
   return (
     <Dialog
-      open={props.value !== null}
+      open={props.name !== null}
       onOpenChange={(open) => {
         if (!open) props.onCancel();
       }}
@@ -28,12 +23,12 @@ export function ProviderConfirmationDialog(props: {
       <DialogContent
         testID="provider-confirm-dialog"
         role="alertdialog"
-        accessibilityLabel={props.value?.title ?? '确认操作'}
-        accessibilityDescription={props.value?.description}
+        accessibilityLabel="删除服务商？"
+        accessibilityDescription={description()}
         closeOnBackdropPress={false}
       >
-        <DialogTitle>{props.value?.title}</DialogTitle>
-        <DialogDescription>{props.value?.description}</DialogDescription>
+        <DialogTitle>删除服务商？</DialogTitle>
+        <DialogDescription>{description()}</DialogDescription>
         <DialogFooter style={{ flexWrap: 'wrap' }}>
           <Button
             variant="secondary"
@@ -43,13 +38,11 @@ export function ProviderConfirmationDialog(props: {
             取消
           </Button>
           <Button
-            accessibilityLabel={props.value?.button ?? '确认'}
-            variant={
-              props.value?.button === '确认删除' ? 'destructive' : 'default'
-            }
+            accessibilityLabel="确认删除"
+            variant="destructive"
             onPress={props.onConfirm}
           >
-            {props.value?.button}
+            确认删除
           </Button>
         </DialogFooter>
       </DialogContent>

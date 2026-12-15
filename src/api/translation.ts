@@ -1,8 +1,8 @@
 import { Llm } from 'vadu-llm';
 
+import type { LanguageCode } from '../feature/language/catalog';
 import { Settings } from '../feature/settings';
 import { buildTranslationMessages } from '../feature/settings/prompts/messages';
-import type { LanguageCode } from '../languages';
 import { savedConnection } from './connection';
 import { ProviderRequestError, withProviderFetch } from './request';
 

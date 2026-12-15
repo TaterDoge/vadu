@@ -1,4 +1,6 @@
-import { hasFields, invalidConfig, isRecord } from '../validation';
+import { hasFields, isRecord } from '../../../lib/utils/record';
+import { exceedsCodePointLimit } from '../../../lib/utils/text-length';
+import { invalidConfig } from '../validation';
 
 export type ProviderProfile = {
   id: string;
@@ -18,8 +20,7 @@ export function normalizeBaseUrl(raw: string) {
       '请输入有效的 HTTP 或 HTTPS 接口地址，不能包含凭据、查询参数或片段。',
     );
   if (
-    raw.length > 4000 ||
-    [...raw].length > 2000 ||
+    exceedsCodePointLimit(raw, 2000) ||
     /[\p{White_Space}\p{Cc}\\?#]/u.test(raw) ||
     !/^https?:\/\/[^/@]+(?:\/|$)/i.test(raw)
   ) {
@@ -123,7 +124,11 @@ const managedHeaders = new Set([
 ]);
 
 export function isValidModelId(model: string) {
-  return !!model.trim() && [...model].length <= 300 && !/\p{Cc}/u.test(model);
+  return (
+    !!model.trim() &&
+    !exceedsCodePointLimit(model, 300) &&
+    !/\p{Cc}/u.test(model)
+  );
 }
 
 function normalizeModels(value: unknown) {
@@ -193,7 +198,7 @@ export function checkProfile(value: unknown) {
   if (/^\p{White_Space}*$/u.test(name) || !baseUrl) {
     throw invalidConfig('请填写名称和接口地址。');
   }
-  if ([...name].length > 100) {
+  if (exceedsCodePointLimit(name, 100)) {
     throw invalidConfig('名称过长。');
   }
   const models = normalizeModels(model);

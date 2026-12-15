@@ -6,12 +6,12 @@ import { Slider, SliderValue } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 
 import { LanguagePicker } from '../../../../components/LanguagePicker';
+import { getLanguage } from '../../../../feature/language/catalog';
+import { detectableLanguages } from '../../../../feature/language/detection';
 import {
   type GeneralSettings,
   maxSelectionMinLength,
 } from '../../../../feature/settings/general/config';
-import { detectableLanguages } from '../../../../language-detection';
-import { getLanguage } from '../../../../languages';
 
 const noFilter = 'all';
 const languageOptions = [

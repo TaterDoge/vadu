@@ -4,18 +4,16 @@ import { decodeOption } from '../validation';
 
 export const systemSpeechSupported = platform.os === 'macos';
 export const speechProviders = [
-  'system',
-  'google',
-  'youdao',
-  'bing',
-  'baidu',
+  { value: 'youdao', title: '有道' },
+  { value: 'google', title: 'google' },
+  { value: 'bing', title: 'bing' },
+  { value: 'baidu', title: 'baidu' },
+  { value: 'system', title: '系统' },
 ] as const;
-export type SpeechProvider = (typeof speechProviders)[number];
+
+export type SpeechProvider = (typeof speechProviders)[number]['value'];
 export const defaultSpeechProvider: SpeechProvider = 'youdao';
 
 export function decodeSpeechProvider(value: unknown): SpeechProvider {
-  return decodeOption(
-    value,
-    speechProviders.map((value) => ({ value })),
-  );
+  return decodeOption(value, speechProviders);
 }

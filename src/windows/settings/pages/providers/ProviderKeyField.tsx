@@ -20,7 +20,7 @@ import { Icon } from '@/lib/ui/icons';
 
 import { Settings, settingsErrorMessage } from '../../../../feature/settings';
 import { apiKeyError } from '../../../../feature/settings/providers/config';
-import { hintClass, providerHeadingClass } from './providerStyles';
+import { hintClass, providerHeadingClass } from './provider-styles';
 
 export function ProviderKeyField(props: {
   profileId: string;

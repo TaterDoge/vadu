@@ -1,11 +1,11 @@
-import { bingSpeechChunks } from '../../../api/speech/bing';
+import { bingSpeechChunks } from '../../api/speech/bing';
 import {
   baiduSpeechUrls,
   googleSpeechUrls,
   youdaoSpeechUrls,
-} from '../../../api/speech/urls';
-import type { SpeechProvider } from '../../../feature/settings';
-import type { LanguageCode } from '../../../languages';
+} from '../../api/speech/urls';
+import type { LanguageCode } from '../language/catalog';
+import type { SpeechProvider } from '../settings';
 import { playAudioSource } from './audio-playback';
 
 type OnlineSpeechProvider = Exclude<SpeechProvider, 'system'>;

@@ -17,7 +17,7 @@ export async function screenRecordingPermissionMissing(): Promise<boolean> {
   }
 }
 
-export async function requestScreenRecording(): Promise<boolean> {
+export function requestScreenRecording(): Promise<boolean> {
   return ScreenCapture.requestScreenRecording();
 }
 

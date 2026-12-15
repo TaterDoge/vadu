@@ -1,7 +1,11 @@
 import { cleanup, computed, signal } from 'nsh';
 
-import { detectLanguage } from '../../../language-detection';
-import { getLanguage, type LanguageCode, languages } from '../../../languages';
+import {
+  getLanguage,
+  type LanguageCode,
+  languages,
+} from '../../../feature/language/catalog';
+import { detectLanguage } from '../../../feature/language/detection';
 
 export function useLanguageDetection(source: () => string) {
   const sourceLanguage = signal<LanguageCode | 'auto'>('auto');

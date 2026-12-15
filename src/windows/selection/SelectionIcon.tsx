@@ -5,13 +5,13 @@ import { Selection, type TextSelection } from 'vadu-pointer';
 
 import { IconButton } from '@/components/ui/button';
 
+import { detectLanguage } from '../../feature/language/detection';
 import { accessibilitySupported } from '../../feature/permissions/accessibility';
 import { Settings } from '../../feature/settings';
 import {
   defaultGeneral,
   type GeneralSettings,
 } from '../../feature/settings/general/config';
-import { detectLanguage } from '../../language-detection';
 import { openTranslationForSelection } from '../translate/open';
 import { atSelection } from '../translate/position';
 

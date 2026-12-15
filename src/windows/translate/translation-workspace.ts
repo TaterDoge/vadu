@@ -1,8 +1,15 @@
-import { batch, cleanup, context, effect, signal, untracked } from 'nsh';
+import {
+  batch,
+  cleanup,
+  context,
+  effect,
+  type InputRef,
+  signal,
+  untracked,
+} from 'nsh';
 
+import type { LanguageCode } from '../../feature/language/catalog';
 import { Settings, settingsErrorMessage } from '../../feature/settings';
-import type { LanguageCode } from '../../languages';
-import { useTranslationInput } from './hooks/use-translation-input';
 import { useTranslationLanguages } from './hooks/use-translation-languages';
 import { useTranslationScroll } from './hooks/use-translation-scroll';
 import { useTranslationSessions } from './hooks/use-translation-sessions';
@@ -41,14 +48,16 @@ function useTranslationSettings() {
 export function createTranslationWorkspace(store: TranslateWindowStore) {
   const { submission, ocr } = store;
   const { settingsLoaded, configError } = useTranslationSettings();
-  const input = useTranslationInput();
-  const languages = useTranslationLanguages(input.source);
+  const source = signal('');
+  let inputRef: InputRef | undefined;
+  const focus = () => inputRef?.focus();
+  const languages = useTranslationLanguages(source);
   const speech = useTranslationSpeech();
   const translation = useTranslationSessions(speech);
   const viewport = useTranslationScroll(
     translation.pending,
     translation.readResults,
-    input.focus,
+    focus,
   );
 
   function clearTransientState() {
@@ -59,7 +68,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   }
 
   const window = useWindowLifecycle(store.pinned, {
-    onShow: input.focus,
+    onShow: focus,
     onHide: clearTransientState,
     onClose() {
       translation.cancel();
@@ -68,10 +77,10 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   });
 
   function updateSource(text: string) {
-    if (text === input.source()) return;
+    if (text === source()) return;
     speech.stop(sourceSpeechId);
     batch(() => {
-      input.setSource(text);
+      source.set(text);
       languages.schedule(text);
     });
   }
@@ -110,7 +119,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
 
   function selectModel(session: TranslationSession, value: string | null) {
     session.selectModel(value, () => {
-      const text = input.source();
+      const text = source();
       if (!text.trim()) return;
       return {
         source: languages.resolveSource() ?? 'auto',
@@ -128,11 +137,13 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     recognizing: () => ocr() !== null,
     speech,
     input: {
-      source: input.source,
-      setRef: input.setRef,
-      focus: input.focus,
+      source: () => source(),
+      setRef(node: InputRef | undefined) {
+        inputRef = node;
+      },
+      focus,
       speech: () =>
-        speech.controls(sourceSpeechId, input.source(), languages.detected()),
+        speech.controls(sourceSpeechId, source(), languages.detected()),
       change(text: string) {
         ocr()?.();
         updateSource(text);
@@ -142,7 +153,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
         updateSource('');
         submission.set(null);
         translation.clear();
-        input.focus();
+        focus();
       },
     },
     languages: {

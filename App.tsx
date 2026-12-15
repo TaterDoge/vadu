@@ -1,10 +1,10 @@
 import { cleanup, mount, UrlScheme } from 'nsh';
 import { Application, Window } from 'nsh/desktop';
 
+import { setupShortcuts } from './src/app/shortcuts';
+import { setupTray } from './src/app/tray';
 import { Settings } from './src/feature/settings';
 import { setupTheme } from './src/feature/settings/appearance/theme';
-import { setupShortcuts } from './src/feature/settings/shortcuts/runtime';
-import { setupTray } from './src/tray';
 import { setupSelectionTranslation } from './src/windows/selection/SelectionIcon';
 import {
   hideSettings,

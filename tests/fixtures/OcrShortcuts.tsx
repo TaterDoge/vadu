@@ -2,8 +2,8 @@ import { host, mount, signal, Text, View } from 'nsh';
 import { Window } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
+import { cancelOcr, ocrRuntime, runOcrAction } from '@/src/app/ocr';
 import { notifyOcrFailure, ocrErrorCode } from '@/src/feature/ocr/errors';
-import { cancelOcr, ocrRuntime, runOcrAction } from '@/src/feature/ocr/runtime';
 
 const events = signal<string[]>([]);
 const record = (event: string) => events.set([...events(), event]);

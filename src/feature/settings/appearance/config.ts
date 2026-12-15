@@ -1,4 +1,5 @@
-import { decodeOption, hasFields, invalidConfig } from '../validation';
+import { hasFields } from '../../../lib/utils/record';
+import { decodeOption, invalidConfig } from '../validation';
 
 export const appearances = [
   { value: 'system', label: '跟随系统' },

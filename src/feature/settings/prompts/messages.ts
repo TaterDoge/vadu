@@ -1,4 +1,4 @@
-import { getLanguage, type LanguageCode } from '../../../languages';
+import { getLanguage, type LanguageCode } from '../../language/catalog';
 import { invalidConfig } from '../validation';
 import {
   findPrompt,

@@ -1,13 +1,13 @@
 import { host, mount, signal, Text, View } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
+import { ocrRuntime } from '../../src/app/ocr';
 import { ocrErrorCode } from '../../src/feature/ocr/errors';
-import { ocrRuntime } from '../../src/feature/ocr/runtime';
 import { Settings } from '../../src/feature/settings';
 import {
   shortcutRecording,
-  translateShortcutStatus,
-} from '../../src/feature/settings/shortcuts/runtime';
+  shortcutStatus,
+} from '../../src/feature/settings/shortcuts/state';
 import { openSettings } from '../../src/windows/settings/open';
 import { SettingsWindow } from '../../src/windows/settings/SettingsWindow';
 import { setupSettingsFixture } from './setup';
@@ -114,7 +114,7 @@ function ShortcutsFixture() {
       <Text>{`窗口参数 ${windowOptions()}`}</Text>
       <Text>{`窗口更新 ${windowUpdates()}`}</Text>
       <Text>{`注册记录 ${JSON.stringify(events())}`}</Text>
-      <Text>{`快捷键状态 ${translateShortcutStatus()}`}</Text>
+      <Text>{`快捷键状态 ${shortcutStatus()['toggle-translate'] ?? '正在读取快捷键配置…'}`}</Text>
       <Text>{`OCR 事件 ${JSON.stringify(ocrEvents())}`}</Text>
     </View>
   );

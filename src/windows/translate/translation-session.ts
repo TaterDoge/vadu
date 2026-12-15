@@ -4,8 +4,8 @@ import { batch, signal } from 'nsh';
 
 import type { TranslationRequest } from '../../api/translation';
 import { Translation } from '../../api/translation-task';
+import type { LanguageCode } from '../../feature/language/catalog';
 import type { ProviderProfile } from '../../feature/settings/providers/config';
-import type { LanguageCode } from '../../languages';
 
 export type TranslationInput = Pick<
   TranslationRequest,
@@ -41,9 +41,10 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     const before = profile();
     const previousModel = model();
     profile.set(next);
+    const selected = selectedModel();
     if (
-      next.model[0] !== before.model[0] ||
-      !next.model.includes(selectedModel() ?? '')
+      selected &&
+      (next.model[0] !== before.model[0] || !next.model.includes(selected))
     ) {
       selectedModel.set(null);
     }
@@ -71,7 +72,7 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
 
   function submit({ source, target, text }: TranslationInput) {
     const chosen = model();
-    if (!chosen || unavailable()) return;
+    if (!chosen) return;
     const id = randomUUID();
     reset();
     language.set(target);

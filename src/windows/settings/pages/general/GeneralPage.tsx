@@ -6,6 +6,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 
 import { LanguagePicker } from '../../../../components/LanguagePicker';
+import { isLanguage, languages } from '../../../../feature/language/catalog';
 import { accessibilitySupported } from '../../../../feature/permissions/accessibility';
 import { Settings } from '../../../../feature/settings';
 import {
@@ -13,7 +14,6 @@ import {
   type GeneralSettings,
   translatePositions,
 } from '../../../../feature/settings/general/config';
-import { isLanguage, languages } from '../../../../languages';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 import { LaunchAtLoginSettings } from './LaunchAtLoginSettings';
 import { SelectionSettings } from './SelectionSettings';

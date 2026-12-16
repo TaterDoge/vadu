@@ -111,6 +111,36 @@ function SettingsFixture() {
       >
         并发加载配置
       </Button>
+      <Button
+        testID="save-speech"
+        onPress={() => reportSettings(() => Settings.setSpeechProvider('bing'))}
+      >
+        保存朗读
+      </Button>
+      <Button
+        testID="save-prompt"
+        onPress={() =>
+          reportSettings(() => Settings.selectTranslationPrompt('natural'))
+        }
+      >
+        选择提示词
+      </Button>
+      <Button
+        testID="save-profile"
+        onPress={() =>
+          reportSettings(async () => {
+            await Settings.saveProfile(
+              'one',
+              provider('one', '测试'),
+              true,
+              'test-key',
+            );
+            return Settings.read();
+          })
+        }
+      >
+        保存服务商
+      </Button>
       <Button testID="update" onPress={update}>
         同时保存两项
       </Button>

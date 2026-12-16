@@ -1,4 +1,4 @@
-import { hasFields } from '../../../lib/utils/record';
+import { hasFields, isRecord } from '../../../lib/utils/record';
 import { invalidConfig } from '../validation';
 
 export type PromptDraft = {
@@ -124,16 +124,12 @@ export function decodePromptDraft(value: unknown): PromptDraft {
 export function decodeTranslationPrompts(
   value: unknown,
 ): TranslationPromptSettings {
-  if (
-    !hasFields(value, ['activeId', 'custom']) ||
-    typeof value.activeId !== 'string' ||
-    !Array.isArray(value.custom) ||
-    value.custom.length > customPromptLimit
-  ) {
-    throw invalidConfig('翻译提示词配置无效。');
-  }
+  if (!isRecord(value)) throw invalidConfig();
+  const items = value.custom === undefined ? [] : value.custom;
+  if (!Array.isArray(items) || items.length > customPromptLimit)
+    throw invalidConfig();
   const ids = new Set(builtinPrompts.map(({ id }) => id));
-  const custom = value.custom.map((item: unknown): TranslationPrompt => {
+  const custom = items.map((item: unknown): TranslationPrompt => {
     if (
       !hasFields(item, ['id', 'name', 'systemPrompt', 'prompt']) ||
       typeof item.id !== 'string' ||
@@ -146,6 +142,9 @@ export function decodeTranslationPrompts(
     const { id, ...draft } = item;
     return { id, ...decodePromptDraft(draft) };
   });
-  if (!ids.has(value.activeId)) throw invalidConfig('找不到当前使用的提示词。');
-  return { activeId: value.activeId, custom };
+  const activeId =
+    typeof value.activeId === 'string' && ids.has(value.activeId)
+      ? value.activeId
+      : standardPromptId;
+  return { activeId, custom };
 }

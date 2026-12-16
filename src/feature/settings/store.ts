@@ -4,8 +4,8 @@ import { isRecord } from '../../lib/utils/record';
 import {
   type AppSettings,
   decodeSettings,
-  defaultSettings,
   encodeSettings,
+  type ProtectedData,
 } from './document';
 import { SettingsError } from './validation';
 
@@ -15,9 +15,9 @@ const CONFIG_KEY = 'vadu.config';
 const current = signal<AppSettings | null>(null);
 export const currentSettings = () => current();
 
-async function persist(settings: AppSettings) {
+async function persist(settings: AppSettings, protectedData: ProtectedData) {
   try {
-    await Storage.setItem(CONFIG_KEY, encodeSettings(settings));
+    await Storage.setItem(CONFIG_KEY, encodeSettings(settings, protectedData));
   } catch (error) {
     if (isRecord(error) && error.code === 'ERR_NSH_QUOTA_EXCEEDED') {
       throw new SettingsError('STORAGE_FULL', '配置存储空间不足，修改未保存。');
@@ -31,6 +31,7 @@ async function persist(settings: AppSettings) {
 let queue: Promise<unknown> = Promise.resolve();
 
 export function withSettings<T>(
+  section: keyof AppSettings | null,
   action: (
     settings: AppSettings,
     commit: () => Promise<void>,
@@ -39,17 +40,26 @@ export function withSettings<T>(
 ): Promise<T> {
   const result = queue.then(async () => {
     const saved = await Storage.getItem(CONFIG_KEY);
-    const decoded = decodeSettings(saved);
-    const settings = decoded ?? defaultSettings();
-    return action(settings, () => persist(settings), decoded === null);
+    const { settings, protectedData } = decodeSettings(saved);
+    if (section && section in protectedData) {
+      const name = section === 'profiles' ? '服务商' : '提示词';
+      throw new SettingsError(
+        'INVALID_CONFIG',
+        name + '配置损坏，已保留原数据。请修复后重试。',
+      );
+    }
+    return action(
+      settings,
+      () => persist(settings, protectedData),
+      saved === null,
+    );
   });
   queue = result.catch(() => {});
   return result;
 }
 
 export function readSettings() {
-  return withSettings(async (settings, commit, initialize) => {
-    // 缺失或不符合当前结构的数据直接初始化为默认配置。
+  return withSettings(null, async (settings, commit, initialize) => {
     if (initialize) await commit();
     else current.set(settings);
     return settings;
@@ -69,9 +79,10 @@ export function loadSettings(): Promise<AppSettings> {
 }
 
 export function updateSettings(
+  section: keyof AppSettings,
   change: (settings: AppSettings) => void | Promise<void>,
 ) {
-  return withSettings(async (settings, commit) => {
+  return withSettings(section, async (settings, commit) => {
     await change(settings);
     await commit();
     return settings;

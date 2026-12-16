@@ -6,7 +6,7 @@ import {
 } from './config';
 
 export function setGeneral(patch: Partial<GeneralSettings>) {
-  return updateSettings((settings) => {
+  return updateSettings('general', (settings) => {
     const previous = settings.general;
     const general = decodeGeneral({ ...previous, ...patch });
     if (

@@ -16,7 +16,7 @@ function editableBinding(settings: AppSettings, id: string) {
 }
 
 export function setShortcut(id: string, keystroke: string | null) {
-  return updateSettings((settings) => {
+  return updateSettings('shortcuts', (settings) => {
     const binding = editableBinding(settings, id);
     binding.keystroke = keystroke === null ? null : portableShortcut(keystroke);
     validateShortcuts(settings.shortcuts);
@@ -28,7 +28,7 @@ export function resetShortcut(id: string) {
 }
 
 export function setShortcutEnabled(id: string, enabled: boolean) {
-  return updateSettings((settings) => {
+  return updateSettings('shortcuts', (settings) => {
     if (typeof enabled !== 'boolean') throw invalidConfig();
     editableBinding(settings, id).enabled = enabled;
     validateShortcuts(settings.shortcuts);

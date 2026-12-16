@@ -1,4 +1,4 @@
-import { hasFields } from '../../lib/utils/record';
+import { isRecord } from '../../lib/utils/record';
 import {
   type AppearanceSettings,
   decodeAppearance,
@@ -25,7 +25,7 @@ import {
   defaultSpeechProvider,
   type SpeechProvider,
 } from './speech/config';
-import { SettingsError } from './validation';
+import { invalidConfig, SettingsError } from './validation';
 
 export type AppSettings = {
   appearance: AppearanceSettings;
@@ -36,41 +36,77 @@ export type AppSettings = {
   profiles: ProviderProfile[];
 };
 
-export function decodeSettings(saved: string | null): AppSettings | null {
-  if (saved === null) return null;
+function restore<T>(decode: () => T, fallback: T): T {
+  try {
+    return decode();
+  } catch (cause) {
+    if (cause instanceof SettingsError) return fallback;
+    throw cause;
+  }
+}
+
+function preferences<T extends object>(
+  value: unknown,
+  defaults: T,
+  decode: (value: unknown) => T,
+): T {
+  const complete = restore(() => decode(value), null);
+  if (complete) return complete;
+  let result = { ...defaults };
+  if (!isRecord(value)) return result;
+  for (const key of Object.keys(defaults)) {
+    if (!Object.hasOwn(value, key)) continue;
+    result = restore(() => decode({ ...result, [key]: value[key] }), result);
+  }
+  return result;
+}
+
+export type ProtectedData = Partial<
+  Record<'profiles' | 'translationPrompts', unknown>
+>;
+
+export function decodeSettings(saved: string | null) {
+  const protectedData: ProtectedData = {};
+  const settings = defaultSettings();
+  if (saved === null) return { settings, protectedData };
+  const damaged = () =>
+    invalidConfig('配置文件损坏，已保留原数据。请修复配置后重试。');
   let value: unknown;
   try {
     value = JSON.parse(saved);
   } catch {
-    return null;
+    throw damaged();
   }
-  try {
-    if (!hasFields(value, ['settings', 'profiles'])) return null;
-    const settings = value.settings;
-    if (
-      !hasFields(settings, [
-        'appearance',
-        'general',
-        'shortcuts',
-        'speechProvider',
-        'translationPrompts',
-      ])
-    ) {
-      return null;
-    }
-    return {
-      appearance: decodeAppearance(settings.appearance),
-      general: decodeGeneral(settings.general),
-      shortcuts: decodeShortcuts(settings.shortcuts),
-      speechProvider: decodeSpeechProvider(settings.speechProvider),
-      translationPrompts: decodeTranslationPrompts(settings.translationPrompts),
-      profiles: decodeProfiles(value.profiles),
-    };
-  } catch (cause) {
-    // 数据不符合当前结构就按默认初始化；开发阶段不做历史兼容。
-    if (cause instanceof SettingsError) return null;
-    throw cause;
+  if (!isRecord(value)) throw damaged();
+  const raw = value.settings === undefined ? {} : value.settings;
+  if (!isRecord(raw)) throw damaged();
+
+  settings.appearance = preferences(
+    raw.appearance,
+    defaultAppearance,
+    decodeAppearance,
+  );
+  settings.general = preferences(raw.general, defaultGeneral, decodeGeneral);
+  settings.shortcuts = decodeShortcuts(raw.shortcuts);
+  settings.speechProvider = restore(
+    () => decodeSpeechProvider(raw.speechProvider),
+    defaultSpeechProvider,
+  );
+
+  if (value.profiles !== undefined) {
+    const profiles = restore(() => decodeProfiles(value.profiles), null);
+    if (profiles) settings.profiles = profiles;
+    else protectedData.profiles = value.profiles;
   }
+  if (raw.translationPrompts !== undefined) {
+    const prompts = restore(
+      () => decodeTranslationPrompts(raw.translationPrompts),
+      null,
+    );
+    if (prompts) settings.translationPrompts = prompts;
+    else protectedData.translationPrompts = raw.translationPrompts;
+  }
+  return { settings, protectedData };
 }
 
 export function defaultSettings(): AppSettings {
@@ -84,7 +120,10 @@ export function defaultSettings(): AppSettings {
   };
 }
 
-export function encodeSettings(settings: AppSettings): string {
+export function encodeSettings(
+  settings: AppSettings,
+  protectedData: ProtectedData,
+): string {
   const {
     appearance,
     general,
@@ -104,8 +143,11 @@ export function encodeSettings(settings: AppSettings): string {
         enabled,
       })),
       speechProvider,
-      translationPrompts,
+      translationPrompts:
+        'translationPrompts' in protectedData
+          ? protectedData.translationPrompts
+          : translationPrompts,
     },
-    profiles,
+    profiles: 'profiles' in protectedData ? protectedData.profiles : profiles,
   });
 }

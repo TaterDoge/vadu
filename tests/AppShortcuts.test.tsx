@@ -375,14 +375,11 @@ test('已关闭的局内项保持只读，不拦截窗口隐藏或置顶', async
   expect(app.window('main').state()).toMatchObject({ visible: false });
 });
 
-test('配置损坏时按默认初始化，局内默认绑定生效', async () => {
+test('配置损坏时保留原文并停用快捷键', async () => {
   const app = await openWindows({ storage: { 'vadu.config': '{' } });
   await app.window('main').pressClose();
   await app.host.send('open-translate');
   await app.keyboard.press('cmd+,');
-  expect(app.window('main').state()).toMatchObject({
-    visible: true,
-    focused: true,
-  });
-  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
+  expect(app.window('main').state()).toMatchObject({ visible: false });
+  expect(app.storage()['vadu.config']).toBe('{');
 });

@@ -7,7 +7,6 @@ import {
   providerStorageWithKeys,
 } from './fixtures/provider-config';
 import { reopenSettings } from './fixtures/reopen-settings';
-import { settingsDocument } from './fixtures/settings-config';
 
 const list = 'id:providers-list-scroll';
 const emptyList = 'id:providers-list-empty';
@@ -183,10 +182,11 @@ test('配置写入失败时提示错误，不发布草稿且允许重试', async
   });
 });
 
-test('配置损坏时按默认初始化并可新增服务商', async () => {
+test('配置损坏时提示错误并禁止新增服务商', async () => {
   const app = await openProviders({ storage: { 'vadu.config': '{' } });
-  expect(app.shows('label:新增翻译服务商')).toBe(true);
-  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
+  expect(app.shows('label:新增翻译服务商')).toBe(false);
+  expect(app.texts().join('')).toContain('配置文件损坏');
+  expect(app.storage()['vadu.config']).toBe('{');
 });
 
 test('服务商可选择、筛选与切换翻译、识别、朗读分类', async () => {

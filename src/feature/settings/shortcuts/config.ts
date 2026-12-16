@@ -1,7 +1,7 @@
 import { keymap, platform } from 'nsh';
 
-import { hasFields } from '../../../lib/utils/record';
-import { invalidConfig, SettingsError } from '../validation';
+import { isRecord } from '../../../lib/utils/record';
+import { SettingsError } from '../validation';
 
 /** `global` 为全局动作：可录入、可开关、可重置，键位为空表示未绑定。 */
 export type ShortcutBinding = {
@@ -31,26 +31,42 @@ export function isGlobalShortcut(id: string) {
 }
 
 export function decodeShortcuts(value: unknown): ShortcutBinding[] {
-  if (!Array.isArray(value)) throw invalidConfig();
-  const shortcuts = value.map((binding: unknown) => {
+  const shortcuts = defaultShortcuts();
+  if (!Array.isArray(value)) return shortcuts;
+  for (const binding of shortcuts) {
+    const matches = value.filter(
+      (item) => isRecord(item) && item.id === binding.id,
+    );
+    if (matches.length !== 1) continue;
+    const { keystroke, enabled } = matches[0];
     if (
-      !hasFields(binding, ['id', 'keystroke', 'enabled']) ||
-      typeof binding.id !== 'string' ||
-      typeof binding.enabled !== 'boolean' ||
-      (typeof binding.keystroke !== 'string' &&
-        !(isGlobalShortcut(binding.id) && binding.keystroke === null))
-    ) {
-      throw invalidConfig();
+      typeof enabled !== 'boolean' ||
+      (typeof keystroke !== 'string' && !(binding.global && keystroke === null))
+    )
+      continue;
+    try {
+      if (keystroke !== null) parseShortcut(keystroke);
+      binding.keystroke = keystroke;
+      binding.enabled = enabled;
+    } catch (cause) {
+      if (!(cause instanceof SettingsError)) throw cause;
     }
-    return {
-      id: binding.id,
-      keystroke: binding.keystroke,
-      enabled: binding.enabled,
-      global: isGlobalShortcut(binding.id),
-    };
-  });
-  validateShortcuts(shortcuts);
-  return shortcuts;
+  }
+  // 恢复默认键位后可能与另一项自定义键位冲突。
+  while (true) {
+    const strokes = shortcuts.map(({ enabled, keystroke }) =>
+      enabled && keystroke !== null ? parseShortcut(keystroke) : null,
+    );
+    const conflicts = strokes.map(
+      (stroke) =>
+        stroke !== null &&
+        strokes.indexOf(stroke) !== strokes.lastIndexOf(stroke),
+    );
+    if (!conflicts.includes(true)) return shortcuts;
+    for (const [index, conflict] of conflicts.entries()) {
+      if (conflict) shortcuts[index] = { ...DEFAULT_SHORTCUTS[index] };
+    }
+  }
 }
 
 function commandModifier() {

@@ -29,7 +29,7 @@ export function saveTranslationPrompt(
   id: string | null = null,
 ) {
   const prompt = decodePromptDraft(draft);
-  return updateSettings(({ translationPrompts }) => {
+  return updateSettings('translationPrompts', ({ translationPrompts }) => {
     if (id === null) {
       appendPrompts(translationPrompts, [prompt]);
       return;
@@ -41,7 +41,7 @@ export function saveTranslationPrompt(
 }
 
 export function selectTranslationPrompt(id: string) {
-  return updateSettings(({ translationPrompts }) => {
+  return updateSettings('translationPrompts', ({ translationPrompts }) => {
     if (!findPrompt(translationPrompts, id)) {
       throw invalidConfig('该提示词已不存在。');
     }
@@ -50,7 +50,7 @@ export function selectTranslationPrompt(id: string) {
 }
 
 export function removeTranslationPrompt(id: string) {
-  return updateSettings(({ translationPrompts }) => {
+  return updateSettings('translationPrompts', ({ translationPrompts }) => {
     const index = translationPrompts.custom.findIndex((item) => item.id === id);
     if (index < 0) throw invalidConfig('该自定义提示词已不存在。');
     translationPrompts.custom.splice(index, 1);
@@ -75,7 +75,7 @@ export function importTranslationPrompts(json: string) {
     throw invalidConfig(`JSON 必须包含 1 到 ${customPromptLimit} 条提示词。`);
   }
   const drafts = value.map(decodePromptDraft);
-  return updateSettings(({ translationPrompts }) =>
+  return updateSettings('translationPrompts', ({ translationPrompts }) =>
     appendPrompts(translationPrompts, drafts),
   );
 }

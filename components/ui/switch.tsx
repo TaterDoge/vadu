@@ -2,7 +2,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
-import { reduceMotion, signal, split } from 'nsh';
+import { reduceMotion, split } from 'nsh';
 import {
   Switch as BaseSwitch,
   type SwitchProps as BaseSwitchProps,
@@ -14,7 +14,13 @@ import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
-import { baseChange, type ChangeDetails } from '../../lib/ui/state';
+import {
+  baseChange,
+  type ChangeDetails,
+  type ChangeReport,
+  createControllable,
+  inputSource,
+} from '../../lib/ui/state';
 import {
   alpha,
   colors,
@@ -37,11 +43,17 @@ import { AsText, type Live, read } from '../../lib/ui/utils';
  */
 export type SwitchSize = 'sm' | 'default';
 
+/** Why a switch changed: a press on the switch or on its label. */
+export type SwitchChangeReason = 'itemPress';
+
 /**
  * `nsh/base`'s Switch in the look of `switchLook`. Every base prop passes through; `trackClass`,
  * `trackStyle` and `thumbStyle` go over the look's. A string child is the label.
  */
-export type SwitchProps = Omit<BaseSwitchProps, 'children' | 'onChange'> & {
+export type SwitchProps = Omit<
+  BaseSwitchProps,
+  'children' | 'checked' | 'onChange'
+> & {
   /** The id a `Label htmlFor` or a `FieldLabel` uses to activate this switch. */
   id?: string;
   /** Compact (`sm`) or standard (`default`) geometry across both pointer and touch tiers.
@@ -50,11 +62,23 @@ export type SwitchProps = Omit<BaseSwitchProps, 'children' | 'onChange'> & {
   size?: SwitchSize;
   /** A string is the label; anything else is drawn as given. */
   children?: string | JSX.Element;
-  /**
-   * Runs when the switch wants to change: a press, a form reset or a controller. `details.reason`
-   * is `"press"` for the label's own press, and `"none"` when only `nsh/base` reported it.
+  /** On (controlled). Leave it out and the switch keeps its own state, from `defaultChecked`. */
+  checked?: boolean;
+  /** On at first, while `checked` is not set.
+   * @default false
    */
-  onCheckedChange?: (checked: boolean, details: ChangeDetails) => void;
+  defaultChecked?: boolean;
+  /**
+   * Runs when the switch wants to change: a press, a label press, a form reset or a controller.
+   * The switch reports before it commits its own value, so `details.cancel()` keeps the old one
+   * while `checked` is not set.
+   * `details.reason` is `"itemPress"` when its label is pressed, and `"none"` when only
+   * `nsh/base` reported the change (the switch's own press, a key, a controller).
+   */
+  onCheckedChange?: (
+    checked: boolean,
+    details: ChangeDetails<SwitchChangeReason>,
+  ) => void;
   /** Rejected by the app, or by a wrapping `Field`: the track's edge and focus ring take the danger tone.
    * @default false
    */
@@ -73,6 +97,8 @@ export function Switch(props: SwitchProps) {
     'size',
     'invalid',
     'checked',
+    'defaultChecked',
+    'onCheckedChange',
     'children',
     'trackClass',
     'trackStyle',
@@ -89,21 +115,27 @@ export function Switch(props: SwitchProps) {
     disabled: () => !!props.disabled,
   });
   // The shell owns the value as well, so an uncontrolled `<Switch />` flips like a controlled one.
-  const own = signal(false);
-  const checked = () => props.checked ?? own();
-  const report = (next: boolean, details: ChangeDetails) => {
-    if (!field.disabled() && checked() !== next) selectionHaptic();
-    if (props.checked == null) own.set(next);
-    props.onCheckedChange?.(next, details);
+  const state = createControllable<boolean, SwitchChangeReason>({
+    get value() {
+      return props.checked;
+    },
+    defaultValue: props.defaultChecked ?? false,
+    get onValueChange() {
+      return props.onCheckedChange;
+    },
+  });
+  const checked = () => state.value();
+  const report = (next: boolean, details: ChangeReport<SwitchChangeReason>) => {
+    if (field.disabled()) return;
+    if (checked() !== next) selectionHaptic();
+    state.setValue(next, details);
   };
   const change: NonNullable<BaseSwitchProps['onChange']> = (event) => {
     report(event.checked, baseChange());
   };
   const control = useFieldControl(props, {
-    press: () => {
-      if (field.disabled()) return;
-      report(!checked(), { reason: 'press' });
-    },
+    press: () =>
+      report(!checked(), { reason: 'itemPress', source: inputSource() }),
   });
   const look = switchLook(checked, {
     size: () => props.size,
@@ -415,6 +447,7 @@ function switchLook(
             {
               backgroundColor: off.style.backgroundColor ?? colors.muted,
               borderWidth: g.border,
+              // The theme states this opacity: `feedback.disabled.contentOpacity`.
               borderColor: alpha(
                 (typeof disabledEdge === 'string' ? disabledEdge : undefined) ??
                   look.edge.color ??

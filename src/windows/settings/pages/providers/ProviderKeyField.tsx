@@ -91,7 +91,7 @@ export function ProviderKeyField(props: {
           autoCorrect={false}
           maxLength={2048}
           value={apiKey()}
-          onChange={({ value }) => changeKey(value)}
+          onValueChange={(value) => changeKey(value)}
           disabled={props.busy}
         />
         <InputGroupAddon align="inline-end" style={{ paddingEnd: 1 }}>

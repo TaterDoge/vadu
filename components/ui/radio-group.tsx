@@ -37,7 +37,13 @@ import {
   stateProps,
 } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
-import { baseChange, type ChangeDetails } from '../../lib/ui/state';
+import {
+  baseChange,
+  type ChangeDetails,
+  type ChangeReport,
+  createControllable,
+  inputSource,
+} from '../../lib/ui/state';
 import {
   colors,
   control,
@@ -49,11 +55,28 @@ import {
 } from '../../lib/ui/theme';
 import { AsText, type Live, partTestID, read } from '../../lib/ui/utils';
 
+/** Why a set's value changed: a press on a radio or on its label, or an arrow key that reached it. */
+export type RadioGroupChangeReason = 'itemPress';
+
 /**
- * `nsh/base`'s RadioGroup. Every base prop passes through.
+ * `nsh/base`'s RadioGroup, which owns which of its radios is checked: every base prop passes
+ * through. Its layout and look are the app's `class` and `style`.
  */
 export type RadioGroupProps = BaseRadioGroupProps & {
-  /** The group's value does not pass the app's checks: every item takes the danger edge and ring.
+  /** The selected radio's `value` (controlled), or `null` for none. Leave it out and the group
+   * keeps the value, from `defaultValue`. */
+  value?: string | null;
+  /** The radio selected at first, while `value` is not set. */
+  defaultValue?: string;
+  /** The selected radio changed: its `value`. The group sets it when `value` is not set, and
+   * reports before it does, so `details.cancel()` keeps the old one.
+   * `details.reason` is `"itemPress"` when a radio's label is pressed, and `"none"` when only
+   * `nsh/base` reported the change (the row's own press, an arrow key). */
+  onValueChange?: (
+    value: string,
+    details: ChangeDetails<RadioGroupChangeReason>,
+  ) => void;
+  /** The group's value does not pass the app's checks: every radio takes the danger edge and ring.
    * @default false
    */
   invalid?: boolean;
@@ -62,20 +85,20 @@ export type RadioGroupProps = BaseRadioGroupProps & {
 /**
  * One option of a `RadioGroup`, in the look of `RadioRing` (or a choice card when `variant` is
  * `tile`). Every base prop passes through; the style props go over the look's. A string child is
- * the label. `nsh/base` has no `defaultChecked`: the app owns `checked` and passes it back in
- * `onCheckedChange`. `testID` names the row; its ring is `<testID>-ring` and the ring's dot `<testID>-ring-dot`.
+ * the label. The group owns which radio is checked. `testID` names the row; its ring is
+ * `<testID>-ring` and the ring's dot `<testID>-ring-dot`.
  */
 export type RadioGroupItemProps = Omit<
   BaseRadioGroupItemProps,
-  'children' | 'onChange'
+  'children' | 'checked' | 'onChange'
 > & {
+  /** Its value in the group: the radio is checked while the group's value is this one. */
+  value: string;
   /** The id a `Label htmlFor` or a `FieldLabel` uses to select this radio. */
   id?: string;
-  /**
-   * Runs when the radio wants to change: a press, a form reset or a controller. `details.reason` is
-   * `"item-press"` for the label's own press, and `"none"` when only `nsh/base` reported it.
-   */
-  onCheckedChange?: (checked: boolean, details: ChangeDetails) => void;
+  /** Checked, for a radio with no group around it (a lone ring, a look specimen). In a
+   * `RadioGroup` the group's `value` decides and this is ignored. */
+  checked?: boolean;
   /** Default `default`: a sunk ring beside the label. `tile`: the whole surface is the control.
    * @default "default"
    */
@@ -98,15 +121,53 @@ export type RadioGroupItemProps = Omit<
   invalid?: boolean;
 };
 
-/** A radio group's root. The app owns which option is checked; a `FieldLabel` names the set. */
+/** What a `RadioGroupItem` takes from its group: the checked one, and how to ask to be it. */
+interface RadioGroupValue {
+  value: () => string | null;
+  change: (
+    value: string,
+    details: ChangeReport<RadioGroupChangeReason>,
+  ) => void;
+  invalid: () => boolean;
+}
+
+const RadioGroupContext = context<RadioGroupValue | null>(null);
+
+/** A radio group's root: it owns which option is checked; a `FieldLabel` names the set. */
 export function RadioGroup(props: RadioGroupProps) {
-  const [, rest] = split(props, ['invalid', 'children', 'accessibilityLabel']);
+  const [, rest] = split(props, [
+    'value',
+    'defaultValue',
+    'onValueChange',
+    'invalid',
+    'children',
+    'accessibilityLabel',
+  ]);
   const field = joinFieldState({ invalid: () => !!props.invalid });
+  const state = createControllable<string | null, RadioGroupChangeReason>({
+    get value() {
+      return props.value;
+    },
+    defaultValue: props.defaultValue ?? null,
+    // Every change of the group's picks a radio; `null` is only ever the app's value.
+    get onValueChange() {
+      return (
+        next: string | null,
+        details: ChangeDetails<RadioGroupChangeReason>,
+      ) => {
+        if (next !== null) props.onValueChange?.(next, details);
+      };
+    },
+  });
   // The set is a field's one control: its label's text is the set's name, and the radios inside
   // keep their own. A label press has nothing to do here, so the registration only names it.
   const control = useFieldControl(props, {}, () => undefined);
+  const change: RadioGroupValue['change'] = (value, details) =>
+    state.setValue(value, details);
   return (
-    <RadioInvalidContext.Provider value={field.invalid}>
+    <RadioGroupContext.Provider
+      value={{ value: state.value, change, invalid: field.invalid }}
+    >
       <BaseRadioGroup
         {...rest}
         accessibilityLabel={control.label()}
@@ -114,16 +175,19 @@ export function RadioGroup(props: RadioGroupProps) {
       >
         {props.children}
       </BaseRadioGroup>
-    </RadioInvalidContext.Provider>
+    </RadioGroupContext.Provider>
   );
 }
 
 /** One option in a `RadioGroup`. The ring sits ahead of the label. */
 export function RadioGroupItem(props: RadioGroupItemProps) {
-  // One read, here in the component body: the label is the drawn row's child.
-  const kids = props.children;
+  // children-lint: a string label and its kind; the text is re-read when it changes.
+  const readKids = () => props.children;
+  const kids = readKids();
   const [, rest] = split(props, [
     'id',
+    'value',
+    'checked',
     'variant',
     'invalid',
     'indicator',
@@ -140,26 +204,33 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
   ]);
   const tile = () => props.variant === 'tile';
   const scale = () => choiceScales[props.size ?? 'default'];
-  const groupInvalid = () => !!read(RadioInvalidContext());
+  // Read once, in the component body: a press reports outside any render, where a context read
+  // finds nothing.
+  const owner = RadioGroupContext();
+  /** The group around this radio: the one that says whether it is checked. */
+  const group = () => owner;
+  const checked = () =>
+    owner ? owner.value() === props.value : !!props.checked;
+  const groupInvalid = () => !!group()?.invalid();
   const field = joinFieldState({
     invalid: () => !!read(props.invalid) || groupInvalid(),
     disabled: () => !!props.disabled,
   });
   const invalid = field.invalid;
-  const report = (checked: boolean, details: ChangeDetails) => {
-    if (!field.disabled() && !props.checked) selectionHaptic();
-    props.onCheckedChange?.(checked, details);
+  /** Asks the group for this radio; a radio outside one has no set to tell. */
+  const select = (details: ChangeReport<RadioGroupChangeReason>) => {
+    const owner = group();
+    if (!owner || field.disabled() || checked()) return;
+    selectionHaptic();
+    owner.change(props.value, details);
   };
-  const change: NonNullable<BaseRadioGroupItemProps['onChange']> = (event) => {
-    report(event.checked, baseChange());
-  };
+  // A press on the radio, or an arrow key of its group's that reached it.
+  const change: NonNullable<BaseRadioGroupItemProps['onChange']> = () =>
+    select(baseChange());
   useLabelTarget(() => props.id, {
-    press: () => {
-      if (field.disabled() || props.checked) return;
-      report(true, { reason: 'item-press' });
-    },
+    press: () => select({ reason: 'itemPress', source: inputSource() }),
   });
-  const look = choiceTileLook(() => !!props.checked, {
+  const look = choiceTileLook(checked, {
     disabled: field.disabled,
     invalid,
   });
@@ -168,6 +239,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
     <BaseRadioGroupItem
       {...rest}
       testID={props.testID}
+      checked={checked()}
       onChange={change}
       disabled={field.disabled()}
       // Alone (a ring with no label, not a tile or a segment) a finger gets the theme's hit target.
@@ -202,7 +274,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
     >
       <If when={props.indicator ?? true}>
         <RadioRing
-          on={!!props.checked}
+          on={checked()}
           scale={scale}
           disabled={field.disabled()}
           invalid={invalid()}
@@ -210,7 +282,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
         />
       </If>
       {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-      <AsText>{kids}</AsText>
+      <AsText>{typeof kids === 'string' ? readKids() : kids}</AsText>
     </BaseRadioGroupItem>
   );
 }
@@ -298,7 +370,7 @@ export function RadioRing(props: {
         ringLook().class,
         // A ring-only theme's mark is its own edge, unless the app rejects it.
         lookStateClass(
-          { borderColor: colors.primary },
+          { borderColor: colors.primaryInk },
           props.on && ringOnly() && !props.invalid,
         ),
         // Rejected, the ring takes the danger edge; chosen, its face's edge covers it.
@@ -360,8 +432,6 @@ function radioDotEdge(): ViewStyle {
     ? {}
     : { borderWidth: edge.width, borderColor: edge.color };
 }
-
-const RadioInvalidContext = context<Live<boolean> | null>(null);
 
 // Terminal
 

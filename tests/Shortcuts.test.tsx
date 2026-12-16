@@ -118,7 +118,7 @@ test('重置 Toast 悬停暂停计时并可滑动关闭', async () => {
 
   await app.press(reset);
   await app.wait(500);
-  await app.drag(toast, { x: 100 });
+  await app.drag(toast, { x: 0, y: 100 });
   await app.wait(300);
   expect(app.shows(toast)).toBe(false);
 });

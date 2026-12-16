@@ -62,10 +62,11 @@ export const choiceWell = (o?: {
 /**
  * The press feedback of a box or a ring: it sinks to the theme's `press.compactScale` while its
  * row is pressed (the row is the `group`: give it `class="group"`), and eases back over
- * `motion.state`; still with reduced motion, and still at all on a theme that draws no press.
+ * `motion.presets.press.timing` (falling back to `motion.state`); still with reduced motion, and
+ * still at all on a theme that draws no press.
  */
 export const choiceSink = (): string =>
-  `${motionClass('transform')} ${compactSinkClass('group-active')}`.trim();
+  `${motionClass('transform', motion.pressTiming)} ${compactSinkClass('group-active')}`.trim();
 
 /**
  * The keys of a checked face that colour the box itself: its fill, image and the edge it fills its
@@ -272,7 +273,7 @@ export function choiceTileLook(
       borderColor: read(o?.invalid)
         ? colors.destructive
         : on
-          ? colors.primary
+          ? colors.primaryInk
           : colors.border,
       backgroundColor: on ? tints.primary : colors.secondary,
       boxShadow: on ? 'none' : surfaceShadow('raised'),

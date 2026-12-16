@@ -4,29 +4,19 @@
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
-import type {
-  DynamicSurfaceUniforms,
-  ResolvedSurfaceEffect,
-  SurfaceUniforms,
-} from './effects';
-
-export type { DynamicSurfaceUniforms, ResolvedSurfaceEffect, SurfaceUniforms };
 
 export type {
   AnyColorKey,
   AppTheme,
   ColorExpr,
   CoreColorKey,
-  DecorativeMaterialId,
   EdgeSpec,
   ElevationScale,
   FaceExpr,
-  MaterialBackdrop,
-  MaterialFill,
-  MaterialGrain,
-  MaterialNative,
-  MaterialPresetId,
-  MaterialSpec,
+  GlassLevel,
+  GlassRole,
+  GlassSpec,
+  RoleSurfaceSpec,
   SheenSpec,
   GradientSpec,
   GradientStop,
@@ -36,15 +26,8 @@ export type {
   SpringRole,
   SlotCorner,
   SlotSize,
-  FoundationMaterialKind,
-  LiquidGlassOpticsSpec,
-  SurfaceMaterial,
-  SurfaceRimSpec,
   SurfaceRole,
-  SurfaceSample,
   SurfaceSpec,
-  SurfaceTextureKind,
-  SurfaceTextureSpec,
   ThemeSpec,
   ThemeSwitchKind,
   Tiered,
@@ -54,29 +37,17 @@ export type {
 } from './schema';
 
 export {
-  SURFACE_SHADERS,
   TRANSITION_SHADERS,
-  frameUniforms,
   parseCssColorToRgba,
-  resolveGrainEffect,
-  resolveMaterialEffect,
-  resolveSurfaceEffect,
   resolveTransitionShader,
 } from './effects';
-export {
-  CAPSULE_CORNER,
-  CAPSULE_RADIUS,
-  resolveFrameCorners,
-  type FrameCorners,
-} from './corners';
-export { isLens, resolveMaterial, type ResolvedMaterial } from './materials';
+export { CAPSULE_RADIUS } from './corners';
 
 /** L1 axes. `defineTheme` expands them and does not store them on `ThemeSpec`. */
 export type {
   ParadigmDensity,
   ParadigmElevation,
   ParadigmFeedback,
-  ParadigmMaterial,
   ParadigmMotion,
   ParadigmPatch,
   ParadigmPhysics,
@@ -84,14 +55,14 @@ export type {
   ParadigmStroke,
   ThemeParadigm,
 } from './paradigm';
-export { expandParadigm, FOUNDATIONS, MATERIAL_SETS } from './paradigm';
+export { expandParadigm } from './paradigm';
+export { MEDIA_GROUND, MEDIA_INK } from './media';
 
 export {
   activeSpec,
   activeTheme,
   currentTheme,
   isDark,
-  backdropAvailable,
   selectTheme,
   terminal,
   TERMINAL_COLUMN,
@@ -133,8 +104,9 @@ export {
   faceColor,
   fillStyle,
   insetEdge,
-  isMaterialSurface,
-  nestedSurface,
+  glassMode,
+  type GlassHost,
+  type GlassMode,
   outerEdge,
   type PlatformMaterialProps,
   type ResolvedFace,

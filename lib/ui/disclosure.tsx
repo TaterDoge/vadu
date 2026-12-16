@@ -37,7 +37,8 @@ export type DisclosureTriggerOptions = ListRowOptions;
  * A trigger's props (spread them on an `AccordionTrigger`, or on the row
  * that flips a `Collapsible`): the list's row (`listRow`: its height, the
  * `accent` hover fill reaching past the content, pressed, focus and disabled
- * states; a `RowDivider` among its children above all but the first), with
+ * states; a `RowDivider` among its children, which the row's `RowGroup` shows
+ * above all but the first and hides while a neighbour is lit), with
  * the `group` class, so an accordion's `DisclosureChevron` turns with
  * `group-aria-expanded:`.
  *
@@ -50,6 +51,8 @@ export type DisclosureTriggerOptions = ListRowOptions;
 export function disclosureTriggerLook(o?: DisclosureTriggerOptions) {
   const row = listRow(o);
   return {
+    /** The row's look, its identity in a `RowGroup` and the handlers that report it lit. */
+    row,
     get class(): string {
       return joinClass(
         joinClass('group', row.class),

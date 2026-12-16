@@ -13,7 +13,7 @@ export type { ScrollbarMode } from 'nsh/base';
 
 import { joinClass } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
-import { feedback, motion } from '../../lib/ui/theme';
+import { control, feedback, motion } from '../../lib/ui/theme';
 
 /** Theme layer on `nsh/base` Scrollbar. Every base prop passes through. */
 export type ScrollbarProps = BaseScrollbarProps;
@@ -75,8 +75,8 @@ export type { ScrollbarTheme };
  * (pointing at a hidden thumb slides it in from the edge), fade in over
  * 300 ms and out over 500 ms, 2 s after the last scroll, drag or hover.
  * The track is 16 points thick over the view's edge (the widest thumb and
- * an inset of 4 on each side, 2 on a touch screen); the thumb is 6 points
- * at rest (3, the system's indicator, on a touch screen), 8 and darker
+ * an inset of 4 on each side, 2 on a touch screen); the thumb's thickness is
+ * the `scrollbar` slot's (6 under a pointer, 3 on touch), widened and darker
  * under the pointer or while dragged, reached by a scale from the edge it sits on, paced by
  * `motion.fast`. Its fill is the muted foreground at `state.rest-opacity`,
  * `state.pressed-opacity` under the pointer or dragged.
@@ -99,18 +99,16 @@ export const scrollbarTheme: ScrollbarTheme = {
       class: `absolute inset-y-0 right-0 w-4 items-end ${touch ? 'p-0.5' : 'p-1'}`,
       // Grows inward from the bar's right edge, the one it sits on: `origin-right`, so a press and
       // a hover widen it toward the content instead of off the view's edge.
-      // density: `thickness`, 6 points with a pointer and 3 on touch.
-      thumbClass: `${touch ? 'w-[3px]' : 'w-1.5'} rounded-full origin-right hover:scale-x-[${engagement}] active:scale-x-[${engagement}] ${thumbFill()}`,
-      thumbStyle: thumbMotion(),
+      thumbClass: `rounded-full origin-right hover:scale-x-[${engagement}] active:scale-x-[${engagement}] ${thumbFill()}`,
+      thumbStyle: { ...thumbMotion(), width: control('scrollbar').thickness },
     };
   },
   get horizontal() {
     return {
       // density: the indicator's inset, 4 points with a pointer and 2 on touch (`vertical`'s).
       class: `absolute inset-x-0 bottom-0 h-4 items-end ${touch ? 'p-0.5' : 'p-1'}`,
-      // density: `thickness`, 6 points with a pointer and 3 on touch.
-      thumbClass: `${touch ? 'h-[3px]' : 'h-1.5'} rounded-full origin-bottom hover:scale-y-[${engagement}] active:scale-y-[${engagement}] ${thumbFill()}`,
-      thumbStyle: thumbMotion(),
+      thumbClass: `rounded-full origin-bottom hover:scale-y-[${engagement}] active:scale-y-[${engagement}] ${thumbFill()}`,
+      thumbStyle: { ...thumbMotion(), height: control('scrollbar').thickness },
     };
   },
 };

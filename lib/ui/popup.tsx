@@ -6,9 +6,9 @@ import type { JSX, MotionSpec, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { createMotion, platform, reduceMotion, View } from 'nsh';
 
 import { CheckMark } from './icons';
-import { lookClasses } from './look';
+import { joinClass, lookClasses } from './look';
 import { createBlurEnter, motionClass } from './motion';
-import { hostBackdrop, SurfaceFrame } from './surface';
+import { SurfaceFrame } from './surface';
 import {
   colors,
   control,
@@ -16,6 +16,7 @@ import {
   metrics,
   motion,
   rounded,
+  shape,
   stroke,
   surface,
   surfaceBody,
@@ -74,7 +75,7 @@ export type PopupAlign = 'start' | 'center' | 'end';
 export interface PopupPositioning {
   /** The edge of the trigger that faces it (default `bottom`). */
   side?: PopupSide;
-  /** How it lines up with the trigger along that edge (default `center`). */
+  /** How it lines up with the trigger along that edge (default `start`). */
   align?: PopupAlign;
   /** The gap between the trigger and the popup. */
   sideOffset?: number;
@@ -95,12 +96,6 @@ export interface PopupSurfaceOptions {
    * palette laid inline on a page, whose shadow belongs to the container that floats it.
    */
   readonly elevation?: boolean;
-  /**
-   * Blur what is behind it as a plain `backdropFilter` on the style, for a popup whose view is
-   * the base's own and cannot hold the exact blur's layer (`ResolvedSurface.backdrop`): a menu's or
-   * a list's. Default `false`: `SurfaceFrame` (`PopIn`) and a view of ours draw that layer.
-   */
-  readonly filter?: boolean;
 }
 
 /**
@@ -110,29 +105,32 @@ export interface PopupSurfaceOptions {
  * Guides, "Surfaces and elevation"). A terminal shows it by its line alone: a
  * box there is its line or its fill. `{ elevation: false }` leaves the shadow
  * and Android elevation to the container that floats it.
+ *
+ * Style only: the host takes it as a style (a base-owned popup box or a
+ * `SurfaceFrame` look), so platform material props stay out of popup hosts.
  */
 export function popupSurface(o?: PopupSurfaceOptions): ViewStyle {
   const overlay =
-    o?.elevation === false ? surfaceBody('overlay') : surface('overlay');
-  return (
-    // A terminal draws a popup as its line alone, over no fill of its own.
-    terminal
-      ? {
-          ...rounded(control('popup').corner),
-          borderWidth: stroke.hairline,
-          padding: POPUP_PAD,
-          borderColor: overlay.style.borderColor as string | undefined,
-        }
-      : {
-          ...rounded(control('popup').corner),
-          borderWidth: surfaceBorderWidth(
-            overlay.style.borderColor as string | undefined,
-          ),
-          padding: POPUP_PAD,
-          ...overlay.style,
-          ...(o?.filter ? hostBackdrop(overlay) : null),
-        }
-  );
+    o?.elevation === false
+      ? surfaceBody('overlay', { host: 'popup' })
+      : surface('overlay', { host: 'popup' });
+  // A terminal draws a popup as its line alone, over no fill of its own.
+  if (terminal) {
+    return {
+      ...rounded(control('popup').corner),
+      borderWidth: stroke.hairline,
+      padding: POPUP_PAD,
+      borderColor: overlay.style.borderColor as string | undefined,
+    };
+  }
+  return {
+    ...rounded(control('popup').corner),
+    borderWidth: surfaceBorderWidth(
+      overlay.style.borderColor as string | undefined,
+    ),
+    padding: POPUP_PAD,
+    ...overlay.style,
+  };
 }
 
 /** Options of `popoverSurface`. */
@@ -144,7 +142,7 @@ export interface PopoverSurfaceOptions {
 }
 
 /**
- * A popover's surface (`PopoverContent`'s panel, in press and hover modes, and a color picker's):
+ * A popover's surface (`PopoverContent`'s and `HoverCardContent`'s panel, and a color picker's):
  * the popup surface every menu shares (`popupSurface`: `surface("overlay")`'s fill, edge and soft
  * shadow, 10-point corners), 14 points of padding with a pointer and 16 on a touch screen, its
  * rows 12 apart; `compact` narrows it to 12 and 4.
@@ -205,6 +203,35 @@ export function listPadding(): ViewStyle {
   };
 }
 
+/** The grabber's geometry: one 36×5 pill in every theme, the platforms' common size (M3's drag
+ * handle is 32×4; theme contract v2 keeps one grabber rather than a per-theme table). */
+/** The grabber pill's width in points. */
+export const SHEET_GRABBER_WIDTH = 36;
+/** The grabber pill's height in points: one 5-point pill in every theme. */
+export const SHEET_GRABBER_HEIGHT = 5;
+
+/** A bottom sheet's grabber: a pill centered at its top edge in the theme's border color. */
+export function sheetGrabber(): ViewStyle {
+  return {
+    width: SHEET_GRABBER_WIDTH,
+    height: SHEET_GRABBER_HEIGHT,
+    borderRadius: Math.ceil(SHEET_GRABBER_HEIGHT / 2),
+    alignSelf: 'center',
+    backgroundColor: colors.border,
+  };
+}
+
+/** The band above a bottom sheet's content: top padding at least the modal corner radius
+ * (`shape.modal`) so nothing enters the rounded corners, and the gap under the grabber before
+ * the first row. */
+export function sheetTopBand(): { paddingTop: number; gap: number } {
+  const corner = Number(shape.modal);
+  return {
+    paddingTop: Math.max(Number.isFinite(corner) ? corner : 0, 8),
+    gap: 14,
+  };
+}
+
 /** A list row's corners: concentric with its container's (the container's radius less `inset`,
  * at least 2), square when the container is or the row is full-bleed. */
 export function itemRadius(): number {
@@ -231,11 +258,22 @@ const origins: Record<PopupSide, string> = {
  * optional spring, and scale) while sliding `distance` points out of its trigger's edge. Reduced
  * motion lands it at once.
  */
+/** A popup's initial scale, or none on Windows: the Windows host sizes a popup's window to its
+ * drawn area every frame (12 points of motion room); a tall popup's scale changes that area past
+ * the room, so the card resizes once. Fade and slide stay inside it. */
+function popupFromScale(fromScale: number): number {
+  return platform.os === 'windows' ? 1 : fromScale;
+}
+
 function popIn(side: PopupSide = 'bottom', distance?: number): MotionSpec {
   const preset = motion.preset('popoverEnter');
   const resolved =
     distance ?? (preset.fromY !== 0 ? Math.abs(preset.fromY) : ENTER_DISTANCE);
-  return motion.enterSpec('popoverEnter', { side, distance: resolved });
+  return motion.enterSpec('popoverEnter', {
+    side,
+    distance: resolved,
+    fromScale: popupFromScale(preset.fromScale),
+  });
 }
 
 /**
@@ -270,7 +308,7 @@ export function popInStyles(
     },
     starting: {
       opacity: 0,
-      transform: [{ scale: preset.fromScale }, slide],
+      transform: [{ scale: popupFromScale(preset.fromScale) }, slide],
       ...(blurred ? { filter: `blur(${preset.fromBlur}px)` } : {}),
     },
   };
@@ -294,21 +332,22 @@ export function PopIn(props: {
   const m = createMotion({ enter: popIn(props.side) });
   const blur = createBlurEnter('popoverEnter');
   blur.play();
-  // Read once (`check:ui`); the frame follows `surface("overlay")` across theme switches.
-  const kids = props.children;
+  const base = lookClasses(popupSurface());
+  // The frame follows the popup host's overlay surface across theme switches.
   return (
     <SurfaceFrame
-      look={surface('overlay')}
+      look={surface('overlay', { host: 'popup' })}
       testID={props.testID}
-      class={props.class}
+      class={joinClass(base.class, props.class)}
       classList={props.classList}
       style={[
+        base.rest,
         props.style ?? null,
         { transformOrigin: origins[props.side ?? 'bottom'], ...m.style },
         blur.style,
       ]}
     >
-      {kids}
+      {props.children}
     </SurfaceFrame>
   );
 }

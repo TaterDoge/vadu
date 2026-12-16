@@ -48,15 +48,21 @@ export function AppearancePage() {
         >
           显示模式
         </Text>
-        <RadioGroup class="flex-row flex-wrap gap-2">
+        <RadioGroup
+          value={themePreferences().mode}
+          onValueChange={(value) => {
+            const option = appearances.find((item) => item.value === value);
+            if (option) save({ mode: option.value });
+          }}
+          class="flex-row flex-wrap gap-2"
+        >
           <Each of={appearances}>
             {(option) => (
               <RadioGroupItem
                 testID={'appearance-' + option().value}
                 accessibilityLabel={option().label}
                 disabled={!ready()}
-                checked={themePreferences().mode === option().value}
-                onCheckedChange={() => save({ mode: option().value })}
+                value={option().value}
                 variant="tile"
                 indicator={false}
                 style={{ minWidth: 96, flex: 1 }}
@@ -75,15 +81,21 @@ export function AppearancePage() {
         >
           主题色
         </Text>
-        <RadioGroup class="flex-row flex-wrap gap-2">
+        <RadioGroup
+          value={themePreferences().accent}
+          onValueChange={(value) => {
+            const option = accents.find((item) => item.value === value);
+            if (option) save({ accent: option.value });
+          }}
+          class="flex-row flex-wrap gap-2"
+        >
           <Each of={accents}>
             {(option) => (
               <RadioGroupItem
                 testID={'accent-' + option().value}
                 accessibilityLabel={option().label}
                 disabled={!ready()}
-                checked={themePreferences().accent === option().value}
-                onCheckedChange={() => save({ accent: option().value })}
+                value={option().value}
                 variant="tile"
                 indicator={false}
                 style={{ minWidth: 80, flex: 1, justifyContent: 'flex-start' }}
@@ -106,15 +118,21 @@ export function AppearancePage() {
         >
           界面风格
         </Text>
-        <RadioGroup class="flex-row flex-wrap gap-2">
+        <RadioGroup
+          value={themePreferences().style}
+          onValueChange={(value) => {
+            const option = themeStyles.find((item) => item.value === value);
+            if (option) save({ style: option.value });
+          }}
+          class="flex-row flex-wrap gap-2"
+        >
           <Each of={themeStyles}>
             {(option) => (
               <RadioGroupItem
                 testID={'style-' + option().value}
                 accessibilityLabel={option().label}
                 disabled={!ready()}
-                checked={themePreferences().style === option().value}
-                onCheckedChange={() => save({ style: option().value })}
+                value={option().value}
                 variant="tile"
                 indicator={false}
                 style={{ minWidth: 128, flexBasis: '30%', flexGrow: 1 }}

@@ -19,7 +19,6 @@ export const accents = [
 export const themeStyles = [
   { value: 'nsh-gallery', label: 'NSH Gallery' },
   { value: 'shadcn', label: 'shadcn/ui' },
-  { value: 'solid-glass', label: 'Solid Glass' },
   { value: 'apple', label: 'Apple' },
   { value: 'material', label: 'Material' },
   { value: 'winui', label: 'WinUI 3' },

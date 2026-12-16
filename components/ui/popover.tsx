@@ -1,11 +1,10 @@
-// A popover: the parts first. Its panel's surface is `popoverSurface` in `lib/popup`, shared with a
-// color picker.
+// A popover: the parts first. Its panel's surface is `popoverSurface` in `lib/popup`, shared with
+// a hover card and a color picker.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextProps, ViewProps, ViewStyle } from 'nsh';
 import { context, split, View } from 'nsh';
 import {
-  HoverCard as BaseHoverCard,
   type OpenChangeReason,
   Popover as BasePopover,
   type PopoverProps as BasePopoverProps,
@@ -21,6 +20,7 @@ import {
   type ChangeDetails,
   createOpenState,
   createSlot,
+  inputSource,
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
@@ -44,32 +44,9 @@ export type PopoverProps = {
     open: boolean,
     details: ChangeDetails<PopoverOpenChangeReason>,
   ) => void;
-  /**
-   * The pointer resting on the trigger (or keyboard focus staying on it) opens the popover, and
-   * moving away closes it; on a touch screen a press opens it.
-   *
-   * @default false
-   */
-  openOnHover?: boolean;
-  /**
-   * Milliseconds the pointer rests on the trigger before the popover opens (default 600).
-   * `Infinity`: never by itself, only when the app opens it (or a press on a touch screen).
-   *
-   * @default 600
-   */
-  openDelay?: number;
-  /**
-   * Milliseconds the pointer is away from both the trigger and the popover before it closes
-   * (default 300): time to move from one to the other. `Infinity`: only Escape, a press outside
-   * or the app closes it.
-   *
-   * @default 300
-   */
-  closeDelay?: number;
   onOpen?: () => void;
   onClose?: () => void;
-  /** The user tried to close it (Escape, a press outside), in press mode; it never fires in
-   * `openOnHover` mode, where moving away and `onOpenChange` report the close. */
+  /** The user tried to close it (Escape, a press outside). */
   onCancel?: () => void;
 };
 
@@ -78,9 +55,8 @@ export type PopoverProps = {
  * `popoverSurface` is the surface of the `PopIn` it comes in with, and `class` and `style` go
  * over it (shadcn's `className` on the content). `testID` names that painted surface. `side`
  * (default `bottom`), `align`, `sideOffset` and `collisionPadding` place it as `nsh/base`'s
- * `placement`, `align`, `offset` and `margin` do. `closeOnEscape`,
- * `closeOnPressOutside` and `onCancel` are press-mode props: in `openOnHover` mode they are not
- * passed to the base control.
+ * `placement`, `align`, `offset` and `margin` do. `closeOnEscape` and `closeOnPressOutside` are
+ * base's.
  */
 export type PopoverContentProps = Omit<
   BasePopoverProps,
@@ -163,11 +139,7 @@ export function Popover(props: PopoverProps) {
         setDisabled: (read) => {
           disabledTrigger.read = read;
         },
-        // Read when the content is placed: a mode or a delay the app changes follows without a
-        // new root.
-        openOnHover: () => Boolean(props.openOnHover),
-        openDelay: () => props.openDelay,
-        closeDelay: () => props.closeDelay,
+        // Read when the content is placed: a delay the app changes follows without a new root.
         get onOpen() {
           return props.onOpen;
         },
@@ -228,53 +200,28 @@ export function PopoverContent(props: PopoverContentProps) {
       {props.children}
     </PopIn>
   );
-  // One panel builder, two bases: the pointer opens the hover one, a press opens the other.
+  // One panel builder: the content draws it and the base control places it.
   return (
-    <If
-      when={ctx.openOnHover()}
-      else={
-        <BasePopover
-          {...rest}
-          open={ctx.disabled() ? false : ctx.open()}
-          trigger={ctx.trigger.get() ?? <View />}
-          placement={side()}
-          align={props.align}
-          offset={props.sideOffset}
-          margin={props.collisionPadding}
-          closeOnEscape={props.closeOnEscape}
-          closeOnPressOutside={props.closeOnPressOutside}
-          onOpenChange={({ open, reason }) => {
-            if (ctx.disabled()) return;
-            ctx.setOpen(open, { reason });
-          }}
-          onOpen={ctx.onOpen}
-          onClose={ctx.onClose}
-          onCancel={ctx.onCancel}
-        >
-          {panel}
-        </BasePopover>
-      }
+    <BasePopover
+      {...rest}
+      open={ctx.disabled() ? false : ctx.open()}
+      trigger={ctx.trigger.get() ?? <View />}
+      placement={side()}
+      align={props.align}
+      offset={props.sideOffset}
+      margin={props.collisionPadding}
+      closeOnEscape={props.closeOnEscape}
+      closeOnPressOutside={props.closeOnPressOutside}
+      onOpenChange={({ open, reason }) => {
+        if (ctx.disabled()) return;
+        ctx.setOpen(open, { reason, source: inputSource() });
+      }}
+      onOpen={ctx.onOpen}
+      onClose={ctx.onClose}
+      onCancel={ctx.onCancel}
     >
-      <BaseHoverCard
-        {...rest}
-        open={ctx.disabled() ? false : ctx.open()}
-        trigger={ctx.trigger.get() ?? <View />}
-        placement={side()}
-        openDelay={ctx.openDelay()}
-        closeDelay={ctx.closeDelay()}
-        align={props.align}
-        offset={props.sideOffset}
-        margin={props.collisionPadding}
-        onOpenChange={({ open, reason }) => {
-          if (ctx.disabled()) return;
-          ctx.setOpen(open, { reason });
-        }}
-        onOpen={ctx.onOpen}
-        onClose={ctx.onClose}
-      >
-        {panel}
-      </BaseHoverCard>
-    </If>
+      {panel}
+    </BasePopover>
   );
 }
 
@@ -330,10 +277,6 @@ type PopoverContextValue = OpenState<OpenChangeReason> & {
   /** The trigger is disabled: the popover stays closed. Reads the trigger's latest value. */
   disabled: () => boolean;
   setDisabled: (read: () => boolean) => void;
-  /** Whether the pointer opens it, and how long it rests before and after. */
-  openOnHover: () => boolean;
-  openDelay: () => number | undefined;
-  closeDelay: () => number | undefined;
   onOpen?: () => void;
   onClose?: () => void;
   onCancel?: () => void;

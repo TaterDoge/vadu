@@ -1,10 +1,18 @@
 // A sheet: the panel (`sheetPanel`) and the parts that wear it. The grabber is this file's own.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, TextProps, ViewProps, ViewStyle } from 'nsh';
+import type {
+  JSX,
+  Signal,
+  StyleProp,
+  TextProps,
+  ViewProps,
+  ViewStyle,
+} from 'nsh';
 import {
   cleanup,
   context,
+  effect,
   keyboardFrame,
   safeArea,
   Scroll,
@@ -24,15 +32,21 @@ import { t } from 'nsh/i18n';
 export type { SheetDetent } from 'nsh/base';
 
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
+import {
+  backdrop,
+  dialogText,
+  dialogTitle,
+  sheetGrabber,
+  sheetTopBand,
+} from '../../lib/ui/popup';
 import {
   type ChangeDetails,
   createOpenState,
+  inputSource,
   type OpenState,
 } from '../../lib/ui/state';
-import { classCornerStyle, MaterialLayer } from '../../lib/ui/surface';
+import { titleBarInset } from '../../lib/ui/surface';
 import {
-  alpha,
   colors,
   cornerCurve,
   shape,
@@ -42,13 +56,14 @@ import {
   terminal,
 } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
-import { Action, type ButtonProps } from './button';
+import { type ButtonProps, type ButtonSize, triggerAction } from './button';
 
 /** The edge of the screen a sheet comes from. */
 export type SheetSide = 'bottom' | 'top' | 'left' | 'right';
 
-/** Why a sheet closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
-export type SheetOpenChangeReason = OpenChangeReason | 'closePress';
+/** Why a sheet closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name, and the presses the parts make. */
+export type SheetOpenChangeReason =
+  OpenChangeReason | 'triggerPress' | 'closePress';
 
 /** The root: it owns whether the sheet is open, and nothing of how it looks. It draws no view. */
 export type SheetProps = {
@@ -66,32 +81,40 @@ export type SheetProps = {
 };
 
 /**
- * The panel. Every prop of `nsh/base`'s Sheet passes through but the ones the root owns;
- * `popupStyle` and `backdropStyle` go over the look's.
+ * The panel. Every prop of `nsh/base`'s Sheet passes through but the ones the root owns and the
+ * ones the parts own; `class` and `style` are the panel's, over the look's.
  */
 export type SheetContentProps = Omit<
   BaseSheetProps,
-  'open' | 'onOpenChange' | 'onOpen' | 'onClose' | 'onCancel' | 'closeOnSwipe'
+  | 'open'
+  | 'onOpenChange'
+  | 'onOpen'
+  | 'onClose'
+  | 'onCancel'
+  | 'side'
+  | 'popupClass'
+  | 'popupStyle'
+  | 'footer'
+  | 'footerClass'
+  | 'footerStyle'
+  | 'grabberClass'
+  | 'grabberStyle'
+  | 'grabberContent'
 > & {
   /** The edge it comes from (default `bottom`).
    * @default "bottom"
    */
   side?: SheetSide;
-  /** A drag down closes it: on at the bottom edge, off at the others.
-   * @default side === "bottom"
-   */
-  closeOnSwipe?: boolean;
-  /** The body scrolls inside the panel, and a drag on it puts the keyboard away (a form's fields
-   * come and go in a sheet: the body is where a finger lands to see what is under it). Give
-   * `scroll={false}` for a body that fits, or one that scrolls itself.
+  /** The body scrolls inside the panel, between the header and the footer, and a drag on it puts the
+   * keyboard away (a form's fields come and go in a sheet: the body is where a finger lands to see
+   * what is under it). Give `scroll={false}` for a body that fits, or one that scrolls itself.
    * @default true
    */
   scroll?: boolean;
-  /** Classes for the scrolling body (the `Scroll` and its content), after the look's. An app's fill,
-   * padding or text ink goes here; it has no effect with `scroll={false}`, where the body is the
-   * app's own.
-   */
-  bodyClass?: string;
+  /** The panel's classes, over the look's (an app's fill or padding). */
+  class?: string;
+  /** The panel's style, over the look's. */
+  style?: StyleProp<ViewStyle>;
   children?: JSX.Element;
 };
 
@@ -101,7 +124,10 @@ export type SheetContentProps = Omit<
  * `pending`, `disabled`, `expanded`) do not reach it; `class`, `classList`, `style`, `testID` and the
  * accessibility props land on whichever node the child is.
  */
-export type SheetTriggerProps = Omit<ButtonProps, 'children'> & {
+export type SheetTriggerProps = Omit<ButtonProps, 'children' | 'size'> & {
+  /** A `Button`'s size; `icon` is the square the panel's heading holds (drawn from a string child,
+   * which becomes its accessible name). */
+  size?: ButtonSize | 'icon';
   children?: string | JSX.Element;
 };
 
@@ -111,12 +137,16 @@ export type SheetCloseProps = SheetTriggerProps & {
   onPress?: () => void;
 };
 
-/** The heading block of a sheet: a title and its description, 2 points apart. */
+/** The heading block of a sheet: a title and its description, 2 points apart. It stays at the top of
+ * the panel while the body scrolls under it. */
 export type SheetHeaderProps = Omit<ViewProps, 'children'> & {
+  /** Drawn at the heading's trailing edge, level with the title: an edit button, a switch. */
+  action?: JSX.Element;
   children?: JSX.Element;
 };
 
-/** The actions of a sheet, one under the other, each as wide as the panel, 8 points apart. */
+/** The actions of a sheet, one under the other, each as wide as the panel, 8 points apart. It stays
+ * at the bottom of the panel while the body scrolls above it. */
 export type SheetFooterProps = Omit<ViewProps, 'children'> & {
   children?: JSX.Element;
 };
@@ -146,15 +176,26 @@ export function Sheet(props: SheetProps) {
     defaultOpen: props.defaultOpen,
     onOpenChange: props.onOpenChange,
   });
-  // A title's text, so the sheet's dialog can be named by it: `SheetTitle` writes it while the
-  // panel's children are made, and `SheetContent` reads it for `accessibilityLabel`.
+  // What `SheetTitle` and `SheetDescription` leave for the panel's name and its reading after it:
+  // they write these while the panel's children are made, and `SheetContent` reads them.
   const title = signal<string | null>(null);
+  const description = signal<string | null>(null);
+  // Where `SheetHeader` and `SheetFooter` leave their blocks: the panel draws them around the
+  // scrolling body.
+  const header = signal<JSX.Element | null>(null);
+  const footer = signal<JSX.Element | null>(null);
   return (
     <SheetContext.Provider
       value={{
         ...state,
         title,
         setTitle: (next) => title.set(next),
+        description,
+        setDescription: (next) => description.set(next),
+        header,
+        setHeader: (next) => header.set(next),
+        footer,
+        setFooter: (next) => footer.set(next),
         get onOpen() {
           return props.onOpen;
         },
@@ -174,79 +215,86 @@ export function Sheet(props: SheetProps) {
 /** Opens the sheet, after its own `onPress`. */
 export function SheetTrigger(props: SheetTriggerProps) {
   const ctx = useSheet();
-  return (
-    <Action
-      {...props}
-      onPress={() => {
-        props.onPress?.();
-        ctx.setOpen(true);
-      }}
-    />
-  );
+  const press = () => {
+    void props.onPress?.();
+    ctx.setOpen(true, { reason: 'triggerPress', source: inputSource() });
+  };
+  return triggerAction(props, press, ctx.open);
 }
 
 /** Closes the sheet, after its own `onPress`. */
 export function SheetClose(props: SheetCloseProps) {
   const ctx = useSheet();
-  const [, rest] = split(props, ['onPress']);
-  return (
-    <Action
-      {...rest}
-      onPress={() => {
-        props.onPress?.();
-        ctx.setOpen(false, { reason: 'closePress' });
-      }}
-    />
-  );
+  const press = () => {
+    void props.onPress?.();
+    ctx.setOpen(false, { reason: 'closePress', source: inputSource() });
+  };
+  return triggerAction(props, press, ctx.open);
 }
 
 /**
- * The panel that slides in from `side`, over the theme's scrim. Its body scrolls (`scroll`), a
- * drag on it putting the keyboard away. A bottom one shows the grabber
- * `nsh/base` gives it (`grabber`, default on), in the grabber's look; give `grabber={false}`
- * for a sheet the app drags by something of its own. A bottom one also closes on a downward
- * swipe (`closeOnSwipe`, default on); the other sides do not follow a drag.
+ * The panel that slides in from `side`, over the theme's scrim. Its heading (`SheetHeader`) and its
+ * actions (`SheetFooter`) stay at its ends, and its body scrolls between them (`scroll`), a drag on
+ * it putting the keyboard away. A bottom one shows the grabber `nsh/base` gives it when it has
+ * `detents` to move between; give `grabber={false}` for a sheet the app drags by something of its
+ * own. `closeOnSwipe` is `nsh/base`'s, off unless the app turns it on: the panel then closes on a
+ * downward swipe, and no side follows a drag otherwise.
  */
 export function SheetContent(props: SheetContentProps) {
   const ctx = useSheet();
-  const [, rest] = split(props, [
-    'side',
-    'closeOnSwipe',
-    'scroll',
-    'bodyClass',
-    'children',
-    'class',
-    'popupClass',
-    'popupStyle',
-    'backdropClass',
-    'backdropStyle',
-    'grabberClass',
-    'grabberStyle',
-  ]);
+  // The base's own slots the parts own stay out of what this part passes on: a sheet's footer is
+  // `SheetFooter`, and its panel's class is `class`.
+  const [, rest] = split(
+    props as BaseSheetProps & SheetContentProps,
+    [
+      'side',
+      'scroll',
+      'children',
+      'class',
+      'style',
+      'popupClass',
+      'popupStyle',
+      'footer',
+      'footerClass',
+      'footerStyle',
+      'grabberClass',
+      'grabberStyle',
+      'grabberContent',
+      'backdropClass',
+      'backdropStyle',
+    ] as const,
+  );
   const side = () => props.side ?? 'bottom';
-  // The panel's, the grabber's and the scrim's looks as classes, read where each is drawn (a theme
-  // switch re-reads them); the material, the shadow and the blur stay in the style.
+  // The panel's and the grabber's looks as classes, read where each is drawn (a theme switch
+  // re-reads them); the material, the shadow and the blur stay in the style.
   const panel = () => lookClasses(sheetPanel(side()));
   const grabber = () => lookClasses(sheetGrabber());
-  const panelClass = () =>
-    joinClass(panel().class, joinClass(props.class, props.popupClass));
-  cleanup(() => ctx.setTitle(null));
+  cleanup(() => {
+    ctx.setTitle(null);
+    ctx.setDescription(null);
+  });
   // `scroll={false}` draws the children as given: the body is the app's own.
   const Body = props.scroll === false ? Unscrolled : Scroll;
   return (
     <BaseSheet
       {...rest}
       side={side()}
-      closeOnSwipe={props.closeOnSwipe ?? side() === 'bottom'}
-      grabber={props.grabber ?? side() === 'bottom'}
+      grabber={
+        props.grabber ?? (props.detents !== undefined && side() === 'bottom')
+      }
       grabberAccessibilityLabel={
         props.grabberAccessibilityLabel ?? t('ui.sheet.grabber')
       }
-      grabberClass={joinClass(grabber().class, props.grabberClass)}
-      grabberStyle={[grabber().rest, props.grabberStyle ?? null]}
+      grabberClass={grabber().class}
+      grabberStyle={grabber().rest}
       accessibilityLabel={props.accessibilityLabel ?? ctx.title() ?? undefined}
+      accessibilityDescription={
+        props.accessibilityDescription ?? ctx.description() ?? undefined
+      }
       open={ctx.open()}
-      onOpenChange={({ open, reason }) => ctx.setOpen(open, { reason })}
+      onOpenChange={({ open, reason }) =>
+        ctx.setOpen(open, { reason, source: inputSource() })
+      }
       onOpen={ctx.onOpen}
       onClose={ctx.onClose}
       onCancel={ctx.onCancel}
@@ -255,18 +303,14 @@ export function SheetContent(props: SheetContentProps) {
         props.backdropClass,
       )}
       backdropStyle={props.backdropStyle}
-      popupClass={panelClass()}
-      popupStyle={[panel().rest, props.popupStyle ?? null]}
+      popupClass={joinClass(panel().class, props.class)}
+      popupStyle={[panel().rest, props.style ?? null]}
+      footer={ctx.footer()}
     >
-      <MaterialLayer
-        look={() => surface('modal')}
-        corner={() => ({ ...cornerCurve, ...classCornerStyle(panelClass()) })}
-      />
+      {ctx.header()}
       {/* One position draws the body, scrolling or not, so the children are made inside it and
-          the body's class and the panel's ink reach their text. */}
+          the panel's ink reaches their text. */}
       <Body
-        class={props.bodyClass}
-        contentClass={props.bodyClass}
         style={{ flexGrow: 1, flexShrink: 1 }}
         contentStyle={{ gap: 14 }}
         keyboardDismissMode="on-drag"
@@ -277,28 +321,53 @@ export function SheetContent(props: SheetContentProps) {
   );
 }
 
-/** The heading block of a sheet: a title and its description, 2 points apart. */
+/**
+ * The heading block above the body: the title and its description, 2 points apart, and an `action`
+ * at its trailing edge (an edit button, a switch). It registers with
+ * `SheetContent`, which draws it above the scrolling body, so the heading stays where it is.
+ */
 export function SheetHeader(props: SheetHeaderProps) {
-  const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
-  return (
+  const ctx = useSheet();
+  const [, rest] = split(props, [
+    'children',
+    'action',
+    'class',
+    'classList',
+    'style',
+  ]);
+  cleanup(() => ctx.setHeader(null));
+  ctx.setHeader(
     <View
       {...rest}
-      class={joinClass(undefined, props.class)}
+      class={props.class}
       classList={props.classList}
-      style={[{ gap: 2 }, props.style ?? null]}
+      style={[
+        { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+        props.style ?? null,
+      ]}
     >
-      {props.children}
-    </View>
+      <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>
+        {props.children}
+      </View>
+      {props.action ?? null}
+    </View>,
   );
+  return null;
 }
 
-/** The actions of a sheet, one under the other, each as wide as the panel. */
+/**
+ * The actions of a sheet, one under the other, each as wide as the panel, 8 points apart. It
+ * registers with `SheetContent`, which hands it to the panel's footer slot: it stays at the bottom
+ * of the part of the panel that shows, at every detent, while the body scrolls above it.
+ */
 export function SheetFooter(props: SheetFooterProps) {
+  const ctx = useSheet();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
-  return (
+  cleanup(() => ctx.setFooter(null));
+  ctx.setFooter(
     <View
       {...rest}
-      class={joinClass(undefined, props.class)}
+      class={props.class}
       classList={props.classList}
       style={[
         { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
@@ -306,8 +375,9 @@ export function SheetFooter(props: SheetFooterProps) {
       ]}
     >
       {props.children}
-    </View>
+    </View>,
   );
+  return null;
 }
 
 /**
@@ -325,9 +395,15 @@ export function SheetTitle(props: SheetTitleProps) {
     'classList',
     'style',
   ]);
-  const kids = props.children;
+  // children-lint: a string title and its kind; the text is re-read when it changes.
+  const readKids = () => props.children;
+  const kids = readKids();
   const text = typeof kids === 'string' ? kids : null;
   if (ctx.title() !== text) ctx.setTitle(text);
+  effect(() => {
+    const next = readKids();
+    ctx.setTitle(typeof next === 'string' ? next : null);
+  });
   return (
     <AsText
       {...rest}
@@ -337,14 +413,25 @@ export function SheetTitle(props: SheetTitleProps) {
       classList={props.classList}
       style={[dialogTitle().rest, props.style ?? null]}
     >
-      {kids}
+      {typeof kids === 'string' ? readKids() : kids}
     </AsText>
   );
 }
 
-/** A sheet's description, in `DialogDescription`'s type: the body size in the muted ink. */
+/** A sheet's description, in `DialogDescription`'s type: the body size in the muted ink. A string
+ * description is read after the panel's name. */
 export function SheetDescription(props: SheetDescriptionProps) {
+  const ctx = useSheet();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
+  // children-lint: a string description and its kind; the text is re-read when it changes.
+  const readKids = () => props.children;
+  const kids = readKids();
+  const text = typeof kids === 'string' ? kids : null;
+  if (ctx.description() !== text) ctx.setDescription(text);
+  effect(() => {
+    const next = readKids();
+    ctx.setDescription(typeof next === 'string' ? next : null);
+  });
   return (
     <AsText
       {...rest}
@@ -352,7 +439,7 @@ export function SheetDescription(props: SheetDescriptionProps) {
       classList={props.classList}
       style={[dialogText().rest, props.style ?? null]}
     >
-      {props.children}
+      {typeof kids === 'string' ? readKids() : kids}
     </AsText>
   );
 }
@@ -366,21 +453,30 @@ export function SheetDescription(props: SheetDescriptionProps) {
  * the screen, never along the screen edge). At the bottom (or the top) it spans
  * the width, its two inner corners on `shape.modal`, 16 points of padding at
  * its sides and its rows 14 apart, kept above the home indicator (the sheet
- * itself stands above the keyboard), and never taller than the screen
- * below the status bar; a bottom one leads with the grabber. At the
- * left or the right it is the full height, at most 360 points wide (48
- * short of a narrow window), its inner corners on `shape.modal`, 20
- * points of padding inside the safe area.
+ * itself stands above the keyboard), never taller than the screen below the
+ * status bar, its cap on a bottom sheet also keeping clear of the hidden
+ * title bar's area; a bottom one leads with the grabber. At the top it pads
+ * below the hidden title bar's area. At the left or the right it is at most
+ * 360 points wide (48 short of a narrow window), its inner corners on
+ * `shape.modal`, 20 points of padding inside the safe area; when the window
+ * controls sit on that side, its frame starts below the hidden title bar's
+ * area: its top edge and outer top corner stand below it, its height shrinks
+ * by it, and its content pads as on a window with a system title bar. On
+ * every edge a panel touches, its content pads by the safe-area inset
+ * (including the outer side of a left or right sheet).
  */
 export function sheetPanel(side: SheetSide): ViewStyle {
-  const modal = surface('modal').style;
-  const edge = modal.borderColor;
+  // Which edge of a panel clears the hidden title bar, and on a side sheet only when the window's
+  // controls sit there; off the desktops, with a system title bar, or under full screen, it is 0.
+  const barInset = titleBarInset(side);
+  // `nsh/base` takes only `popupStyle`, so the panel is a style-only host: its material comes from
+  // the popup host (CSS blur), not from view props.
+  const modal = terminal ? null : surface('modal', { host: 'popup' }).style;
+  const edge = modal?.borderColor;
   const edgeWidth = terminal
     ? stroke.hairline
     : surfaceBorderWidth(typeof edge === 'string' ? edge : undefined);
-  const face: ViewStyle = terminal
-    ? { borderColor: colors.border }
-    : { ...modal };
+  const face: ViewStyle = modal ? { ...modal } : { borderColor: colors.border };
   if (side === 'bottom' || side === 'top') {
     const bottom = side === 'bottom';
     return {
@@ -390,13 +486,13 @@ export function sheetPanel(side: SheetSide): ViewStyle {
             borderTopWidth: edgeWidth,
             borderTopLeftRadius: shape.modal,
             borderTopRightRadius: shape.modal,
-            paddingTop: 8,
+            ...sheetTopBand(),
           }
         : {
             borderBottomWidth: edgeWidth,
             borderBottomLeftRadius: shape.modal,
             borderBottomRightRadius: shape.modal,
-            paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
+            paddingTop: `calc(env(safe-area-inset-top) + ${16 + barInset}px)`,
             paddingBottom: 20,
           }),
       ...cornerCurve,
@@ -406,22 +502,34 @@ export function sheetPanel(side: SheetSide): ViewStyle {
         windowSize().height -
         (bottom
           ? safeArea().top +
-            Math.max(0, keyboardFrame().height - safeArea().bottom)
+            Math.max(0, keyboardFrame().height - safeArea().bottom) +
+            barInset
           : safeArea().bottom) -
         24,
-      paddingHorizontal: 16,
+      // physical: the screen's safe-area left and right are its physical ends.
+      paddingLeft: 'calc(env(safe-area-inset-left) + 16px)',
+      paddingRight: 'calc(env(safe-area-inset-right) + 16px)',
       // Above the home indicator, which is behind the keyboard while it is up.
       ...(bottom
         ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }
         : {}),
-      gap: 14,
+      ...(bottom ? {} : { gap: 14 }),
     };
   }
   return {
     ...face,
+    ...(barInset > 0 ? { top: barInset } : {}),
     width: Math.min(360, windowSize().width - 48),
-    paddingHorizontal: 20,
-    paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
+    ...(side === 'right'
+      ? {
+          paddingLeft: 20,
+          paddingRight: 'calc(env(safe-area-inset-right) + 20px)',
+        }
+      : {
+          paddingLeft: 'calc(env(safe-area-inset-left) + 20px)',
+          paddingRight: 20,
+        }),
+    paddingTop: `calc(env(safe-area-inset-top) + 16px)`,
     paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
     gap: 16,
     ...cornerCurve,
@@ -431,11 +539,13 @@ export function sheetPanel(side: SheetSide): ViewStyle {
           borderLeftWidth: edgeWidth,
           borderTopLeftRadius: shape.modal,
           borderBottomLeftRadius: shape.modal,
+          ...(barInset > 0 ? { borderTopRightRadius: shape.modal } : {}),
         }
       : {
           borderRightWidth: edgeWidth,
           borderTopRightRadius: shape.modal,
           borderBottomRightRadius: shape.modal,
+          ...(barInset > 0 ? { borderTopLeftRadius: shape.modal } : {}),
         }),
   };
 }
@@ -447,31 +557,20 @@ function Unscrolled(props: { children?: JSX.Element }) {
   return props.children;
 }
 
-/** The grabber's geometry: one 36×5 pill in every theme, the platforms' common size (M3's drag
- * handle is 32×4; theme contract v2 keeps one grabber rather than a per-theme table). */
-const GRABBER_WIDTH = 36;
-const GRABBER_HEIGHT = 5;
-
-/** The grabber at the top of a bottom sheet (its `grabberStyle`): a pill centered at the top
- * edge in the muted ink the theme already dims with (`colors.mutedForeground` at 40%), so it
- * reads on the card and on whatever a sheet is dragged over. It is the sheet's own handle — the
- * one `nsh/base` lets a press and a screen reader drag between detents — not a picture of one, so
- * a sheet never shows two. */
-function sheetGrabber(): ViewStyle {
-  return {
-    width: GRABBER_WIDTH,
-    height: GRABBER_HEIGHT,
-    borderRadius: Math.ceil(GRABBER_HEIGHT / 2),
-    alignSelf: 'center',
-    backgroundColor: alpha(colors.mutedForeground, 0.4),
-  };
-}
-
 type SheetContextValue = OpenState<SheetOpenChangeReason> &
   Pick<SheetProps, 'onOpen' | 'onClose' | 'onCancel'> & {
-    /** The title a `SheetTitle` registered, for the dialog's accessible name. */
+    /** Where `SheetHeader` leaves its block: `SheetContent` draws it above the scrolling body. */
+    header: Signal<JSX.Element | null>;
+    setHeader: (node: JSX.Element | null) => void;
+    /** Where `SheetFooter` leaves its row: `SheetContent` draws it under the scrolling body. */
+    footer: Signal<JSX.Element | null>;
+    setFooter: (node: JSX.Element | null) => void;
+    /** The title a `SheetTitle` registered, for the panel's accessible name. */
     title: () => string | null;
     setTitle: (title: string | null) => void;
+    /** The description a `SheetDescription` registered, read after the name. */
+    description: () => string | null;
+    setDescription: (description: string | null) => void;
   };
 
 const SheetContext = context<SheetContextValue | null>(null);

@@ -147,7 +147,7 @@ export function PromptEditor(props: {
             testID="prompt-name"
             accessibilityLabel="提示词名称"
             value={draft().name}
-            onChange={({ value }) => edit('name', value)}
+            onValueChange={(value) => edit('name', value)}
             maxLength={promptNameLimit}
             readOnly={readonly()}
             placeholder="例如：技术文档"

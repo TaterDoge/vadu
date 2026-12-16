@@ -30,27 +30,13 @@ export function PromptSheet(props: {
         side="right"
         scroll={false}
         // 窄窗口露出左上角的原生窗控按钮。
-        popupStyle={{
+        style={{
           width: Math.min(440, windowSize().width - 72),
           paddingHorizontal: 0,
         }}
         accessibilityLabel={props.title}
         closeOnEscape={!props.busy}
         closeOnBackdropPress={!props.busy}
-        footer={
-          <SheetFooter
-            class="border-t border-line pt-3"
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              marginHorizontal: horizontalPadding,
-            }}
-          >
-            {props.actions}
-          </SheetFooter>
-        }
       >
         <SheetHeader
           testID="prompt-sheet-header"
@@ -71,6 +57,18 @@ export function PromptSheet(props: {
         >
           {props.children}
         </Scroll>
+        <SheetFooter
+          class="border-t border-line pt-3"
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            marginHorizontal: horizontalPadding,
+          }}
+        >
+          {props.actions}
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

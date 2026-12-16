@@ -2,8 +2,8 @@
 # reader, in a language the app does not write.
 #
 # `bun run registry:build` ships this file as the registry's `i18n` item, which installs it at
-# `locales/ui.yml` beside the app's `nsh.json`; the apps of this repository read it through the
-# symlinked copies beside their own `nsh.json`. Keys are `ui.<component>.<what it says>`
+# `locales/ui.yml` beside the app's `nsh.json`; the apps of this repository get it from `bun install`
+# (`scripts/locales.ts`: a symlink, or a copy on Windows), ignored by git. Keys are `ui.<component>.<what it says>`
 # (`ui.editor.next` is the find bar's next-match button), and the words more than one component
 # says are the `ui.` keys above (`ui.close`, `ui.more`). Arguments are `%{name}` patterns; no key
 # is a sentence that changes with a count, so no language needs plurals: what counts is written
@@ -1203,6 +1203,56 @@ ui.emojiPicker.toneDark:
   fr: Teint foncé
   es: Tono de piel oscuro
 
+ui.fileInput.files:
+  en: Files
+  zh: 文件
+  zh-Hant: 檔案
+  ja: ファイル
+  ko: 파일
+  de: Dateien
+  fr: Fichiers
+  es: Archivos
+
+ui.fileInput.chooseFile:
+  en: Choose file
+  zh: 选择文件
+  zh-Hant: 選擇檔案
+  ja: ファイルを選択
+  ko: 파일 선택
+  de: Datei auswählen
+  fr: Choisir un fichier
+  es: Elegir archivo
+
+ui.fileInput.chooseFiles:
+  en: Choose files
+  zh: 选择文件
+  zh-Hant: 選擇檔案
+  ja: ファイルを選択
+  ko: 파일 선택
+  de: Dateien auswählen
+  fr: Choisir des fichiers
+  es: Elegir archivos
+
+ui.fileInput.dropHere:
+  en: Drop files here
+  zh: 把文件拖到这里
+  zh-Hant: 把檔案拖到這裡
+  ja: ファイルをここにドロップ
+  ko: 파일을 여기에 놓으세요
+  de: Dateien hier ablegen
+  fr: Déposez les fichiers ici
+  es: Suelta los archivos aquí
+
+ui.fileInput.removeNamed:
+  en: Remove %{name}
+  zh: 移除%{name}
+  zh-Hant: 移除%{name}
+  ja: '%{name}を削除'
+  ko: '%{name} 제거'
+  de: '%{name} entfernen'
+  fr: Retirer %{name}
+  es: Quitar %{name}
+
 ui.imageViewer.label:
   en: Image
   zh: 图片
@@ -1212,6 +1262,16 @@ ui.imageViewer.label:
   de: Bild
   fr: Image
   es: Imagen
+
+ui.input.clear:
+  en: Clear
+  zh: 清除
+  zh-Hant: 清除
+  ja: 消去
+  ko: 지우기
+  de: Leeren
+  fr: Effacer
+  es: Borrar
 
 ui.messageScroller.toEnd:
   en: Scroll to end
@@ -1242,6 +1302,26 @@ ui.navStack.back:
   de: Zurück
   fr: Retour
   es: Atrás
+
+ui.passwordInput.hide:
+  en: Hide password
+  zh: 隐藏密码
+  zh-Hant: 隱藏密碼
+  ja: パスワードを非表示
+  ko: 비밀번호 숨기기
+  de: Passwort verbergen
+  fr: Masquer le mot de passe
+  es: Ocultar contraseña
+
+ui.passwordInput.show:
+  en: Show password
+  zh: 显示密码
+  zh-Hant: 顯示密碼
+  ja: パスワードを表示
+  ko: 비밀번호 표시
+  de: Passwort anzeigen
+  fr: Afficher le mot de passe
+  es: Mostrar contraseña
 
 ui.progress.stepLabel:
   en: '%{label}, %{state}'
@@ -1283,6 +1363,26 @@ ui.progress.stepDone:
   fr: terminé
   es: completado
 
+ui.rating.score:
+  en: '%{value} of %{total}'
+  zh: '%{total} 星中的第 %{value} 星'
+  zh-Hant: '%{total} 星中的第 %{value} 星'
+  ja: '%{total} 個中 %{value} 個'
+  ko: '%{total}개 중 %{value}개'
+  de: '%{value} von %{total}'
+  fr: '%{value} sur %{total}'
+  es: '%{value} de %{total}'
+
+ui.rating.star:
+  en: 'Star %{index} of %{total}'
+  zh: '第 %{index} 星，共 %{total} 星'
+  zh-Hant: '第 %{index} 星，共 %{total} 星'
+  ja: '%{total} 個中 %{index} 個目の星'
+  ko: '%{total}개 중 %{index}번째 별'
+  de: 'Stern %{index} von %{total}'
+  fr: 'Étoile %{index} sur %{total}'
+  es: 'Estrella %{index} de %{total}'
+
 ui.resizable.handle:
   en: Resize
   zh: 调整大小
@@ -1313,25 +1413,25 @@ ui.sheet.grabber:
   fr: Redimensionner la feuille
   es: Cambiar el tamaño de la hoja
 
-ui.splitView.hideSidebar:
-  en: Hide the sidebar
-  zh: 隐藏侧边栏
-  zh-Hant: 隱藏側邊欄
-  ja: サイドバーを隠す
-  ko: 사이드바 가리기
-  de: Seitenleiste ausblenden
-  fr: Masquer la barre latérale
-  es: Ocultar la barra lateral
+ui.splitView.sidebar:
+  en: Sidebar
+  zh: 侧边栏
+  zh-Hant: 側邊欄
+  ja: サイドバー
+  ko: 사이드바
+  de: Seitenleiste
+  fr: Barre latérale
+  es: Barra lateral
 
-ui.splitView.showSidebar:
-  en: Show the sidebar
-  zh: 显示侧边栏
-  zh-Hant: 顯示側邊欄
-  ja: サイドバーを表示
-  ko: 사이드바 보기
-  de: Seitenleiste einblenden
-  fr: Afficher la barre latérale
-  es: Mostrar la barra lateral
+ui.toast.notifications:
+  en: Notifications
+  zh: 通知
+  zh-Hant: 通知
+  ja: 通知
+  ko: 알림
+  de: Benachrichtigungen
+  fr: Notifications
+  es: Notificaciones
 
 ui.titleBar.close:
   en: Close

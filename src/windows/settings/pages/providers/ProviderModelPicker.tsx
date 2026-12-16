@@ -25,6 +25,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Toggle } from '@/components/ui/toggle';
 import { Icon } from '@/lib/ui/icons';
 
 import { ModelCheckDialog } from './ModelCheckDialog';
@@ -145,7 +146,7 @@ function ModelPickerSheet() {
             maxLength={300}
             readOnly={model.busy()}
             value={model.manualModel()}
-            onChange={({ value }) => model.manualModel.set(value)}
+            onValueChange={(value) => model.manualModel.set(value)}
             onSubmit={model.addModel}
           />
           <IconButton
@@ -180,18 +181,19 @@ function SelectedModel(props: {
         <ItemTitle>{props.id}</ItemTitle>
       </ItemContent>
       <ItemActions>
-        <IconButton
+        <Toggle
           icon={Star}
+          iconFill
           size="sm"
-          selected={props.isDefault}
+          pressed={props.isDefault}
           accessibilityLabel={
             props.isDefault
               ? `默认模型 ${props.id}`
               : `将 ${props.id} 设为默认模型`
           }
           disabled={props.busy}
-          onPress={() => {
-            if (!props.isDefault) props.onSetDefault();
+          onPressedChange={(pressed) => {
+            if (pressed) props.onSetDefault();
           }}
         />
         <IconButton

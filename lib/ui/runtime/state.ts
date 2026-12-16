@@ -38,31 +38,6 @@ export const TERMINAL_GAP = 24;
 /** Active input tier fixed for the run: `"pointer"` on desktop, `"touch"` elsewhere. */
 export const tier: 'pointer' | 'touch' = platform.desktop ? 'pointer' : 'touch';
 
-const BLURRING_OS: ReadonlySet<string> = new Set([
-  'ios',
-  'macos',
-  'windows',
-  'linux',
-  'web',
-]);
-
-/** The Android API level that blurs: `blur()` and `backdropFilter` need API 31 (Android 12). */
-const ANDROID_BLUR_API = 31;
-
-/**
- * Whether the OS blurs what is behind a view (`backdropFilter`). Android does from API 31 (Android 12;
- * there `version` is the API level). Below that, with an unknown version (`"0"` headless), or on an
- * OS this library does not know, a material draws its fill at `fallbackOpacity`.
- * Without the GPU an OS that does blur still draws a material's CSS channels as they are.
- */
-export function backdropAvailable(
-  os: string = platform.os,
-  version: string = platform.version,
-): boolean {
-  if (os === 'android') return Number.parseInt(version, 10) >= ANDROID_BLUR_API;
-  return BLURRING_OS.has(os);
-}
-
 /** Reactive dark-mode flag. */
 export const isDark = () => colorScheme() !== 'light';
 
@@ -115,13 +90,12 @@ interface Memo {
   readonly colors: Map<string, string | null>;
   readonly tints: Map<string, string>;
   readonly charts: Map<number, string>;
-  readonly surfaces: Map<SurfaceRole, ResolvedSurface>;
-  readonly bodies: Map<SurfaceRole, ResolvedSurface>;
-  readonly materialSurfaces: Map<string, ResolvedSurface>;
+  readonly surfaces: Map<string, ResolvedSurface>;
+  readonly bodies: Map<string, ResolvedSurface>;
   readonly shadows: Map<SurfaceRole, ViewStyle['boxShadow']>;
   readonly edgeFlags: Map<SurfaceRole, boolean>;
-  readonly translucentFlags: Map<SurfaceRole, boolean>;
-  readonly layers: WeakMap<SurfaceLayer, ResolvedSurface>;
+  readonly translucentFlags: Map<string, boolean>;
+  readonly layers: WeakMap<SurfaceLayer, Map<string, ResolvedSurface>>;
   readonly merged: WeakMap<SurfaceSpec, SurfaceLayer>;
   readonly controls: CachedControls;
   readonly washes: Map<string, ViewStyle>;
@@ -138,7 +112,6 @@ const newMemo = (): Memo => ({
   charts: new Map(),
   surfaces: new Map(),
   bodies: new Map(),
-  materialSurfaces: new Map(),
   shadows: new Map(),
   edgeFlags: new Map(),
   translucentFlags: new Map(),

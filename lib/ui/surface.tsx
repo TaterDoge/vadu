@@ -1,39 +1,23 @@
-// What a section's surface looks like: the flat section finish, a themed surface and the one
-// renderer of its shader, the backdrop blur band, and the inset track a toolbar sits in.
+// What a section's surface looks like: the flat section finish, a themed surface and the
+// renderer of its material, the backdrop blur band, and the inset track a toolbar sits in.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, ViewProps, ViewStyle } from 'nsh';
-import {
-  cleanup,
-  computed,
-  context,
-  effect,
-  reduceMotion,
-  Shader,
-  ShaderEffect,
-  shadersAvailable,
-  signal,
-  split,
-  untracked,
-  View,
-} from 'nsh';
+import { context, split, untracked, View } from 'nsh';
+import { titleBar } from 'nsh/desktop';
 
+import { lookClasses } from './look';
+import { density } from './sizes';
 import {
-  CAPSULE_CORNER,
   CAPSULE_RADIUS,
   colors,
   control,
-  type DecorativeMaterialId,
-  type DynamicSurfaceUniforms,
-  frameUniforms,
-  isMaterialSurface,
-  nestedSurface,
   type ResolvedSurface,
-  resolveFrameCorners,
   rounded,
   shape,
   stroke,
   surface,
+  surfaceBody,
   surfaceBorderWidth,
   type SurfaceRole,
   terminal,
@@ -42,27 +26,49 @@ import {
   TERMINAL_ROW,
 } from './theme';
 
-/** A lens key light: x, y in the frame's points, how lit, and a spare lane. */
-type Vec4 = readonly [number, number, number, number];
-import { density } from './sizes';
+/**
+ * How many points content pinned to a window edge clears the hidden title bar's area: the bar's
+ * height on `top` and `bottom` whenever it has one, and on `left` or `right` only when the
+ * window's controls sit at that end. All 0 off the desktops, with a system title bar, in full
+ * screen or in the terminal.
+ */
+export function titleBarInset(
+  edge: 'top' | 'bottom' | 'left' | 'right',
+): number {
+  const bar = titleBar();
+  const height = bar.height > 0 ? bar.height : 0;
+  if (height === 0) return 0;
+  if (edge === 'left') return bar.left > 0 ? height : 0;
+  if (edge === 'right') return bar.right > 0 ? height : 0;
+  return height;
+}
 
-/** Options of `sectionSurface`. */
-export interface SectionSurfaceOptions {
+/** Options of `cardSurface`. */
+export interface CardSurfaceOptions {
   /** Padded as a `Card`'s content (`density.pad`: 14 with a pointer, 16 on
    * a touch screen): rows (`listRow`) need it, their hover fill reaching
    * into it. Space other content with a `gap` (`density.gap`). */
   padded?: boolean;
+  /** The corner radius (default `shape.container`). */
+  corner?: number;
+  /** Draw the card's shadow (`surface("card")`); `false` keeps the body alone
+   * where a host clips its content (`surfaceBody("card")`). */
+  elevation?: boolean;
+  /** In the terminal, draw the boxed section finish (its edge and the cell
+   * padding around content); `false` keeps the card face alone. */
+  terminalBox?: boolean;
 }
 
 /**
- * The flat surface a section's content sits on (a card's): the
- * card finish, one hairline edge, the container corners (`shape.container`). In the terminal a border whose
- * row and column on each side the padding fills out, so the content starts
- * one Cell inside it. Spread it into a view's `style`, then add the layout
+ * The flat surface a section's content sits on (a card's): the card finish
+ * (`surface("card")`: its fill, edge and shadow), one hairline edge and the
+ * container corners (`shape.container`). In the terminal a border whose row
+ * and column on each side the padding fills out, so the content starts one
+ * Cell inside it. Spread it into a view's `style`, then add the layout
  * (`overflow: "hidden"` for content that reaches its edges).
  */
-export function sectionSurface(o?: SectionSurfaceOptions): ViewStyle {
-  if (terminal) {
+export function cardSurface(o?: CardSurfaceOptions): ViewStyle {
+  if (terminal && o?.terminalBox !== false) {
     return {
       borderWidth: stroke.hairline,
       borderColor: colors.border,
@@ -70,15 +76,12 @@ export function sectionSurface(o?: SectionSurfaceOptions): ViewStyle {
       paddingHorizontal: 2 * TERMINAL_COLUMN - 1,
     };
   }
-  const card = surface('card');
+  const card = (o?.elevation === false ? surfaceBody('card') : surface('card'))
+    .style;
   return {
-    backgroundColor: card.style.backgroundColor,
-    ...rounded(shape.container),
-    borderWidth: surfaceBorderWidth(
-      card.style.borderColor as string | undefined,
-    ),
-    borderColor: card.style.borderColor,
-    boxShadow: card.style.boxShadow,
+    ...card,
+    ...rounded(o?.corner ?? shape.container),
+    borderWidth: surfaceBorderWidth(card.borderColor as string | undefined),
     ...(o?.padded ? { padding: density.pad } : {}),
   };
 }
@@ -98,11 +101,7 @@ const RADIUS_STEP: Record<string, number> = {
 /** NSH's rem, in points: `rounded-[0.5rem]` is 8. */
 const REM_POINTS = 16;
 
-/**
- * The corners a `rounded-*` side prefix names, in `resolveFrameCorners` order. The logical sides
- * (`s`, `e`, `ss`, `se`, `ee`, `es`) are read as left to right does, as the shader reads physical
- * corners only: start is the left, end the right.
- */
+/** The corners a `rounded-*` side prefix names, in corner order (top-left first). */
 const RADIUS_SIDES: Record<string, readonly number[]> = {
   t: [0, 1],
   r: [1, 2],
@@ -137,10 +136,9 @@ function classRadius(value: string): number | undefined {
 }
 
 /**
- * The corner radii a frame's Tailwind `class` and `classList` draw, as the style a shader reads
- * (`resolveFrameCorners`, which `frameUniforms` runs). A later class wins and a variant
- * (`hover:rounded-*`) states no resting corner. `style` still wins over these: a frame lays this
- * before its own style.
+ * The corner radii a frame's Tailwind `class` and `classList` draw. A later class wins and a
+ * variant (`hover:rounded-*`) states no resting corner. `style` still wins over these: a frame
+ * lays this before its own style.
  */
 export function classCornerStyle(
   className?: string | null,
@@ -154,10 +152,8 @@ export function classCornerStyle(
   ];
   let stated = false;
   const read = (name: string) => {
-    // A variant states the corner only in that state; a bare `rounded` is the theme's base step.
     if (name.includes(':')) return;
     if (name === 'rounded') {
-      // Tailwind's bare step is the theme's `--radius`, which this library states as the control tier.
       for (let i = 0; i < corners.length; i++) corners[i] = shape.control;
       stated = true;
       return;
@@ -175,6 +171,7 @@ export function classCornerStyle(
   for (const name of className?.split(/\s+/) ?? []) if (name) read(name);
   for (const [name, on] of Object.entries(classList ?? {})) if (on) read(name);
   if (!stated) return undefined;
+  // physical: the corner classes name the screen's physical corners, not reading sides.
   const style: ViewStyle = {};
   if (corners[0] !== undefined) style.borderTopLeftRadius = corners[0];
   if (corners[1] !== undefined) style.borderTopRightRadius = corners[1];
@@ -184,460 +181,111 @@ export function classCornerStyle(
 }
 
 /**
- * The layer a surface's exact backdrop blur is drawn on (`ResolvedSurface.backdrop`), or `null`
- * when it has none. The blur and its mask live apart from the surface's own view because a mask
- * clips everything that view draws, its outer shadow too. The layer takes the corners `corner`
- * draws (the same read `frameUniforms` makes, a capsule as `CAPSULE_RADIUS`), so the blur is
- * clipped to the shape of the frame.
- */
-export function backdropLayerStyle(
-  look: ResolvedSurface | null | undefined,
-  corner: StyleProp<ViewStyle>,
-): ViewStyle | null {
-  if (!look?.backdrop || terminal) return null;
-  const [topLeft, topRight, bottomRight, bottomLeft] = resolveFrameCorners(
-    corner,
-  ).map((radius) => (radius === CAPSULE_CORNER ? CAPSULE_RADIUS : radius));
-  return {
-    // physical: the corners are read in `resolveFrameCorners` order (top-left first), as the shader reads them.
-    ...look.backdrop,
-    borderTopLeftRadius: topLeft,
-    borderTopRightRadius: topRight,
-    borderBottomRightRadius: bottomRight,
-    borderBottomLeftRadius: bottomLeft,
-  };
-}
-
-/**
- * Whether the frame being made sits inside a material frame (`SurfaceFrame` or `MaterialLayer`).
+ * Whether the frame being made sits inside a glass frame (`SurfaceFrame`).
  * The value is a reader, so a frame that only learns it is nested reads it when it draws.
  */
-const MaterialContext = context<() => boolean>(() => false);
+const GlassContext = context<() => boolean>(() => false);
 
-/**
- * How many lenses draw their optics shader at once (issue #839). Every lens costs a backdrop
- * picture and a pass of its own; the fifth on one page is past the point where the eye reads them,
- * so it draws its tint instead — the same degrade as a lens inside a lens (`nestedSurface`). A
- * window's app runs in its own realm, so this registry is that window's count.
+/** The look a frame actually draws. Glass is drawn once: a frame inside another glass frame keeps
+ * its fill, gradient, edge, corner and shadow, and its glass drops to opaque (`glassMode` with
+ * `nested`).
  */
-export const LENS_BUDGET = 4;
-
-/** How lit the rim is under a hovering pointer, and under a press (0..1). */
-const LENS_LIGHT = { hover: 0.55, press: 1 } as const;
-
-// The lenses holding a slot, in mount order. Bumped when one leaves, so the lenses that want one
-// look again: the first waiting lens takes the freed slot.
-let lensClaims: symbol[] = [];
-const lensEpoch = signal(0);
-
-/**
- * A slot in the lens budget for one frame, as a reader: `true` while this frame draws its optics,
- * `false` while `LENS_BUDGET` other lenses do (it draws its tint), and `true` again once one of
- * them unmounts. `wants` says whether the frame has a lens at all; a frame that wants none holds
- * no slot. The reader is reactive: the frame redraws when its answer changes.
- */
-export function useLensSlot(wants: () => boolean): () => boolean {
-  const id = Symbol('lens');
-  const held = (): boolean => lensClaims.includes(id);
-  const take = (): void => {
-    if (!held() && lensClaims.length < LENS_BUDGET)
-      lensClaims = [...lensClaims, id];
-  };
-  if (untracked(wants)) take();
-  cleanup(() => {
-    if (!held()) return;
-    lensClaims = lensClaims.filter((claim) => claim !== id);
-    lensEpoch.update((epoch) => epoch + 1);
-  });
-  effect(() => {
-    if (!wants()) return;
-    lensEpoch();
-    untracked(take);
-  });
-  return () => {
-    lensEpoch();
-    return untracked(() => wants() && held());
-  };
+function drawnSurface(look: ResolvedSurface, nested = false): ResolvedSurface {
+  if (!nested || look.glass === null || look.role === undefined) return look;
+  return surface(look.role, { nested: true });
 }
 
-/** The look a frame actually draws. A material's blur and optics are drawn once: a frame inside
- * another material keeps its fill, gradient, edge, corner and shadow and drops its blur, its
- * `backdropFilter`, its effect and its platform material (`nestedSurface`), so glass inside glass
- * is a tint, not a second sheet. The floating layers (`overlay`, `modal`, `hint`) start a layer of
- * their own wherever they open, so a menu or a dialog inside a material keeps its material.
- */
-export function drawnSurface(look: ResolvedSurface): ResolvedSurface {
-  return nestedSurface(look, MaterialContext()());
+/** What a host view of a surface takes: its style and its platform material props. */
+export interface HostMaterial {
+  /** Fill, edge, shadow, corners and backdrop. */
+  readonly style: ViewStyle;
+  /** Platform props to spread on the host view (`ios`, `macos`, `android`). */
+  readonly props: ResolvedSurface['platformProps'];
 }
 
-/** The style a host paints for `look`: its own, or the tint `drawnSurface` leaves of it. */
-export function hostSurfaceStyle(look: ResolvedSurface): ViewStyle {
-  return drawnSurface(look).style;
+/**
+ * The material a host view carries: one read for the style a view paints and the platform props
+ * its native renderer needs. The fill stays: under a platform material it is the low-alpha base the
+ * theme chose, and where the platform draws nothing (a Windows backdrop in an opaque window) it is
+ * the surface.
+ */
+export function hostMaterial(
+  look: ResolvedSurface,
+  nested = false,
+): HostMaterial {
+  const drawn = drawnSurface(look, nested);
+  return { style: { ...drawn.style }, props: drawn.platformProps };
 }
 
 /** Props of `SurfaceFrame`: every view prop, plus the surface to paint. */
 export interface SurfaceFrameProps extends Omit<ViewProps, 'children'> {
   /** The resolved surface to paint (`surface(role)`). */
   readonly look: ResolvedSurface;
-  /**
-   * Whether the host paints no fill of its own (a `Slider`'s thumb, whose glass is the thumb itself):
-   * the frame then paints the look's fill wherever it draws no optics — inside another material, or
-   * past the lens budget (`LENS_BUDGET`).
-   */
-  readonly bare?: boolean;
-  /** Uniforms laid over the effect's own, such as an animated `pressLight` or `clearMix`. */
-  readonly uniforms?: DynamicSurfaceUniforms;
   /** Content drawn in the surface. Read once. */
   readonly children?: JSX.Element;
 }
 
 /**
- * The one renderer of a resolved surface's GPU effect. An effect that reads its children draws
- * them through `ShaderEffect`; one that reads what is behind the view, or neither, draws as a layer
- * under them. An effect that reads the frame's corner (`liquid-glass`) gets the radii the frame's
- * `style` draws, so its rim follows the drawn corner. Without an effect, in the terminal or
- * wherever shaders are unavailable, the same props paint a plain `View`. Every other view prop
- * lands on the outer node.
- *
- * A material with an exact blur keeps its fill, edge and outer shadow on the frame and draws its
- * blur on `look.backdrop`, a layer of its own (`backdropLayerStyle`): the first child, under the
- * effect and the content, so the mask that makes the blur exact does not clip the shadow. In the
- * `sample: "content"` branch the layer is the first child of the `ShaderEffect` as well, so the
- * children keep one parent; the effect then samples the content together with the blur layer.
- *
- * The outer node and the children's parent stay put when the theme or GPU changes: only the
- * effect layer and the backdrop layer, reactive children like the effect's, are redrawn. Whether
- * the children draw through the effect is chosen when the frame is made.
+ * The one renderer of a resolved surface. The fill, edge, blur, platform material and outer shadow
+ * sit on the frame. A frame inside another glass frame draws its opaque fill only (`glassMode`). The
+ * outer node and the children's parent stay put when the theme changes.
  */
 export function SurfaceFrame(props: SurfaceFrameProps) {
-  const [, rest] = split(props, ['look', 'bare', 'uniforms', 'children']);
-  // Read once in the body (`check:ui`).
-  const kids = props.children;
-  // Whether the frame around this one is a material; read before this frame provides its own.
-  const parent = MaterialContext();
-  // Whether this frame draws the lens it was given: a lens beyond `LENS_BUDGET` waits for a slot.
-  const slot = useLensSlot(() => props.look.effect?.sample === 'backdrop');
-  // The lens's key light (`uniforms.light`): where the pointer is, how lit, and two spare lanes.
-  const keyLight = signal<Vec4>([0, 0, 0, 0]);
-  // The frame inside another material draws its tint only, never a second blur or effect; a lens
-  // past the budget (`LENS_BUDGET`) draws that same tint.
-  const look = () => nestedSurface(props.look, parent() || !slot());
-  // What this frame passes on: its own material stays a material for its children even when it
-  // draws as a tint, and a frame with none passes its parent's answer through.
-  const ownsMaterial = untracked(() => isMaterialSurface(props.look));
-  const inside = () => ownsMaterial || parent();
-  const optics = () => {
-    const e = look().effect;
-    return e && shadersAvailable() && !terminal ? e : null;
+  const [, rest] = split(props, ['look', 'children']);
+  // Whether the frame around this one is glass; read before this frame provides its own.
+  const parent = GlassContext();
+  const look = () => drawnSurface(props.look, parent());
+  const ownsGlass = untracked(() => props.look.glass !== null);
+  const inside = () => ownsGlass || parent();
+  // A nested glass frame draws the opaque fill instead of the outer tinted one, even when the
+  // caller passed the surface's own style (which still carries the glass tint and blur). Read
+  // when the frame draws, not in the body: the parent frame's provider is set only then.
+  const frameStyle = () => {
+    if (props.look.glass === null || !parent()) return rest.style;
+    const resolved = look();
+    const baseStyle = Array.isArray(rest.style)
+      ? [...rest.style]
+      : rest.style != null
+        ? [rest.style]
+        : [];
+    return [
+      ...baseStyle,
+      {
+        backgroundColor: resolved.style.backgroundColor,
+        backdropFilter: resolved.style.backdropFilter,
+        glassEffect: resolved.style.glassEffect,
+      },
+    ];
   };
-  // The shader reads the corner the frame draws; a class states its corner too, and `style` wins.
-  // A pointer on this frame's own view sets the key light; a host that lays the frame under its own
-  // view (`MaterialLayer`) keeps the light it passes, as this one never hears the pointer.
-  const uniforms = (e: NonNullable<ResolvedSurface['effect']>) =>
-    frameUniforms(
-      e,
-      [
-        classCornerStyle(props.class, props.classList) ?? null,
-        props.style ?? null,
-      ],
-      'light' in e.uniforms && keyLight()[2] > 0
-        ? { ...props.uniforms, light: keyLight() }
-        : props.uniforms,
-    );
-  // A pointer on the face turns the lens's key light (`uniforms.light`): where it is, in the frame's
-  // points, and how lit. A pointer leaving, a release, reduced motion, or a surface without optics
-  // leaves the theme's studio light standing.
-  const aim = (
-    position: { readonly x: number; readonly y: number } | null,
-    intensity: number,
-  ) => {
-    const e = optics();
-    if (!e || !('light' in e.uniforms)) return;
-    keyLight.set(
-      position === null || reduceMotion()
-        ? [0, 0, 0, 0]
-        : [position.x, position.y, intensity, 0],
-    );
-  };
-  // Only a look whose optics reads `uniforms.light` wears pointer handlers: a card, an inset, any
-  // `ThemedSurface` without optics gets none, because a press handler of its own changes how a press
-  // reaches what holds it. Decided from the look the frame was given (`props.look`, not `look()` — a
-  // lens demoted later by nesting or `LENS_BUDGET` still owns the same press) and kept for its life:
-  // these are element props, and adding or removing them after mount would change hit-testing. The
-  // quiet bag is `{}`, not `undefined`: the props merge reads `Object.keys` of what is spread.
-  const hearsPointer = (): boolean => {
-    const e = props.look.effect;
-    return e ? 'light' in e.uniforms : false;
-  };
-  const lit: Pick<
-    ViewProps,
-    | 'onMouseEnter'
-    | 'onMouseMove'
-    | 'onMouseLeave'
-    | 'onPressDown'
-    | 'onPressUp'
-  > = untracked(hearsPointer)
-    ? {
-        onMouseEnter: (e) => {
-          rest.onMouseEnter?.(e);
-          aim(e.position, LENS_LIGHT.hover);
-        },
-        onMouseMove: (e) => {
-          rest.onMouseMove?.(e);
-          aim(e.position, LENS_LIGHT.hover);
-        },
-        onMouseLeave: (e) => {
-          rest.onMouseLeave?.(e);
-          aim(null, 0);
-        },
-        onPressDown: (e) => {
-          rest.onPressDown?.(e);
-          aim(e.position, LENS_LIGHT.press);
-        },
-        onPressUp: (e) => {
-          rest.onPressUp?.(e);
-          // The release leaves the light where the pointer still is, not the studio's.
-          aim(e.position, LENS_LIGHT.hover);
-        },
-      }
-    : {};
-  // The exact blur, under everything else the frame draws.
-  const backdropLayer = () => {
-    const style = backdropLayerStyle(look(), [
-      classCornerStyle(props.class, props.classList) ?? null,
-      props.style ?? null,
-    ]);
-    return style ? <View style={style} /> : null;
-  };
-  const content = (
-    <MaterialContext.Provider value={inside}>{kids}</MaterialContext.Provider>
-  );
-  // A bare host paints no fill of its own: where this frame draws no optics of the lens it was given
-  // (inside another material, or past the budget), it paints that fill here instead.
-  const tint = () => {
-    if (
-      props.bare !== true ||
-      props.look.effect === null ||
-      look().effect !== null
-    )
-      return null;
-    const fill = look().style;
-    const [topLeft, topRight, bottomRight, bottomLeft] = resolveFrameCorners([
-      classCornerStyle(props.class, props.classList) ?? null,
-      props.style ?? null,
-    ]).map((radius) => (radius === CAPSULE_CORNER ? CAPSULE_RADIUS : radius));
-    return (
+  return (
+    <GlassContext.Provider value={inside}>
       <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          pointerEvents: 'none',
-          backgroundColor: fill.backgroundColor,
-          backgroundImage: fill.backgroundImage,
-          // physical: the corners are read in `resolveFrameCorners` order (top-left first), as the shader reads them.
-          borderTopLeftRadius: topLeft,
-          borderTopRightRadius: topRight,
-          borderBottomRightRadius: bottomRight,
-          borderBottomLeftRadius: bottomLeft,
-        }}
-      />
-    );
-  };
-  const initial = untracked(optics);
-  if (initial?.sample === 'content') {
-    // Drawn through the effect for the frame's life: the children keep this parent.
-    return (
-      <ShaderEffect
-        source={(optics() ?? initial).source}
-        uniforms={uniforms(optics() ?? initial)}
-        maxSampleOffset={(optics() ?? initial).maxSampleOffset}
         ios={look().platformProps.ios}
         macos={look().platformProps.macos}
-        windows={look().platformProps.windows}
         android={look().platformProps.android}
         {...rest}
-        {...lit}
+        style={frameStyle()}
       >
-        {backdropLayer}
-        {content}
-      </ShaderEffect>
-    );
-  }
-  return (
-    <View
-      ios={look().platformProps.ios}
-      macos={look().platformProps.macos}
-      windows={look().platformProps.windows}
-      android={look().platformProps.android}
-      {...rest}
-      {...lit}
-    >
-      {backdropLayer}
-      {tint}
-      {() => {
-        const e = optics();
-        if (!e) return null;
-        const fill: ViewStyle = {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          pointerEvents: 'none',
-        };
-        return e.sample === 'backdrop' ? (
-          <ShaderEffect
-            source={e.source}
-            uniforms={uniforms(e)}
-            maxSampleOffset={e.maxSampleOffset}
-            style={fill}
-          />
-        ) : (
-          <Shader source={e.source} uniforms={uniforms(e)} style={fill} />
-        );
-      }}
-      {content}
-    </View>
+        {props.children}
+      </View>
+    </GlassContext.Provider>
   );
-}
-
-/** Props of `MaterialLayer`. */
-export interface MaterialLayerProps {
-  /** The surface whose effect is drawn, or a reactive reader; `null` or no effect draws nothing. */
-  readonly look:
-    | ResolvedSurface
-    | null
-    | undefined
-    | (() => ResolvedSurface | null | undefined);
-  /** The host's style (or reader), of which the layer takes the corners. */
-  readonly corner: ViewStyle | (() => ViewStyle);
-  /** Whether the host paints no fill of its own: the layer paints the tint it draws no optics over. */
-  readonly bare?: boolean;
-  /** Animated uniforms; only those the effect declares are passed on. */
-  readonly uniforms?: DynamicSurfaceUniforms;
-}
-
-/**
- * A surface's GPU effect and exact backdrop blur as a layer filling a host that keeps its own native
- * frame (a button, a sheet's panel): put it first among the host's children. The host's style
- * carries the fill, edge and shadow only; the blur is drawn here (`ResolvedSurface.backdrop`), so
- * its mask cannot clip the host's shadow. It takes no presses and is no node at all without an
- * effect or a backdrop layer, in the terminal or wherever shaders are unavailable. Lying under the
- * host's view, it never hears the pointer: a host whose material should take the key light
- * (`uniforms.light`) passes it in `uniforms` from its own pointer events.
- */
-export function MaterialLayer(props: MaterialLayerProps) {
-  return (
-    <>
-      {() => {
-        const found =
-          typeof props.look === 'function' ? props.look() : props.look;
-        if (!found) return null;
-        const look = drawnSurface(found);
-        const optics = look.effect && shadersAvailable() ? look.effect : null;
-        // The frame draws the backdrop layer too, so a surface with only a blur still gets one.
-        if ((!optics && !look.backdrop) || terminal) return null;
-        const corner =
-          typeof props.corner === 'function' ? props.corner() : props.corner;
-        const corners = Object.fromEntries(
-          Object.entries(corner).filter(([key]) =>
-            /Radius$|^cornerCurve$/.test(key),
-          ),
-        ) as ViewStyle;
-        const declared = Object.fromEntries(
-          Object.entries(props.uniforms ?? {}).filter(
-            ([key]) => key in (optics?.uniforms ?? {}),
-          ),
-        ) as DynamicSurfaceUniforms;
-        return (
-          <SurfaceFrame
-            look={look}
-            bare={props.bare}
-            uniforms={declared}
-            style={[
-              {
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                pointerEvents: 'none',
-              },
-              corners,
-            ]}
-          />
-        );
-      }}
-    </>
-  );
-}
-
-/** Props of `BackdropLayer`. */
-export interface BackdropLayerProps {
-  /** The surface whose exact blur is drawn, or a reactive reader; `null` or no blur draws nothing. */
-  readonly look:
-    | ResolvedSurface
-    | null
-    | undefined
-    | (() => ResolvedSurface | null | undefined);
-  /** The host's style (or reader), of which the layer takes the corners. */
-  readonly corner: ViewStyle | (() => ViewStyle);
-}
-
-/**
- * Only the exact blur of a surface (`ResolvedSurface.backdrop`) as a layer filling a host that
- * draws its own fill and shadow: put it first among the host's children. `MaterialLayer` draws it
- * with the effect; this is for a host that wants the blur and nothing else.
- */
-export function BackdropLayer(props: BackdropLayerProps) {
-  return (
-    <>
-      {() => {
-        const look =
-          typeof props.look === 'function' ? props.look() : props.look;
-        const corner =
-          typeof props.corner === 'function' ? props.corner() : props.corner;
-        const style = look
-          ? backdropLayerStyle(drawnSurface(look), corner)
-          : null;
-        return style ? <View style={style} /> : null;
-      }}
-    </>
-  );
-}
-
-/**
- * The blur of a surface as a plain `backdropFilter` on a host's own style, for a host that cannot
- * hold a layer (a base popup or an indicator whose children are not its own). It is the system's
- * blur of that radius rather than the exact one, and with no mask nothing clips the host's shadow.
- * Empty for a surface with no exact blur, whose `style` already carries its filter.
- */
-export function hostBackdrop(
-  look: ResolvedSurface | null | undefined,
-): ViewStyle {
-  const backdropFilter = look
-    ? drawnSurface(look).backdrop?.backdropFilter
-    : undefined;
-  return backdropFilter === undefined ? {} : { backdropFilter };
 }
 
 /**
  * The material a quiet button or toggle wears: the theme's face of its `secondary` or `outline`
- * variant, or of its selected state. `null` for the filled and destructive variants, a bare one at
+ * variant, or of its on state. `null` for the filled and destructive variants, a bare one at
  * rest, a disabled one, and a face with no surface of its own.
  */
 export function buttonMaterial(
   variant: string,
-  selected: boolean,
+  on: boolean,
   disabled: boolean,
 ): ResolvedSurface | null {
   if (disabled || variant === 'default' || variant === 'destructive')
     return null;
   const button = control('button');
-  if (selected) return button.pressed.face?.surface ?? null;
+  if (on) return button.pressed.face?.surface ?? null;
   if (variant === 'outline')
     return button.outline.resolvedFace?.surface ?? null;
   if (variant === 'secondary') return button.secondary.face?.surface ?? null;
@@ -648,12 +296,6 @@ export function buttonMaterial(
 export interface ThemedSurfaceProps {
   /** Semantic surface the view paints (`surface(role)`). */
   readonly role: SurfaceRole;
-  /**
-   * A decorative material laid over the role (`"frosted"`, `"smoked"`, `"chrome-metal"`, ...): its
-   * fill, edge, sheen and blur replace the role's material; the role keeps its corner, shadow and
-   * elevation. A fixed-ink preset's text colour is `surface(role, { material }).ink`. Library components use roles only; this is for an app's own surfaces.
-   */
-  readonly material?: DecorativeMaterialId;
   /** Extra classes on the view. */
   readonly class?: string;
   /** Tailwind classes toggled on the view. */
@@ -666,28 +308,20 @@ export interface ThemedSurfaceProps {
   readonly children?: JSX.Element;
 }
 
-/**
- * A view painted with one semantic surface (`SurfaceFrame`). When that surface asks for a GPU
- * effect and this device can draw shaders, the effect samples what its `sample` says; otherwise
- * the same props paint a plain view, including in the terminal and wherever shaders are
- * unavailable.
- */
+/** A view painted with one semantic surface (`SurfaceFrame`). */
 export function ThemedSurface(props: ThemedSurfaceProps) {
-  // Read once in the body (`check:ui`); the frame follows `surface(role)` across theme switches. The
-  // computed reads it once for the frame's look and its style both.
-  const kids = props.children;
-  const look = computed(() =>
-    surface(props.role, { material: props.material }),
-  );
+  // The frame follows `surface(role)` across theme switches. Read it in the JSX expressions, not
+  // into a local: a local snapshot keeps the first look after a theme or appearance change. Children
+  // stay inline so a nested frame reads the glass provider around them, not the default.
   return (
     <SurfaceFrame
-      look={look()}
+      look={surface(props.role)}
       testID={props.testID}
       class={props.class}
       classList={props.classList}
-      style={[look().style, props.style ?? null]}
+      style={[surface(props.role).style, props.style ?? null]}
     >
-      {kids}
+      {props.children}
     </SurfaceFrame>
   );
 }
@@ -706,9 +340,6 @@ export interface ProgressiveBlurOptions {
  * A backdrop blur that fades off one edge: NSH `backdropFilter: blur()` masked by a linear
  * gradient. The mask is opaque at the edge and clear by `fadeStop`, so content under the far
  * side stays sharp. Colors in the gradient are mask coverage, not paint.
- *
- * Private: the band below is the one caller; a section that wants the blur alone gets a
- * `ProgressiveBlur`.
  */
 function progressiveBlurStyle(options?: ProgressiveBlurOptions): ViewStyle {
   const edge = options?.edge ?? 'top';
@@ -782,5 +413,47 @@ export function toolbarTrack(o?: ToolbarTrackOptions): ViewStyle {
     padding: 3,
     ...rounded(control('toolbar').track.corner),
     ...control('toolbar').track.style,
+  };
+}
+
+/**
+ * A dialog that is a page rather than a card in the middle of the window: it fills what the
+ * `nsh/base` dialog gives it, over the page's fill, and takes the card's edge, radius, shadow,
+ * padding, width and height cap off (it fills the window) — the content is laid out as a page.
+ *
+ * `DialogContent` wears it by itself for `systemPresentation`, which draws no card at all; the app
+ * does not pass it. A dialog of the library's own that owns its whole surface on every platform — a
+ * lightbox, a full-screen editor — wears the two halves itself, `boxStyle` and `class`. `fill` is
+ * the page's own ground: the window's fill unless the page paints one (`"transparent"` over an
+ * image viewer's ground).
+ */
+export function dialogPage(
+  fill: ViewStyle['backgroundColor'] = colors.background,
+): {
+  /** The page's fill, no edge, no corners: the card's classes, over its look's. */
+  class: string;
+  /** Where the page fills the window: the box's style (`boxStyle`). */
+  style: ViewStyle;
+} {
+  const page = lookClasses({
+    borderWidth: 0,
+    borderColor: 'transparent',
+    borderRadius: 0,
+    boxShadow: 'none',
+    ...(terminal ? {} : { backgroundColor: fill }),
+  });
+  return {
+    class: page.class,
+    style: {
+      flex: 1,
+      margin: 0,
+      // Over a card's width and height cap.
+      width: '100%',
+      maxWidth: '100%',
+      maxHeight: '100%',
+      padding: 0,
+      gap: 0,
+      ...page.rest,
+    },
   };
 }

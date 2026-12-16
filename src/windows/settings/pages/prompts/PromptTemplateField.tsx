@@ -35,7 +35,7 @@ export function PromptTemplateField(props: {
         testID={props.id}
         accessibilityLabel={props.label}
         value={props.value}
-        onChange={({ value }) => props.onChange(value)}
+        onValueChange={(value) => props.onChange(value)}
         readOnly={props.readonly}
         maxLength={promptTextLimit}
         multiline

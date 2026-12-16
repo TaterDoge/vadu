@@ -125,36 +125,55 @@ export const material = defineTheme({
     raised: {
       shadow: 'sm',
       elevation: 1,
-      light: { border: 'transparent' },
-      dark: { border: 'transparent' },
+      light: {
+        border: 'transparent',
+      },
+      dark: {
+        border: 'transparent',
+      },
     },
-    overlay: { border: 'transparent', elevation: 3 },
+    overlay: {
+      elevation: 3,
+      light: {
+        border: 'transparent',
+      },
+      dark: {
+        border: 'transparent',
+      },
+    },
     modal: {
-      border: 'transparent',
       elevation: 6,
-      light: { background: 'oklch(0.93251 0.01479 312.24)' },
-      dark: { background: 'oklch(0.2859 0.01293 298.633)' },
+      light: {
+        background: 'oklch(0.93251 0.01479 312.24)',
+        border: 'transparent',
+      },
+      dark: {
+        background: 'oklch(0.2859 0.01293 298.633)',
+        border: 'transparent',
+      },
     },
     hint: {
-      border: 'transparent',
       shadow: 'xl',
       elevation: 6,
       light: {
         background: 'oklch(0.31066 0.01135 308.056)',
         foreground: 'oklch(0.95906 0.01235 317.742)',
+        border: 'transparent',
       },
       dark: {
         background: 'oklch(0.91401 0.01366 314.754)',
         foreground: 'oklch(0.31066 0.01135 308.056)',
+        border: 'transparent',
       },
     },
     glass: {
-      border: 'transparent',
+      glass: null,
       shadow: 'lg',
-      backdropFilter: null,
       elevation: 3,
-      light: { background: 'popover' },
-      dark: { background: 'popover' },
+      dark: {
+        background: 'popover',
+        border: 'transparent',
+      },
     },
     primary: {
       shadow: null,
@@ -238,6 +257,8 @@ export const material = defineTheme({
   controls: {
     button: {
       corner: { sm: 'full', md: 'full', lg: 'full' },
+      // A selected filter chip or segment is the secondary container (`secondary`) with its on-ink.
+      pressed: { face: 'secondary' },
       secondary: { face: 'secondary', edge: 'none' },
       outline: { edge: 'input' },
       destructive: { edge: 'none' },
@@ -250,6 +271,7 @@ export const material = defineTheme({
     field: {
       face: 'muted',
       edge: { sides: false, bottom: 'muted-foreground' },
+      hover: { edge: 'muted-foreground' },
       focus: { line: true, width: 2 },
     },
     choice: {
@@ -291,6 +313,7 @@ export const material = defineTheme({
       shade: 'none',
       edge: { color: 'none' },
     },
+    fill: { gradient: null, edge: 'none', highlight: 'none' },
     slider: {
       height: { pointer: 4, touch: 6 },
       thumb: {
@@ -306,14 +329,26 @@ export const material = defineTheme({
     },
     spinner: { trackOpacity: 0 },
     popup: { corner: 'control' },
-    list: { item: { highlight: 'accent', edge: 'none' } },
+    list: {
+      item: {
+        // Material 3 focus/hover state layer on the foreground, over the selected container.
+        // https://github.com/material-components/material-web/blob/main/docs/theming/color.md
+        highlight: { color: 'foreground', alpha: 0.08 },
+        // Material 3's selected list item is the secondary container (`secondary`).
+        selected: 'secondary',
+        edge: 'none',
+      },
+      option: { highlight: { color: 'foreground', alpha: 0.08 }, edge: 'none' },
+    },
     tabs: {
-      track: { face: 'none' },
+      // Material's strip keeps the base's edge and inset shade (its face is bare), and the selected
+      // segment keeps the secondary face in both appearances: only the gallery's strip is flat.
+      track: { face: 'none', edge: { color: 'border' }, shade: 'inset' },
       indicator: {
         shadow: null,
         elevation: 0,
         light: { background: 'secondary', border: 'transparent' },
-        dark: { border: 'transparent' },
+        dark: { background: 'secondary', border: 'transparent' },
       },
     },
     well: { edge: 'none' },
@@ -322,7 +357,7 @@ export const material = defineTheme({
     overview:
       'Material 3 Expressive (`material-web` / Compose M3) with tonal surface containers, state-layer overlays, M3 easing curves, and spatial vs. effects springs (`snappy`, `smooth`, `bouncy`).',
     elevationNote:
-      'Tonal surface stepping plus Material Web Level 1–3 shadows and Android native elevation (`elevation: 1/3/6`), no backdrop blur.',
+      'Tonal surface stepping plus Material Web Level 1–3 shadows and Android elevation through opaque fills; no glass or backdrop blur.',
     dos: [
       'Express interaction states via M3 state-layer overlays (`hover: 0.08`, `pressed: 0.10`) with `press.scale: 1`.',
       'Use `circular` corners with underlined fields.',

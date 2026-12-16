@@ -26,8 +26,19 @@ import {
 } from '../../lib/ui/field-state';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { createRejectShake } from '../../lib/ui/motion';
+import {
+  type ChangeDetails,
+  createControllable,
+  inputSource,
+} from '../../lib/ui/state';
 import { control, terminal } from '../../lib/ui/theme';
 import { read } from '../../lib/ui/utils';
+
+/**
+ * Why an `Input`'s text changed: typing or editing the text, `clearPress` from an `InputClear`, or
+ * `escapeKey` from Escape in a filled control beside one.
+ */
+export type InputChangeReason = 'inputChange' | 'clearPress' | 'escapeKey';
 
 /**
  * `nsh/base`'s Input in the look of `inputLook`. Every base prop passes through; `class`, `style`,
@@ -43,7 +54,16 @@ import { read } from '../../lib/ui/utils';
  * (`keyboardType`) and its return key (`returnKeyType`) are the app's: a field for an email, a URL
  * or a number passes them, and `Input` never guesses one from a placeholder.
  */
-export type InputProps = Omit<BaseInputProps, 'readonly'> & {
+export type InputProps = Omit<BaseInputProps, 'readonly' | 'onChange'> & {
+  /**
+   * The text changed: the text now, and why — `inputChange` for typing or editing the text,
+   * `clearPress` from an `InputClear`, `escapeKey` from Escape beside one. The app's `value` makes
+   * it controlled; without one the `Input` keeps the text itself, from `defaultValue`.
+   */
+  onValueChange?: (
+    value: string,
+    details: ChangeDetails<InputChangeReason>,
+  ) => void;
   /** The text is not the user's to change: it lies flat on the quieter edge, still legible. */
   readOnly?: boolean;
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this input. */
@@ -109,6 +129,9 @@ export function Input(props: InputProps) {
     'disabledStyle',
     'grow',
     'reject',
+    'value',
+    'defaultValue',
+    'onValueChange',
     'accessibilityLabel',
     'accessibilityDescribedBy',
     'accessibilityState',
@@ -116,6 +139,13 @@ export function Input(props: InputProps) {
     'onFocus',
     'onBlur',
   ]);
+  const text = createControllable<string, InputChangeReason>({
+    get value() {
+      return props.value;
+    },
+    defaultValue: props.defaultValue ?? '',
+    onValueChange: (value, details) => props.onValueChange?.(value, details),
+  });
   const focused = signal(false);
   const field = joinFieldState({
     invalid: () => !!props.invalid,
@@ -159,6 +189,13 @@ export function Input(props: InputProps) {
       }}
       disabled={field.disabled()}
       readonly={props.readOnly}
+      value={text.value()}
+      onChange={(event) =>
+        text.setValue(event.value, {
+          reason: 'inputChange',
+          source: inputSource(),
+        })
+      }
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={controlAccessibilityState(field, props)}

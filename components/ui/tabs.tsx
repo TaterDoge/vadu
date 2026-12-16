@@ -3,7 +3,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, ViewStyle } from 'nsh';
-import { computed, context, signal, split, Text, View } from 'nsh';
+import { cleanup, computed, context, signal, split, Text, View } from 'nsh';
 import {
   Tab as BaseTab,
   type TabProps as BaseTabProps,
@@ -23,8 +23,11 @@ import {
 } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import { controlSize } from '../../lib/ui/sizes';
-import type { ChangeDetails } from '../../lib/ui/state';
-import { hostBackdrop } from '../../lib/ui/surface';
+import {
+  type ChangeDetails,
+  type ChangeReport,
+  createControllable,
+} from '../../lib/ui/state';
 import {
   CAPSULE_RADIUS,
   colors,
@@ -37,7 +40,6 @@ import {
   rounded,
   shape,
   stroke,
-  surface,
   terminal,
 } from '../../lib/ui/theme';
 import { type Live, partTestID, pointer, read } from '../../lib/ui/utils';
@@ -58,7 +60,8 @@ export type TabsProps = {
   /** The tab selected at first, while `value` is not set. */
   defaultValue?: string;
   /** The user selected a tab: its `value`. The root sets it when `value` is not set.
-   * `details.reason` is `"item-press"` when a tab was pressed. */
+   * `details.reason` is `"itemPress"` when a tab was pressed, `"itemRemoved"` when the selected
+   * tab leaves and another is proposed. */
   onValueChange?: (value: string, details: ChangeDetails) => void;
   /** The direction the list runs: `horizontal` or `vertical`.
    * @default "horizontal"
@@ -87,13 +90,10 @@ export type TabsListProps = BaseTabsProps & {
   ruleClass?: string | null;
 };
 
-/** A tab in the list. String children become the label; an icon alone makes a square segment. */
+/** A tab in the list. String children become the label, and the elements after it follow it in the
+ * title's row (an app's `Badge` for a count); an icon alone makes a square segment. */
 export type TabsTriggerProps = Omit<BaseTabProps, 'selected' | 'children'> & {
   value: string;
-  /** A count drawn in a capsule after the label. */
-  count?: number;
-  /** Tailwind classes on the count capsule, after its look's (a string label's). */
-  countClass?: string | null;
   /** The icon before the label: a lucide node, or an image source. With no children it is the whole
    * segment — a square the height of the plate, no label — so give the tab an
    * `accessibilityLabel`: nothing on screen names it. */
@@ -124,19 +124,63 @@ export function Tabs(props: TabsProps) {
     'classList',
     'style',
   ]);
-  const uncontrolled = signal(props.value ?? props.defaultValue ?? '');
-  const value = () => (props.value != null ? props.value : uncontrolled());
+  const state = createControllable<string>({
+    // Read the app's `value` where the value is read: a root follows it on every render.
+    get value() {
+      return props.value ?? undefined;
+    },
+    defaultValue: props.defaultValue ?? '',
+    onValueChange: (next, details) => props.onValueChange?.(next, details),
+  });
+  const value = state.value;
   const orientation = () => props.orientation ?? 'horizontal';
+  // The triggers mounted in this root, in mount order, so a selected tab that leaves can hand
+  // the selection to the next enabled one, or the previous when there is no next.
+  const triggers = signal<{ value: string; disabled: () => boolean }[]>([]);
+  let alive = true;
+  cleanup(() => {
+    alive = false;
+  });
+  const pendingRemoval = signal<{ at: number; value: string } | undefined>(
+    undefined,
+  );
+  const register = (trigger: { value: string; disabled: () => boolean }) => {
+    triggers.update((list) => [...list, trigger]);
+    return () => {
+      const list = triggers();
+      const at = list.indexOf(trigger);
+      triggers.update((current) => current.filter((item) => item !== trigger));
+      if (at === -1 || value() !== trigger.value) return;
+      // Wait for this update's removals to settle: a whole Tabs unmount leaves no triggers.
+      if (pendingRemoval() === undefined) {
+        setTimeout(() => {
+          const pending = pendingRemoval();
+          pendingRemoval.set(undefined);
+          if (!pending || !alive || value() !== pending.value) return;
+          const remaining = triggers();
+          if (remaining.some((item) => item.value === pending.value)) return;
+          const next = remaining
+            .slice(pending.at)
+            .find((item) => !item.disabled());
+          const previous = remaining
+            .slice(0, pending.at)
+            .reverse()
+            .find((item) => !item.disabled());
+          const target = next ?? previous;
+          if (target) state.setValue(target.value, { reason: 'itemRemoved' });
+        }, 0);
+        pendingRemoval.set({ at, value: trigger.value });
+      }
+    };
+  };
 
   return (
     <TabsContext.Provider
       value={{
         value,
         orientation,
-        change: (next, details) => {
-          if (props.value == null) uncontrolled.set(next);
-          props.onValueChange?.(next, details);
-        },
+        change: state.setValue,
+        register,
       }}
     >
       <View
@@ -236,12 +280,10 @@ export function TabsTrigger(props: TabsTriggerProps) {
   const variant = ListVariantContext();
   const size = SizeContext();
   const fill = FillContext();
-  // One read, here in the component body: the label is the drawn tab's child.
-  const kids = props.children;
+  // children-lint: re-read the tab label when its text changes. The computed value keeps a single read.
+  const children = computed(() => props.children);
   const [, rest] = split(props, [
     'value',
-    'count',
-    'countClass',
     'children',
     'class',
     'classList',
@@ -256,18 +298,41 @@ export function TabsTrigger(props: TabsTriggerProps) {
   ]);
   const orientation = (): 'horizontal' | 'vertical' =>
     ctx?.orientation() ?? 'horizontal';
-  // No children with an icon: the icon is the whole segment, a square with no label. The look needs
-  // it before it is computed, and it is a question of the props, not of a later render.
-  const iconOnly = kids === undefined && props.icon !== undefined;
+  // The words among the children are the label; the elements after them (a `Badge`) follow it.
+  const parts = computed(() => {
+    const child = children() as unknown;
+    const list: unknown[] = Array.isArray(child) ? child : [child];
+    const words = list.filter(
+      (c) => typeof c === 'string' || typeof c === 'number',
+    );
+    const label = words.join('').trim();
+    return {
+      label: label === '' ? undefined : label,
+      after: list.filter(
+        (c) =>
+          c != null &&
+          c !== false &&
+          typeof c !== 'string' &&
+          typeof c !== 'number',
+      ) as JSX.Element[],
+    };
+  });
+  const label = () => parts().label;
+  const iconOnly = () => children() === undefined && props.icon !== undefined;
   const look = computed(() => listLook(variant(), size(), fill, orientation));
   const selected = () => (ctx ? ctx.value() === props.value : false);
+  // Its value and disabled state, for the root to choose another when the selected tab leaves.
+  if (ctx)
+    cleanup(
+      ctx.register({ value: props.value, disabled: () => !!props.disabled }),
+    );
   const tab = computed(() =>
     look().tab(
       {
         selected: () => selected(),
         disabled: () => !!props.disabled,
       },
-      iconOnly,
+      iconOnly(),
     ),
   );
 
@@ -279,7 +344,7 @@ export function TabsTrigger(props: TabsTriggerProps) {
         onPress={() => {
           // A press on the already selected tab is not a change: it does not tick.
           if (!props.disabled && !selected()) selectionHaptic();
-          ctx?.change(props.value, { reason: 'item-press' });
+          ctx?.change(props.value, { reason: 'itemPress' });
           props.onPress?.();
         }}
         class={joinClass(tab().class, props.class)}
@@ -297,16 +362,12 @@ export function TabsTrigger(props: TabsTriggerProps) {
         selectedStyle={props.selectedStyle}
         hitSlop={props.hitSlop ?? tab().hitSlop}
       >
-        {typeof kids === 'string' || iconOnly ? (
-          <TabTitle
-            name={typeof kids === 'string' ? kids : undefined}
-            icon={props.icon}
-            count={props.count}
-            countClass={props.countClass}
-            selected={selected()}
-          />
+        {label() !== undefined || iconOnly() ? (
+          <TabTitle name={label()} icon={props.icon} selected={selected()}>
+            {parts().after}
+          </TabTitle>
         ) : (
-          kids
+          children()
         )}
       </BaseTab>
     </TabWeightContext.Provider>
@@ -345,12 +406,12 @@ const TAB_ICON = 14;
 export const TAB_ICON_ROOM = TAB_ICON + 6;
 
 /**
- * A tab's label (and icon, and a count in a capsule): the icon's two tints
+ * A tab's label (with its icon, and what the app puts after it): the icon's two tints
  * crossing over as the indicator arrives (`motion.default`). Its ink and weight are the
  * tab's (`TabsTrigger` puts the resting and `selected:` ink and weight on the tab as
  * classes), inherited here, so an app's `class` on the tab restyles the label; a label
- * paired with a strip of the app's own states its weight here instead. The count capsule
- * keeps the quieter ink as its own class. It keeps its
+ * paired with a strip of the app's own states its weight here instead. Its children follow
+ * the label in the row, with their own looks (an app's `Badge` for a count). It keeps its
  * natural width (never truncated) and reports it without the icon (`onWidth`):
  * the same whether the icon shows or not, so a row deciding on its icons by it
  * never flips back. `underline`: a terminal marks the selected tab of an
@@ -362,7 +423,8 @@ export function TabTitle(props: {
   /** The label: left out, the title is its icon alone (an icon-only tab). */
   name?: string;
   selected: boolean;
-  count?: number;
+  /** After the label, in the row: an app's own `Badge` for a count, say. */
+  children?: JSX.Element;
   /** The icon before the name, in the muted color: a lucide `IconNode`, or an image source, such as
    * a set's SVG `data:` URI. */
   icon?: IconSource;
@@ -372,8 +434,6 @@ export function TabTitle(props: {
   class?: string;
   /** Tailwind classes toggled on the label row. */
   classList?: Record<string, boolean | null | undefined>;
-  /** Tailwind classes on the count capsule, after its look's. */
-  countClass?: string | null;
   /** Over the label row. */
   style?: StyleProp<ViewStyle>;
 }) {
@@ -394,39 +454,9 @@ export function TabTitle(props: {
   const listVariant = ListVariantContext();
   const chosenInk = () =>
     listVariant() === 'line' || props.underline
-      ? colors.primary
+      ? colors.primaryInk
       : colors.foreground;
   const away = on.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  // The count's capsule: its fill, edge, corner and ink as classes (an app restyles them with
-  // `countClass`), its size and the row's layout as style. Read here, where it is drawn.
-  const countLook = () => {
-    const face: ViewStyle = {
-      ...rounded(shape.control),
-      backgroundColor: surface('inset').style.backgroundColor,
-      borderWidth: stroke.control,
-      borderColor: colors.line,
-    };
-    return {
-      get class(): string {
-        return joinClass(
-          [lookClasses(face).class, inkClass(colors.mutedForeground)]
-            .filter(Boolean)
-            .join(' '),
-          props.countClass,
-        );
-      },
-      get style(): ViewStyle {
-        return {
-          minWidth: 18,
-          height: 16,
-          paddingHorizontal: 5,
-          alignItems: 'center',
-          justifyContent: 'center',
-          ...lookClasses(face).rest,
-        };
-      },
-    };
-  };
   return (
     <View
       class={joinClass(
@@ -487,21 +517,7 @@ export function TabTitle(props: {
           {props.name}
         </Text>
       </If>
-      <If when={props.count !== undefined}>
-        <View class={countLook().class} style={countLook().style}>
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={{
-              // No type role has this size: a tab's count is 10.
-              fontSize: 10,
-              fontWeight: font.weight('title'),
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {props.count}
-          </Text>
-        </View>
-      </If>
+      {props.children}
     </View>
   );
 }
@@ -546,7 +562,7 @@ interface TabsLookOptions {
  * with a smaller label. The track is as wide as its tabs with a pointer (`fill` spans the row, as
  * a touch screen always does). A `vertical` strip lays the tabs in a column and the plate across
  * the selected tab. The track's and the plate's paint are classes (the app's `class` and
- * `indicatorClass` come after them); where the plate sits and its exact blur stay style.
+ * `indicatorClass` come after them); where the plate sits and its backdrop blur stay style.
  * `tab(state)`: a tab's props (its paint as classes, hover on the others, the focus ring, dimmed
  * while disabled). Pair each tab with a `TabTitle`.
  */
@@ -578,8 +594,7 @@ function tabsLook(o?: TabsLookOptions) {
     ...corners(),
     ...control('tabs').track.style,
   });
-  // The plate's paint, as the class an app's `indicatorClass` restyles. The indicator is the base's
-  // own view, with no room for the exact blur's layer, so its blur is a style.
+  // The plate's paint, as the class an app's `indicatorClass` restyles.
   const plateFace = (): ViewStyle => ({
     ...corners(inset()),
     borderWidth: plateBorderWidth(),
@@ -613,7 +628,6 @@ function tabsLook(o?: TabsLookOptions) {
           ? { start: inset(), end: inset() }
           : { top: inset(), bottom: inset() }),
         ...lookClasses(plateFace()).rest,
-        ...hostBackdrop(indicator()),
       };
     },
     tab(state: TabState, iconOnly?: boolean): TabLook {
@@ -711,7 +725,7 @@ function underlineTabsLook(o?: {
   // The accent line, and the hairline under the strip.
   const line = (): ViewStyle => ({
     borderRadius: TAB_LINE / 2,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryInk,
   });
   const rule = (): ViewStyle => ({ backgroundColor: colors.line });
   return {
@@ -772,7 +786,7 @@ function underlineTabsLook(o?: {
           return [
             lookClasses(face()).class,
             inkClass(colors.mutedForeground),
-            inkClass(colors.primary, 'selected'),
+            inkClass(colors.primaryInk, 'selected'),
             weightClass(font.weight('label')),
             control('tabs').selectedWeight
               ? weightClass(control('tabs').selectedWeight, 'selected')
@@ -844,8 +858,10 @@ function listLook(
 
 type TabsContextValue = {
   value: () => string;
-  change: (value: string, details: ChangeDetails) => void;
+  change: (value: string, details?: ChangeReport) => boolean;
   orientation: () => 'horizontal' | 'vertical';
+  /** Registers a trigger while it is mounted; the returned cleanup takes it out. */
+  register: (trigger: { value: string; disabled: () => boolean }) => () => void;
 };
 
 const TabsContext = context<TabsContextValue | null>(null);

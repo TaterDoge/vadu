@@ -6,7 +6,7 @@ import { split, Text, View } from 'nsh';
 
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
-import { sectionSurface, SurfaceFrame } from '../../lib/ui/surface';
+import { cardSurface, SurfaceFrame } from '../../lib/ui/surface';
 import {
   colors,
   font,
@@ -65,22 +65,21 @@ export type CardFooterProps = ViewProps;
 export function Card(props: CardProps) {
   const [, rest] = split(props, ['style', 'hoverStyle', 'children']);
   const look = cardLook;
-  // Read once (`check:ui`). The frame follows `surface("card")` across theme switches and keeps
-  // its children where they are (`SurfaceFrame`).
-  const kids = props.children;
-  // The card's ground, edge and corners are classes: its own and the theme's surface's, the app's
-  // `class` after them (and `SurfaceFrame` reads its corner from that class for the material).
-  const face = () => (terminal ? null : lookClasses(surface('card').style));
+  // The frame follows `surface("card")` across theme switches and keeps its children where they
+  // are (`SurfaceFrame`).
+  // The card's ground, edge and corners are classes: `cardSurface` reads the theme's card face,
+  // the app's `class` comes after it (and `SurfaceFrame` reads its corner from that class for the
+  // material).
   const skin = () => lookClasses(look.card);
   return (
     <SurfaceFrame
       {...rest}
       look={surface('card')}
-      class={joinClass(joinClass(face()?.class, skin().class), props.class)}
-      style={[face()?.rest ?? null, skin().rest, props.style ?? null]}
+      class={joinClass(skin().class, props.class)}
+      style={[skin().rest, props.style ?? null]}
       hoverStyle={props.hoverStyle}
     >
-      {kids}
+      {props.children}
     </SurfaceFrame>
   );
 }
@@ -211,7 +210,7 @@ interface CardLook {
 
 /**
  * A card's look, after shadcn/ui's secondary card and NSH Gallery's `Card`
- * (`sectionSurface`): the theme's card finish — its ground, its edge where the
+ * (`cardSurface`): the theme's card finish — its ground, its edge where the
  * finish draws one, its shadow where one is stated — and the density's corners
  * (10 with a pointer, 16 on a touch screen); a column of parts a `gap` apart,
  * padded `density.pad` (14 / 16) at
@@ -225,7 +224,7 @@ interface CardLook {
 const cardLook: CardLook = {
   get card(): ViewStyle {
     return {
-      ...sectionSurface(),
+      ...cardSurface(),
       ...(terminal
         ? { gap: TERMINAL_GAP }
         : { paddingVertical: pad(), overflow: 'hidden', gap: gap() }),

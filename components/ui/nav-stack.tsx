@@ -12,7 +12,7 @@ import {
 } from 'nsh/base';
 import { t } from 'nsh/i18n';
 
-import { ChevronLeft, Icon } from '../../lib/ui/icons';
+import { ChevronLeft } from '../../lib/ui/icons';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import {
@@ -20,7 +20,6 @@ import {
   controlHeight,
   font,
   header,
-  iconSize,
   stroke,
   tier,
 } from '../../lib/ui/theme';
@@ -147,15 +146,10 @@ export function PageHeader(props: PageHeaderProps) {
     >
       <If when={props.above()}>
         <IconButton
+          icon={ChevronLeft}
           accessibilityLabel={t('ui.navStack.back')}
           onPress={() => props.back?.()}
-        >
-          <Icon
-            icon={ChevronLeft}
-            size={look.backGlyph().size}
-            tint={look.backGlyph().tint}
-          />
-        </IconButton>
+        />
       </If>
       <Text style={lookClasses(look.title()).rest}>{props.title ?? ''}</Text>
       <If when={props.right}>{props.right}</If>
@@ -226,9 +220,6 @@ interface NavPageLook {
   /** The header's title: the theme's `title` type, semibold, in the page's text color, taking
    * the room the back button and the trailing slot leave. */
   title(): TextStyle;
-  /** The back button's glyph: the side of its square and its tint, the accent — the system
-   * header's tint, `header.headerStyle`, on the platform that has one. */
-  backGlyph(): { size: number; tint: string };
 }
 
 /**
@@ -263,10 +254,6 @@ const navPageLook: NavPageLook = {
     fontWeight: font.weight('title'),
     numberOfLines: 1,
   }),
-  backGlyph: (): { size: number; tint: string } => ({
-    size: navPageSize.glyph,
-    tint: header.headerStyle.tintColor,
-  }),
 };
 
 const pointer = tier === 'pointer';
@@ -278,9 +265,8 @@ const HEADER = 48;
 /**
  * The page header's numbers: its `height` (a bar's: the theme's tallest height step, and never
  * shorter than `HEADER`), the `padding` either side and the `gap` between its items (the header's
- * own: shadcn's `px-3` and a 8-point gap, the frame's rather than a control's), and the sides of
- * its `title` (the theme's `title` type role) and of the back button's `glyph` (the theme's middle
- * icon).
+ * own: shadcn's `px-3` and a 8-point gap, the frame's rather than a control's), and the side of
+ * its `title` (the theme's `title` type role).
  */
 const navPageSize = {
   get height() {
@@ -294,9 +280,6 @@ const navPageSize = {
   gap: 8,
   get title() {
     return font.size('title');
-  },
-  get glyph() {
-    return iconSize.md;
   },
 };
 

@@ -69,7 +69,7 @@ export function ProviderEditor(props: { profileId: string }) {
           maxLength={100}
           readOnly={busy()}
           value={draft().name}
-          onChange={({ value }) => patchDraft({ name: value })}
+          onValueChange={(value) => patchDraft({ name: value })}
           onBlur={() => saveField('name')}
         />
       </View>
@@ -114,7 +114,7 @@ export function ProviderEditor(props: { profileId: string }) {
           maxLength={2000}
           readOnly={busy()}
           value={draft().baseUrl}
-          onChange={({ value }) => patchDraft({ baseUrl: value })}
+          onValueChange={(value) => patchDraft({ baseUrl: value })}
           onBlur={() => saveField('baseUrl')}
         />
         <Text class={hintClass}>填写含版本路径的接口根地址。</Text>

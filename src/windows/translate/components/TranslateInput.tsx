@@ -24,7 +24,7 @@ export function TranslateInput() {
         ref={input.setRef}
         onPress={input.focus}
         value={input.source()}
-        onChange={({ value }) => input.change(value)}
+        onValueChange={(value) => input.change(value)}
         submitBehavior="submit"
         onSubmit={({ text }) => translation.submit(text)}
         readOnly={translation.pending()}

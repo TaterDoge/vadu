@@ -29,15 +29,14 @@ class OcrFailure extends Error {
 export const ocrRuntime = {
   capture: captureScreenRegion,
   cacheDirectory: modelCacheDirectory,
-  prepare: (cacheDir: string, engine: string, requestId: string) =>
-    Ocr.prepare(cacheDir, engine, requestId),
+  prepare: (cacheDir: string, requestId: string) =>
+    Ocr.prepare(cacheDir, requestId),
   recognize: (
     cacheDir: string,
     shot: FrozenRegion,
-    engine: string,
     requestId: string,
   ): Promise<string> =>
-    Ocr.recognize(cacheDir, shot.id, shot.region, engine, requestId),
+    Ocr.recognize(cacheDir, shot.id, shot.region, requestId),
   release: (id: string) => ScreenCapture.releaseFrozen(id),
   cancelNative: (requestId: string) => Ocr.cancel(requestId),
   copy: (text: string) => Clipboard.writeText(text),
@@ -100,11 +99,10 @@ async function copyResult(text: string): Promise<void> {
 async function prepareModel(run: OcrRun) {
   const settings = await loadOcrSettings();
   run.controller.signal.throwIfAborted();
-  const engine = settings.general.ocrEngine;
-  const cacheDir = engine === 'rusto' ? ocrRuntime.cacheDirectory() : '';
+  const cacheDir = ocrRuntime.cacheDirectory();
   run.nativePending = true;
   try {
-    await ocrRuntime.prepare(cacheDir, engine, run.requestId);
+    await ocrRuntime.prepare(cacheDir, run.requestId);
     return { settings, cacheDir };
   } finally {
     run.nativePending = false;
@@ -162,7 +160,6 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       result = await ocrRuntime.recognize(
         prepared.cacheDir,
         shot,
-        prepared.settings.general.ocrEngine,
         run.requestId,
       );
     } finally {

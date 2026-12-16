@@ -41,6 +41,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
       testID={`translation-result-${id}`}
       role="region"
       accessibilityLabel={profile().name + '翻译结果'}
+      focusable={false}
       style={{
         backgroundColor: colors.secondary,
         paddingVertical: 0,
@@ -66,7 +67,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
           <TranslationResultHeader session={session} />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <View class="gap-1 p-2">
+          <View class="gap-1 p-2" focusable={false}>
             <If when={session.error()}>
               <Alert variant="destructive">
                 <Icon

@@ -934,6 +934,71 @@ test('有原文时可朗读、完整复制并清空，空白时工具置灰禁�
   expect(app.value(input)).toBe('a');
 });
 
+test('点击工具栏、译文和语言栏后原文输入框保持焦点', async () => {
+  const translated = '译文';
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    ...viewport,
+    host: {},
+    storage: speechStorage('google'),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody(translated),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.waitFor(result);
+  await app.type(input, '原文');
+  await app.waitFor('text:自动（简体中文）');
+  await app.press('label:复制原文');
+  await app.waitFor('label:已复制原文');
+  await app.keyboard.press('a');
+  expect(app.value(input)).toBe('原文a');
+  await app.waitFor('text:自动（简体中文）');
+
+  await app.press('label:朗读原文');
+  await app.waitFor('label:停止朗读原文');
+  await app.keyboard.press('b');
+  expect(app.value(input)).toBe('原文ab');
+  await app.waitFor('text:自动（简体中文）');
+
+  await app.submit(input);
+  const copy = `${result} >> label:复制译文`;
+  const read = `${result} >> label:朗读译文`;
+  await app.waitUntil(
+    () => app.enabled(input) && app.enabled(copy) && app.enabled(read),
+  );
+  await app.press(copy);
+  await app.waitUntil(() => app.clipboard() === translated);
+  await app.keyboard.press('c');
+  expect(app.value(input)).toBe('原文abc');
+
+  await app.press(read);
+  await app.waitFor(`${result} >> label:停止朗读译文`);
+  await app.keyboard.press('d');
+  expect(app.value(input)).toBe('原文abcd');
+
+  const body = 'id:translation-result-text-ready';
+  await app.drag(body, { x: 1, y: 0 });
+  await app.keyboard.press('e');
+  expect(app.value(input)).toBe('原文abcde');
+  await app.drag(body, { x: 1, y: 0 });
+  await app.keyboard.press('f');
+  expect(app.value(input)).toBe('原文abcdef');
+
+  await app.drag('id:translation-language-arrow', { x: 1, y: 0 });
+  await app.keyboard.press('g');
+  expect(app.value(input)).toBe('原文abcdefg');
+
+  const header = `${result} >> label:本轮服务翻译内容`;
+  await app.press(header);
+  await app.keyboard.press('h');
+  expect(app.value(input)).toBe('原文abcdefgh');
+  await app.press(header);
+});
+
 test('系统拒绝复制时展示失败，重试成功后清除错误', async () => {
   let attempts = 0;
   const app = await open('./fixtures/Translate.tsx', {

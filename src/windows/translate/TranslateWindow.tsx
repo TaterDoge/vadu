@@ -49,6 +49,7 @@ export function TranslateWindow(props: {
           layout.measureOpeningHeight(bounds.size.height)
         }
         testID="translation-workspace"
+        focusable={false}
         role="region"
         accessibilityLabel="翻译工作台"
         class="min-w-0 flex-1 overflow-hidden rounded-xl bg-background text-foreground"

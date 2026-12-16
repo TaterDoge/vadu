@@ -7,7 +7,7 @@ import {
 } from '../feature/settings/shortcuts/state';
 import { type AppSettings, currentSettings } from '../feature/settings/store';
 import { SettingsError } from '../feature/settings/validation';
-import { openSettings } from '../windows/settings/open';
+import { hideSettings, openSettings } from '../windows/settings/open';
 import { openTranslateWindow } from '../windows/translate/open';
 import {
   toggleTranslatePin,
@@ -36,6 +36,12 @@ const shortcutActions = [
     scope: translateWindowId,
     keystroke: 'cmd+w',
     run: () => Window.get(translateWindowId)?.hide(),
+  },
+  {
+    id: 'hide-settings',
+    scope: 'main',
+    keystroke: 'cmd+w',
+    run: hideSettings,
   },
   {
     id: 'ocr-translate',
@@ -143,7 +149,7 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
     const keystroke = computed(() => {
       const bindings = currentSettings()?.shortcuts;
       if (!bindings) return;
-      if (action.id === 'hide-translate') {
+      if ('keystroke' in action) {
         if (platform.os !== 'macos') return;
         // 用户已分配的组合优先，包括 mod+w 等别名。
         const label = keymap.label(action.keystroke);

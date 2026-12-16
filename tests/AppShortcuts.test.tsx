@@ -204,6 +204,27 @@ test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输�
   expect(app.value('id:translation-source-input')).toBe('ab');
 });
 
+test('设置窗口 Command + W 关闭，重新打开保留分类', async () => {
+  const app = await openWindows();
+  const main = app.window('main');
+  await app.press('id:settings-appearance');
+  await app.keyboard.press('cmd+w');
+  expect(main.state()).toMatchObject({ visible: false });
+  await app.host.send('open-settings');
+  expect(main.state()).toMatchObject({ visible: true, focused: true });
+  expect(app.count('label:外观')).toBe(2);
+});
+
+test('设置窗口录入快捷键时 Command + W 不关闭窗口', async () => {
+  const app = await openWindows();
+  const main = app.window('main');
+  await app.press('id:settings-shortcuts');
+  await app.press('id:shortcut-toggle-translate-input');
+  await app.keyboard.press('cmd+w');
+  expect(main.state()).toMatchObject({ visible: true, focused: true });
+  expect(app.shows('id:shortcut-toggle-translate-input >> text:W')).toBe(true);
+});
+
 test('翻译浮窗快速连按两次 Esc 才隐藏，重新唤起保留草稿', async () => {
   const app = await openWindows({ clock: {} });
   const translate = app.window('translate');

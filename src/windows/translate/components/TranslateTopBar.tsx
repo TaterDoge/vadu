@@ -2,6 +2,7 @@ import { Pin, Settings as SettingsIcon } from 'lucide';
 import { View } from 'nsh';
 
 import { IconButton } from '@/components/ui/button';
+import { Toggle } from '@/components/ui/toggle';
 
 import { openSettings } from '../../settings/open';
 import { useTranslationWorkspace } from '../translation-workspace';
@@ -18,12 +19,13 @@ export function TranslateTopBar() {
       style={{ height: toolbarHeight }}
       desktop={{ windowDrag: true }}
     >
-      <IconButton
+      <Toggle
         size="sm"
         icon={Pin}
+        iconFill
         accessibilityLabel={pinned() ? '取消固定窗口' : '固定窗口'}
-        selected={pinned()}
-        onPress={togglePin}
+        pressed={pinned()}
+        onPressedChange={togglePin}
       />
       <IconButton
         size="sm"

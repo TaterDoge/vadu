@@ -32,6 +32,11 @@ import {
 } from '../../lib/ui/icons';
 import { inkClass, joinClass, strokeWidthClass } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
+import {
+  baseChange,
+  type ChangeDetails,
+  createControllable,
+} from '../../lib/ui/state';
 import { colors, control, stroke, terminal } from '../../lib/ui/theme';
 import { type Live, pointer } from '../../lib/ui/utils';
 
@@ -39,7 +44,17 @@ import { type Live, pointer } from '../../lib/ui/utils';
  * `nsh/base`'s NumberInput in the look of `numberInputClasses` / `numberInputSteps`. Every base
  * prop passes through; `class`, `inputStyle` and the step props go over the look's.
  */
-export type NumberInputProps = Omit<BaseNumberInputProps, 'readonly'> & {
+export type NumberInputProps = Omit<
+  BaseNumberInputProps,
+  'readonly' | 'onChange'
+> & {
+  /**
+   * The number changed: the number now (`null` while the field reads as none), and why —
+   * `reason: "none"` for the typing, stepping or leaving `nsh/base` reports without a reason. The
+   * app's `value` makes it controlled; without one the field keeps the number itself, from
+   * `defaultValue`.
+   */
+  onValueChange?: (value: number | null, details: ChangeDetails) => void;
   /** The number is not the user's to change: it lies flat, its steps too. */
   readOnly?: boolean;
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this number field. */
@@ -71,6 +86,9 @@ export function NumberInput(props: NumberInputProps) {
     'disabledStyle',
     'onFocus',
     'onBlur',
+    'value',
+    'defaultValue',
+    'onValueChange',
     'inputStyle',
     'inputClass',
     'controlsRight',
@@ -83,6 +101,13 @@ export function NumberInput(props: NumberInputProps) {
     'accessibilityDescribedBy',
     'accessibilityState',
   ]);
+  const number = createControllable<number | null>({
+    get value() {
+      return props.value;
+    },
+    defaultValue: props.defaultValue ?? null,
+    onValueChange: (value, details) => props.onValueChange?.(value, details),
+  });
   const focused = signal(false);
   const field = joinFieldState({
     invalid: () => !!props.invalid,
@@ -104,18 +129,21 @@ export function NumberInput(props: NumberInputProps) {
   const kind = () => props.steps ?? 'pair';
   // `nsh/base` reads `controlsRight`, and gathers the steppers it draws, when it makes the field,
   // so a `steps` set after mount cannot move them. The two layouts are rows of their own, keyed by
-  // the layout: a change retires the old field and makes the one asked for, and its text starts over.
+  // the layout: a change retires the old field and makes the one asked for, which starts from the
+  // number this component holds (this layer's value, not a base field's own state).
   const pairSteps = numberInputSteps({ kind: () => 'pair' });
   const splitSteps = numberInputSteps({ kind: () => 'split' });
   const fieldNode = (buttons: ReturnType<typeof numberInputSteps>) => (
     <BaseNumberInput
       {...rest}
       readonly={props.readOnly}
-      ref={(number) => {
-        fieldRef.set(number);
-        if (typeof props.ref === 'function') props.ref(number);
+      ref={(view) => {
+        fieldRef.set(view);
+        if (typeof props.ref === 'function') props.ref(view);
       }}
       disabled={field.disabled()}
+      value={number.value()}
+      onChange={(event) => number.setValue(event.value, baseChange())}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={controlAccessibilityState(field, props)}

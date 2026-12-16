@@ -10,7 +10,7 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { Icon } from '@/lib/ui/icons';
-import { listboxProps, OptionRow } from '@/lib/ui/listbox';
+import { listPopupProps, OptionRow } from '@/lib/ui/list-popup';
 import { colors } from '@/lib/ui/theme';
 
 import { Settings } from '../../../../feature/settings';
@@ -97,13 +97,13 @@ export function ProviderList(props: { compact: boolean }) {
         <InputGroupInput
           accessibilityLabel="搜索服务商"
           value={query()}
-          onChange={({ value }) => query.set(value)}
+          onValueChange={(value) => query.set(value)}
           placeholder="搜索服务商"
           class="min-w-0"
         />
         <InputGroupAddon align="inline-end" style={{ paddingEnd: 0 }}>
           <Select
-            {...listboxProps({ minWidth: 112 })}
+            {...listPopupProps({ minWidth: 112 })}
             items={filters}
             value={filter()}
             onChange={({ value }) => filter.set(value ?? 'all')}
@@ -113,7 +113,7 @@ export function ProviderList(props: { compact: boolean }) {
               <IconButton
                 accessibilityLabel="按启用状态筛选"
                 icon={Funnel}
-                selected={filter() !== 'all'}
+                variant={filter() !== 'all' ? 'secondary' : 'ghost'}
               />
             }
             renderItem={(item) => <OptionRow item={item} />}

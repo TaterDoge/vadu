@@ -103,7 +103,7 @@ function drawnCaret(
  * field.
  */
 const textViewClasses: TextViewClasses = {
-  link: 'text-primary decoration-primary/40',
+  link: 'text-primary-ink decoration-primary-ink/40',
   tableGrid: `${strokeWidthClass('top', stroke.hairline)} ${strokeWidthClass('left', stroke.hairline)} border-line`,
   root: selectionClass,
 };
@@ -112,4 +112,4 @@ const textViewClasses: TextViewClasses = {
  * (the block itself, no pulse) when the user asks for less motion. Its corner is its own small
  * fixed geometry (an 8-point-wide block), not a theme tier. */
 const textViewCaretClass =
-  'ml-0.5 h-4 w-2 animate-pulse rounded-[4px] bg-primary motion-reduce:animate-none';
+  'ml-0.5 h-4 w-2 animate-pulse rounded-[4px] bg-primary-ink motion-reduce:animate-none';

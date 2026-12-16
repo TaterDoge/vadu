@@ -116,14 +116,6 @@ export const feedback = {
   get hoverGrow(): number {
     return activeSpec().feedback.hover.grow;
   },
-  /** A selected filled control's face opacity. */
-  get selectedFaceOpacity(): number {
-    return activeSpec().feedback.selected.faceOpacity;
-  },
-  /** The wash a selected destructive control takes, in `destructive`. */
-  get selectedDestructiveTint(): number {
-    return activeSpec().feedback.selected.destructiveTint;
-  },
   /**
    * Press interaction style (`activeStyle` + `transition`).
    * Unifies press scale/translateY, Material state layer, secondary press surface swap, and primary press.
@@ -148,7 +140,7 @@ export const feedback = {
       return list;
     })();
     const transitionProp = o?.also ? `${o.also}, transform` : 'transform';
-    const transition = motion.transition(transitionProp, 'state');
+    const transition = motion.transition(transitionProp, 'press');
 
     let shade: ViewStyle = {};
     if (p.overlay > 0) {
@@ -278,10 +270,6 @@ export const press = {
   /** Extra scale along a mouse drag at full reach (`0` keeps the shape). */
   get stretch() {
     return activeSpec().feedback.press.stretch;
-  },
-  /** Highlight a Liquid Glass surface takes while pressed, from 0 to 1 (`0` for none). */
-  get light() {
-    return activeSpec().feedback.press.light ?? 0;
   },
   /** How far the control may travel toward a mouse pointer, in points (`0` pins it). */
   get follow() {

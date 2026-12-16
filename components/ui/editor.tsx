@@ -28,8 +28,7 @@ import {
 import { joinClass, lookClasses, mergeClasses } from '../../lib/ui/look';
 import { popupSurface } from '../../lib/ui/popup';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
-import { BackdropLayer } from '../../lib/ui/surface';
-import { control, font, surface, surfaceShadow } from '../../lib/ui/theme';
+import { control, font, surfaceShadow } from '../../lib/ui/theme';
 import { buttonGlyph } from './button';
 import {
   InputGroup,
@@ -197,21 +196,14 @@ export function EditorFindBar(props: EditorFindBarProps) {
       : t('ui.editor.replaced', { count: replaces });
   };
   const glyph = buttonGlyph('ghost', { size: 'sm' });
+  const material = popupSurface({ elevation: false });
   return (
     <View
-      ios={surface('overlay').platformProps.ios}
-      macos={surface('overlay').platformProps.macos}
-      windows={surface('overlay').platformProps.windows}
-      android={surface('overlay').platformProps.android}
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[{ ...popupSurface(), gap: 4 }, props.style ?? null]}
+      style={[{ ...material, gap: 4 }, props.style ?? null]}
     >
-      <BackdropLayer
-        look={() => surface('overlay')}
-        corner={() => popupSurface()}
-      />
       <InputGroup invalid={!!props.result?.error}>
         <InputGroupInput
           ref={(node: InputRef) => {
@@ -220,7 +212,7 @@ export function EditorFindBar(props: EditorFindBarProps) {
             if (search().query) node.setSelection(0, search().query.length);
           }}
           value={search().query}
-          onChange={({ value }) => set({ query: value })}
+          onValueChange={(value) => set({ query: value })}
           onSubmit={() => props.editor?.run('findNext')}
           submitBehavior="submit"
           placeholder={t('ui.editor.find')}
@@ -237,7 +229,7 @@ export function EditorFindBar(props: EditorFindBarProps) {
               numberOfLines: 1,
               paddingHorizontal: 4,
               fontFamily: font.mono,
-              fontSize: 11,
+              fontSize: font.size('caption'),
               fontVariant: ['tabular-nums'],
             }}
           >
@@ -301,7 +293,7 @@ export function EditorFindBar(props: EditorFindBarProps) {
       <InputGroup>
         <InputGroupInput
           value={replacement()}
-          onChange={({ value }) => replacement.set(value)}
+          onValueChange={(value) => replacement.set(value)}
           onSubmit={replace}
           submitBehavior="submit"
           placeholder={t('ui.editor.replace')}

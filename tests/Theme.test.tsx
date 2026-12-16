@@ -13,7 +13,6 @@ const viewport = { width: 960, height: 900, platform: 'macos' } as const;
 const themes = [
   { id: 'nsh-gallery', label: 'NSH Gallery', radius: 14, glass: false },
   { id: 'shadcn', label: 'shadcn/ui', radius: 14, glass: false },
-  { id: 'solid-glass', label: 'Solid Glass', radius: 20, glass: true },
   { id: 'apple', label: 'Apple', radius: 16, glass: true },
   { id: 'material', label: 'Material', radius: 28, glass: false },
   { id: 'winui', label: 'WinUI 3', radius: 8, glass: true },
@@ -146,6 +145,7 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       await app.press('id:accent-' + accent);
       const selected = status(app);
       expect(selected.primary).toBe(selected[accent]);
+      expect(selected.primaryInk).toBe(selected[accent]);
       expect(selected.chartPrimary).toBe(selected.primary);
       expect(selected.accentSurface).toBe(selected.primary);
       expect(selected.border).toBe(preset.border);
@@ -165,7 +165,7 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
   }
 });
 
-test('六套风格随浅深显示模式切换，应用各自的主色、圆角与材质', async () => {
+test('五套风格随浅深显示模式切换，应用各自的主色、圆角与材质', async () => {
   const app = await open('./fixtures/Theme.tsx', viewport);
   await app.press('id:settings-appearance');
 
@@ -186,7 +186,7 @@ test('六套风格随浅深显示模式切换，应用各自的主色、圆角�
       expect(selected.neutral).toBe(selected.primary);
       palettes.add(JSON.stringify([selected.background, selected.primary]));
     }
-    expect(palettes.size).toBe(6);
+    expect(palettes.size).toBe(5);
   }
 
   const winui = status(app);

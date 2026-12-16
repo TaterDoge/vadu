@@ -20,11 +20,13 @@ import { RowDivider, RowLabel } from '../../lib/ui/rows';
 import {
   type ChangeDetails,
   createOpenState,
-  createSlot,
+  createReactiveSlot,
+  inputSource,
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
 import { motion } from '../../lib/ui/theme';
+import { partTestID } from '../../lib/ui/utils';
 
 /** Why a collapsible opened or closed (`onOpenChange`'s `details.reason`): `nsh/base`'s `OpenChangeReason`, under this part's name. */
 export type CollapsibleOpenChangeReason = DisclosureOpenChangeReason;
@@ -39,7 +41,8 @@ export type CollapsibleProps = {
   open?: boolean | null;
   defaultOpen?: boolean;
   children?: JSX.Element;
-  /** Told whenever it opens or closes, and why. */
+  /** Told whenever it opens or closes, and why (`reason: "triggerPress"`). The row's press
+   * commits here, so `cancel()` keeps the panel as it was. */
   onOpenChange?: (
     open: boolean,
     details: ChangeDetails<CollapsibleOpenChangeReason>,
@@ -89,9 +92,6 @@ export type CollapsibleTriggerProps = {
   accessibilityLabel?: string | null;
   /** Its test id, in the app's tests. */
   testID?: string;
-  /** The first row of its surface: no divider above it. Every other trigger draws one, inside the
-   * row, so its hover fill meets the line. */
-  first?: boolean;
   /** More room before the title (a child row under a section's title). */
   start?: number;
 };
@@ -105,7 +105,8 @@ export function Collapsible(props: CollapsibleProps) {
     defaultOpen: props.defaultOpen,
     onOpenChange: props.onOpenChange,
   });
-  const trigger = createSlot<JSX.Element>();
+  // Followed by the content: a trigger written after it still lands in the row, not dropped.
+  const trigger = createReactiveSlot<JSX.Element>();
   return (
     <CollapsibleContext.Provider value={{ ...state, trigger }}>
       {props.children}
@@ -128,7 +129,6 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
     'focusVisibleStyle',
     'disabledStyle',
     'accessibilityLabel',
-    'first',
     'start',
   ]);
   // The trigger is an element, as an app hands one to `nsh/base` (`trigger={<View …>}`, the shape
@@ -136,12 +136,13 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
   // on every layout. Its children are read where they are drawn, below, so a child that reads a
   // signal stays live.
   const look = disclosureTriggerLook({
-    first: props.first,
     start: props.start,
     disabled: () => Boolean(props.disabled),
+    open: ctx.open,
   });
   ctx.trigger.set(
     <View
+      {...look.row}
       {...rest}
       accessible
       role="button"
@@ -154,7 +155,11 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
       classList={props.classList}
       disabled={Boolean(props.disabled)}
       onPress={() => {
-        if (!props.disabled) ctx.setOpen(!ctx.open());
+        if (!props.disabled)
+          ctx.setOpen(!ctx.open(), {
+            reason: 'triggerPress',
+            source: inputSource(),
+          });
       }}
       style={[look.style, props.style ?? null]}
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
@@ -165,14 +170,14 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
       ]}
       disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
     >
-      <RowDivider show={!props.first} />
+      <RowDivider row={look.row} testID={partTestID(props.testID, 'divider')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', flexGrow: 1 }}>
         {(() => {
           // Read once, here where the row is drawn (`marker.tsx` reads in the same shape): a
           // string is the row's label, anything else presses where it lies.
           const kids = props.children;
           return typeof kids === 'string' ? (
-            <RowLabel label={kids} strong />
+            <RowLabel label={kids} />
           ) : (
             <View style={{ flexGrow: 1, flexShrink: 1 }}>{kids}</View>
           );
@@ -190,7 +195,6 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
 /** The collapsible region; the registered trigger is the base child. */
 export function CollapsibleContent(props: CollapsibleContentProps) {
   const ctx = useCollapsible();
-  const trigger = ctx.trigger.get();
   const [, rest] = split(props, [
     'class',
     'classList',
@@ -212,7 +216,8 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
       style={[{ alignItems: 'stretch' }, props.style ?? null]}
       content={<View style={disclosurePanel(panel)}>{props.children}</View>}
     >
-      {trigger ?? <View />}
+      {/* Read here, so a trigger written after this part still lands in the row. */}
+      {ctx.trigger.get() ?? <View />}
     </BaseCollapsible>
   );
 }

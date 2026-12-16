@@ -3,6 +3,7 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, token, View } from 'nsh';
 
+import { Icon, type IconSource } from '../../lib/ui/icons';
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
 import {
@@ -34,6 +35,9 @@ export type EmptyMediaProps = ViewProps & {
    * @default "default"
    */
   variant?: EmptyMediaVariant;
+  /** The icon the media draws: 32 points in the muted ink on `default`, 24 in the page's ink
+   * inside the `icon` variant's square. The terminal draws no icons. */
+  icon?: IconSource;
 };
 
 /**
@@ -48,9 +52,6 @@ export type EmptyDescriptionProps = TextProps;
 
 /** What the reader can do about it: buttons, a field, a link. */
 export type EmptyContentProps = ViewProps;
-
-/** How big the icon in an empty state's media is drawn: the `icon` variant's own step. */
-export const EMPTY_ICON = 24;
 
 /**
  * An empty state, after shadcn/ui's `Empty`: a centered column that takes the room its parent
@@ -100,19 +101,23 @@ export function EmptyHeader(props: EmptyHeaderProps) {
 }
 
 /**
- * The art over the words: the app's own (an `Avatar`, an illustration, an `Icon` drawn large), or
- * `variant="icon"` for a square of the muted fill with an `EMPTY_ICON` icon in it.
+ * The art over the words: the app's own (an `Avatar`, an illustration), or `variant="icon"` for a
+ * square of the muted fill behind it. `icon` is drawn by the media at the variant's size and ink;
+ * anything else the app passes as children is drawn as given.
  */
 export function EmptyMedia(props: EmptyMediaProps) {
   const [, rest] = split(props, [
     'variant',
+    'icon',
     'children',
     'class',
     'classList',
     'style',
   ]);
+  const variant = (): EmptyMediaVariant => props.variant ?? 'default';
   // The icon variant's square is a class, so an app's `class` restyles it.
-  const look = () => lookClasses(emptyLook.media(props.variant ?? 'default'));
+  const look = () => lookClasses(emptyLook.media(variant()));
+  const art = () => emptyArt(variant());
   return (
     <View
       {...rest}
@@ -120,6 +125,9 @@ export function EmptyMedia(props: EmptyMediaProps) {
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >
+      <If when={props.icon !== undefined}>
+        <Icon icon={props.icon!} size={art().size} tint={art().tint} />
+      </If>
       {props.children}
     </View>
   );
@@ -204,6 +212,14 @@ interface EmptyLook {
 /** The side of the `icon` variant's square: one row of a list, a surface's padding either side. */
 const mediaSide = 40;
 
+/** The icon the media draws: the `icon` variant's step in the page's ink, or the app's art's in
+ * the muted ink. */
+function emptyArt(variant: EmptyMediaVariant): { size: number; tint: string } {
+  return variant === 'icon'
+    ? { size: 24, tint: colors.foreground }
+    : { size: 32, tint: colors.mutedForeground };
+}
+
 /** The room inside the block, and between the header and what the reader can do. */
 const pad = 24;
 const gap = 16;
@@ -226,7 +242,8 @@ const centered = (step: number): ViewStyle => ({
  * apart from its content, the words no wider than 384 points. The title is medium, a step above
  * the body's size; the description is the body's, in the muted ink, centered. The media is either
  * the app's own (an avatar, an illustration) or the `icon` variant: a square of the muted fill with
- * a surface's corners and an `EMPTY_ICON` icon in it. Either way it sits a step above the title.
+ * a surface's corners and a 24-point icon in it, the `default` one drawing a 32-point icon in the
+ * muted ink. Either way it sits a step above the title.
  */
 const emptyLook: EmptyLook = {
   root: (): ViewStyle => ({

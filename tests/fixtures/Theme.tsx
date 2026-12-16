@@ -60,6 +60,7 @@ function ThemeFixture() {
             modalRadius: shape.modal,
             glassOverlay: surfaceIsTranslucent('overlay'),
             primary: token('primary'),
+            primaryInk: token('primary-ink'),
             chartPrimary: token('chart-1'),
             primaryForeground: token('primary-foreground'),
             accentSurface: surface('primary').style.backgroundColor,

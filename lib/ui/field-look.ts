@@ -262,9 +262,10 @@ export function fieldLook(o?: FieldLookOptions) {
     const field = fieldDrawn(control('field'));
     const { hoverFace } = field;
     if (hoverFace && read(o?.hasKeys)) return undefined;
-    const edge = fieldHasUniformEdge(field)
-      ? { borderColor: colors.mutedForeground }
-      : undefined;
+    const edge =
+      fieldHasUniformEdge(field) && field.hoverEdge !== null
+        ? { borderColor: field.hoverEdge }
+        : undefined;
     if (!hoverFace) return edge;
     return { backgroundColor: hoverFace, ...edge };
   };
@@ -377,8 +378,8 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
     paddingHorizontal: fieldSize.pad,
     fontSize: fieldSize.font,
     placeholderColor: colors.mutedForeground,
-    caretColor: colors.primary,
-    selectionColor: colors.primary,
+    caretColor: colors.primaryInk,
+    selectionColor: colors.primaryInk,
     // The text starts where the writing direction does: a right-to-left app types from the right.
     // The hosts align a field's text to the left unless told otherwise.
     textAlign: 'start',

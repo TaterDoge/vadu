@@ -7,9 +7,10 @@ import type {
 } from 'nsh/base';
 
 import { TextView, type TextViewProps } from '@/components/ui/text-view';
-import { BlurText } from '@/lib/ui/motion';
 import { motion } from '@/lib/ui/theme';
 import { partTestID } from '@/lib/ui/utils';
+
+import { BlurText } from './BlurText';
 
 const TAIL = 'tail';
 

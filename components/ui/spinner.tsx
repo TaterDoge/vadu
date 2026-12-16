@@ -77,6 +77,7 @@ const TURN_MS = 800;
 /** The color of the ring behind the arc: the tone at the `spinner` recipe's `trackOpacity`,
  * transparent where the theme draws no ring. */
 function grooveColor(tint: string): string {
+  // The theme states this opacity: `control("spinner").trackOpacity`.
   const opacity = control('spinner').trackOpacity;
   return opacity <= 0 ? 'transparent' : alpha(tint, opacity);
 }

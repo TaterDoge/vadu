@@ -3,10 +3,12 @@
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, View } from 'nsh';
 
+import { fillInkClass } from '../../lib/ui/feedback';
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { controlSize, density } from '../../lib/ui/sizes';
 import {
   colors,
+  control,
   font,
   metrics,
   rounded,
@@ -44,7 +46,11 @@ export type ItemGroupProps = ViewProps;
 /** A hairline between items. */
 export type ItemSeparatorProps = ViewProps;
 
-/** One row: what sits before its content, the content, and the controls after it. */
+/**
+ * One row: what sits before its content, the content, and the controls after it. Layout only:
+ * no chosen state, role or press. Any `accessibilityState` or other view prop passes through
+ * untouched; a chosen row is a `ListboxItem`, a pressable row wraps its parts in `Pressable`.
+ */
 export type ItemProps = ViewProps & {
   /** Default `default`: no surface. `outline` edges the row, `muted` puts it on the muted fill.
    * @default "default"
@@ -133,7 +139,11 @@ export function ItemSeparator(props: ItemSeparatorProps) {
   );
 }
 
-/** One row, `variant="default"` and `size="default"` unless told otherwise; a `li` on the web. */
+/**
+ * One row, `variant="default"` and `size="default"` unless told otherwise; a `li` on the web.
+ * It is layout only: no chosen state, role or press. A chosen row is a `ListboxItem` in a
+ * `Listbox`; a pressable row wraps its parts in `Pressable`.
+ */
 export function Item(props: ItemProps) {
   const [own, rest] = split(props, [
     'variant',
@@ -155,7 +165,10 @@ export function Item(props: ItemProps) {
       {...rest}
       selectable={props.selectable ?? true}
       web={{ element: 'li', ...own.web }}
-      class={joinClass(joinClass(selectionClass, look().class), props.class)}
+      class={joinClass(
+        joinClass('group', joinClass(selectionClass, look().class)),
+        props.class,
+      )}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >
@@ -209,7 +222,13 @@ export function ItemTitle(props: ItemTitleProps) {
   return (
     <Text
       {...rest}
-      class={joinClass(look().class, props.class)}
+      class={joinClass(
+        joinClass(
+          look().class,
+          fillInkClass(control('list').selectedInk, 'group-selected'),
+        ),
+        props.class,
+      )}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >

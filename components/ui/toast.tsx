@@ -1,10 +1,18 @@
-// A toast: the banner, the queue and the stack. The banner's look is private to this file.
+// A toast: its parts, the queue and the stack. The item's look is private to this file.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, TextStyle, ViewStyle } from 'nsh';
+import type {
+  Component,
+  JSX,
+  Signal,
+  StyleProp,
+  TextStyle,
+  ViewStyle,
+} from 'nsh';
 import {
   announce,
   computed,
+  context,
   Overlay,
   signal,
   split,
@@ -32,7 +40,7 @@ import {
 } from '../../lib/ui/icons';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass, pressTransition } from '../../lib/ui/motion';
-import { MaterialLayer } from '../../lib/ui/surface';
+import { hostMaterial, titleBarInset } from '../../lib/ui/surface';
 import {
   colors,
   control,
@@ -49,50 +57,62 @@ import { partTestID, pointer } from '../../lib/ui/utils';
 import { Button } from './button';
 import { Spinner } from './spinner';
 
-/**
- * `nsh/base`'s Toast in the look of `toastLook`. Every base prop passes through; `style` goes
- * over the look's. Without `children`, it draws `title` and `description` in `toastTitle` and
- * `toastText`; with them, the children are drawn as given.
- */
-export type ToastProps = Omit<BaseToastProps, 'children'> & {
-  /** Convenience title when `children` is omitted. */
-  title?: string;
-  /** Convenience description when `children` is omitted. */
-  description?: string;
-  children?: JSX.Element;
-};
-
 /** What a toast is about. Sonner's names: `success`, `error`, `warning`, `info`, `loading`. */
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
-/** The action a toast offers (`ToastOptions.action`). `label` is what `onDismiss` hears when it closes the toast. */
+/**
+ * Why a toast went: its time ran out (`timeout`), its close button (`close-press`), a pointer
+ * swiped it (`swipe`), Escape (`escape`), its own action button (`action`), or `toast.dismiss`
+ * (`imperative`).
+ */
+export type ToastDismissReason =
+  'timeout' | 'close-press' | 'swipe' | 'escape' | 'action' | 'imperative';
+
+/** What a toast's `onDismiss` hears: why it went, and the action's words when that took it away. */
+export interface ToastDismissDetails {
+  reason: ToastDismissReason;
+  /** The action button's `label`, when `reason` is `"action"`. */
+  actionLabel?: string;
+}
+
+/** The close button a toast offers (`ToastOptions.closeButton`). */
+export interface ToastCloseOptions {
+  /** The words naming it, in place of the toaster's "Close" (in the app's language). */
+  label?: string;
+}
+
+/** The action a toast offers (`ToastOptions.action`). */
 export interface ToastActionOptions {
+  /** The words on its button. */
   label: string;
-  onClick?: () => void;
+  onPress?: () => void;
 }
 
 /**
- * What `toast` takes, after sonner: an id to replace, a description, how long it stays
- * (`Infinity` until dismissed), a type, an action, a close button. `progress` is the bar under
- * the text (0 to 1); sonner has no progress, and the upload scene needs one.
+ * What `toast` takes: an id to replace, a description, how long it stays, a type, an action,
+ * a close button. `progress` is the bar under the text (0 to 1); sonner has no progress, and the
+ * upload scene needs one.
  */
 export interface ToastOptions {
   id?: string;
   description?: string;
-  /** Milliseconds it stays. Omitted is 4000, sonner's default. `Infinity` stays until dismissed. */
+  /** Milliseconds it stays. Omitted is the toaster's duration. `Infinity` stays until dismissed. */
   duration?: number;
   type?: ToastType;
   action?: ToastActionOptions;
   /**
-   * `true` is a close button labelled with `ui.close` (`Close`, in the app's language); a string
-   * is that button's accessible label.
+   * The close button: `{ label }` draws it, labelled with that (the toaster's own "Close", in the
+   * app's language, when it is left out). Absent, the toast has none.
    */
-  closeButton?: boolean | string;
+  closeButton?: ToastCloseOptions;
   /** A bar under the text, 0 to 1. `null` clears it. */
   progress?: number | null;
-  /** Called once the toast is gone. The action's label when that closed it, otherwise `null`. */
-  onDismiss?: (reason: string | null) => void;
-  /** The toast's test id; its mark is `<testID>-spinner` while loading, `<testID>-icon` after. */
+  /**
+   * Called once it is gone, with why. `nsh/base` owns the dismissal, so a toast cannot be kept:
+   * there is no way to veto one.
+   */
+  onDismiss?: (details: ToastDismissDetails) => void;
+  /** The toast's test id: its parts take it as a prefix (`<testID>-title`, `<testID>-icon`, …). */
   testID?: string;
 }
 
@@ -102,54 +122,190 @@ export type ToastUpdate = {
   description?: string | null;
   type?: ToastType;
   action?: ToastActionOptions | null;
-  closeButton?: boolean | string;
+  closeButton?: ToastCloseOptions | null;
   progress?: number | null;
   duration?: number;
 };
 
-/** One moment of the queue, for a log. `expanded` is the stack opening or closing. */
+/** One moment of a toaster's queue, for a log. `expanded` is the stack opening or closing. */
 export interface ToastEvent {
   phase: 'push' | 'presented' | 'ending' | 'removed' | 'expanded';
   id?: string;
   expanded?: boolean;
 }
 
-/** A toast banner. */
+/**
+ * A toaster's toasts: `toast("Saved")` shows one and returns its id; the type helpers set `type`,
+ * `update` changes one where it is, `dismiss` takes one (or all) away.
+ */
+export interface ToastApi {
+  (title: string, options?: ToastOptions): string;
+  success: (title: string, options?: ToastOptions) => string;
+  error: (title: string, options?: ToastOptions) => string;
+  warning: (title: string, options?: ToastOptions) => string;
+  info: (title: string, options?: ToastOptions) => string;
+  loading: (title: string, options?: ToastOptions) => string;
+  update: (id: string, change: ToastUpdate) => boolean;
+  dismiss: (id?: string) => void;
+}
+
+/**
+ * `nsh/base`'s toast root in the look of `toastLook`, its children laid out in a grid of its own:
+ * the icon's column (`ToastIcon`, from `type`), the text's (`ToastTitle`, `ToastDescription`, the
+ * `ToastProgress` bar under them), then the `ToastAction` and the `ToastClose`. Every base prop
+ * passes through; `style` goes over the look's.
+ */
+export type ToastProps = BaseToastProps & {
+  /** What it is about: gives it the type's icon, in a column of its own. */
+  type?: ToastType;
+  children?: JSX.Element;
+};
+
+/** A toast. Its children are its parts; it draws the surface they sit on. */
 export function Toast(props: ToastProps) {
   const [, rest] = split(props, [
-    'title',
-    'description',
+    'type',
     'children',
-    'style',
     'class',
     'classList',
+    'style',
   ]);
+  const hasIcon = () => props.type !== undefined;
+  const material = computed(() => hostMaterial(surface('overlay')));
   // Each look is split once per read, and its class and rest both come from that one split.
-  const frame = computed(() => lookClasses(toastLook()));
-  const title = computed(() => lookClasses(toastTitle()));
-  const text = computed(() => lookClasses(toastText()));
+  const frame = computed(() =>
+    lookClasses(toastLook(hasIcon(), material().style)),
+  );
+  const ink = computed(() => lookClasses({ color: surface('overlay').ink }));
   return (
-    <BaseToast
-      {...rest}
-      class={joinClass(joinClass(frame().class, toastInk()), props.class)}
-      classList={props.classList}
-      style={[frame().rest, props.style ?? null]}
+    <ToastContext.Provider
+      value={{ type: () => props.type, hasIcon, testID: () => props.testID }}
     >
-      {props.children ?? (
-        <View style={toastTextColumn}>
-          {props.title ? (
-            <Text class={title().class} style={title().rest}>
-              {props.title}
-            </Text>
-          ) : null}
-          {props.description ? (
-            <Text class={text().class} style={text().rest}>
-              {props.description}
-            </Text>
-          ) : null}
-        </View>
-      )}
-    </BaseToast>
+      <BaseToast
+        {...rest}
+        {...material().props}
+        class={joinClass(joinClass(frame().class, ink().class), props.class)}
+        classList={props.classList}
+        style={[frame().rest, props.style ?? null]}
+      >
+        {props.children}
+      </BaseToast>
+    </ToastContext.Provider>
+  );
+}
+
+/**
+ * A toast's mark, from its `type`: the glyph of `success`, `error`, `warning` or `info` in that
+ * colour, a spinner while `loading`. It takes the first column; without a `type` there is none.
+ */
+export function ToastIcon() {
+  const toast = ToastContext();
+  const loading = () => toast.type() === 'loading';
+  const spec = () => {
+    const type = toast.type();
+    return type === undefined || type === 'loading' ? undefined : kinds[type];
+  };
+  return (
+    <If when={toast.type() !== undefined}>
+      <If
+        when={loading()}
+        else={
+          <If when={spec()}>
+            {(entry) => (
+              <View
+                testID={partTestID(toast.testID(), 'icon')}
+                style={toastIconCell}
+              >
+                <Icon icon={entry().icon} size={18} tint={entry().tint()} />
+              </View>
+            )}
+          </If>
+        }
+      >
+        <Spinner
+          testID={partTestID(toast.testID(), 'spinner')}
+          style={toastIconCell}
+          diameter={18}
+          tint={surface('overlay').ink}
+        />
+      </If>
+    </If>
+  );
+}
+
+/** What `ToastTitle` takes. */
+export type ToastTitleProps = {
+  /** The words; a live toast says its `title` here. */
+  children?: JSX.Element;
+};
+
+/** A toast's title: the `label` size in the toast's ink, the first row of its text column. */
+export function ToastTitle(props: ToastTitleProps) {
+  const toast = ToastContext();
+  const look = computed(() => lookClasses(toastTitle()));
+  return (
+    <Text
+      testID={partTestID(toast.testID(), 'title')}
+      class={look().class}
+      style={[toastTextCell(toast.hasIcon(), 1), look().rest]}
+    >
+      {props.children}
+    </Text>
+  );
+}
+
+/** What `ToastDescription` takes. */
+export type ToastDescriptionProps = {
+  /** The words; a live toast says its `description` here. */
+  children?: JSX.Element;
+};
+
+/** A toast's description: the body size under its title, in the same column. */
+export function ToastDescription(props: ToastDescriptionProps) {
+  const toast = ToastContext();
+  const look = computed(() => lookClasses(toastText()));
+  return (
+    <Text
+      testID={partTestID(toast.testID(), 'description')}
+      class={look().class}
+      style={[
+        toastTextCell(toast.hasIcon(), 2),
+        toastDescriptionInset,
+        look().rest,
+      ]}
+    >
+      {props.children}
+    </Text>
+  );
+}
+
+/** What `ToastProgress` takes. */
+export type ToastProgressProps = {
+  /** How full the bar is, 0 to 1; clamped on both ends. */
+  progress: number;
+};
+
+/** A bar under a toast's text, 0 to 1, filled in the toast's type colour. */
+export function ToastProgress(props: ToastProgressProps) {
+  const toast = ToastContext();
+  const track = computed(() => lookClasses(toastProgressTrack()));
+  const fill = computed(() => lookClasses(toastProgressFill(toast.type())));
+  return (
+    <View
+      testID={partTestID(toast.testID(), 'progress')}
+      class={track().class}
+      style={[toastTextCell(toast.hasIcon(), 3), track().rest]}
+    >
+      <View
+        // The fill's side follows the reading direction: `scaleX` turns about the bar's reading
+        // start, the left edge left to right.
+        class={joinClass('origin-left rtl:origin-right', fill().class)}
+        style={{
+          ...fill().rest,
+          transform: [{ scaleX: Math.max(0, Math.min(1, props.progress)) }],
+        }}
+      />
+    </View>
   );
 }
 
@@ -159,67 +315,310 @@ export type ToastActionProps = {
   label: string;
   /** Runs when it is pressed. */
   onPress: () => void;
-  /** Its test id. */
-  testID?: string;
 };
 
 /**
  * The action button of a toast (an Undo, a Retry): the theme's primary `Button`, sized by the
  * toast — the default step with a pointer, the small one on a touch screen (`sm`'s height, a hit
- * slop making the target 44).
+ * slop making the target 44) — in the column after the text.
  *
  * density: the pointer takes the button's `default` step with 10 points of side padding, the touch
  * screen its `sm` one; no `metrics.height` step is that pair (`sm` is 24/32, `md` 28/40, `lg`
  * 32/48).
  */
 export function ToastAction(props: ToastActionProps) {
+  const toast = ToastContext();
   return (
     <Button
       variant="default"
       size={pointer ? 'default' : 'sm'}
-      style={pointer ? toastActionInset : undefined}
+      style={[
+        pointer ? toastActionInset : undefined,
+        toastTrailingCell(toast.hasIcon(), 1),
+      ]}
       onPress={props.onPress}
-      testID={props.testID}
+      testID={partTestID(toast.testID(), 'action')}
     >
       {props.label}
     </Button>
   );
 }
 
-/** Hears every push, present, end, removal and expand. Returns the unsubscribe. */
-export function onToastEvent(
-  listener: (event: ToastEvent) => void,
-): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+/** What `ToastClose` takes: its accessible label, and what its press does. */
+export type ToastCloseProps = {
+  /** Its accessible label; `ui.close` in the app's language when left out. */
+  label?: string;
+  onPress: () => void;
+};
+
+/** The close button of a toast (its cross), in the last column. */
+export function ToastClose(props: ToastCloseProps) {
+  const toast = ToastContext();
+  const look = toastCloseLook();
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.label ?? t('ui.close')}
+      onPress={props.onPress}
+      testID={partTestID(toast.testID(), 'close')}
+      class={look.class}
+      style={[toastTrailingCell(toast.hasIcon(), 2), look.style]}
+      hoverStyle={look.hoverStyle}
+      activeStyle={look.activeStyle}
+      focusVisibleStyle={look.focusVisibleStyle}
+    >
+      <Icon icon={X} size={14} tint={surface('overlay').ink} />
+    </View>
+  );
+}
+
+/** The vertical edge a toaster sits on: `start` (the top) or `end` (the bottom). */
+export type ToastSide = 'start' | 'end';
+
+/** Where along that edge its toasts sit: `start`, `center` or `end`. */
+export type ToastAlign = 'start' | 'center' | 'end';
+
+/**
+ * What a toaster takes. The defaults are `side` `end`, `align` `end` in a window 700 points wide or
+ * more and `center` in a narrower one, three toasts at once and four seconds each.
+ */
+export interface ToasterProps {
+  /** The window's vertical edge: `start` (top) or `end` (bottom). */
+  side?: ToastSide;
+  /**
+   * Where along that edge: `start`, `center` or `end`. Omitted, it is `end` in a window 700 points
+   * wide or more and `center` in a narrower one.
+   */
+  align?: ToastAlign;
+  /**
+   * How many show at once (default 3). The rest wait outside the stack, their timers stopped, and
+   * enter as slots free, their time starting then.
+   */
+  maxVisible?: number;
+  /** How long each stays, in milliseconds (default 4000); `Infinity` stays until dismissed. */
+  duration?: number;
+  /** Classes on the stack: its width, its gap. */
+  class?: string | null;
+  /** The stack's style, over the classes. */
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * A toaster of its own: its `toast` shows only in its `toaster`, with its own queue, its own
+ * timers and its own placement. `toaster` is a component, so JSX needs a capitalized name:
+ *
+ * ```tsx
+ * const { toast, toaster: UploadToaster } = createToaster({ side: "start" });
+ * toast("Uploaded");
+ * <UploadToaster />;
+ * ```
+ *
+ * The module's own `toast` and `Toaster` are the default one, so a second `<Toaster/>` shows only
+ * its own toasts.
+ */
+export function createToaster(props?: ToasterProps): {
+  toast: ToastApi;
+  toaster: Component<ToasterProps>;
+} {
+  const store = createStore(props ?? {});
+  return {
+    toast: createToast(store),
+    toaster: (overrides: ToasterProps) => (
+      <ToasterView store={store} overrides={overrides} />
+    ),
+  };
+}
+
+/** How many show at once, how long one stays, and how often the queue advances. */
+const DEFAULT_LIMIT = 3;
+const DEFAULT_DURATION = 4000;
+const TICK = 50;
+
+/** The module's toaster: `toast`, `Toaster` and `onToastEvent` are its own. */
+const defaultStore = createStore({});
+
+/** The default toaster: every `toast(...)` of this module shows here. Mount it once. */
+export function Toaster(props: ToasterProps) {
+  return <ToasterView store={defaultStore} overrides={props} />;
 }
 
 /**
  * Shows a toast and returns its id (`toast-1`, `toast-2`, …, or `options.id`). The same id
  * replaces the toast that held it. `toast.success` and the other types set `type`.
  */
-export function toast(title: string, options?: ToastOptions): string {
-  return raise(title, options);
+export const toast: ToastApi = createToast(defaultStore);
+
+/** Hears every push, present, end, removal and expand of the default toaster. Returns the unsubscribe. */
+export function onToastEvent(
+  listener: (event: ToastEvent) => void,
+): () => void {
+  defaultStore.listeners.add(listener);
+  return () => defaultStore.listeners.delete(listener);
 }
 
-toast.success = (title: string, options?: ToastOptions) =>
-  raise(title, { ...options, type: 'success' });
-toast.error = (title: string, options?: ToastOptions) =>
-  raise(title, { ...options, type: 'error' });
-toast.warning = (title: string, options?: ToastOptions) =>
-  raise(title, { ...options, type: 'warning' });
-toast.info = (title: string, options?: ToastOptions) =>
-  raise(title, { ...options, type: 'info' });
-toast.loading = (title: string, options?: ToastOptions) =>
-  raise(title, { ...options, type: 'loading' });
+// Private helpers
+
+/** What a part under a `Toast` reads from it: what it is about, its icon's column, its test id. */
+interface ToastContextValue {
+  type: () => ToastType | undefined;
+  hasIcon: () => boolean;
+  testID: () => string | undefined;
+}
+
+const ToastContext = context<ToastContextValue>({
+  type: () => undefined,
+  hasIcon: () => false,
+  testID: () => undefined,
+});
+
+/** What one toast shows. The manager holds the id; this holds the words. */
+interface ToastRecord {
+  title: string;
+  description?: string;
+  type?: ToastType;
+  action?: ToastActionOptions;
+  closeButton?: ToastCloseOptions;
+  progress?: number;
+  /** Its own stay, when the push or an update gave it one. */
+  timeout?: number;
+  onDismiss?: (details: ToastDismissDetails) => void;
+  testID?: string;
+}
+
+const kinds: Record<
+  Exclude<ToastType, 'loading'>,
+  { icon: IconNode; tint: () => string }
+> = {
+  success: { icon: CircleCheck, tint: () => colors.success },
+  error: { icon: CircleX, tint: () => colors.destructive },
+  warning: { icon: TriangleAlert, tint: () => colors.warning },
+  info: { icon: Info, tint: () => colors.info },
+};
 
 /**
- * Changes the toast `id` where it is, without showing it again (a loading note becoming its
- * result, a bar moving). A finite `duration` starts a new wait beside the one the push set.
- * False when no such toast is showing.
+ * What one toaster owns: the manager holding the toasts it shows, the records of what they say,
+ * and the queue of toasts waiting for a slot.
  */
-toast.update = (id: string, change: ToastUpdate): boolean => {
-  const record = records()[id];
+interface ToasterStore {
+  defaults: ToasterProps;
+  manager: ToastManager;
+  shown: Signal<ToastEntry[]>;
+  records: Signal<Record<string, ToastRecord>>;
+  expanded: Signal<boolean>;
+  /** Keyboard focus is inside the toaster: its timers stand still. */
+  focused: Signal<boolean>;
+  /** Why each showing toast was dismissed, until the manager reports it gone. */
+  dismissals: Map<string, ToastDismissDetails>;
+  /** Time left for a toast whose duration changed after it was pushed. */
+  lingering: Map<string, number>;
+  listeners: Set<(event: ToastEvent) => void>;
+  /** The ids the manager holds. */
+  active: Set<string>;
+  /** The ids waiting for a slot, oldest first: not in the manager, so no timer runs for them. */
+  waiting: string[];
+  /** How many show at once, and how long one stays: the toaster's own props, over its defaults. */
+  limits: Signal<{ maxVisible: number; duration: number }>;
+  count: number;
+  ticking?: ReturnType<typeof setInterval>;
+}
+
+function createStore(defaults: ToasterProps): ToasterStore {
+  return {
+    defaults,
+    manager: new ToastManager(terminal ? { exitDuration: 0 } : undefined),
+    shown: signal<ToastEntry[]>([]),
+    records: signal<Record<string, ToastRecord>>({}),
+    expanded: signal(false),
+    focused: signal(false),
+    dismissals: new Map<string, ToastDismissDetails>(),
+    lingering: new Map<string, number>(),
+    listeners: new Set<(event: ToastEvent) => void>(),
+    active: new Set<string>(),
+    waiting: [],
+    limits: signal({
+      maxVisible: defaults.maxVisible ?? DEFAULT_LIMIT,
+      duration: defaults.duration ?? DEFAULT_DURATION,
+    }),
+    count: 0,
+  };
+}
+
+function emit(store: ToasterStore, event: ToastEvent) {
+  for (const listener of store.listeners) listener(event);
+}
+
+function remember(store: ToasterStore, id: string, record: ToastRecord) {
+  store.records.set({ ...store.records(), [id]: record });
+}
+
+function sync(store: ToasterStore) {
+  store.shown.set(store.manager.visible(store.limits().maxVisible));
+}
+
+function timeoutOf(
+  duration: number | undefined,
+  fallback: number,
+): number | undefined {
+  const value = duration ?? fallback;
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Fills the free slots from the queue: a toast that waited gets its timer now, not when it was
+ * pushed. True when one entered, so the stack is drawn again.
+ */
+function promote(store: ToasterStore): boolean {
+  let entered = false;
+  while (
+    store.active.size < store.limits().maxVisible &&
+    store.waiting.length
+  ) {
+    const id = store.waiting.shift();
+    if (id === undefined) break;
+    const record = store.records()[id];
+    if (!record) continue;
+    store.active.add(id);
+    store.manager.push(id, id, {
+      timeout: timeoutOf(record.timeout, store.limits().duration),
+    });
+    entered = true;
+  }
+  return entered;
+}
+
+/** Takes a toast out for good: its record goes, its `onDismiss` hears why, the log sees it. */
+function finish(store: ToasterStore, id: string, details: ToastDismissDetails) {
+  const record = store.records()[id];
+  store.dismissals.delete(id);
+  store.lingering.delete(id);
+  store.active.delete(id);
+  const { [id]: _gone, ...rest } = store.records();
+  store.records.set(rest);
+  record?.onDismiss?.(details);
+  emit(store, { phase: 'removed', id });
+}
+
+/** Takes a toast away, recording why: from the manager when it shows, straight out when it waits. */
+function dismiss(
+  store: ToasterStore,
+  id: string,
+  details: ToastDismissDetails,
+) {
+  store.dismissals.set(id, details);
+  if (!store.active.has(id)) {
+    const at = store.waiting.indexOf(id);
+    if (at !== -1) {
+      store.waiting.splice(at, 1);
+      finish(store, id, details);
+      return;
+    }
+  }
+  store.manager.dismiss(id);
+  run(store);
+}
+
+function update(store: ToasterStore, id: string, change: ToastUpdate): boolean {
+  const record = store.records()[id];
   if (!record) return false;
   // nsh/base reads a toast's label when it shows, once. An update that changes the text needs
   // its own announcement; an unrelated change (a bar moving) must not repeat the old one.
@@ -230,51 +629,254 @@ toast.update = (id: string, change: ToastUpdate): boolean => {
     if (change.description) next.description = change.description;
     else delete next.description;
   }
-  if ('type' in change) next.type = change.type;
+  if ('type' in change) {
+    if (change.type) next.type = change.type;
+    else delete next.type;
+  }
   if ('action' in change) {
     if (change.action) next.action = change.action;
     else delete next.action;
   }
-  if ('closeButton' in change) next.closeButton = change.closeButton;
+  if ('closeButton' in change) {
+    if (change.closeButton) next.closeButton = change.closeButton;
+    else delete next.closeButton;
+  }
   if ('progress' in change) {
     if (change.progress === null || change.progress === undefined)
       delete next.progress;
     else next.progress = change.progress;
   }
-  remember(id, next);
+  if (change.duration !== undefined) {
+    next.timeout = change.duration;
+    // A toast still waiting takes its new stay when it enters; only a showing one counts down.
+    if (store.active.has(id)) {
+      if (Number.isFinite(change.duration))
+        store.lingering.set(id, change.duration);
+      else store.lingering.delete(id);
+    }
+  }
+  remember(store, id, next);
   const after = [next.title, next.description].filter(Boolean).join('. ');
   if (after && after !== before) announce(after);
-  if (change.duration !== undefined) {
-    if (Number.isFinite(change.duration)) lingering.set(id, change.duration);
-    else lingering.delete(id);
-  }
   return true;
-};
+}
 
-/** Closes the toast `id`, or every toast when `id` is omitted. */
-toast.dismiss = (id?: string) => {
-  if (id === undefined) manager.dismissAll();
-  else manager.dismiss(id);
-  run();
-};
+function raise(
+  store: ToasterStore,
+  title: string,
+  options?: ToastOptions,
+): string {
+  const id = options?.id ?? `toast-${++store.count}`;
+  if (store.records()[id]) {
+    store.dismissals.delete(id);
+    store.lingering.delete(id);
+  }
+  if (terminal) {
+    for (const entry of store.shown()) {
+      if (entry.id !== id) dismiss(store, entry.id, { reason: 'imperative' });
+    }
+  }
+  const record: ToastRecord = {
+    title,
+    onDismiss: options?.onDismiss,
+    testID: options?.testID,
+  };
+  if (options?.description) record.description = options.description;
+  if (options?.type) record.type = options.type;
+  if (options?.action) record.action = options.action;
+  if (options?.closeButton) record.closeButton = options.closeButton;
+  if (typeof options?.progress === 'number') record.progress = options.progress;
+  if (typeof options?.duration === 'number') record.timeout = options.duration;
+  remember(store, id, record);
+  emit(store, { phase: 'push', id });
+  if (store.active.has(id)) {
+    // The same id replaces it where it shows, and the manager starts its wait again.
+    store.manager.push(id, id, {
+      timeout: timeoutOf(record.timeout, store.limits().duration),
+    });
+  } else if (!store.waiting.includes(id)) {
+    store.waiting.push(id);
+    promote(store);
+  }
+  run(store);
+  return id;
+}
 
-/** Where the toasts show: the foot of the window, bottom-right when it is at least 700 points wide. */
-export function Toaster() {
-  const wide = () => windowSize().width >= 700;
+function choose(store: ToasterStore, id: string, label: string) {
+  store.records()[id]?.action?.onPress?.();
+  dismiss(store, id, { reason: 'action', actionLabel: label });
+}
+
+function createToast(store: ToasterStore): ToastApi {
+  const api = ((title: string, options?: ToastOptions) =>
+    raise(store, title, options)) as ToastApi;
+  api.success = (title, options) =>
+    raise(store, title, { ...options, type: 'success' });
+  api.error = (title, options) =>
+    raise(store, title, { ...options, type: 'error' });
+  api.warning = (title, options) =>
+    raise(store, title, { ...options, type: 'warning' });
+  api.info = (title, options) =>
+    raise(store, title, { ...options, type: 'info' });
+  api.loading = (title, options) =>
+    raise(store, title, { ...options, type: 'loading' });
+  api.update = (id, change) => update(store, id, change);
+  api.dismiss = (id) => {
+    if (id !== undefined) {
+      dismiss(store, id, { reason: 'imperative' });
+      return;
+    }
+    const queued = store.waiting.splice(0);
+    for (const active of store.active)
+      store.dismissals.set(active, { reason: 'imperative' });
+    store.manager.dismissAll();
+    for (const waiting of queued)
+      finish(store, waiting, { reason: 'imperative' });
+    run(store);
+  };
+  return api;
+}
+
+function tick(store: ToasterStore) {
+  const paused = store.expanded() || store.focused();
+  if (!paused) {
+    for (const [id, left] of store.lingering) {
+      if (left - TICK > 0) store.lingering.set(id, left - TICK);
+      else {
+        store.lingering.delete(id);
+        store.manager.dismiss(id);
+      }
+    }
+  }
+  const advanced = store.manager.advance(paused);
+  for (const id of advanced.presented) emit(store, { phase: 'presented', id });
+  for (const id of advanced.ending) emit(store, { phase: 'ending', id });
+  for (const gone of advanced.removed) {
+    finish(
+      store,
+      gone.id,
+      store.dismissals.get(gone.id) ?? { reason: 'timeout' },
+    );
+  }
+  const entered = promote(store);
+  if (advanced.changed || entered) sync(store);
+  if (
+    store.manager.isEmpty() &&
+    store.waiting.length === 0 &&
+    store.ticking !== undefined
+  ) {
+    clearInterval(store.ticking);
+    store.ticking = undefined;
+  }
+}
+
+function run(store: ToasterStore) {
+  sync(store);
+  store.ticking ??= setInterval(() => tick(store), TICK);
+}
+
+/** The close button's accessible label: the app's own words first, then `ui.close`. */
+function closeLabel(value: ToastCloseOptions | undefined): string | undefined {
+  if (!value) return undefined;
+  return value.label ?? t('ui.close');
+}
+
+/** The stack's anchor for a side and an alignment. */
+type ToastAnchor =
+  | 'topLeft'
+  | 'topCenter'
+  | 'topRight'
+  | 'bottomLeft'
+  | 'bottomCenter'
+  | 'bottomRight';
+
+function toastAnchor(side: ToastSide, align: ToastAlign): ToastAnchor {
+  const vertical = side === 'end' ? 'bottom' : 'top';
+  const horizontal =
+    align === 'start' ? 'Left' : align === 'end' ? 'Right' : 'Center';
+  return `${vertical}${horizontal}` as ToastAnchor;
+}
+
+/** The edge a toast swipes toward: off the edge its toaster sits on. `nsh/base` takes one direction. */
+function toastSwipeDirection(side: ToastSide): 'up' | 'down' {
+  return side === 'start' ? 'up' : 'down';
+}
+
+/** Where the overlay sits: its edge, its padding, and the keyboard's room below on the bottom. */
+function toastOverlayEdge(side: ToastSide): ViewStyle {
+  return side === 'end'
+    ? {
+        bottom: 0,
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+        // Above the software keyboard: a toast that arrives while a field has it would otherwise
+        // sit behind the keyboard. `marginBottom` rather than padding, so the space below the
+        // stack stays the keyboard's own (a padding would paint the overlay's fill over it).
+        marginBottom: 'env(keyboard-inset-height)',
+      }
+    : {
+        top: 0,
+        // Below the hidden title bar's area, where the window controls sit over the overlay.
+        paddingTop: `calc(env(safe-area-inset-top) + ${16 + titleBarInset('top')}px)`,
+      };
+}
+
+/**
+ * Counts a toaster by the props it is drawn with. Written where the view is drawn, so a toaster
+ * that mounts after its toasts were raised counts those too; a `set` of the same limits is a no-op.
+ */
+function applyLimits(
+  store: ToasterStore,
+  maxVisible: number,
+  duration: number,
+) {
+  const limits = store.limits();
+  if (limits.maxVisible === maxVisible && limits.duration === duration) return;
+  store.limits.set({ maxVisible, duration });
+}
+
+/** A toaster's own view: its queue's stack, at its side and alignment of the window. */
+function ToasterView(props: { store: ToasterStore; overrides: ToasterProps }) {
+  const limit = () =>
+    props.overrides.maxVisible ??
+    props.store.defaults.maxVisible ??
+    DEFAULT_LIMIT;
+  const stay = () =>
+    props.overrides.duration ??
+    props.store.defaults.duration ??
+    DEFAULT_DURATION;
+  const side = () => props.overrides.side ?? props.store.defaults.side ?? 'end';
+  const align = () =>
+    props.overrides.align ??
+    props.store.defaults.align ??
+    (windowSize().width >= 700 ? 'end' : 'center');
+  const skin = () => props.overrides.class ?? props.store.defaults.class;
+  const inset = () => props.overrides.style ?? props.store.defaults.style;
+  // The props this view is drawn with are what its queue counts by: a toast raised before it
+  // mounts took the store's defaults, one raised after it takes these.
+  applyLimits(props.store, limit(), stay());
   const newest = () =>
-    shown()
+    props.store
+      .shown()
       .filter((entry) => entry.status !== 'ending')
       .at(-1);
   if (terminal) {
     return (
       <ToastStack
+        role="region"
+        accessibilityLabel={t('ui.toast.notifications')}
         onCancel={() => {
           const id = newest()?.id;
-          if (id) toast.dismiss(id);
+          if (id) dismiss(props.store, id, { reason: 'escape' });
         }}
       >
-        <Each of={shown()} key={(entry) => entry.id}>
-          {(entry) => <ToastItem entry={entry()} />}
+        <Each of={props.store.shown()} key={(entry) => entry.id}>
+          {(entry) => (
+            <ToastItem
+              store={props.store}
+              entry={entry()}
+              swipeDirection={toastSwipeDirection(side())}
+            />
+          )}
         </Each>
       </ToastStack>
     );
@@ -285,52 +887,149 @@ export function Toaster() {
         pointerEvents: 'box-none',
         left: 0,
         right: 0,
-        bottom: 0,
         padding: 16,
-        paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
-        // Above the software keyboard: a toast that arrives while a field has it would otherwise
-        // sit behind the keyboard. `marginBottom` rather than padding, so the space below the
-        // stack stays the keyboard's own (a padding would paint the overlay's fill over it).
-        marginBottom: 'env(keyboard-inset-height)',
-        alignItems: wide() ? 'flex-end' : 'center',
+        ...toastOverlayEdge(side()),
+        alignItems:
+          align() === 'start'
+            ? 'flex-start'
+            : align() === 'end'
+              ? 'flex-end'
+              : 'center',
       }}
+      onFocusIn={() => props.store.focused.set(true)}
+      onFocusOut={() => props.store.focused.set(false)}
     >
       <ToastStack
-        placement={wide() ? 'bottomRight' : 'bottomCenter'}
-        style={{ width: 340, maxWidth: '100%' }}
+        role="region"
+        accessibilityLabel={t('ui.toast.notifications')}
+        placement={toastAnchor(side(), align())}
+        class={skin() ?? undefined}
+        style={[{ width: 340, maxWidth: '100%' }, inset() ?? null]}
         onExpandedChange={({ expanded: open }) => {
-          expanded.set(open);
-          emit({ phase: 'expanded', expanded: open });
+          props.store.expanded.set(open);
+          emit(props.store, { phase: 'expanded', expanded: open });
         }}
         onCancel={() => {
           const id = newest()?.id;
-          if (id) toast.dismiss(id);
+          if (id) dismiss(props.store, id, { reason: 'escape' });
         }}
       >
-        <Each of={shown()} key={(entry) => entry.id}>
-          {(entry) => <ToastItem entry={entry()} />}
+        <Each of={props.store.shown()} key={(entry) => entry.id}>
+          {(entry) => (
+            <ToastItem
+              store={props.store}
+              entry={entry()}
+              swipeDirection={toastSwipeDirection(side())}
+            />
+          )}
         </Each>
       </ToastStack>
     </Overlay>
   );
 }
 
-// Private helpers
+/** One toast in the stack: the look, the parts, and what its record says they show. */
+function ToastItem(props: {
+  store: ToasterStore;
+  entry: ToastEntry;
+  swipeDirection: 'up' | 'down';
+}) {
+  const record = (): ToastRecord =>
+    props.store.records()[props.entry.id] ?? { title: '' };
+  const type = () => record().type;
+  const progress = () => record().progress;
+  const action = () => record().action;
+  const close = () => closeLabel(record().closeButton);
+  return (
+    <Toast
+      type={type()}
+      testID={record().testID}
+      transitionStatus={props.entry.status}
+      accessibilityLabel={[record().title, record().description]
+        .filter(Boolean)
+        .join('. ')}
+      onDismissRequest={() =>
+        dismiss(props.store, props.entry.id, { reason: 'swipe' })
+      }
+      swipeDirection={props.swipeDirection}
+      class={motionClass('all', motion.fast)}
+      startingClass="opacity-0 translate-y-4"
+      endingClass="opacity-0 scale-95"
+      swipingClass="transition-none"
+    >
+      <ToastIcon />
+      <ToastTitle>{record().title}</ToastTitle>
+      <If when={record().description}>
+        <ToastDescription>{record().description}</ToastDescription>
+      </If>
+      <If when={progress() !== undefined}>
+        <ToastProgress progress={progress() ?? 0} />
+      </If>
+      <If when={action()}>
+        <ToastAction
+          label={action()!.label}
+          onPress={() => choose(props.store, props.entry.id, action()!.label)}
+        />
+      </If>
+      <If when={close()}>
+        <ToastClose
+          label={close()}
+          onPress={() =>
+            dismiss(props.store, props.entry.id, { reason: 'close-press' })
+          }
+        />
+      </If>
+    </Toast>
+  );
+}
+
+/** A toast in the stack: the first column holds the icon over every row of text. */
+const toastIconCell: ViewStyle = {
+  gridColumnStart: 1,
+  gridRowStart: 1,
+  gridRowEnd: -1,
+  alignSelf: 'center',
+};
+
+/** The text column: the second when the toast keeps one for its icon, the first otherwise. */
+function toastTextCell(hasIcon: boolean, row: number): ViewStyle {
+  return {
+    gridColumnStart: hasIcon ? 2 : 1,
+    gridRowStart: row,
+    marginStart: hasIcon ? 12 : 0,
+    minWidth: 0,
+  };
+}
+
+/** The columns after the text, over every row: the action's (`1`) and the close button's (`2`). */
+function toastTrailingCell(hasIcon: boolean, column: 1 | 2): ViewStyle {
+  return {
+    gridColumnStart: (hasIcon ? 2 : 1) + column,
+    gridRowStart: 1,
+    gridRowEnd: -1,
+    alignSelf: 'center',
+    marginStart: 12,
+  };
+}
+
+/** The gap between a toast's description and its title. */
+const toastDescriptionInset: ViewStyle = { marginTop: 2 };
 
 /**
- * A toast (`nsh/base`'s `Toast`'s look): a row 12 points apart on the overlay surface
- * (`surface("overlay")`, a popover's, as sonner draws it), the theme's `popup.corner`, edge
- * width following the surface's border (zero where transparent), 12 by 14 points of padding. Its title takes `toastTitle`,
- * its description `toastText`. The fill, edge, corner and ink become classes (`lookClasses`), so an
- * app's `class` reaches them.
+ * A toast (`nsh/base`'s `Toast`'s look): a grid on the overlay surface (`surface("overlay")`, a
+ * popover's, as sonner draws it) — the icon's column, the text's, the action's, the close
+ * button's — the theme's `popup.corner`, edge width following the surface's border (zero where
+ * transparent), 12 by 14 points of padding. Its title takes `toastTitle`, its description
+ * `toastText`. The fill, edge, corner and ink become classes (`lookClasses`), so an app's `class`
+ * reaches them.
  */
-function toastLook(): ViewStyle {
-  const face = surface('overlay').style;
+function toastLook(hasIcon: boolean, face: ViewStyle): ViewStyle {
   const edge = face.borderColor;
   return {
-    flexDirection: 'row',
+    display: 'grid',
+    gridTemplateColumns: hasIcon ? 'auto 1fr auto auto' : '1fr auto auto',
+    gridTemplateRows: 'auto auto auto',
     alignItems: 'center',
-    gap: 12,
     paddingVertical: 12,
     paddingHorizontal: 14,
     ...rounded(control('popup').corner),
@@ -342,21 +1041,13 @@ function toastLook(): ViewStyle {
 }
 
 /** A toast's title: 14 points semibold, in the overlay surface's ink. */
-/** The card's ink as a class on the card: an app's `text-…` after it recolours the title and the
- * description, which would not happen if the ink sat on the texts themselves. */
-function toastInk(): string {
-  return lookClasses({ color: surface('overlay').ink } as TextStyle).class;
-}
-
 function toastTitle(): TextStyle {
-  // No type role has this size: a toast's title is 14 in both tiers.
-  return { fontSize: 14, fontWeight: font.weight('title') };
+  return { fontSize: font.size('label'), fontWeight: font.weight('title') };
 }
 
-/** A toast's description: 13 points in the overlay surface's ink, its figures tabular. */
+/** A toast's description: the body role in the overlay surface's ink, its figures tabular. */
 function toastText(): TextStyle {
-  // No type role has this size: a toast's description is 13 in both tiers.
-  return { fontSize: 13, fontVariant: ['tabular-nums'] };
+  return { fontSize: font.size('body'), fontVariant: ['tabular-nums'] };
 }
 
 /**
@@ -409,12 +1100,13 @@ function toastCloseLook() {
   };
 }
 
-/** The bar's track: the theme's `track` recipe, 4 points high in the toast's corners. */
+/** The bar's track: the theme's `track` recipe, the `progress` slot's thin height. */
 function toastProgressTrack(): ViewStyle {
+  const h = control('progress').thinHeight;
   return {
-    height: 4,
+    height: h,
     marginTop: 6,
-    borderRadius: 2,
+    borderRadius: h / 2,
     overflow: 'hidden',
     backgroundColor: control('track').face,
   };
@@ -422,252 +1114,10 @@ function toastProgressTrack(): ViewStyle {
 
 /** The bar's fill: the success colour for a success toast, the theme's primary otherwise. */
 function toastProgressFill(type: ToastType | undefined): ViewStyle {
+  const h = control('progress').thinHeight;
   return {
-    height: 4,
-    borderRadius: 2,
+    height: h,
+    borderRadius: h / 2,
     backgroundColor: type === 'success' ? colors.success : colors.primary,
   };
-}
-
-/** The column that holds `title` and `description`: it takes the row's room and may shrink. */
-const toastTextColumn: ViewStyle = { flex: 1, gap: 2, minWidth: 0 };
-
-/** What one toast shows. The manager holds the id; this holds the words. */
-interface ToastRecord {
-  title: string;
-  description?: string;
-  type?: ToastType;
-  action?: ToastActionOptions;
-  closeButton?: boolean | string;
-  progress?: number;
-  onDismiss?: (reason: string | null) => void;
-  testID?: string;
-}
-
-const kinds: Record<
-  Exclude<ToastType, 'loading'>,
-  { icon: IconNode; tint: () => string }
-> = {
-  success: { icon: CircleCheck, tint: () => colors.success },
-  error: { icon: CircleX, tint: () => colors.destructive },
-  warning: { icon: TriangleAlert, tint: () => colors.warning },
-  info: { icon: Info, tint: () => colors.info },
-};
-
-/** How many show at once, and how often the lifecycle advances. */
-const LIMIT = 3;
-const TICK = 50;
-/** Sonner's default: four seconds, then it leaves. */
-const DEFAULT_DURATION = 4000;
-
-/**
- * The toasts there are: one store per process, as sonner's one `Toaster` — an app mounts `Toaster`
- * once, and a second one would show the same toasts rather than its own.
- */
-const manager = new ToastManager(terminal ? { exitDuration: 0 } : undefined);
-const shown = signal<ToastEntry[]>([]);
-const expanded = signal(false);
-const records = signal<Record<string, ToastRecord>>({});
-const reasons = new Map<string, string>();
-/** Time left for a toast whose duration changed after it was pushed. The manager keeps the
- * timeout from the push, so a new finite duration counts here. A finite timeout from the push
- * itself is not cleared. */
-const lingering = new Map<string, number>();
-const listeners = new Set<(event: ToastEvent) => void>();
-let ticking: ReturnType<typeof setInterval> | undefined;
-let count = 0;
-
-function emit(event: ToastEvent) {
-  for (const listener of listeners) listener(event);
-}
-
-function sync() {
-  shown.set(manager.visible(LIMIT));
-}
-
-function tick() {
-  if (!expanded()) {
-    for (const [id, left] of lingering) {
-      if (left - TICK > 0) lingering.set(id, left - TICK);
-      else {
-        lingering.delete(id);
-        manager.dismiss(id);
-      }
-    }
-  }
-  const advanced = manager.advance(expanded());
-  for (const id of advanced.presented) emit({ phase: 'presented', id });
-  for (const id of advanced.ending) emit({ phase: 'ending', id });
-  for (const gone of advanced.removed) {
-    const reason = reasons.get(gone.id) ?? null;
-    const record = records()[gone.id];
-    reasons.delete(gone.id);
-    lingering.delete(gone.id);
-    const { [gone.id]: _dropped, ...rest } = records();
-    records.set(rest);
-    record?.onDismiss?.(reason);
-    emit({ phase: 'removed', id: gone.id });
-  }
-  if (advanced.changed) sync();
-  if (manager.isEmpty() && ticking !== undefined) {
-    clearInterval(ticking);
-    ticking = undefined;
-  }
-}
-
-function run() {
-  sync();
-  ticking ??= setInterval(tick, TICK);
-}
-
-function timeoutOf(duration: number | undefined): number | undefined {
-  const value = duration ?? DEFAULT_DURATION;
-  return Number.isFinite(value) ? value : undefined;
-}
-
-function remember(id: string, record: ToastRecord) {
-  records.set({ ...records(), [id]: record });
-}
-
-function raise(title: string, options?: ToastOptions): string {
-  const id = options?.id ?? `toast-${++count}`;
-  const previous = records()[id];
-  if (previous) {
-    reasons.delete(id);
-    lingering.delete(id);
-    previous.onDismiss?.(null);
-  }
-  if (terminal)
-    for (const entry of shown()) if (entry.id !== id) manager.dismiss(entry.id);
-  const record: ToastRecord = {
-    title,
-    onDismiss: options?.onDismiss,
-    testID: options?.testID,
-  };
-  if (options?.description) record.description = options.description;
-  if (options?.type) record.type = options.type;
-  if (options?.action) record.action = options.action;
-  if (options?.closeButton) record.closeButton = options.closeButton;
-  if (typeof options?.progress === 'number') record.progress = options.progress;
-  remember(id, record);
-  manager.push(id, id, { timeout: timeoutOf(options?.duration) });
-  emit({ phase: 'push', id });
-  run();
-  return id;
-}
-
-function choose(id: string, label: string) {
-  records()[id]?.action?.onClick?.();
-  reasons.set(id, label);
-  toast.dismiss(id);
-}
-
-/** The close button's accessible label: the app's own words first, then `ui.close`. */
-function closeLabel(value: boolean | string | undefined): string | undefined {
-  if (!value) return undefined;
-  return typeof value === 'string' ? value : t('ui.close');
-}
-
-/** The mark of a type: a spinner while loading, a lucide glyph otherwise. */
-function KindMark(props: { type: ToastType; testID?: string }) {
-  const spec = () => (props.type === 'loading' ? undefined : kinds[props.type]);
-  return (
-    <If
-      when={props.type === 'loading'}
-      else={
-        <If when={spec()}>
-          {(entry) => (
-            <View
-              testID={partTestID(props.testID, 'icon')}
-              style={{ flexShrink: 0 }}
-            >
-              <Icon icon={entry().icon} size={18} tint={entry().tint()} />
-            </View>
-          )}
-        </If>
-      }
-    >
-      <Spinner
-        testID={partTestID(props.testID, 'spinner')}
-        diameter={18}
-        tint={surface('overlay').ink}
-      />
-    </If>
-  );
-}
-
-/** One toast in the stack. */
-function ToastItem(props: { entry: ToastEntry }) {
-  const record = (): ToastRecord => records()[props.entry.id] ?? { title: '' };
-  const type = () => record().type;
-  const progress = () => record().progress;
-  const action = () => record().action;
-  const close = () => closeLabel(record().closeButton);
-  const title = computed(() => lookClasses(toastTitle()));
-  const text = computed(() => lookClasses(toastText()));
-  const track = computed(() => lookClasses(toastProgressTrack()));
-  const fill = computed(() => lookClasses(toastProgressFill(type())));
-  return (
-    <Toast
-      testID={record().testID}
-      transitionStatus={props.entry.status}
-      accessibilityLabel={[record().title, record().description]
-        .filter(Boolean)
-        .join('. ')}
-      onDismissRequest={() => toast.dismiss(props.entry.id)}
-      class={motionClass('all', motion.fast)}
-      startingClass="opacity-0 translate-y-4"
-      endingClass="opacity-0 scale-95"
-      swipingClass="transition-none"
-    >
-      <MaterialLayer
-        look={() => surface('overlay')}
-        corner={() => toastLook()}
-      />
-      <If when={type()}>
-        <KindMark type={type()!} testID={record().testID} />
-      </If>
-      <View style={toastTextColumn}>
-        <Text class={title().class} style={title().rest}>
-          {record().title}
-        </Text>
-        <If when={record().description}>
-          <Text class={text().class} style={text().rest}>
-            {record().description}
-          </Text>
-        </If>
-        <If when={progress() !== undefined}>
-          <View class={track().class} style={track().rest}>
-            <View
-              // The fill's side follows the reading direction: `scaleX` turns about the bar's
-              // reading start, the left edge left to right.
-              class={joinClass('origin-left rtl:origin-right', fill().class)}
-              style={{
-                ...fill().rest,
-                transform: [
-                  { scaleX: Math.max(0, Math.min(1, progress() ?? 0)) },
-                ],
-              }}
-            />
-          </View>
-        </If>
-      </View>
-      <If when={action()}>
-        <ToastAction
-          label={action()!.label}
-          onPress={() => choose(props.entry.id, action()!.label)}
-        />
-      </If>
-      <If when={close()}>
-        <View
-          role="button"
-          accessibilityLabel={close()}
-          onPress={() => toast.dismiss(props.entry.id)}
-          {...toastCloseLook()}
-        >
-          <Icon icon={X} size={14} tint={surface('overlay').ink} />
-        </View>
-      </If>
-    </Toast>
-  );
 }

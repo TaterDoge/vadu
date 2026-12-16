@@ -24,6 +24,7 @@ import {
   popInStyles,
   popupSurface,
   rowVerticalPad,
+  sheetTopBand,
 } from './popup';
 import { controlSize } from './sizes';
 import {
@@ -34,12 +35,14 @@ import {
   rounded,
   shape,
   stroke,
+  surface,
+  surfaceBorderWidth,
   terminal,
 } from './theme';
 import type { Live } from './utils';
 import { pointer, read } from './utils';
 
-/** Options of `listboxPopup` and `listboxProps`. */
+/** Options of `listPopup` and `listPopupProps`. */
 export interface ListboxPopupOptions {
   /** With a pointer, at least this wide (the titles whole); a sheet spans the window anyway. */
   minWidth?: number;
@@ -61,35 +64,41 @@ export interface ListboxPopupOptions {
  * and a theme may make it a tint over what is behind it (Solid Glass),
  * which a list floating over the page cannot be.
  */
-export function listboxPopup(o?: ListboxPopupOptions): ViewStyle {
-  return pointer
-    ? {
-        ...popupSurface({ filter: true }),
-        ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
-        ...(o?.minWidth ? { minWidth: o.minWidth } : {}),
-        ...popInStyles().style,
-      }
-    : {
-        backgroundColor: colors.card,
-        borderTopLeftRadius: shape.modal,
-        borderTopRightRadius: shape.modal,
-        ...cornerCurve,
-        ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
-        // The sheet's last row clears the home indicator: the window's safe area, 12 points over.
-        paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)',
-        maxHeight: '70%',
-      };
+export function listPopup(o?: ListboxPopupOptions): ViewStyle {
+  if (pointer) {
+    return {
+      ...popupSurface(),
+      ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
+      ...(o?.minWidth ? { minWidth: o.minWidth } : {}),
+      ...popInStyles().style,
+    };
+  }
+  const modal = surface('modal', { host: 'popup' }).style;
+  return {
+    ...modal,
+    borderTopWidth: surfaceBorderWidth(modal.borderColor as string | undefined),
+    borderTopLeftRadius: shape.modal,
+    borderTopRightRadius: shape.modal,
+    ...cornerCurve,
+    ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
+    // The list's panel takes a style, not a grabber: its top padding still keeps the first
+    // row out of the sheet's rounded corners, at least the modal corner radius.
+    paddingTop: sheetTopBand().paddingTop,
+    // The sheet's last row clears the home indicator: the window's safe area, 12 points over.
+    paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)',
+    maxHeight: '70%',
+  };
 }
 
-/** The list's popup in its first frame (its `popupStartingStyle`), from which `listboxPopup`'s transition brings it in; none on a touch screen. */
-export function listboxPopupStarting(): ViewStyle | undefined {
+/** The list's popup in its first frame (its `popupStartingStyle`), from which `listPopup`'s transition brings it in; none on a touch screen. */
+export function listPopupStarting(): ViewStyle | undefined {
   return pointer ? popInStyles().starting : undefined;
 }
 
 /**
  * A row of the list, its look on the row (`itemClass`; its corners are
- * `listboxProps`'s `itemStyle`, concentric with the popup's): the theme's
- * highlight tint while highlighted (`focus:`, the keys or the pointer on it),
+ * `listPopupProps`'s `itemStyle`, concentric with the popup's): the theme's
+ * highlight wash while highlighted (`focus:`, the keys or the pointer on it),
  * the fill and edge fading between rows as the highlight moves, dimmed while
  * disabled. Every state is the row's class (`group`), so the list draws a
  * row's content once per item and the highlight moves without drawing.
@@ -105,18 +114,18 @@ const optionBase = () =>
  * 4 points from the trigger, 8 from the window's edges, the popup or sheet,
  * the scrim behind a sheet, the rows' look and corners (`itemRadius`).
  */
-export function listboxProps(o?: ListboxPopupOptions) {
+export function listPopupProps(o?: ListboxPopupOptions) {
   return {
     offset: 4,
     margin: 8,
     get popupClass(): string {
-      return lookClasses(listboxPopup(o)).class;
+      return lookClasses(listPopup(o)).class;
     },
     get popupStyle(): ViewStyle {
-      return lookClasses(listboxPopup(o)).rest ?? {};
+      return lookClasses(listPopup(o)).rest ?? {};
     },
     get popupStartingStyle() {
-      return listboxPopupStarting();
+      return listPopupStarting();
     },
     get backdropClass(): string {
       return lookClasses(backdrop()).class;
@@ -125,10 +134,11 @@ export function listboxProps(o?: ListboxPopupOptions) {
       return lookClasses(backdrop()).rest ?? {};
     },
     get itemClass(): string {
+      const option = control('list').option;
       const row =
         read(o?.highlight) === false
           ? optionBase()
-          : `${optionBase()} ${control('list').highlightClass(true)} ${fillInkClass(control('list').highlightInk, 'focus')}`;
+          : `${optionBase()} ${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')}`;
       return `${row} ${lookClasses(rounded(itemRadius())).class}`;
     },
     get itemStyle(): ViewStyle {
@@ -233,8 +243,8 @@ const rowHeights = {
 } as const;
 
 /**
- * A row's content (`renderItem`): the title, bolder with a check while
- * chosen (`group-selected:`); `lead` before it (a flag, a dot, a face, an
+ * A row's content (`renderItem`): the title with a check while chosen
+ * (`group-selected:`), without a weight change; `lead` before it (a flag, a dot, a face, an
  * icon), `detail` under it, `note` after it.
  */
 export function OptionRow(props: {
@@ -260,7 +270,7 @@ export function OptionRow(props: {
       {props.lead}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          class="group-selected:font-semibold font-normal"
+          class={weightClass(font.weight('body'))}
           style={{ numberOfLines: 1, fontSize: font.size('body') }}
         >
           {props.item.title}
@@ -289,10 +299,10 @@ export function OptionRow(props: {
         </Text>
       </If>
       <View
-        class="group-selected:opacity-100 opacity-0"
+        class="group-selected:flex hidden"
         style={{ width: 16, alignItems: 'center' }}
       >
-        <Icon icon={Check} size={14} tint={colors.primary} />
+        <Icon icon={Check} size={14} tint={colors.primaryInk} />
       </View>
     </View>
   );
@@ -300,7 +310,7 @@ export function OptionRow(props: {
 
 /** A group's heading in a list (`renderGroup`): quiet, in sentence case; its ink and weight are
  * the heading's classes, so the app's own follow. */
-export function ListboxHeader(props: { group: SelectGroup }) {
+export function ListPopupHeader(props: { group: SelectGroup }) {
   return (
     <Text
       class={joinClass(
@@ -308,8 +318,7 @@ export function ListboxHeader(props: { group: SelectGroup }) {
         weightClass(font.weight('title')),
       )}
       style={{
-        // No type role has this size: a group's heading is 12 in both tiers.
-        fontSize: 12,
+        fontSize: font.size('detail'),
         paddingHorizontal: itemSpacing.pad,
         paddingTop: 8,
         paddingBottom: 4,
@@ -321,15 +330,14 @@ export function ListboxHeader(props: { group: SelectGroup }) {
 }
 
 /** What a list shows while its search matches nothing (`empty`): a muted line, in the note's class. */
-export function ListboxEmpty(props: { label: string }) {
+export function ListPopupEmpty(props: { label: string }) {
   return (
     <Text
       class="text-muted-foreground"
       style={{
         paddingVertical: 20,
         textAlign: 'center',
-        // No type role has this size: a list's empty note is 14 in both tiers.
-        fontSize: 14,
+        fontSize: font.size('label'),
       }}
     >
       {props.label}

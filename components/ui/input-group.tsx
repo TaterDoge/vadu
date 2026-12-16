@@ -12,11 +12,12 @@ import type {
   ViewRef,
   ViewStyle,
 } from 'nsh';
-import { context, signal, split, View } from 'nsh';
+import { cleanup, context, signal, split, View } from 'nsh';
 import {
   Input as BaseInput,
   type InputProps as BaseInputProps,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import {
   fieldLook,
@@ -30,7 +31,14 @@ import {
   joinFieldState,
   useFieldControl,
 } from '../../lib/ui/field-state';
+import { X } from '../../lib/ui/icons';
 import { inkClass, joinClass } from '../../lib/ui/look';
+import {
+  baseChange,
+  type ChangeDetails,
+  type ControllableState,
+  createControllable,
+} from '../../lib/ui/state';
 import { colors, controlHeight, metrics, terminal } from '../../lib/ui/theme';
 import { AsText, type Live, read } from '../../lib/ui/utils';
 import {
@@ -39,6 +47,7 @@ import {
   type ButtonSize,
   type ButtonVariant,
 } from './button';
+import type { InputChangeReason } from './input';
 
 /**
  * Where an addon sits: on the control's line before it (`inline-start`) or after it
@@ -69,7 +78,19 @@ export type InputGroupProps = ViewProps & {
  * `ref` too (`ref.focus()` puts the keys in it, as shadcn's forwards its ref; the group holds the
  * input as well, to do the same from an addon); `style` goes over the look's.
  */
-export type InputGroupInputProps = Omit<BaseInputProps, 'readonly'> & {
+export type InputGroupInputProps = Omit<
+  BaseInputProps,
+  'readonly' | 'onChange'
+> & {
+  /**
+   * The text changed: the text now, and why — `reason: "none"` for the typing `nsh/base` reports,
+   * `clearPress` from an `InputClear`, `escapeKey` from Escape beside one. The app's `value` makes
+   * it controlled; without one the control keeps the text itself, from `defaultValue`.
+   */
+  onValueChange?: (
+    value: string,
+    details: ChangeDetails<InputChangeReason>,
+  ) => void;
   /** The text is not the user's to change: it lies flat on the quieter edge, still legible. */
   readOnly?: boolean;
 };
@@ -81,8 +102,17 @@ export type InputGroupInputProps = Omit<BaseInputProps, 'readonly'> & {
  */
 export type InputGroupTextareaProps = Omit<
   BaseInputProps,
-  'multiline' | 'readonly'
+  'multiline' | 'readonly' | 'onChange'
 > & {
+  /**
+   * The text changed: the text now, and why — `reason: "none"` for the typing `nsh/base` reports,
+   * `clearPress` from an `InputClear`, `escapeKey` from Escape beside one. The app's `value` makes
+   * it controlled; without one the control keeps the text itself, from `defaultValue`.
+   */
+  onValueChange?: (
+    value: string,
+    details: ChangeDetails<InputChangeReason>,
+  ) => void;
   /** The text is not the user's to change: it lies flat on the quieter edge, still legible. */
   readOnly?: boolean;
 };
@@ -130,6 +160,20 @@ export type InputGroupButtonProps = Omit<ButtonProps, 'size' | 'variant'> & {
 };
 
 /**
+ * The clear button of a group: an `icon-xs` ghost button with the X glyph, in an
+ * `InputGroupAddon`. It shows only while the group's control has text; a press empties the control
+ * through its `onValueChange` (`reason: "clearPress"`) and puts the keys back in it. While it is
+ * in the group, Escape in a filled control empties it the same way (`reason: "escapeKey"`).
+ */
+export type InputClearProps = Omit<
+  InputGroupButtonProps,
+  'size' | 'variant' | 'children' | 'icon' | 'accessibilityLabel'
+> & {
+  /** What screen readers say. Default the library's "Clear" (`ui.input.clear`). */
+  accessibilityLabel?: string;
+};
+
+/**
  * The frame around a group's parts. Its edges and its states come from the field's look, so a
  * control in it that has the keys lights the frame, not itself. `disabled` (a view's prop)
  * disables what it holds and dims it. Write the radius and the padding of a group on it
@@ -150,6 +194,8 @@ export function InputGroup(props: InputGroupProps) {
     'children',
   ]);
   const input = signal<InputRef | undefined>(undefined);
+  const control = signal<InputGroupControl | undefined>(undefined);
+  const clearPart = signal(false);
   const hasKeys = signal(false);
   const field = joinFieldState({
     invalid: () => !!props.invalid,
@@ -160,8 +206,25 @@ export function InputGroup(props: InputGroupProps) {
     disabled: field.disabled,
     hasKeys: () => hasKeys(),
   });
+  // Both read the control where they are called, so a control that registers itself after the
+  // clear part still empties and focuses.
+  const hasText = () => (control()?.value() ?? '') !== '';
+  // A read-only or disabled control is not only unpressed: Escape and `InputClear` leave its text
+  // alone, and the clear button is not drawn.
+  const locked = () =>
+    field.disabled() ||
+    (control()?.readOnly() ?? false) ||
+    (control()?.disabled() ?? false);
+  const clearText = () => {
+    const current = control();
+    if (!current || locked()) return;
+    current.setValue('', { reason: 'clearPress' });
+    current.focus();
+  };
   return (
-    <InputGroupContext.Provider value={{ input }}>
+    <InputGroupContext.Provider
+      value={{ input, control, clearPart, hasText, clearText, locked }}
+    >
       {/* The row wraps: a `block-start` or `block-end` addon is as wide as the group, so it takes
           a line of its own, above or below the control's (`InputGroup`). */}
       <View
@@ -208,18 +271,42 @@ export function InputGroupInput(props: InputGroupInputProps) {
     'style',
     'ref',
     'readOnly',
+    'value',
+    'defaultValue',
+    'onValueChange',
+    'onKeyPress',
+    'onCompositionChange',
     'accessibilityLabel',
     'accessibilityDescribedBy',
     'accessibilityState',
   ]);
   const look = inputGroupControlLook({ multiline: () => !!props.multiline });
-  const control = useGroupControl(props);
+  const text = createControllable<string, InputChangeReason>({
+    get value() {
+      return props.value;
+    },
+    defaultValue: props.defaultValue ?? '',
+    onValueChange: (value, details) => props.onValueChange?.(value, details),
+  });
+  // An input method's composition owns Escape until it commits; a clear would eat the cancel.
+  const composing = signal(false);
+  const control = useGroupControl(props, text);
   return (
     <BaseInput
       {...rest}
       ios={{ keyboardAppearance: keyboardAppearance(), ...props.ios }}
       ref={(input) => hold(group, props.ref, input)}
       readonly={props.readOnly}
+      value={text.value()}
+      onChange={(event) => text.setValue(event.value, baseChange())}
+      onKeyPress={(event) => {
+        clearOnEscape(group, text, event.key, composing());
+        props.onKeyPress?.(event);
+      }}
+      onCompositionChange={(event) => {
+        composing.set(event.composing);
+        props.onCompositionChange?.(event);
+      }}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={control.state()}
@@ -239,12 +326,26 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
     'style',
     'ref',
     'readOnly',
+    'value',
+    'defaultValue',
+    'onValueChange',
+    'onKeyPress',
+    'onCompositionChange',
     'accessibilityLabel',
     'accessibilityDescribedBy',
     'accessibilityState',
   ]);
   const look = inputGroupControlLook({ multiline: true });
-  const control = useGroupControl(props);
+  const text = createControllable<string, InputChangeReason>({
+    get value() {
+      return props.value;
+    },
+    defaultValue: props.defaultValue ?? '',
+    onValueChange: (value, details) => props.onValueChange?.(value, details),
+  });
+  // An input method's composition owns Escape until it commits; a clear would eat the cancel.
+  const composing = signal(false);
+  const control = useGroupControl(props, text);
   return (
     <BaseInput
       {...rest}
@@ -252,6 +353,16 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
       multiline
       ref={(input) => hold(group, props.ref, input)}
       readonly={props.readOnly}
+      value={text.value()}
+      onChange={(event) => text.setValue(event.value, baseChange())}
+      onKeyPress={(event) => {
+        clearOnEscape(group, text, event.key, composing());
+        props.onKeyPress?.(event);
+      }}
+      onCompositionChange={(event) => {
+        composing.set(event.composing);
+        props.onCompositionChange?.(event);
+      }}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={control.state()}
@@ -262,14 +373,41 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
   );
 }
 
+/**
+ * Escape in a filled control empties it once, while the group holds an `InputClear`; further
+ * Escapes find it empty and go on to what the platform does with them.
+ */
+function clearOnEscape(
+  group: InputGroupContextValue,
+  text: ControllableState<string, InputChangeReason>,
+  key: string,
+  composing: boolean,
+) {
+  if (
+    key !== 'Escape' ||
+    composing ||
+    group.locked() ||
+    !group.clearPart() ||
+    text.value() === ''
+  )
+    return;
+  text.setValue('', { reason: 'escapeKey', source: 'keyboard' });
+}
+
 /** What a group's control takes from its field: a label's press focuses the group's input, and the
- * control reports the field's state itself. */
-function useGroupControl(props: {
-  id?: string;
-  accessibilityLabel?: string | null;
-  accessibilityDescribedBy?: ViewRef | null;
-  accessibilityState?: AccessibilityState;
-}) {
+ * control reports the field's state itself. It registers its text with the group, for an
+ * `InputClear` to read and empty. */
+function useGroupControl(
+  props: {
+    id?: string;
+    accessibilityLabel?: string | null;
+    accessibilityDescribedBy?: ViewRef | null;
+    accessibilityState?: AccessibilityState;
+    readOnly?: boolean;
+    disabled?: boolean;
+  },
+  text: ControllableState<string, InputChangeReason>,
+) {
   const group = useInputGroup();
   const field = joinFieldState({});
   const control = useFieldControl(props, {
@@ -277,6 +415,14 @@ function useGroupControl(props: {
       if (!field.disabled()) group.input()?.focus();
     },
   });
+  group.control.set({
+    value: text.value,
+    setValue: text.setValue,
+    focus: () => group.input()?.focus(),
+    readOnly: () => !!props.readOnly,
+    disabled: () => !!props.disabled,
+  });
+  cleanup(() => group.control.set(undefined));
   return { ...control, state: () => controlAccessibilityState(field, props) };
 }
 
@@ -350,6 +496,29 @@ export function InputGroupButton(props: InputGroupButtonProps) {
     >
       {props.children}
     </Button>
+  );
+}
+
+/** The clear button of a group: it shows while the control has text, empties it and returns the keys. */
+export function InputClear(props: InputClearProps) {
+  const group = useInputGroup();
+  // Escape clears only while a clear part is in the group (`clearOnEscape`).
+  group.clearPart.set(true);
+  cleanup(() => group.clearPart.set(false));
+  return (
+    <If when={group.hasText() && !group.locked()}>
+      <InputGroupButton
+        {...props}
+        size="icon-xs"
+        variant="ghost"
+        icon={X}
+        accessibilityLabel={props.accessibilityLabel ?? t('ui.input.clear')}
+        onPress={() => {
+          group.clearText();
+          void props.onPress?.();
+        }}
+      />
+    </If>
   );
 }
 
@@ -468,6 +637,28 @@ function squareStyle(size: InputGroupButtonSize): ViewStyle | null {
 type InputGroupContextValue = {
   /** The control, once it is made. */
   input: Signal<InputRef | undefined>;
+  /** The control's text, for an `InputClear` to show by and empty. */
+  control: Signal<InputGroupControl | undefined>;
+  /** An `InputClear` is in the group: Escape in a filled control empties it. */
+  clearPart: Signal<boolean>;
+  /** The control's text is not empty. */
+  hasText: () => boolean;
+  /** Empty the control through its change (`reason: "clearPress"`) and put the keys back in it. */
+  clearText: () => void;
+  /** The control or its group takes no change: disabled, or `readOnly`. */
+  locked: () => boolean;
+};
+
+/** What a group's control registers for its `InputClear`. */
+type InputGroupControl = {
+  value: () => string;
+  setValue: (
+    next: string,
+    details?: Partial<ChangeDetails<InputChangeReason>>,
+  ) => void;
+  focus: () => void;
+  readOnly: () => boolean;
+  disabled: () => boolean;
 };
 
 const InputGroupContext = context<InputGroupContextValue | null>(null);

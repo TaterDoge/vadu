@@ -1,37 +1,20 @@
 import { base } from '../lib/ui/base';
+import { GLASS_EDGE } from '../lib/ui/materials';
 /**
  * Windows 11 WinUI 3 as a sparse Theme v7 override over `base` (`docs/theme.md`).
  */
-import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
+import { defineTheme } from '../lib/ui/schema';
 
-/** In-app Fluent Acrylic. Specular is the top highlight, so each appearance carries its own recipe. */
-function winuiAcrylic(
-  variant: 'thin' | 'regular',
-  blur: number,
-  saturate: number,
-  fallbackOpacity: number,
-  noise: number,
-  mode: 'light' | 'dark',
-): MaterialSpec {
-  return {
-    preset: `fluent-acrylic/${variant}`,
-    backdrop: { blur, saturate },
-    fallbackOpacity,
-    grain: { amount: noise },
-    sheen: [
-      {
-        y: 1,
-        blur: 0,
-        color: mode === 'light' ? 'oklch(1 0 0 / 0.6)' : 'oklch(1 0 0 / 0.09)',
-      },
-    ],
-  };
-}
+/** WinUI's top specular sheen, per appearance. */
+const sheen = {
+  light: [{ y: 1, blur: 0, color: 'oklch(1 0 0 / 0.6)' }],
+  dark: [{ y: 1, blur: 0, color: 'oklch(1 0 0 / 0.09)' }],
+} as const;
 
-/** WinUI's `ControlFillColorDefault`: the translucent face a standard control rests on. */
+/** WinUI's `ControlFillColorDefault`, as an opaque face over the page. */
 const controlFill = {
-  light: 'oklch(1 0 0 / 0.702)',
-  dark: 'oklch(1 0 0 / 0.059)',
+  light: 'oklch(1 0 0)',
+  dark: 'oklch(0.301 0 0)',
 } as const;
 /**
  * SubtleFillColorSecondary (`Common_themeresources_any.xaml`): light `#09000000`
@@ -56,8 +39,12 @@ export const winui = defineTheme({
       muted: 'oklch(0.94912 0 0)',
       foreground: 'oklch(0.21779 0 0)',
       'muted-foreground': 'oklch(0.47478 0 0)',
+      // WinUI's AccentTextFillColorPrimary is AccentDark2 (`#003E92`): a link/accent ink on light.
+      // Accent colours: https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml
+      // Hex values: the SystemAccentColor ramp of the default Windows accent `#0078D4`.
       primary: 'oklch(0.49147 0.15959 254.594)',
       'primary-foreground': 'oklch(1 0 0)',
+      'primary-ink': 'oklch(0.38687 0.14996 259)',
       secondary: 'oklch(0.98809 0 0)',
       accent: 'oklch(0.93705 0 0)',
       border: 'oklch(0.92191 0 0)',
@@ -76,8 +63,12 @@ export const winui = defineTheme({
       muted: 'oklch(0.22645 0 0)',
       foreground: 'oklch(1 0 0)',
       'muted-foreground': 'oklch(0.84522 0 0)',
+      // WinUI's AccentTextFillColorPrimary is AccentLight3 (`#99EBFF`): a link/accent ink on dark.
+      // Accent colours: https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml
+      // Hex values: the SystemAccentColor ramp of the default Windows accent `#0078D4`.
       primary: 'oklch(0.80403 0.12199 230.822)',
       'primary-foreground': 'oklch(0 0 0)',
+      'primary-ink': 'oklch(0.8943 0.08425 214.859)',
       secondary: 'oklch(0.29716 0 0)',
       accent: 'oklch(0.31714 0 0)',
       border: 'oklch(0.30919 0 0)',
@@ -144,15 +135,16 @@ export const winui = defineTheme({
       dark: { border: 'oklch(0 0 0 / 0.102)' },
     },
     chrome: {
+      glass: { level: 'regular' },
       light: {
         background: 'oklch(0.93911 0 0)',
-        border: 'line',
-        material: { preset: 'fluent-mica/base', fallbackOpacity: 0.94 },
+        border: GLASS_EDGE.light,
+        sheen: sheen.light,
       },
       dark: {
         background: 'oklch(0.2178 0 0)',
-        border: 'line',
-        material: { preset: 'fluent-mica/base', fallbackOpacity: 0.95 },
+        border: GLASS_EDGE.dark,
+        sheen: sheen.dark,
       },
     },
     inset: {
@@ -179,52 +171,34 @@ export const winui = defineTheme({
         borderTop: 'oklch(1 0 0 / 0.094)',
       },
     },
+    // Flyouts, dialogs and tooltips: one stroke (`SurfaceStrokeColorFlyoutBrush`), no top sheen.
     overlay: {
-      light: {
-        background: { color: 'popover', alpha: 0.85 },
-        material: winuiAcrylic('regular', 30, 1.25, 0.85, 0.04, 'light'),
-        border: 'oklch(0 0 0 / 0.059)',
-      },
-      dark: {
-        background: { color: 'popover', alpha: 0.9 },
-        material: winuiAcrylic('regular', 30, 1.25, 0.85, 0.04, 'dark'),
-        border: 'oklch(0 0 0 / 0.2)',
-      },
+      glass: { level: 'regular' },
+      light: { border: GLASS_EDGE.light },
+      dark: { border: GLASS_EDGE.dark },
     },
     modal: {
-      border: 'oklch(0.5624 0 0 / 0.4)',
-      light: {
-        background: { color: 'background', alpha: 0.94 },
-        material: winuiAcrylic('regular', 24, 1.15, 0.9, 0.025, 'light'),
-      },
-      dark: {
-        background: { color: 'background', alpha: 0.94 },
-        material: winuiAcrylic('regular', 24, 1.15, 0.9, 0.025, 'dark'),
-      },
+      glass: { level: 'thick' },
+      light: { background: 'background', border: GLASS_EDGE.light },
+      dark: { background: 'background', border: GLASS_EDGE.dark },
     },
     hint: {
-      border: 'line',
+      glass: { level: 'regular' },
       shadow: 'md',
-      light: {
-        background: { color: 'popover', alpha: 0.88 },
-        material: winuiAcrylic('regular', 24, 1.2, 0.85, 0.03, 'light'),
-      },
-      dark: {
-        background: { color: 'popover', alpha: 0.92 },
-        material: winuiAcrylic('regular', 24, 1.2, 0.85, 0.03, 'dark'),
-      },
+      light: { background: 'popover', border: GLASS_EDGE.light },
+      dark: { background: 'popover', border: GLASS_EDGE.dark },
     },
     glass: {
-      border: 'line',
       shadow: null,
-      // Clears the base `blur(20px)` so this layer's material writes `blur(32px) saturate(130%)`.
-      backdropFilter: null,
       light: {
-        material: winuiAcrylic('thin', 32, 1.3, 0.78, 0.045, 'light'),
+        background: 'popover',
+        border: GLASS_EDGE.light,
+        sheen: sheen.light,
       },
       dark: {
-        background: { color: 'popover', alpha: 0.86 },
-        material: winuiAcrylic('thin', 32, 1.3, 0.78, 0.045, 'dark'),
+        background: 'popover',
+        border: GLASS_EDGE.dark,
+        sheen: sheen.dark,
       },
     },
     primary: {
@@ -330,6 +304,8 @@ export const winui = defineTheme({
   },
   controls: {
     button: {
+      // A checked ToggleButton / AppBarToggleButton is AccentFillColorDefault with TextOnAccentFillColorPrimary.
+      pressed: { face: 'primary', ink: 'primary-foreground' },
       secondary: { face: controlFill, edge: { surface: 'raised' } },
       outline: { face: controlFill, edge: { surface: 'raised' } },
       destructive: { edge: 'none' },
@@ -345,12 +321,13 @@ export const winui = defineTheme({
           light: 'oklch(0.98211 0 0 / 0.502)',
           dark: 'oklch(1 0 0 / 0.082)',
         },
+        edge: 'muted-foreground',
       },
       edge: { color: 'line' },
       focus: {
         line: true,
         width: 2,
-        face: { light: 'oklch(1 0 0)', dark: 'oklch(0.235 0 0 / 0.702)' },
+        face: { light: 'oklch(1 0 0)', dark: 'oklch(0.285 0 0)' },
       },
     },
     choice: {
@@ -403,6 +380,7 @@ export const winui = defineTheme({
       shade: 'none',
       edge: { color: 'none' },
     },
+    fill: { gradient: null, edge: 'none', highlight: 'none' },
     slider: {
       height: { pointer: 4, touch: 6 },
       band: { pointer: 32, touch: 36 },
@@ -425,11 +403,28 @@ export const winui = defineTheme({
       height: 3,
     },
     spinner: { trackOpacity: 0 },
-    list: { item: { highlight: subtleFill, hover: subtleFill, edge: 'none' } },
+    list: {
+      item: {
+        // WinUI's ListViewItemBackgroundSelected is SubtleFillColorSecondary (`subtleFill`).
+        // Its 3px accent selection pill is a separate presenter visual, not this fill slot (left
+        // undone). The transient highlight uses a stepped neutral state layer so it differs from
+        // the selected fill; pointer-over keeps the same subtle fill as WinUI's list item.
+        // https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml
+        highlight: { color: 'foreground', alpha: 0.08 },
+        selected: subtleFill,
+        hover: subtleFill,
+        edge: 'none',
+      },
+      option: { highlight: { color: 'foreground', alpha: 0.08 }, edge: 'none' },
+    },
     tabs: {
+      // WinUI's strip keeps the base's well face and its inset shade: only the gallery's strip
+      // went flat.
       track: {
+        face: { surface: 'inset' },
         edge: { color: 'line' },
         corner: 'control',
+        shade: 'inset',
       },
       indicator: {
         shadow: null,
@@ -440,9 +435,9 @@ export const winui = defineTheme({
   },
   meta: {
     overview:
-      'Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, layered Fluent 2 Acrylic (overlay, glass, hint, modal) with backdrop blur, specular rim and acrylic noise grain, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).',
+      "Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, glass on the chrome, reading panels and glass layer with WinUI's own sheen, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).",
     elevationNote:
-      'WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. `fluent-acrylic` layers: `overlay` regular blur 30 saturate 1.25 fallbackOpacity 0.85 (noise 0.04), `glass` thin blur 32 saturate 1.3 fallbackOpacity 0.78 (noise 0.045), `hint` regular blur 24 saturate 1.2 fallbackOpacity 0.85 (noise 0.03), `modal` regular blur 24 saturate 1.15 fallbackOpacity 0.9 (noise 0.025). Each fallback opacity keeps reading text legible without the GPU. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.',
+      "WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. Glass roles (`chrome`, `overlay`, `modal`, `hint`, `glass`) keep opaque role fills; `chrome` and `glass` carry WinUI's own sheen, flyouts, dialogs and tooltips one stroke (highlight `oklch(1 0 0 / 0.6)` light, `oklch(1 0 0 / 0.09)` dark); the runtime resolves native or CSS glass by platform and host; the window's Mica is the app shell's separate backdrop. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.",
     dos: [
       'Use `focus.style: "double"` (2px outer ring + 1px inner separator) and WinUI decelerate motion.',
     ],

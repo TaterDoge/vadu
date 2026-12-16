@@ -3,6 +3,7 @@
 
 import type { JSX, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import {
+  cleanup,
   computed,
   createAnimatedValue,
   effect,
@@ -37,11 +38,6 @@ import {
   withoutPressTransform,
 } from '../../lib/ui/press-stretch';
 import {
-  buttonMaterial,
-  classCornerStyle,
-  MaterialLayer,
-} from '../../lib/ui/surface';
-import {
   alpha,
   animate,
   buttonCorner,
@@ -52,7 +48,6 @@ import {
   font,
   iconSize,
   motion,
-  type ResolvedSurface,
   rounded,
   stroke,
   surface,
@@ -69,10 +64,20 @@ import { Spinner } from './spinner';
 
 /**
  * `nsh/base`'s Button in the look of `buttonLook`. Every base prop passes through; the style
- * props (`style`, `selectedStyle`, `hoverStyle`, `activeStyle`, `focusVisibleStyle`,
- * `disabledStyle`, `expandedStyle`) go over the look's.
+ * props (`style`, `hoverStyle`, `activeStyle`, `focusVisibleStyle`, `disabledStyle`,
+ * `expandedStyle`) go over the look's. `selected` and `selectedStyle` are not among them: a button
+ * that stays chosen is a `Toggle`.
  */
-export type ButtonProps = Omit<BaseButtonProps, 'children' | 'busy'> & {
+export type ButtonProps = Omit<
+  BaseButtonProps,
+  'children' | 'busy' | 'selected' | 'selectedStyle' | 'onPress'
+> & {
+  /**
+   * Runs when pressed; a disabled or pending one does not. A Promise it returns puts the button
+   * in the pending look until it settles — rejected too — and takes no second press meanwhile.
+   * The button handles the rejection by settling; report the error in the handler.
+   */
+  onPress?: () => unknown;
   /** Default `default`, the citrus fill: the main action.
    * @default "default"
    */
@@ -88,7 +93,8 @@ export type ButtonProps = Omit<BaseButtonProps, 'children' | 'busy'> & {
    * @note (`IconNode` or an image source)
    */
   icon?: IconSource;
-  /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed.
+  /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed. When
+   * given it wins over an `onPress` Promise still running (`false` shows the button idle again).
    * @default false
    */
   pending?: boolean;
@@ -101,9 +107,8 @@ export type ButtonProps = Omit<BaseButtonProps, 'children' | 'busy'> & {
 };
 
 /**
- * A button of a `variant` and a `size`. `selected` (a base prop) shows it as chosen. Its width
- * follows the label at once: a layout animation would move every frame of the update, app-wide,
- * so the motion stays on the leading glyph.
+ * A button of a `variant` and a `size`. Its width follows the label at once: a layout animation
+ * would move every frame of the update, app-wide, so the motion stays on the leading glyph.
  */
 export function Button(props: ButtonProps) {
   const [, rest] = split(props, [
@@ -124,26 +129,27 @@ export function Button(props: ButtonProps) {
   const trigger = props.expanded != null;
   const isOpen = () => trigger && Boolean(props.expanded);
   const pressing = signal(false);
+  const tracker = usePressTracker();
+  const pending = () => props.pending ?? tracker.active();
   const stretch = pressStretch();
   const options: ButtonLookOptions = {
     size: () => props.size,
-    selected: () => props.selected,
     disabled: () => props.disabled,
-    pending: () => props.pending,
+    pending,
     pressed: pressing,
     expanded: () => isOpen(),
   };
   const look = buttonLook(variant, options);
   const glyph = buttonGlyph(variant, options);
-  const grow = growOn(() => (props.pending ? 'pending' : props.icon));
+  const grow = growOn(() => (pending() ? 'pending' : props.icon));
   // Read once, here where the button is made: the icon and the label are the content the
   // stretch counter-scales, drawn bare or inside the counter-scale as the theme asks.
   const content = (
     <>
-      <If when={props.pending || (props.icon && !terminal)}>
+      <If when={pending() || (props.icon && !terminal)}>
         <View style={grow}>
           <If
-            when={props.pending}
+            when={pending()}
             else={
               <Icon
                 icon={props.icon!}
@@ -163,22 +169,14 @@ export function Button(props: ButtonProps) {
     <BaseButton
       {...rest}
       {...pressStretchControl(stretch, props, look, {
-        pressable: () => !props.pending,
+        pressable: () => !pending(),
         pressing: (on) => pressing.set(on),
       })}
       class={joinClass(look.class, props.class)}
-      selectedStyle={[look.selectedStyle, props.selectedStyle ?? null]}
-      busy={props.pending}
+      busy={pending()}
       // Busy, it keeps its focus and its look and takes no second press.
-      onPress={() => !props.pending && props.onPress?.()}
+      onPress={() => !pending() && tracker.run(props.onPress)}
     >
-      <MaterialLayer
-        look={() =>
-          buttonMaterial(variant(), !!props.selected, !!props.disabled)
-        }
-        corner={() => ({ ...look.corner, ...classCornerStyle(props.class) })}
-        uniforms={{ pressLight: stretch.light }}
-      />
       <PressStretchContent
         stretch={stretch}
         layout={BUTTON_CONTENT}
@@ -195,11 +193,23 @@ export function Button(props: ButtonProps) {
  * An icon-only button in the look of `iconButtonLook`. Every base prop passes through; the style
  * props go over the look's. `icon` draws a lucide node sized and tinted by the look
  * (`iconButtonGlyph`); for anything else, pass it as `children` and spread `iconButtonGlyph` on it.
+ * A button that stays chosen is a `Toggle`.
  */
 export type IconButtonProps = Omit<
   BaseButtonProps,
-  'children' | 'accessibilityLabel' | 'busy'
+  | 'children'
+  | 'accessibilityLabel'
+  | 'busy'
+  | 'selected'
+  | 'selectedStyle'
+  | 'onPress'
 > & {
+  /**
+   * Runs when pressed; a disabled or pending one does not. A Promise it returns puts the button
+   * in the pending look until it settles — rejected too — and takes no second press meanwhile.
+   * The button handles the rejection by settling; report the error in the handler.
+   */
+  onPress?: () => unknown;
   /** Default `ghost`: bare until the pointer is over it; `secondary`: raised; `outline`: bare with a `border` edge; `destructive`: a dangerous action's.
    * @default "ghost"
    */
@@ -216,41 +226,44 @@ export type IconButtonProps = Omit<
   accessibilityLabel: string;
   /**
    * The icon (a lucide `IconNode`, or an image source, such as a set's SVG `data:` URI), in
-   * `iconButtonGlyph`'s size and tint: `button.pressed.ink` while selected, the danger tone as
-   * `destructive`. In the terminal, which draws no icons, `accessibilityLabel` is its text.
+   * `iconButtonGlyph`'s size and tint: the danger tone as `destructive`. In the terminal, which
+   * draws no icons, `accessibilityLabel` is its text.
    * @note (`IconNode` or an image source)
    */
   icon?: IconSource;
+  /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed. When
+   * given it wins over an `onPress` Promise still running (`false` shows the button idle again).
+   * @default false
+   */
+  pending?: boolean;
   /** Drawn after `icon`, as given: an icon of your own, a badge. */
   children?: JSX.Element;
 };
 
-/** A square icon button. `selected` (a base prop) shows it as chosen. */
+/** A square icon button. */
 export function IconButton(props: IconButtonProps) {
   const [, rest] = split(props, [
     ...STYLE_KEYS,
     'variant',
     'size',
     'icon',
+    'pending',
     'children',
+    'onPress',
     'onPressDown',
     'onPressUp',
   ]);
+  const tracker = usePressTracker();
+  const pending = () => props.pending ?? tracker.active();
   const options: IconButtonLookOptions = {
-    selected: () => props.selected,
     variant: () => props.variant,
     size: () => props.size,
     disabled: () => props.disabled,
+    pending,
   };
   const look = iconButtonLook(options);
   const glyph = iconButtonGlyph(options);
-  const material = () =>
-    buttonMaterial(
-      props.variant ?? 'ghost',
-      !!props.selected,
-      !!props.disabled,
-    );
-  return stretchButton(props, rest, look, glyph, material);
+  return stretchButton(props, rest, look, glyph, pending, tracker);
 }
 
 /**
@@ -260,8 +273,19 @@ export function IconButton(props: IconButtonProps) {
  */
 export type RoundButtonProps = Omit<
   BaseButtonProps,
-  'children' | 'accessibilityLabel' | 'busy'
+  | 'children'
+  | 'accessibilityLabel'
+  | 'busy'
+  | 'selected'
+  | 'selectedStyle'
+  | 'onPress'
 > & {
+  /**
+   * Runs when pressed; a disabled or pending one does not. A Promise it returns puts the button
+   * in the pending look until it settles — rejected too — and takes no second press meanwhile.
+   * The button handles the rejection by settling; report the error in the handler.
+   */
+  onPress?: () => unknown;
   /** Default `default`, the citrus fill; `secondary` raised.
    * @default "default"
    */
@@ -285,6 +309,11 @@ export type RoundButtonProps = Omit<
    * @note (required: an icon names nothing)
    */
   accessibilityLabel: string;
+  /** Work started by it is going on: a spinner in the icon's place, no presses, not dimmed. When
+   * given it wins over an `onPress` Promise still running (`false` shows the button idle again).
+   * @default false
+   */
+  pending?: boolean;
   /** Drawn after `icon`, as given: a filled icon (`<Icon fill ... />`) or custom glyph. */
   children?: JSX.Element;
 };
@@ -297,20 +326,24 @@ export function RoundButton(props: RoundButtonProps) {
     'size',
     'diameter',
     'icon',
+    'pending',
     'children',
+    'onPress',
     'onPressDown',
     'onPressUp',
   ]);
   const variant = () => props.variant ?? 'default';
+  const tracker = usePressTracker();
+  const pending = () => props.pending ?? tracker.active();
   const options: RoundButtonLookOptions = {
     size: () => props.size,
     diameter: () => props.diameter,
     disabled: () => props.disabled,
+    pending,
   };
   const look = roundButtonLook(variant, options);
   const glyph = roundButtonGlyph(variant, options);
-  const material = () => buttonMaterial(variant(), false, !!props.disabled);
-  return stretchButton(props, rest, look, glyph, material);
+  return stretchButton(props, rest, look, glyph, pending, tracker);
 }
 
 /**
@@ -362,12 +395,33 @@ export function popupTriggerButton(props: PopupTrigger, open: () => boolean) {
           props.accessibilityLabel ??
           (typeof kids === 'string' ? kids : undefined)
         }
-        expanded={Boolean(props.selected) || open()}
+        expanded={open()}
         style={[
           { width: controlHeight.md, paddingHorizontal: 0 },
           props.style ?? null,
         ]}
       />
+    </If>
+  );
+}
+
+/**
+ * The element an overlay's trigger or close part draws: the square `size="icon"` builds (named by
+ * its string child), and otherwise `Action` — a string child's `Button`, or the child itself, pressed
+ * where it lies. `nsh/base` hands its own popovers' trigger element their press; the overlays of this
+ * library own their open state, so the part passes the press here.
+ */
+export function triggerAction(
+  props: PopupTrigger,
+  press: () => void,
+  open: () => boolean,
+) {
+  return (
+    <If
+      when={props.size === 'icon'}
+      else={<Action {...(props as ActionProps)} onPress={press} />}
+    >
+      {popupTriggerButton({ ...props, onPress: press }, open)}
     </If>
   );
 }
@@ -398,8 +452,9 @@ export type ActionProps = Omit<
    */
   variant?: ButtonVariant;
   disabled?: boolean;
-  /** Runs when it is pressed; a disabled one does not. */
-  onPress: () => void;
+  /** Runs when it is pressed; a disabled one does not. A Promise it returns is awaited while the
+   * button child is pending. */
+  onPress: () => unknown;
 };
 
 /**
@@ -484,11 +539,6 @@ export type ButtonSize = 'sm' | 'default' | 'lg';
 export interface ButtonLookOptions {
   /** Default `default`. */
   size?: Live<ButtonSize | undefined>;
-  /** Shown as chosen: what it opens is open (a menu's or a popover's
-   * trigger), or it is the current one of a few. A raised button takes the
-   * `on` fill, a ghost the neutral `accent` fill, a filled one its
-   * pressed shade; no hover while selected. */
-  selected?: Live<boolean | undefined>;
   /** No hover and no press feedback; dimmed to half (`disabledStyle`, shadcn's). */
   disabled?: Live<boolean | undefined>;
   /** Work started by it is going on: no hover and no press feedback, not dimmed. */
@@ -584,7 +634,7 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
  * shades (a raised button's inner shade, a filled one dims). Keyboard
  * focus: `feedback.focusRing()`. Disabled: half opacity, no hover or press (a filled one on the secondary surface, dimmed with its label). Pair it with
  * `buttonLabel` for the label and `buttonGlyph` for an icon. Its fill, edge, corner, ink, weight and opacity in every
- * state are `class` (under NSH's state variants), so an app's `class` overrides them — `selected:bg-primary` on a chosen
+ * state are `class` (under NSH's state variants), so an app's `class` overrides them — `hover:bg-primary` on a
  * button, `text-primary` on its label; the rest is style.
  */
 export function buttonLook(
@@ -600,9 +650,9 @@ export function buttonLook(
 }
 
 /**
- * The label's ink and weight as classes on the button (`text-*`, `selected:` and `active:` ink,
- * `font-*`), the states an app restyles with a `class` of its own; and the fill an open trigger
- * wears, on `aria-expanded:`. The label itself is a `Text` with no colour: it inherits these.
+ * The label's ink and weight as classes on the button (`text-*`, `active:` ink, `font-*`), the
+ * states an app restyles with a `class` of its own; and the fill an open trigger wears, on
+ * `aria-expanded:`. The label itself is a `Text` with no colour: it inherits these.
  */
 function buttonClasses(
   variant: Live<ButtonVariant>,
@@ -611,12 +661,11 @@ function buttonClasses(
   const weight = weightClass(font.weight('label'));
   const v = read(variant) ?? 'secondary';
   const open = openFill(o, v);
-  // One ink while disabled: it must beat the selected and the pressed ink, and two state classes
-  // do not order against each other (a theme that replaces the face dims the content only).
+  // One ink while disabled: it must beat the pressed ink, and two state classes do not order
+  // against each other (a theme that replaces the face dims the content only).
   if (read(o?.disabled)) return [inkClass(feedback.disabled.ink), weight, open];
   return [
     inkClass(buttonInkAt(v, 'rest')),
-    inkClass(buttonInkAt(v, 'selected'), 'selected'),
     inkClass(buttonInkAt(v, 'active'), 'active'),
     weight,
     open,
@@ -632,12 +681,7 @@ function openFill(
   o: ButtonLookOptions | undefined,
   variant: ButtonVariant | undefined,
 ) {
-  if (
-    read(o?.disabled) ||
-    read(o?.pending) ||
-    read(o?.selected) ||
-    !read(o?.expanded)
-  ) {
+  if (read(o?.disabled) || read(o?.pending) || !read(o?.expanded)) {
     return undefined;
   }
   if (variant !== 'outline' && variant !== 'ghost' && variant !== 'secondary')
@@ -667,43 +711,8 @@ function buttonStyles(
         ...buttonStateTransition(),
       };
     },
-    /**
-     * The face while chosen, as `selected:` classes (the theme's `button.pressed.*` ground, a
-     * filled button's dimmed fill, a destructive one's tinted ground); its shade is the part no
-     * class draws, worn while `selected` as `selectedStyle`.
-     */
-    get selectedStyle(): ViewStyle | undefined {
-      const variant = v();
-      // A disabled filled button turns over to the secondary face whole, and a theme that
-      // replaces a disabled face paints its own: either wins over the chosen one.
-      if (
-        read(o?.disabled) &&
-        (feedback.disabled.replaceFace || filled(variant))
-      ) {
-        return undefined;
-      }
-      if (filled(variant)) {
-        return {
-          ...surface('primary').style,
-          opacity: feedback.selectedFaceOpacity,
-        };
-      }
-      if (variant === 'destructive') {
-        const look = control('button').destructive;
-        return {
-          boxShadow: look.style.boxShadow,
-          backgroundColor: alpha(
-            colors.destructive,
-            feedback.selectedDestructiveTint,
-          ),
-          backgroundImage: 'none',
-          borderColor: look.edge ?? 'transparent',
-        };
-      }
-      return control('button').pressed.style;
-    },
     get hoverStyle(): ViewStyle | undefined {
-      if (idle() || read(o?.selected)) return undefined;
+      if (idle()) return undefined;
       return hoverFill(v());
     },
     get activeStyle(): ViewStyle | undefined {
@@ -779,14 +788,14 @@ export type IconButtonSize = 'xs' | 'sm' | 'default' | 'lg';
 
 /** Options of `iconButtonLook` and `iconButtonGlyph`. */
 export interface IconButtonLookOptions {
-  /** Chosen (a favorite, a shown sidebar): the theme's `button.pressed.*` ground and ink, no hover. */
-  selected?: Live<boolean | undefined>;
   /** `ghost` (default): bare until the pointer is over it; `secondary`: raised; `outline`: bare with a `border` edge; `destructive`: its icon in the danger tone, the tone's tint under the pointer. Read where the look is applied, so a variant the app changes follows. */
   variant?: Live<IconButtonVariant | undefined>;
   /** Default `default`: 28 points across with a pointer, 40 on a touch screen (`xs` … `lg` a step either side). */
   size?: Live<IconButtonSize | undefined>;
   /** No hover and no press feedback; dimmed to half. */
   disabled?: Live<boolean | undefined>;
+  /** Work started by it is going on: no hover and no press feedback, not dimmed. */
+  pending?: Live<boolean | undefined>;
 }
 
 /**
@@ -795,8 +804,7 @@ export interface IconButtonLookOptions {
  * 40 on a touch screen, 44 in Apple's metrics; a hit slop makes 44),
  * `buttonCorner(size)`; `size` reads the control heights (20 / 24 / 28 / 32
  * with a pointer). A ghost by default, raised as
- * `secondary`, the danger tone's under the pointer as `destructive`; `selected`
- * takes the theme's `button.pressed.*` look. Pressed it sinks by `press.compactScale` (none with reduced
+ * `secondary`, the danger tone's under the pointer as `destructive`. Pressed it sinks by `press.compactScale` (none with reduced
  * motion). The terminal sizes it to its label.
  */
 export function iconButtonLook(o: IconButtonLookOptions = {}) {
@@ -811,19 +819,15 @@ export function iconButtonLook(o: IconButtonLookOptions = {}) {
 /**
  * An icon button's ink as classes on the button: the glyph is told its tint (`iconButtonGlyph`), and
  * text or a `children` of the app's drawn in it inherits these. One ink while disabled, as a
- * `disabled:` class does not order against the chosen one's.
+ * `disabled:` class does not order against a variant's.
  */
 function iconButtonClasses(o: IconButtonLookOptions): (string | undefined)[] {
   if (read(o.disabled)) return [inkClass(feedback.disabled.ink)];
-  return [
-    inkClass(iconButtonInk(o)),
-    inkClass(iconButtonInk(o, true), 'selected'),
-  ];
+  return [inkClass(iconButtonInk(o))];
 }
 
-/** The ink of an icon button's content: the chosen ink while `selected`, else the variant's. */
-function iconButtonInk(o: IconButtonLookOptions, selected = false): string {
-  if (selected) return control('button').pressed.ink;
+/** The ink of an icon button's content: the variant's. */
+function iconButtonInk(o: IconButtonLookOptions): string {
   if (read(o.variant) === 'destructive') return colors.destructive;
   if (read(o.variant) === 'secondary') return control('button').secondary.ink;
   return read(o.variant) === 'outline'
@@ -853,18 +857,8 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
         ...buttonStateTransition(),
       };
     },
-    /** The chosen ground as `selected:` classes: the theme's `button.pressed.*`, bare of the varied face's edge and shade. */
-    get selectedStyle(): ViewStyle | undefined {
-      // A theme that replaces a disabled face paints its own: it wins over the chosen ground.
-      if (read(o.disabled) && feedback.disabled.replaceFace) return undefined;
-      return {
-        borderColor: 'transparent',
-        boxShadow: 'none',
-        ...control('button').pressed.style,
-      };
-    },
     get hoverStyle(): ViewStyle | undefined {
-      if (read(o.selected) || read(o.disabled)) return undefined;
+      if (read(o.disabled) || read(o.pending)) return undefined;
       if (feedback.hoverOverlay > 0) {
         return feedback.hoverStyle(
           destructive()
@@ -881,26 +875,21 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
           : feedback.hoverStyle();
     },
     get activeStyle(): ViewStyle | undefined {
-      if (read(o.disabled)) return undefined;
-      const selected = !!read(o.selected);
-      const intent = selected
-        ? 'primary'
-        : destructive()
-          ? 'destructive'
-          : raised() || (outline() && control('button').outline.face)
-            ? 'surface'
-            : outline()
-              ? 'outline'
-              : 'ghost';
+      if (read(o.disabled) || read(o.pending)) return undefined;
+      const intent = destructive()
+        ? 'destructive'
+        : raised() || (outline() && control('button').outline.face)
+          ? 'surface'
+          : outline()
+            ? 'outline'
+            : 'ghost';
       const pressed = feedback.press(intent, {
         compact: true,
-        ink: selected
-          ? 'primary-foreground'
-          : destructive()
-            ? 'destructive'
-            : raised()
-              ? 'primary-foreground'
-              : 'foreground',
+        ink: destructive()
+          ? 'destructive'
+          : raised()
+            ? 'primary-foreground'
+            : 'foreground',
         outlineBorder: control('button').outlineEdge,
       }).activeStyle;
       const style =
@@ -932,7 +921,7 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
   };
 }
 
-/** The icon of an `iconButtonLook` of the same options: 15 points with a pointer, 18 on a touch screen (`xs` and `lg` a step either side); `button.pressed.ink` when `selected`, else the variant's (the danger tone's, the text's raised, muted bare). */
+/** The icon of an `iconButtonLook` of the same options: 15 points with a pointer, 18 on a touch screen (`xs` and `lg` a step either side); the variant's ink (the danger tone's, the text's raised, muted bare). */
 export function iconButtonGlyph(o: IconButtonLookOptions = {}) {
   return {
     get size() {
@@ -942,7 +931,7 @@ export function iconButtonGlyph(o: IconButtonLookOptions = {}) {
       if (read(o.disabled)) {
         return feedback.disabled.ink;
       }
-      return iconButtonInk(o, !!read(o.selected));
+      return iconButtonInk(o);
     },
   };
 }
@@ -958,6 +947,8 @@ export interface RoundButtonLookOptions {
   diameter?: Live<number | undefined>;
   /** No hover and no press feedback; dimmed to half. */
   disabled?: Live<boolean | undefined>;
+  /** Work started by it is going on: no hover and no press feedback, not dimmed. */
+  pending?: Live<boolean | undefined>;
 }
 
 /** The icon of a `roundButtonLook` of the same options: 42% of its diameter, on the fill's color. */
@@ -1026,12 +1017,12 @@ function stateShade(style: ViewStyle): ViewStyle {
 
 /**
  * A look's styles as the props a control wears: the fill, edge, corner, ink, weight and opacity of
- * the resting, `selected`, `hover`, `active`, `focus-visible` and `disabled` states as `class` (so an
+ * the resting, `hover`, `active`, `focus-visible` and `disabled` states as `class` (so an
  * app's `class`, which comes after it, overrides them, as in `hover:bg-destructive`), and the rest
  * as style: what a class cannot say, such as a press transform or a shade. `corner` is the corners
  * a material face under the content follows; `extra` is style the caller adds over the look's
  * resting style; `classes` is the host's own classes for the states a look splits itself (ink and
- * weight, a chosen ground that is not `selectedStyle`), read in place of the look's state classes.
+ * weight), read in place of the look's state classes.
  */
 function lookAsClasses(
   looks: LookStates,
@@ -1041,10 +1032,6 @@ function lookAsClasses(
 ) {
   // Each part of the look is split once per read: its class and its rest both come from that split.
   const face = computed(() => lookClasses(looks.style));
-  const selected = computed(() => lookClasses(looks.selectedStyle));
-  const selectedClass = computed(() =>
-    lookClasses(looks.selectedStyle, 'selected'),
-  );
   const hoverClass = computed(() => lookClasses(looks.hoverStyle, 'hover'));
   const activeClass = computed(() => lookClasses(looks.activeStyle, 'active'));
   const focusVisible = computed(() => lookClasses(looks.focusVisibleStyle));
@@ -1059,7 +1046,6 @@ function lookAsClasses(
     get class(): string {
       return [
         face().class,
-        selectedClass().class,
         ...(classes?.() ?? []),
         hoverClass().class,
         activeClass().class,
@@ -1071,10 +1057,6 @@ function lookAsClasses(
     },
     get style(): ViewStyle {
       return { ...face().rest, ...extra?.() };
-    },
-    /** The chosen face's shade, worn while `selected` (its fill and edge are `selected:` classes). */
-    get selectedStyle(): ViewStyle | undefined {
-      return selected().rest;
     },
     get hoverStyle(): ViewStyle | undefined {
       return hoverClass().rest;
@@ -1098,18 +1080,51 @@ function lookAsClasses(
 }
 
 /**
- * A look's states, plus the face it wears while chosen: `selectedStyle` splits into `selected:`
- * classes and the shade a class cannot draw, which the base button wears as `selectedStyle`.
+ * Runs a press handler, holding a running Promise in `active()` until it settles (resolved or
+ * rejected) and keeping concurrent runs counted. A Promise is handled here, so the rejection does
+ * not surface as unhandled; the handler reports its own error. Cleanup stops updates after
+ * unmount.
  */
-interface LookStates extends PressStretchLook {
-  readonly selectedStyle?: ViewStyle;
+function usePressTracker() {
+  const active = signal(false);
+  let runs = 0;
+  let alive = true;
+  cleanup(() => {
+    alive = false;
+  });
+  return {
+    active,
+    run(handler: (() => unknown) | undefined) {
+      const result = handler?.();
+      if (!isThenable(result)) return;
+      runs += 1;
+      active.set(true);
+      const finish = () => {
+        runs -= 1;
+        if (alive && runs === 0) active.set(false);
+      };
+      try {
+        result.then(finish, finish);
+      } catch (error) {
+        finish();
+        throw error;
+      }
+    },
+  };
 }
+
+type PressTracker = ReturnType<typeof usePressTracker>;
+
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+  value != null && typeof (value as { then?: unknown }).then === 'function';
+
+/** A look's states. */
+type LookStates = PressStretchLook;
 
 /** The style props a look fills: the shell writes each as its own prop, never as a
  * spread object, which is read once and keeps the appearance it was built in. */
 const STYLE_KEYS = [
   'style',
-  'selectedStyle',
   'hoverStyle',
   'activeStyle',
   'focusVisibleStyle',
@@ -1127,11 +1142,12 @@ type StretchButtonProps = Pick<
   | 'children'
   | 'hitSlop'
   | 'style'
-  | 'selectedStyle'
   | 'hoverStyle'
   | 'activeStyle'
   | 'focusVisibleStyle'
   | 'disabledStyle'
+  | 'pending'
+  | 'onPress'
   | 'onPressDown'
   | 'onPressUp'
   | 'ref'
@@ -1145,7 +1161,6 @@ type StretchButtonLook = Pick<
   | 'class'
   | 'corner'
   | 'style'
-  | 'selectedStyle'
   | 'hoverStyle'
   | 'activeStyle'
   | 'focusVisibleStyle'
@@ -1170,35 +1185,44 @@ function stretchButton(
   rest: BaseButtonProps,
   look: StretchButtonLook,
   glyph: StretchButtonGlyph,
-  material: () => ResolvedSurface | null,
+  pending: () => boolean,
+  tracker: PressTracker,
 ): JSX.Element {
   const stretch = pressStretch({ compact: true });
+  const grow = growOn(() => (pending() ? 'pending' : props.icon));
   const content = (
     <>
-      <If when={props.icon}>
-        <IconLabel
-          icon={props.icon!}
-          label={props.accessibilityLabel}
-          size={glyph.size}
-          tint={glyph.tint}
-          class={tintClass(props.class)}
-        />
+      <If when={pending() || props.icon}>
+        <View style={grow}>
+          <If
+            when={pending()}
+            else={
+              <IconLabel
+                icon={props.icon!}
+                label={props.accessibilityLabel}
+                size={glyph.size}
+                tint={glyph.tint}
+                class={tintClass(props.class)}
+              />
+            }
+          >
+            <Spinner diameter={glyph.size} tint={glyph.tint} />
+          </If>
+        </View>
       </If>
-      {props.children}
+      {!pending() ? props.children : null}
     </>
   );
   return (
     <BaseButton
       {...rest}
-      {...pressStretchControl(stretch, props, look)}
+      {...pressStretchControl(stretch, props, look, {
+        pressable: () => !pending(),
+      })}
       class={joinClass(look.class, props.class)}
-      selectedStyle={[look.selectedStyle, props.selectedStyle ?? null]}
+      busy={pending()}
+      onPress={() => !pending() && tracker.run(props.onPress)}
     >
-      <MaterialLayer
-        look={() => material()}
-        corner={() => ({ ...look.corner, ...classCornerStyle(props.class) })}
-        uniforms={{ pressLight: stretch.light }}
-      />
       <PressStretchContent
         stretch={stretch}
         layout={ICON_CONTENT}
@@ -1216,23 +1240,20 @@ const dimensions = (o?: ButtonLookOptions) =>
 
 const filled = (variant: ButtonVariant) => variant === 'default';
 
-/** A button's label ink, as the token the state layers mix (a theme that swaps fills draws none). */
 /**
  * The ink a state layer mixes into a button's face: the pair of the face it is drawn on. A filled
  * button's is its primary face's, a secondary button's the `secondary` fill's own where the theme
  * fills with that colour (else the text's), and a bare variant's the text's.
  */
-const buttonInk = (variant: ButtonVariant, selected = false): AnyColorKey =>
+const buttonInk = (variant: ButtonVariant): AnyColorKey =>
   filled(variant)
     ? 'primary-foreground'
     : variant === 'destructive'
       ? 'destructive'
-      : (variant === 'secondary' || variant === 'outline') && selected
-        ? 'primary-foreground'
-        : variant === 'secondary' &&
-            control('button').secondary.face?.color === colors.secondary
-          ? 'secondary-foreground'
-          : 'foreground';
+      : variant === 'secondary' &&
+          control('button').secondary.face?.color === colors.secondary
+        ? 'secondary-foreground'
+        : 'foreground';
 
 /** A secondary button's resting layer: its face, edge, and shade (`none` where flat). */
 function secondaryStyle(): ViewStyle {
@@ -1247,10 +1268,11 @@ function secondaryHoverStyle(): ViewStyle {
 /** The fill a pointer would add to a variant, with no colour of its own. */
 function hoverFill(variant: ButtonVariant): ViewStyle | undefined {
   if (feedback.hoverOverlay > 0) {
-    return feedback.hoverStyle(buttonInk(variant, false));
+    return feedback.hoverStyle(buttonInk(variant));
   }
   if (filled(variant)) return { opacity: feedback.hoverFaceOpacity };
   if (variant === 'destructive') {
+    // The theme states this wash as a share of the danger tone: `feedback.hoverDestructiveTint`.
     return {
       backgroundColor: alpha(colors.destructive, feedback.hoverDestructiveTint),
     };
@@ -1262,7 +1284,7 @@ function hoverFill(variant: ButtonVariant): ViewStyle | undefined {
 }
 
 /** The fill, edge and shade of a variant at rest: the face every other state paints over. A
- * disabled button's own face is `disabledFace`, and the chosen one is `selectedStyle`. */
+ * disabled button's own face is `disabledFace`. */
 function restFace(variant: ButtonVariant): ViewStyle {
   if (filled(variant)) return { ...surface('primary').style, opacity: 1 };
   if (variant === 'destructive') return control('button').destructive.style;
@@ -1306,8 +1328,8 @@ const replacedFace = (style: ViewStyle): ViewStyle => ({
   backgroundImage: style.backgroundImage ?? 'none',
 });
 
-/** The states a button's ink is read in: the rest look, chosen, pressed and disabled. */
-type ButtonInkState = 'rest' | 'selected' | 'active' | 'disabled';
+/** The states a button's ink is read in: the rest look, pressed and disabled. */
+type ButtonInkState = 'rest' | 'active' | 'disabled';
 
 /**
  * The color a variant's label and glyph take in a state: the ink class on the button, and the tint
@@ -1321,8 +1343,6 @@ function buttonInkAt(variant: ButtonVariant, state: ButtonInkState): string {
       : surface('primary').ink;
   }
   if (variant === 'destructive') return control('button').destructive.ink;
-  // Every other variant wears the theme's `button.pressed.*` ground while chosen, so its ink.
-  if (state === 'selected') return control('button').pressed.ink;
   if (state === 'active') return feedback.pressedInk('surface');
   // A secondary button sits on the theme's secondary face, whose ink the theme states (the raised
   // surface's, or the `secondary` fill's pair); the bare variants take the text's.
@@ -1337,9 +1357,7 @@ function ink(live: Live<ButtonVariant>, o?: ButtonLookOptions) {
     ? 'disabled'
     : read(o?.pressed)
       ? 'active'
-      : read(o?.selected)
-        ? 'selected'
-        : 'rest';
+      : 'rest';
   return buttonInkAt(read(live) ?? 'secondary', state);
 }
 
@@ -1421,6 +1439,7 @@ function roundButtonStyles(
   o: RoundButtonLookOptions = {},
 ) {
   const primary = () => read(variant) === 'default';
+  const idle = () => read(o.disabled) || read(o.pending);
   return {
     get style(): ViewStyle {
       const diameter = roundDiameter(o);
@@ -1442,7 +1461,7 @@ function roundButtonStyles(
         : disabledFade();
     },
     get hoverStyle(): ViewStyle | undefined {
-      if (read(o.disabled)) return undefined;
+      if (idle()) return undefined;
       if (feedback.hoverOverlay > 0) {
         return feedback.hoverStyle(
           primary() ? 'primary-foreground' : 'foreground',
@@ -1453,7 +1472,7 @@ function roundButtonStyles(
         : secondaryHoverStyle();
     },
     get activeStyle(): ViewStyle | undefined {
-      if (read(o.disabled)) return undefined;
+      if (idle()) return undefined;
       const pressed = feedback.press(primary() ? 'primary' : 'surface', {
         compact: true,
         ink: 'primary-foreground',

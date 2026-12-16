@@ -43,6 +43,7 @@ export interface Palette {
   mutedForeground: string;
   primary: string;
   primaryForeground: string;
+  primaryInk: string;
   secondary: string;
   secondaryForeground: string;
   accent: string;
@@ -52,16 +53,10 @@ export interface Palette {
   input: string;
   ring: string;
   info: string;
-  infoForeground: string;
   success: string;
-  successForeground: string;
   warning: string;
-  warningForeground: string;
   destructive: string;
-  destructiveForeground: string;
   scrim: string;
-  media: string;
-  onMedia: string;
 }
 
 /** Palette role. NSH's default `Tokens` omits several of these until a `theme.json` adds them. */
@@ -82,6 +77,7 @@ const COLOR_TOKENS = {
   mutedForeground: 'muted-foreground',
   primary: 'primary',
   primaryForeground: 'primary-foreground',
+  primaryInk: 'primary-ink',
   secondary: 'secondary',
   secondaryForeground: 'secondary-foreground',
   accent: 'accent',
@@ -91,31 +87,22 @@ const COLOR_TOKENS = {
   input: 'input',
   ring: 'ring',
   info: 'info',
-  infoForeground: 'info-foreground',
   success: 'success',
-  successForeground: 'success-foreground',
   warning: 'warning',
-  warningForeground: 'warning-foreground',
   destructive: 'destructive',
-  destructiveForeground: 'destructive-foreground',
   scrim: 'scrim',
-  media: 'media',
-  onMedia: 'on-media',
 } as unknown as Record<ColorRole, keyof Tokens>;
 
 /**
- * The ink a paired or status fill takes where the app's `theme.json` predates these keys: the ink
- * those faces wore then (the theme's own text on its ground).
+ * The ink a paired fill takes where the app's `theme.json` predates these keys: the ink those faces
+ * wore then (the theme's own text on its ground).
  */
 const INK_FALLBACKS: Partial<Record<ColorRole, ColorRole>> = {
+  primaryInk: 'primary',
   cardForeground: 'foreground',
   popoverForeground: 'foreground',
   secondaryForeground: 'foreground',
   accentForeground: 'foreground',
-  infoForeground: 'foreground',
-  successForeground: 'foreground',
-  warningForeground: 'foreground',
-  destructiveForeground: 'foreground',
 };
 
 /** Palette colors read reactively from active `theme.json` tokens. */
@@ -216,22 +203,17 @@ export type Tone = 'neutral' | 'primary' | ToneColorKey;
 const PAIRED_INK = {
   secondary: 'secondaryForeground',
   accent: 'accentForeground',
-  info: 'infoForeground',
-  success: 'successForeground',
-  warning: 'warningForeground',
-  destructive: 'destructiveForeground',
-} as const satisfies Record<'secondary' | 'accent' | ToneColorKey, ColorRole>;
+} as const satisfies Record<'secondary' | 'accent', ColorRole>;
 
 /**
- * The ink that pairs with a fill the theme names one for (`secondary`, `accent`, each status tone),
- * and `undefined` for any other fill: a tint or a wash of another colour, whose content keeps the
- * ink it has. `fill` is the colour the view is painted in, resolved or a token (the two name the
- * same fill where a theme aliases one to the other, as every theme aliases `muted` to
- * `secondary`).
+ * The ink that pairs with a fill the theme names one for (`secondary`, `accent`), and `undefined`
+ * for any other fill: a tint or a wash of another colour, whose content keeps the ink it has.
+ * `fill` is the colour the view is painted in, resolved or a token (the two name the same fill
+ * where a theme aliases one to the other, as every theme aliases `muted` to `secondary`).
  */
 export function pairedInk(
   fill: string | null | undefined,
-  role: 'secondary' | 'accent' | ToneColorKey,
+  role: 'secondary' | 'accent',
 ): string | undefined {
   if (fill === null || fill === undefined) return undefined;
   if (resolveColor(fill) !== resolveColor(colors[role])) return undefined;
@@ -240,11 +222,23 @@ export function pairedInk(
 
 /** Semantic text/border color for a UI tone. */
 export const toneColor = (tone: Tone): string =>
-  tone === 'neutral' ? colors.mutedForeground : colors[tone];
+  tone === 'neutral'
+    ? colors.mutedForeground
+    : tone === 'primary'
+      ? colors.primaryInk
+      : colors[tone];
 
-/** Subtle background tint for a UI tone. */
+/**
+ * Subtle background tint for a UI tone: the tone's color as a low wash, so it reads on any surface
+ * it lands on (a card, a well, a muted block). `neutral` washes its `toneColor`, `muted-foreground`.
+ */
 export const toneTint = (tone: Tone): string =>
-  tone === 'neutral' ? colors.secondary : tints[tone];
+  tone === 'neutral'
+    ? alpha(
+        colors.mutedForeground,
+        activeSpec().tokens.tintAlpha[isDark() ? 'dark' : 'light'],
+      )
+    : tints[tone];
 
 const THEME_COLOR_TOKENS = new Set<string>([
   'background',
@@ -257,6 +251,7 @@ const THEME_COLOR_TOKENS = new Set<string>([
   'muted-foreground',
   'primary',
   'primary-foreground',
+  'primary-ink',
   'secondary',
   'secondary-foreground',
   'accent',
@@ -266,16 +261,10 @@ const THEME_COLOR_TOKENS = new Set<string>([
   'input',
   'ring',
   'info',
-  'info-foreground',
   'success',
-  'success-foreground',
   'warning',
-  'warning-foreground',
   'destructive',
-  'destructive-foreground',
   'scrim',
-  'media',
-  'on-media',
 ]);
 
 /** Resolve any `ColorExpr` (or mode-wrapped color) to a CSS color string, or `null` for `"none"`. */
@@ -308,6 +297,8 @@ function resolveColor0(
   const unwrapped = readMode(expr);
   if (unwrapped === null || unwrapped === 'none') return null;
   if (typeof unwrapped === 'string') {
+    if (unwrapped === 'primary-ink')
+      return (readToken(unwrapped) ?? readToken('primary')) as string;
     if (THEME_COLOR_TOKENS.has(unwrapped))
       return readToken(unwrapped) as string;
     return resolveTokenAliases(unwrapped);
@@ -316,9 +307,12 @@ function resolveColor0(
     return resolveTintValue(unwrapped.tint, unwrapped.alpha);
   }
   if ('color' in unwrapped) {
-    const base = THEME_COLOR_TOKENS.has(unwrapped.color)
-      ? (readToken(unwrapped.color) as string)
-      : resolveTokenAliases(unwrapped.color);
+    const base =
+      unwrapped.color === 'primary-ink'
+        ? ((readToken('primary-ink') ?? readToken('primary')) as string)
+        : THEME_COLOR_TOKENS.has(unwrapped.color)
+          ? (readToken(unwrapped.color) as string)
+          : resolveTokenAliases(unwrapped.color);
     return unwrapped.alpha === undefined ? base : alpha(base, unwrapped.alpha);
   }
   return null;

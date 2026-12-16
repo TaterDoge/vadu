@@ -64,7 +64,7 @@ export function TranslateTextToolbar(props: {
   }
 
   return (
-    <View class="mx-1 shrink-0 flex-row items-center gap-1">
+    <View class="mx-1 shrink-0 flex-row items-center gap-1" focusable={false}>
       <IconButton
         size="sm"
         accessibilityLabel={

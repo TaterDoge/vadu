@@ -11,7 +11,7 @@ import { useTranslationWorkspace } from '../translation-workspace';
 export function TranslationLanguages() {
   const { languages: selection, translation } = useTranslationWorkspace();
   return (
-    <View class="shrink-0 flex-row items-center gap-2">
+    <View class="shrink-0 flex-row items-center gap-2" focusable={false}>
       <LanguagePicker
         items={selection.sourceItems()}
         value={selection.source()}
@@ -23,7 +23,9 @@ export function TranslationLanguages() {
         testID="translation-source-language"
         accessibilityLabel="源语言"
       />
-      <Icon icon={ArrowRight} size={14} tint={colors.mutedForeground} />
+      <View testID="translation-language-arrow" focusable={false}>
+        <Icon icon={ArrowRight} size={14} tint={colors.mutedForeground} />
+      </View>
       <LanguagePicker
         items={languages}
         value={selection.target()}

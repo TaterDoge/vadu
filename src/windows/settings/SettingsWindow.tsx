@@ -12,6 +12,7 @@ import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
 import { createNavStack, NavPage, NavStack } from '@/components/ui/nav-stack';
+import { WindowResizeEdges } from '@/components/ui/title-bar';
 import { Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
@@ -102,13 +103,16 @@ export function SettingsWindow() {
       testID="settings-center"
       role="region"
       accessibilityLabel="设置中心"
-      class="min-h-0 flex-1 flex-row bg-background"
-      style={{
-        paddingTop: 'env(safe-area-inset-top)',
-        paddingRight: 'env(safe-area-inset-right)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-        paddingLeft: 'env(safe-area-inset-left)',
-      }}
+      class="min-h-0 flex-1 flex-row overflow-hidden bg-background"
+      style={[
+        rounded(shape.container),
+        {
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingRight: 'env(safe-area-inset-right)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingLeft: 'env(safe-area-inset-left)',
+        },
+      ]}
     >
       <SettingsSidebar
         pages={settingsPages}
@@ -141,6 +145,7 @@ export function SettingsWindow() {
         </NavStack>
       </View>
       <Toaster />
+      <WindowResizeEdges />
     </View>
   );
 }

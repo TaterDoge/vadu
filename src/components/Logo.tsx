@@ -1,15 +1,30 @@
-import { Image, Text, View } from 'nsh';
+import { appInfo, Image, Text, View } from 'nsh';
 
 import appIcon from '@/assets/icon.png';
 
-/** 品牌区：展开时显示名称，折叠时只留居中的图标。 */
+function Version(props: { updateAvailable: boolean }) {
+  const { version } = appInfo();
+  return (
+    <If when={version}>
+      <View class="flex-row items-center gap-2">
+        <Text class="text-xs text-muted-foreground">{`v${version}`}</Text>
+        <If when={props.updateAvailable}>
+          <Text class="rounded-full bg-primary px-2 text-xs text-primary-foreground">
+            有新版本
+          </Text>
+        </If>
+      </View>
+    </If>
+  );
+}
+
 export function Logo(props: { expanded: () => boolean }) {
   return (
     <View
-      class="flex-row items-center gap-3 pt-10 pb-8"
+      class="flex-row items-center gap-2 pt-5 pb-5"
       style={{
         justifyContent: props.expanded() ? 'flex-start' : 'center',
-        paddingHorizontal: props.expanded() ? 20 : 0,
+        paddingHorizontal: props.expanded() ? 16 : 0,
       }}
     >
       <Image
@@ -17,12 +32,12 @@ export function Logo(props: { expanded: () => boolean }) {
         src={appIcon}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: 32, height: 32 }}
+        style={{ width: 44, height: 44 }}
       />
       <If when={props.expanded()}>
         <View>
-          <Text class="text-base font-semibold text-foreground">vadu</Text>
-          <Text class="text-xs text-muted-foreground">管理面板</Text>
+          <Text class="text-xl font-semibold text-foreground">vadu</Text>
+          <Version updateAvailable={false} />
         </View>
       </If>
     </View>

@@ -3,7 +3,8 @@ import { base } from '../lib/ui/base';
  * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v7
  * override over `base` (`docs/theme.md`).
  */
-import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
+import { GLASS_EDGE } from '../lib/ui/materials';
+import { defineTheme } from '../lib/ui/schema';
 
 /**
  * `systemBlue` is the platform's own link and accent ink; it is 4.02:1 on the light page and 3.82:1
@@ -11,46 +12,6 @@ import { defineTheme, type MaterialSpec } from '../lib/ui/schema';
  */
 const APPLE_ACCENT_INK =
   "Apple systemBlue (#007AFF) links and accents: the platform's colour stays as drawn at 4.02:1 on the light page (3.82:1 on the dark popover), below the 4.5 text floor";
-
-const sheen = (mode: 'light' | 'dark') =>
-  [
-    {
-      y: 1,
-      blur: 0,
-      color: mode === 'light' ? 'oklch(1 0 0 / 0.55)' : 'oklch(1 0 0 / 0.16)',
-    },
-  ] as const;
-
-/**
- * Apple's reading panels (menus, popovers, dialogs, sheets): `vibrancy`, the system backdrop
- * material, with no refraction. Where the backdrop blur is missing the fill still reads on its own.
- */
-function appleVibrancy(
-  variant: 'thin' | 'regular' | 'thick',
-  mode: 'light' | 'dark',
-): MaterialSpec {
-  return { preset: `vibrancy/${variant}`, sheen: sheen(mode) };
-}
-
-/**
- * The decorative `glass` layer: Liquid Glass `clear`. Native `glassEffect` where the system has it
- * (macOS 26+, iOS 26+), the refraction shader elsewhere. Omits `macos.backdrop` so macOS draws
- * `NSGlassEffectView`.
- */
-function appleGlass(mode: 'light' | 'dark'): MaterialSpec {
-  return {
-    preset: 'liquid-glass/clear',
-    native: true,
-    backdrop: { blur: 26, saturate: 2 },
-    fallbackOpacity: 0.78,
-    sheen: sheen(mode),
-    optics: {
-      convexity: 1,
-      dispersion: 0.12,
-      rim: { width: 1.22, shine: { light: 0.3, dark: 0.13 } },
-    },
-  };
-}
 
 export const apple = defineTheme({
   id: 'apple',
@@ -133,8 +94,15 @@ export const apple = defineTheme({
   surfaces: {
     card: { shadow: null },
     chrome: {
-      light: { background: 'oklch(0.96257 0.00665 286.274)', border: 'line' },
-      dark: { background: 'oklch(0.22728 0.00382 286.092)', border: 'line' },
+      glass: { level: 'regular' },
+      light: {
+        background: 'oklch(0.96257 0.00665 286.274)',
+        border: GLASS_EDGE.light,
+      },
+      dark: {
+        background: 'oklch(0.22728 0.00382 286.092)',
+        border: GLASS_EDGE.dark,
+      },
     },
     inset: {
       border: 'input',
@@ -143,65 +111,27 @@ export const apple = defineTheme({
       dark: { background: 'oklch(0.29471 0.00718 285.951)' },
     },
     raised: {
-      background: { color: 'secondary', alpha: 0.72 },
-      light: {
-        border: 'transparent',
-        material: appleVibrancy('thin', 'light'),
-      },
-      dark: {
-        border: 'transparent',
-        material: appleVibrancy('thin', 'dark'),
-      },
+      light: { border: 'transparent' },
+      dark: { border: 'transparent' },
     },
-    // Reading panels (menus, popovers, dialogs, tooltips) carry no `liquid-glass` refraction and keep a
-    // fill that reads on its own: where the backdrop blur is missing (Safari on the web), the content
-    // behind must not show through the text, and the refraction pass drew a light, inverted panel
-    // there (#507). Only the decorative `glass` layer refracts.
+    // Reading panels (menus, popovers, dialogs, tooltips) are glass on the allowed roles; the fill
+    // is opaque and the runtime tints it by the glass level.
     overlay: {
-      border: 'transparent',
-      light: {
-        background: { color: 'popover', alpha: 0.88 },
-        material: appleVibrancy('regular', 'light'),
-      },
-      dark: {
-        background: { color: 'popover', alpha: 0.88 },
-        material: appleVibrancy('regular', 'dark'),
-      },
+      glass: { level: 'regular' },
+      light: { border: 'transparent' },
+      dark: { border: 'transparent' },
     },
     modal: {
-      border: 'transparent',
-      light: {
-        background: { color: 'card', alpha: 0.9 },
-        material: appleVibrancy('thick', 'light'),
-      },
-      dark: {
-        background: { color: 'popover', alpha: 0.9 },
-        material: appleVibrancy('thick', 'dark'),
-      },
+      glass: { level: 'thick' },
+      light: { border: 'transparent' },
+      dark: { background: 'popover', border: 'transparent' },
     },
     hint: {
-      background: { color: 'popover', alpha: 0.88 },
-      border: 'transparent',
-      light: {
-        material: appleVibrancy('regular', 'light'),
-      },
-      dark: {
-        material: appleVibrancy('regular', 'dark'),
-      },
+      glass: { level: 'regular' },
+      light: { border: 'transparent' },
+      dark: { border: 'transparent' },
     },
-    glass: {
-      background: { color: 'popover', alpha: 0.6 },
-      // Clears the base `blur(20px)` so this layer's material writes `blur(26px) saturate(200%)`.
-      backdropFilter: null,
-      light: {
-        background: { color: 'popover', alpha: 0.6 },
-        material: appleGlass('light'),
-      },
-      dark: {
-        background: { color: 'popover', alpha: 0.6 },
-        material: appleGlass('dark'),
-      },
-    },
+    glass: {},
     primary: {
       shadow: null,
       light: { gradient: null, border: 'transparent' },
@@ -266,7 +196,7 @@ export const apple = defineTheme({
         lg: { pointer: 'full', touch: 'full' },
       },
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
-      pressed: { face: 'primary' },
+      pressed: { face: 'primary', ink: 'primary-foreground' },
       secondary: { face: 'secondary', edge: 'none' },
       destructive: { edge: 'none' },
       shade: 'none',
@@ -278,6 +208,7 @@ export const apple = defineTheme({
         color: { light: 'border', dark: 'input' },
         bottom: { light: 'border', dark: 'input' },
       },
+      hover: { edge: 'muted-foreground' },
       focus: { color: 'ring' },
     },
     choice: {
@@ -314,6 +245,7 @@ export const apple = defineTheme({
       shade: 'none',
       edge: { color: 'none' },
     },
+    fill: { gradient: null, edge: 'none', highlight: 'none' },
     slider: {
       height: { pointer: 4, touch: 6 },
       band: { pointer: 24 },
@@ -328,7 +260,13 @@ export const apple = defineTheme({
     },
     progress: { height: 8 },
     spinner: { trackOpacity: 0 },
-    list: { item: { edge: 'none' } },
+    // AppKit source-list selection is the emphasized accent selection when the list has focus; the
+    // inherited `selected` primary tint takes that choice rather than
+    // unemphasizedSelectedContentBackgroundColor.
+    list: {
+      item: { edge: 'none' },
+      option: { highlight: 'accent', edge: 'none' },
+    },
     // UISegmentedControl / NSSegmentedControl: the track is `tertiarySystemFill` (rgb 118 118 128 at
     // 12% light, 24% dark) with no edge, so it reads on any ground; the selected segment is white in
     // light and `systemGray` (#636366) in dark, a step above the track rather than a well below it.
@@ -338,7 +276,8 @@ export const apple = defineTheme({
           light: 'oklch(0.56919 0.01523 285.906 / 0.12)',
           dark: 'oklch(0.56919 0.01523 285.906 / 0.24)',
         },
-        edge: { color: 'none' },
+        // Apple's strip keeps the base well's inset shade: only the gallery's strip is flat.
+        shade: 'inset',
       },
       // UISegmentedControl's selected title is semibold; NSSegmentedControl keeps it regular.
       selectedWeight: { pointer: 400, touch: 600 },
@@ -362,12 +301,12 @@ export const apple = defineTheme({
   },
   meta: {
     overview:
-      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and layered Liquid Glass: native regular/clear glass (prioritizing macOS 26+ NSGlassEffectView), iOS backdrop materials, saturate blur, specular hairlines, and a Liquid Glass refraction shader with a convex bezel, seven-tap dispersion and a 1.22-point rim light.',
+      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and platform glass on the chrome, reading panels and glass layer: platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, and CSS blur or opaque fills elsewhere.',
     elevationNote:
-      'Apple Liquid Glass depth: `raised` (vibrancy thin), `overlay` (vibrancy regular, fill 0.88), `modal` (vibrancy thick, fill 0.90), `hint` (vibrancy regular, fill 0.88), and `glass` (liquid-glass clear, native `glassEffect` where available, convex bezel with 12% dispersion). Reading panels carry no refraction and a fill that reads without the blur; `macos.backdrop` is omitted so NSGlassEffectView renders natively on macOS 26+. Motion uses snappy, smooth, and bouncy springs.',
+      'Apple glass: `chrome`, `overlay` and `hint` use `regular`, `modal` uses `thick`, and `glass` uses `regular` (system glass on macOS 26+ and iOS 26+). All roles keep an opaque fill; the runtime tints it at the level alpha over the platform backdrop or CSS blur, and draws the opaque fill where glass is unavailable. Reading panels carry no refraction. Motion uses snappy, smooth, and bouncy springs.',
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
-      'Spread `platformProps` on native glass views (`surface().platformProps`).',
+      'Spread `hostMaterial(surface(role)).props` on views that draw glass.',
     ],
     donts: [
       'Do not replace Retina 0.5px hairlines with thick borders or circular corners.',
@@ -410,9 +349,9 @@ export const apple = defineTheme({
         bg: 'surface.primary',
         source: 'white on Apple systemBlue',
       },
-      { fg: 'primary', bg: 'background', source: APPLE_ACCENT_INK },
-      { fg: 'primary', bg: 'card', source: APPLE_ACCENT_INK },
-      { fg: 'primary', bg: 'popover', source: APPLE_ACCENT_INK },
+      { fg: 'primary-ink', bg: 'background', source: APPLE_ACCENT_INK },
+      { fg: 'primary-ink', bg: 'card', source: APPLE_ACCENT_INK },
+      { fg: 'primary-ink', bg: 'popover', source: APPLE_ACCENT_INK },
     ],
   },
 });

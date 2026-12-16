@@ -84,11 +84,10 @@ export const shadcn = defineTheme({
       shadow: 'none',
     },
     glass: {
+      glass: null,
       shadow: 'sm',
       // Flat surfaces: shadcn draws no backdrop blur (`meta.donts`), so the base layer's goes.
-      backdropFilter: null,
-      light: { background: { color: 'card', alpha: 0.8 } },
-      dark: { background: { color: 'card', alpha: 0.8 } },
+      light: { background: 'card' },
     },
     primary: {
       shadow: null,
@@ -127,14 +126,15 @@ export const shadcn = defineTheme({
   },
   controls: {
     button: {
-      pressed: { face: 'accent', ink: 'foreground' },
+      pressed: { face: 'accent' },
       // shadcn's secondary is a borderless `bg-secondary shadow-xs`.
       secondary: { edge: 'none' },
       destructive: { edge: 'none' },
     },
     badge: { corner: 'full', field: { corner: 6 } },
     field: {
-      face: { light: 'background', dark: { color: 'input', alpha: 0.3 } },
+      face: { light: 'background', dark: 'input' },
+      hover: { edge: 'muted-foreground' },
       focus: { color: 'ring' },
     },
     choice: {
@@ -166,22 +166,26 @@ export const shadcn = defineTheme({
       shade: 'none',
       edge: { color: 'none' },
     },
+    fill: { gradient: null, edge: 'none', highlight: 'none' },
     slider: {
       thumb: {
         size: { pointer: 16 },
         face: { light: 'background', dark: 'foreground' },
         gradient: null,
-        edge: 'primary',
+        edge: 'primary-ink',
       },
     },
     popup: { corner: 'control' },
-    list: { item: { highlight: 'accent', edge: 'none' } },
+    list: {
+      item: { edge: 'none' },
+      option: { highlight: 'accent', edge: 'none' },
+    },
     tabs: {
-      track: { face: 'muted', edge: { color: 'none' }, corner: 'control' },
+      // shadcn's strip keeps the base well's inset shade; only the gallery's strip is flat.
+      track: { face: 'muted', corner: 'control', shade: 'inset' },
       indicator: {
-        shadow: 'sm',
         light: { border: 'transparent' },
-        dark: { background: { color: 'input', alpha: 0.3 }, border: 'input' },
+        dark: { background: 'input', border: 'input' },
       },
     },
     // shadcn's ToggleGroup draws no track: its on toggle's accent reads on the page, not on muted.

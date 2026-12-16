@@ -18,8 +18,8 @@ import {
 /** The states a focus ring can hang on. */
 export type FocusState = 'focus' | 'focus-within' | 'focus-visible';
 
-/** The theme role a ring draws in: the accent `ring`, a field's `primary`, or the danger tone. */
-export type FocusTone = 'ring' | 'primary' | 'destructive';
+/** The theme role a ring draws in: the accent `ring`, a field's `primary-ink`, or the danger tone. */
+export type FocusTone = 'ring' | 'primary-ink' | 'destructive';
 
 /** Options of `focusRingClass`. */
 export interface FocusRingClassOptions {
@@ -29,7 +29,7 @@ export interface FocusRingClassOptions {
   offset?: number;
   /** Draw the ring inside the node: its offset is its width, negated. */
   inset?: boolean;
-  /** Draw another ring than the active `feedback.focus` (a field's primary outline). */
+  /** Draw another ring than the active `feedback.focus` (a field's accent-ink outline). */
   values?: FocusRingValues;
   /** Include the invisible ring at rest, so a field's edge can fade into it. */
   rest?: boolean;
@@ -74,6 +74,7 @@ export function focusRingClass(
   }
   parts.push(`${state}:outline-${tone}`);
   if (ring.style === 'double') {
+    // ring: the focus ring's separator between its two outlines.
     const inner =
       resolveColor(activeSpec().feedback.focus.innerColor) ?? colors.card;
     // At rest the base offset is the plain one; the ring's own offset and its separator show

@@ -37,6 +37,7 @@ import {
   type ResolvedSurface,
   resolveEdge,
   resolveFaceExpr,
+  resolveFill,
   resolveShadow,
   surfaceShadow,
 } from './surfaces';
@@ -98,7 +99,7 @@ function paintClass(
   variant: 'bg' | 'border',
   state?: 'focus' | 'hover' | 'selected',
 ): string {
-  const resolved = resolveColor(color) ?? colors.primary;
+  const resolved = resolveColor(color) ?? colors.primaryInk;
   return `${state ? `${state}:` : ''}${variant}-[color:${resolved.replace(/\s+/g, '_')}]`;
 }
 
@@ -167,7 +168,9 @@ const RESOLVERS: ResolverMap = {
     const edgeStyle = (e: { borderColor: string } & EdgeSides): ViewStyle => ({
       ...e,
     });
-    const pressFace = resolveFaceExpr(b.pressed.face);
+    const pressFace = resolveFaceExpr(readMode(b.pressed.face));
+    const tintFace = resolveFaceExpr(readMode(b.tint.face));
+    const tintEdge = resolveColor(readMode(b.tint.edge)) ?? colors.primaryInk;
     const desEdge =
       b.destructive.edge === 'none' ? null : resolveColor(b.destructive.edge);
     return {
@@ -181,6 +184,14 @@ const RESOLVERS: ResolverMap = {
         } satisfies ViewStyle,
         ink: resolveColor(b.pressed.ink) ?? colors.primaryForeground,
         face: pressFace,
+      },
+      tint: {
+        style: {
+          ...(tintFace?.style ?? {}),
+          borderColor: tintEdge,
+        } satisfies ViewStyle,
+        face: tintFace,
+        edge: tintEdge,
       },
       secondary: {
         style: {
@@ -245,6 +256,7 @@ const RESOLVERS: ResolverMap = {
       bottomClass: edgeClass(bottomColor, 'bottom'),
       face: resolveColor(f.face) ?? colors.card,
       hoverFace: resolveColor(f.hover.face),
+      hoverEdge: resolveColor(f.hover.edge),
       focusFace: resolveColor(f.focus.face),
       shadow: f.shade === 'none' ? 'none' : (surfaceShadow(f.shade) ?? 'none'),
       focusLine: f.focus.line,
@@ -395,6 +407,9 @@ const RESOLVERS: ResolverMap = {
       hasShade: r.shade !== 'none',
     };
   },
+  fill(c) {
+    return resolveFill(c.fill);
+  },
   slider(c) {
     const sl = c.slider;
     const thumb = resolveBoxSize(sl.thumb.size);
@@ -429,7 +444,24 @@ const RESOLVERS: ResolverMap = {
     };
   },
   progress(c) {
-    return { height: c.progress.height };
+    return {
+      height: c.progress.height,
+      thinHeight: c.progress.thinHeight,
+    };
+  },
+  scrollbar(c) {
+    return { thickness: readTiered(c.scrollbar.thickness) };
+  },
+  splitter(c) {
+    return { handleWidth: c.splitter.handleWidth };
+  },
+  chart(c) {
+    return {
+      markSize: c.chart.mark.size,
+      markRing: c.chart.mark.ring,
+      legendSize: c.chart.legend.size,
+      legendCorner: resolveCorner(c.chart.legend.corner),
+    };
   },
   spinner(c) {
     return { trackOpacity: c.spinner.trackOpacity };
@@ -439,15 +471,24 @@ const RESOLVERS: ResolverMap = {
   },
   list(c) {
     const highlight = c.list.item.highlight;
+    const selected = c.list.item.selected;
     const bgCls = paintClass(highlight, 'bg', 'focus');
     const edge = c.list.item.edge;
     const edgeFill = edge === 'none' ? null : paintClass(edge, 'border');
     const edgeCls = edgeFill === null ? null : `focus:${edgeFill}`;
     const hover = resolveColor(c.list.item.hover) ?? colors.accent;
+    const optionHighlight = c.list.option.highlight;
+    const optionBgCls = paintClass(optionHighlight, 'bg', 'focus');
+    const optionEdge = c.list.option.edge;
+    const optionEdgeFill =
+      optionEdge === 'none' ? null : paintClass(optionEdge, 'border');
+    const optionEdgeCls =
+      optionEdgeFill === null ? null : `focus:${optionEdgeFill}`;
     return {
       highlightClass: (withEdge = true) =>
         (withEdge && edgeCls ? `${edgeCls} ` : '') + bgCls,
-      selectedClass: paintClass(highlight, 'bg', 'selected'),
+      selectedClass: paintClass(selected, 'bg', 'selected'),
+      selectedFillClass: paintClass(selected, 'bg'),
       fillClass: paintClass(highlight, 'bg'),
       /**
        * The highlight's edge with no state prefix, for a component that composes its own variant
@@ -458,6 +499,16 @@ const RESOLVERS: ResolverMap = {
       hover,
       highlightInk:
         pairedInk(resolveColor(highlight), 'accent') ?? colors.foreground,
+      selectedInk: colors.foreground,
+      option: {
+        highlightClass: (withEdge = true) =>
+          (withEdge && optionEdgeCls ? `${optionEdgeCls} ` : '') + optionBgCls,
+        fillClass: paintClass(optionHighlight, 'bg'),
+        edgeClass: optionEdgeFill,
+        highlightInk:
+          pairedInk(resolveColor(optionHighlight), 'accent') ??
+          colors.foreground,
+      },
     };
   },
   tabs(c) {
@@ -486,6 +537,12 @@ export interface ResolvedControlMap {
       readonly style: ViewStyle;
       readonly ink: string;
       readonly face: ResolvedFace | null;
+    };
+    /** A `tint` toggle's wash while on: the style that paints it and the edge's colour. */
+    readonly tint: {
+      readonly style: ViewStyle;
+      readonly face: ResolvedFace | null;
+      readonly edge: string;
     };
     readonly secondary: {
       readonly style: ViewStyle;
@@ -529,6 +586,8 @@ export interface ResolvedControlMap {
     readonly face: string;
     /** The face under the pointer and with the keys; `null` keeps `face`. */
     readonly hoverFace: string | null;
+    /** The edge under the pointer; `null` draws none. */
+    readonly hoverEdge: string | null;
     readonly focusFace: string | null;
     /** The inner shadow of the surface `field.shade` names (`"none"` without one). */
     readonly shadow: ViewStyle['boxShadow'];
@@ -602,6 +661,16 @@ export interface ResolvedControlMap {
     /** Whether the groove rests in a surface (`track.shade` is not `"none"`). */
     readonly hasShade: boolean;
   };
+  fill: {
+    /** The resolved background gradient; `null` when the theme states no fill. */
+    readonly gradient: string | null;
+    /** The resolved edge colour; `null` when the theme draws no edge. */
+    readonly edge: string | null;
+    /** The resolved inner highlight shadow; `null` when the theme draws none. */
+    readonly highlight: string | null;
+    /** The gradient, edge and inner highlight as one style. */
+    readonly style: ViewStyle;
+  };
   slider: {
     /** The groove's thickness (`slider.height`). */
     readonly height: number;
@@ -623,19 +692,33 @@ export interface ResolvedControlMap {
   };
   progress: {
     readonly height: number;
+    readonly thinHeight: number;
+  };
+  scrollbar: { readonly thickness: number };
+  splitter: { readonly handleWidth: number };
+  chart: {
+    readonly markSize: number;
+    readonly markRing: number;
+    readonly legendSize: number;
+    readonly legendCorner: number;
   };
   spinner: { readonly trackOpacity: number };
   popup: { readonly corner: number };
   list: {
     readonly highlightClass: (withEdge?: boolean) => string;
     /**
-     * The highlight fill under `selected:`, for a quiet persistent selection (a tree's row, a
-     * table's row, a sidebar's item). No edge: the edge marks the transient highlight only.
+     * The selected fill under `selected:`, for a persistent selection (a listbox row, a tree's row,
+     * a table's row, a pagination page). No edge: the edge marks the transient highlight only.
      */
     readonly selectedClass: string;
     /**
-     * The same highlight fill with no state prefix, for a slot map whose key already names the
-     * state (a table's `rowSelected`): the app applies it where the row is selected.
+     * The selected fill with no state prefix, for a slot map whose key already names the state
+     * (a table's `rowSelected`): the app applies it where the row is selected.
+     */
+    readonly selectedFillClass: string;
+    /**
+     * The transient highlight fill with no state prefix, for a component that composes its own
+     * variant around it (a calendar day with the keys): the highlight is not a selection.
      */
     readonly fillClass: string;
     /** The highlight's edge with no state prefix, for a component that composes its own variant
@@ -650,6 +733,18 @@ export interface ResolvedControlMap {
      * itself, else the text's own ink (a tint or a wash of another colour names no pair).
      */
     readonly highlightInk: string;
+    /**
+     * The ink the selected fill takes: `accent-foreground` where the theme fills with `accent`
+     * itself, else the text's own ink (a tint or a wash of another colour names no pair).
+     */
+    readonly selectedInk: string;
+    /** Transient popup option rows (Select, Combobox, Command): the focused row's wash and edge. */
+    readonly option: {
+      readonly highlightClass: (withEdge?: boolean) => string;
+      readonly fillClass: string;
+      readonly edgeClass: string | null;
+      readonly highlightInk: string;
+    };
   };
   tabs: {
     readonly track: ResolvedTrack;

@@ -6,10 +6,6 @@
 import { GLASS_EDGE } from './materials';
 import { defineTheme, type ThemeSpec } from './schema';
 
-/** Why the light lime may sit below text contrast when it is drawn as ink. */
-const LIME_ACCENT_INK =
-  'NSH Gallery lime (`#b4e04a`): the accent is a fill under dark ink; drawn as ink on the light page (links, the current page, a primary Badge) it stays below 4.5:1';
-
 export const baseSpec: ThemeSpec = {
   id: 'nsh-gallery',
   label: 'NSH Gallery',
@@ -22,8 +18,6 @@ export const baseSpec: ThemeSpec = {
     },
     fixed: {
       scrim: 'oklch(0 0 0 / 0.45)',
-      media: 'oklch(0.1869 0.0151 266.766)',
-      'on-media': 'oklch(1 0 0)',
     },
     light: {
       background: 'oklch(0.97399 0.00397 286.326)',
@@ -34,6 +28,7 @@ export const baseSpec: ThemeSpec = {
       'muted-foreground': 'oklch(0.49859 0.01219 261.766)',
       primary: 'oklch(0.84755 0.18012 124.318)',
       'primary-foreground': 'oklch(0.19339 0.0197 121.819)',
+      'primary-ink': 'oklch(0.536 0.15368 133.676)',
       secondary: 'oklch(0.96724 0.00414 271.369)',
       accent: 'oklch(0.93609 0.00346 247.86)',
       border: 'oklch(0.84192 0.00298 264.54)',
@@ -100,6 +95,7 @@ export const baseSpec: ThemeSpec = {
     hit: { pointer: 0, touch: 44 },
     stroke: { hairline: 1, control: 1 },
     typography: {
+      micro: { fontWeight: 400, letterSpacing: 0 },
       caption: { fontWeight: 400, letterSpacing: 0 },
       detail: { fontWeight: 400, letterSpacing: 0 },
       body: { fontWeight: 400, letterSpacing: 0 },
@@ -188,15 +184,9 @@ export const baseSpec: ThemeSpec = {
       foreground: 'foreground',
       border: 'border',
       shadow: ['edgeSurface', 'sm'],
-      backdropFilter: 'blur(20px)',
-      light: {
-        background: { color: 'popover', alpha: 0.8 },
-        border: GLASS_EDGE.light,
-      },
-      dark: {
-        background: { color: 'card', alpha: 0.78 },
-        border: GLASS_EDGE.dark,
-      },
+      glass: { level: 'regular' },
+      light: { background: 'popover', border: GLASS_EDGE.light },
+      dark: { background: 'card', border: GLASS_EDGE.dark },
     },
     primary: {
       background: 'primary',
@@ -207,12 +197,12 @@ export const baseSpec: ThemeSpec = {
       light: {
         gradient:
           'linear-gradient(180deg, oklch(0.877 0.18012 124.318) 0%, {primary} 100%)',
-        border: 'color-mix(in srgb, {primary} 78%, oklch(0 0 0))',
+        border: 'oklch(0.72972 0.17559 126.067)',
       },
       dark: {
         gradient:
           'linear-gradient(180deg, oklch(0.918 0.16324 123.959) 0%, {primary} 100%)',
-        border: 'color-mix(in srgb, {primary} 45%, oklch(0 0 0))',
+        border: 'oklch(0.83001 0.16421 124.587)',
       },
     },
   },
@@ -246,10 +236,6 @@ export const baseSpec: ThemeSpec = {
         dark: { background: 'line', border: 'oklch(0 0 0 / 0.5)' },
       },
       primary: { opacity: 0.88 },
-    },
-    selected: {
-      faceOpacity: 0.88,
-      destructiveTint: 0.2,
     },
     focus: {
       style: 'halo',
@@ -290,7 +276,20 @@ export const baseSpec: ThemeSpec = {
   controls: {
     button: {
       corner: { sm: 'control', md: 'control', lg: 'control' },
-      pressed: { face: { surface: 'primary' }, ink: 'primary-foreground' },
+      // The chosen ground is the gallery's neutral `on` (light `#dbdce0`, dark `#4b4f57`), not the
+      // citrus: the accent stays the warning's and the filled button's.
+      pressed: {
+        face: {
+          light: 'oklch(0.89487 0.00554 274.959)',
+          dark: 'oklch(0.42689 0.01421 264.414)',
+        },
+        ink: 'foreground',
+      },
+      // The gallery's tinted chip: the accent at a wash and an edge over it.
+      tint: {
+        face: { color: 'primary', alpha: 0.12 },
+        edge: { color: 'primary-ink', alpha: 0.45 },
+      },
       secondary: { face: { surface: 'raised' }, edge: 'border' },
       outline: { face: 'none', edge: 'border' },
       destructive: { edge: { color: 'destructive', alpha: 0.32 } },
@@ -303,10 +302,16 @@ export const baseSpec: ThemeSpec = {
     field: {
       trigger: 'field',
       face: { light: 'card', dark: 'background' },
-      hover: { face: 'none' },
+      hover: {
+        face: 'none',
+        edge: {
+          light: 'oklch(0.69542 0.00939 264.505)',
+          dark: 'oklch(0.54061 0.01194 261.771)',
+        },
+      },
       shade: 'inset',
       edge: { sides: true, color: 'input', bottom: 'input' },
-      focus: { line: false, width: 3, color: 'primary', face: 'none' },
+      focus: { line: false, width: 3, color: 'primary-ink', face: 'none' },
     },
     choice: {
       size: { pointer: 16, touch: 22 },
@@ -371,6 +376,19 @@ export const baseSpec: ThemeSpec = {
       shade: 'inset',
       edge: { color: 'border', width: 1 },
     },
+    // The official gallery's finish.fill: the citrus run's gradient, its edge and its inner highlight.
+    fill: {
+      gradient: {
+        light:
+          'linear-gradient(180deg, oklch(0.80472 0.1815 126.061) 0%, oklch(0.75073 0.18465 126.794) 100%)',
+        dark: 'linear-gradient(180deg, oklch(0.88348 0.15928 123.937) 0%, oklch(0.83973 0.16469 124.137) 100%)',
+      },
+      edge: {
+        light: 'oklch(0.72972 0.17559 126.067)',
+        dark: 'oklch(0.71963 0.15821 125.456)',
+      },
+      highlight: 'inset 0 1px 0 oklch(1 0 0 / 0.3)',
+    },
     slider: {
       height: { pointer: 6, touch: 8 },
       band: { pointer: 20, touch: 32 },
@@ -394,33 +412,52 @@ export const baseSpec: ThemeSpec = {
     },
     progress: {
       height: 6,
+      thinHeight: 4,
     },
+    scrollbar: { thickness: { pointer: 6, touch: 3 } },
+    splitter: { handleWidth: 3 },
+    chart: { mark: { size: 10, ring: 2 }, legend: { size: 9, corner: 2.5 } },
     spinner: { trackOpacity: 0.25 },
     popup: { corner: 'container' },
     list: {
       item: {
-        highlight: { tint: 'primary' },
+        // Selected keeps the official gallery's brand tint; the transient highlight uses a neutral
+        // grey wash with the focus edge instead, separating where you are from what you chose
+        // (deliberate departure from the official gallery, which paints both with the brand tint).
+        highlight: 'accent',
+        selected: { tint: 'primary' },
         hover: 'accent',
-        edge: { color: 'primary', alpha: 0.3 },
+        edge: { color: 'primary-ink', alpha: 0.3 },
+      },
+      // Popup option rows paint the official brand tint and its edge; persistent lists keep the
+      // neutral highlight above.
+      option: {
+        highlight: { tint: 'primary' },
+        edge: { color: 'primary-ink', alpha: 0.3 },
       },
     },
+    // The official gallery's flat strip: a bare capsule track and a borderless pill on it. The
+    // track takes the closest role to its `#e9eaed` / `#33363c` (a hair lighter and a hair darker).
     tabs: {
       track: {
-        face: { surface: 'inset' },
-        edge: { color: 'border', width: 1 },
+        face: { light: 'accent', dark: 'secondary' },
+        edge: { color: 'none', width: 1 },
         corner: 'full',
-        shade: 'inset',
+        shade: 'none',
       },
+      // The pill is the page's white (light) and the page's own ground (dark). Its edge is the
+      // face's own colour, so the pill keeps its size and reads as no edge at all; the smallest
+      // drop separates it from the track.
       indicator: {
         foreground: 'foreground',
-        shadow: ['edgeSurface', 'sm'],
+        shadow: 'sm',
         light: {
           background: 'card',
-          border: 'border',
+          border: 'card',
         },
         dark: {
-          background: 'secondary',
-          border: 'oklch(0 0 0 / 0.5)',
+          background: 'background',
+          border: 'background',
         },
       },
     },
@@ -436,21 +473,19 @@ export const baseSpec: ThemeSpec = {
   },
   meta: {
     overview:
-      'NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04a` in light, `#c4ec6a` in dark) on dark ink, continuous squircle corners, ease-out timing motion, and layered surface finishes.',
+      'NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04a` in light, `#c4ec6a` in dark) on dark ink, plus a deeper lime `primary-ink` for text, icons and indicators in light, continuous squircle corners, ease-out timing motion, and layered surface finishes.',
     elevationNote:
       'Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent frosted glass (`glass`).',
     dos: [
-      'Preserve the lime accent (`primary` / `primary-foreground`) for primary actions, active runs, and focus highlights.',
+      'Use `primary` / `primary-foreground` for primary fills and `primary-ink` for lime text, icons, indicators and edges; keep the lime accent for primary actions and active runs.',
       'Use `inset` wells inside cards and `raised` surfaces for controls sitting on cards, paired with continuous squircle corners.',
-      'Apply tactile press feedback (`feedback.press.scale: 0.97` eased by `motion.state`).',
+      'Apply tactile press feedback (`feedback.press.scale: 0.97`, compact 0.95, over 180ms `soft-settle`).',
+      "Give a chosen control the neutral `on` ground (`#dbdce0` in light, `#4b4f57` in dark) with the text's ink, as the official gallery draws a selected tool; the lime belongs to a primary action.",
     ],
     donts: [
-      'Do not flatten shadows or remove inner highlights on `card`, `raised`, `inset`, or `tabs.indicator` surfaces.',
+      "Do not flatten shadows or remove inner highlights on `card`, `raised`, or `inset` surfaces, or the `tabs.indicator` pill's soft drop.",
     ],
     contrastWaivers: [
-      { fg: 'primary', bg: 'background', source: LIME_ACCENT_INK },
-      { fg: 'primary', bg: 'card', source: LIME_ACCENT_INK },
-      { fg: 'primary', bg: 'popover', source: LIME_ACCENT_INK },
       {
         fg: 'field.edge',
         bg: 'background',
@@ -491,6 +526,23 @@ export const baseSpec: ThemeSpec = {
   },
 };
 
-export const nshGallery = defineTheme(baseSpec);
-export const base = nshGallery.spec;
+// NSH Gallery takes the guide's press depth and timing; the shared base keeps the previous press
+// defaults so flat, spring and platform themes inherit no change.
+const gallerySpec: ThemeSpec = {
+  ...baseSpec,
+  feedback: {
+    ...baseSpec.feedback,
+    press: { ...baseSpec.feedback.press, compactScale: 0.95 },
+  },
+  motion: {
+    ...baseSpec.motion,
+    presets: {
+      ...baseSpec.motion.presets,
+      press: { timing: { duration: 180, easing: 'soft-settle' } },
+    },
+  },
+};
+
+export const nshGallery = defineTheme(gallerySpec);
+export const base = baseSpec;
 export default nshGallery;

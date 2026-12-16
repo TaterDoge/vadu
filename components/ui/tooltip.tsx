@@ -3,7 +3,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextStyle, ViewProps, ViewStyle } from 'nsh';
-import { context, split, View } from 'nsh';
+import { computed, context, split, View } from 'nsh';
 import {
   type OpenChangeReason,
   Tooltip as BaseTooltip,
@@ -20,18 +20,12 @@ import {
   type ChangeDetails,
   createOpenState,
   createSlot,
+  inputSource,
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { MaterialLayer } from '../../lib/ui/surface';
-import {
-  alpha,
-  font,
-  rounded,
-  shape,
-  surface,
-  surfaceBorderWidth,
-} from '../../lib/ui/theme';
+import { hostMaterial } from '../../lib/ui/surface';
+import { alpha, font, surface, surfaceBorderWidth } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 import { Button, type ButtonProps } from './button';
 
@@ -63,18 +57,19 @@ export type TooltipProps = {
    * @default 4
    */
   collisionPadding?: number;
-  /** Milliseconds the pointer rests on the trigger before it shows (default 500).
-   * @default 500
+  /** Milliseconds the pointer rests on the trigger before it shows (default 600, as UI SDK).
+   * @default 600
    */
   delay?: number;
   /** No tooltip: it neither shows nor asks to. */
   disabled?: boolean;
   /**
-   * The view the hint hangs on, around the trigger. It lays out like the element it holds — as
-   * wide as its column or its content would make it — because upstream hangs the tooltip on the
-   * element itself and adds no host: a button in a column fills it, in a row it takes its label's
-   * width. Give this a `flex`, an `alignSelf` or a width where the trigger should not follow that
-   * (`{ flex: 1 }` for a button that spans a phone's page).
+   * The host the hint hangs on, around the trigger: `nsh/base` takes a tooltip as an element's own
+   * prop, so the parts put one view around the trigger and hang the bubble on it. It lays out like
+   * the element it holds — as wide as its column or its content would make it — because upstream
+   * hangs the tooltip on the element itself and adds no host: a button in a column fills it, in a
+   * row it takes its label's width. Give this a `flex`, an `alignSelf` or a width where the trigger
+   * should not follow that (`{ flex: 1 }` for a button that spans a phone's page).
    */
   style?: StyleProp<ViewStyle>;
   /** Tailwind classes on the host view around the trigger. */
@@ -101,9 +96,10 @@ export type TooltipTriggerProps = Omit<ButtonProps, 'children'> & {
 };
 
 /**
- * The hint's bubble. Every prop of `nsh/base`'s Tooltip passes through; `class` goes over
- * `tooltipLook`'s. In composition the root's open state, side, delay and events win unless
- * set here; alone, it is the host's `tooltip={<TooltipContent>…</TooltipContent>}`.
+ * The hint's bubble in the tree, inside a `<Tooltip>`: it registers with the root, which hangs it on
+ * the trigger. Outside one it throws — a bubble handed to an element's `tooltip` prop is
+ * `tooltipBubble` (or `TooltipContent`'s look, made by `tooltipBubble`), never this part: a part
+ * that rendered nothing there would swallow the hint silently.
  */
 export type TooltipContentProps = Omit<
   BaseTooltipProps,
@@ -119,6 +115,26 @@ export type TooltipContentProps = Omit<
     /** A string is the label in the bubble's text; anything else (a `rich` bubble's rows) is drawn as given. */
     children?: string | JSX.Element;
   };
+
+/** The bubble's props outside the parts: `tooltipBubble`'s options. */
+export type TooltipBubbleOptions = {
+  /** A heading above the label. */
+  title?: string;
+  /** A shortcut shown muted beside the label (under it in `rich`). */
+  shortcut?: string;
+  /** More than a line: a column with more padding. */
+  rich?: boolean;
+  /** The side of the trigger it goes on (default `top`). */
+  side?: PopupSide;
+  /** How it lines up with the trigger (default `center`). */
+  align?: PopupAlign;
+  /** The gap between the trigger and the hint (default 4). */
+  sideOffset?: number;
+  /** The distance it keeps from the edges of the safe area (default 4). */
+  collisionPadding?: number;
+  /** Tailwind classes on the bubble, after `tooltipLook`'s. */
+  class?: string;
+};
 
 /** A row of a `rich` bubble: a leading avatar or icon, its label, and a muted note after it. */
 export type TooltipRowProps = Omit<ViewProps, 'children'> & {
@@ -183,7 +199,7 @@ export function Tooltip(props: TooltipProps) {
         style={[{ gap: 0 }, props.style ?? null]}
       >
         {props.children}
-        {() => <TooltipAnchor />}
+        {() => <TooltipHost />}
       </View>
     </TooltipContext.Provider>
   );
@@ -212,25 +228,24 @@ export function TooltipTrigger(props: TooltipTriggerProps) {
   return null;
 }
 
-/** The bubble. Inside `Tooltip` it feeds the root's host; alone it is the host's `tooltip`. */
+/** The bubble in the tree. Inside `Tooltip` it feeds the root; outside one it throws. */
 export function TooltipContent(props: TooltipContentProps) {
-  const ctx = TooltipContext();
-  if (!ctx) return <Bubble {...props} />;
+  const ctx = useTooltip();
   ctx.content.set(props);
   return null;
 }
 
 /**
- * A one-line bubble for an element's `tooltip` prop, outside the parts:
+ * The bubble for an element's own `tooltip` prop, outside the parts:
  * `tooltip={tooltipBubble("Match case")}`. The prop takes an element, never a string (a string floats
- * as bare text). Unlike `TooltipContent`, it never feeds an enclosing `Tooltip`, so a component
- * can name its own icon controls inside an app's tooltip.
+ * as bare text). It never feeds an enclosing `Tooltip`, so a component can name its own icon
+ * control inside an app's tooltip.
  */
 export function tooltipBubble(
   label: string,
-  options?: { shortcut?: string },
+  options?: TooltipBubbleOptions,
 ): JSX.Element {
-  return <Bubble shortcut={options?.shortcut}>{label}</Bubble>;
+  return <Bubble {...options}>{label}</Bubble>;
 }
 
 /** A row inside a `rich` bubble, after the title: an avatar or an icon, the label, and a note. */
@@ -280,44 +295,38 @@ interface TooltipLookOptions {
  *
  * The layout and the corner token are fixed classes; the ground, edge and ink are `bubbleColors()`,
  * classes read where the bubble is drawn, so a theme switch recolours a bubble that is shown and an
- * app's `class` (after them) restyles it. The shadow, backdrop blur and glass stay in the style,
- * as getters: they have no class.
+ * app's `class` (after them) restyles it. The shadow, backdrop blur and glass stay in the style:
+ * they have no class.
  */
-function tooltipLook(o?: TooltipLookOptions) {
-  return {
-    class: o?.rich
-      ? 'gap-2 rounded-(--radius-lg) p-2.5'
-      : 'flex-row items-center gap-2 rounded-(--radius-md) px-2 py-1',
-    style: {
-      get boxShadow() {
-        return surface('hint').style.boxShadow ?? 'none';
-      },
-      get backdropFilter() {
-        return (surface('hint').style as { backdropFilter?: string })
-          .backdropFilter;
-      },
-      get glassEffect() {
-        return surface('hint').style.glassEffect;
-      },
-    } satisfies ViewStyle,
-  };
-}
-
-/**
- * The bubble's ground, edge and ink, as classes: the hint surface's face and edge, and its ink,
- * which the bubble's text inherits. Read it where the bubble is drawn, so it follows the theme.
- */
-function bubbleColors(): string {
-  const look = surface('hint');
-  const edge = look.style.borderColor;
-  return lookClasses({
-    backgroundColor: look.style.backgroundColor,
+function tooltipLook(o: TooltipLookOptions | undefined, material: ViewStyle) {
+  const {
+    backgroundColor,
+    borderColor: edge,
+    borderWidth: _borderWidth,
+    ...rest
+  } = material;
+  const face = lookClasses({
+    backgroundColor,
     borderColor: edge,
     borderWidth: surfaceBorderWidth(
       typeof edge === 'string' ? edge : undefined,
     ),
-    color: look.ink,
-  }).class;
+    color: surface('hint').ink,
+  });
+  return {
+    class: joinClass(
+      o?.rich
+        ? 'gap-2 rounded-(--radius-lg) p-2.5'
+        : 'flex-row items-center gap-2 rounded-(--radius-md) px-2 py-1',
+      face.class,
+    ),
+    // Shadows, the material's backdrop and its native glass stay in style.
+    style: {
+      ...rest,
+      ...(face.rest ?? {}),
+      boxShadow: material.boxShadow ?? 'none',
+    } as ViewStyle,
+  };
 }
 
 /**
@@ -341,11 +350,15 @@ function tooltipTitle(): TextStyle {
  * 72%, so the label stays the one the eye lands on.
  */
 function noteInk(): string {
+  // A note keeps 72% of the hint ink: a share of the ink it sits on, not a colour of its own.
   return lookClasses({ color: alpha(surface('hint').ink, noteShare) }).class;
 }
 
 /** A shortcut's and a note's ink: the hint ink at 72%. */
 const noteShare = 0.72;
+
+/** Milliseconds the pointer rests on a trigger before its hint shows: UI SDK's 600, base's 500. */
+const tooltipDelay = 600;
 
 type TooltipContextValue = OpenState<OpenChangeReason> & {
   trigger: Slot<JSX.Element>;
@@ -391,17 +404,22 @@ function Bubble(props: BubbleProps) {
     'sideOffset',
     'collisionPadding',
   ]);
-  const look = tooltipLook({ rich: props.rich });
+  const material = computed(() => hostMaterial(surface('hint')));
+  const look = computed(() =>
+    tooltipLook({ rich: props.rich }, material().style),
+  );
   return (
     <BaseTooltip
+      {...material().props}
       {...rest}
-      class={joinClass(`${look.class} ${bubbleColors()}`, props.class)}
-      style={[look.style, props.style ?? null]}
+      // The same props mean the same thing here and in the parts: the parts' names, or the base's.
+      placement={props.placement ?? props.side ?? 'top'}
+      align={props.align ?? 'center'}
+      offset={props.offset ?? props.sideOffset}
+      margin={props.margin ?? props.collisionPadding}
+      class={joinClass(look().class, props.class)}
+      style={[look().style, props.style ?? null]}
     >
-      <MaterialLayer
-        look={() => surface('hint')}
-        corner={() => rounded(props.rich ? shape.container : shape.control)}
-      />
       {props.title !== undefined ? (
         <AsText style={tooltipTitle()}>{props.title}</AsText>
       ) : null}
@@ -416,20 +434,26 @@ function Bubble(props: BubbleProps) {
 }
 
 /**
- * The host view the base tooltip is on, around the trigger, once the parts have registered. It
- * gives the trigger the room it would have had without a host (no width of its own, no
- * `alignSelf`): `nsh/base` takes a tooltip as an element's prop, and upstream hangs it on the
- * element, so the shell must not move or resize what it wraps.
+ * The host view the base tooltip is on, around the trigger, once the parts have registered
+ * (`nsh/base` hangs a tooltip on an element, and no element is the tooltip's own). It adds no
+ * layout of its own: no width, no `alignSelf`, a 0 gap — the element inside lands where it would
+ * have without the host. The root's `style` and `class` are the box when an app needs one; a string
+ * bubble is also the trigger's description for screen readers, base having no described-by link.
  */
-function TooltipAnchor() {
-  const ctx = TooltipContext();
-  if (!ctx) return null;
+function TooltipHost() {
+  const ctx = useTooltip();
   const trigger = ctx.trigger.get();
   if (!trigger) return null;
   const content = ctx.content.get();
   if (!content) return trigger;
+  const description =
+    typeof content.children === 'string' ? content.children : undefined;
   return (
-    <View tooltip={<AnchorBubble content={content} ctx={ctx} />}>
+    <View
+      style={{ gap: 0 }}
+      accessibilityDescription={description}
+      tooltip={<AnchorBubble content={content} ctx={ctx} />}
+    >
       {trigger}
     </View>
   );
@@ -447,10 +471,13 @@ function AnchorBubble(props: {
       align={props.content.align ?? props.ctx.align}
       offset={props.content.sideOffset ?? props.ctx.sideOffset}
       margin={props.content.collisionPadding ?? props.ctx.collisionPadding}
-      delay={props.content.delay ?? props.ctx.delay}
+      delay={props.content.delay ?? props.ctx.delay ?? tooltipDelay}
       disabled={props.content.disabled ?? props.ctx.disabled}
       onOpenChange={(event) => {
-        props.ctx.setOpen(event.open, { reason: event.reason });
+        props.ctx.setOpen(event.open, {
+          reason: event.reason,
+          source: inputSource(),
+        });
         props.content.onOpenChange?.(event);
       }}
       onOpen={props.content.onOpen ?? props.ctx.onOpen}

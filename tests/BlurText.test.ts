@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test';
 
-import { blurPieces } from '../lib/ui/motion';
+import { blurPieces } from '../src/windows/translate/components/BlurText';
 
 test('按词切分，空白原样保留，按顺序错开', () => {
   expect(blurPieces('one two')).toEqual([

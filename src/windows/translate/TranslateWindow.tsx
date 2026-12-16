@@ -5,15 +5,12 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, RoundButton } from '@/components/ui/button';
 import {
   Empty,
-  EMPTY_ICON,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { Icon } from '@/lib/ui/icons';
-import { colors } from '@/lib/ui/theme';
 
 import '../../feature/settings/appearance/theme';
 import { openSettings } from '../settings/open';
@@ -104,14 +101,9 @@ export function TranslateWindow(props: {
                 <EmptyHeader style={{ flex: 1, flexDirection: 'row' }}>
                   <EmptyMedia
                     variant="icon"
+                    icon={Languages}
                     style={{ marginBottom: 0, flexShrink: 0 }}
-                  >
-                    <Icon
-                      icon={Languages}
-                      size={EMPTY_ICON}
-                      tint={colors.foreground}
-                    />
-                  </EmptyMedia>
+                  />
                   <View class="min-w-0 flex-1 gap-1">
                     <EmptyTitle style={{ textAlign: 'left' }}>
                       尚未配置翻译服务

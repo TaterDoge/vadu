@@ -38,6 +38,7 @@ const EASINGS: Record<keyof typeof EASING_BEZIERS, EasingCurve> = {
   'in-cubic': Easing.in(Easing.cubic),
   'in-out-cubic': Easing.inOut(Easing.cubic),
   standard: Easing.bezier(0.2, 0, 0, 1),
+  'soft-settle': Easing.bezier(0.22, 1, 0.36, 1),
   'emphasized-decelerate': Easing.bezier(0.05, 0.7, 0.1, 1),
   'emphasized-accelerate': Easing.bezier(0.3, 0, 0.8, 0.15),
   decelerate: Easing.bezier(0, 0, 0, 1),
@@ -86,7 +87,12 @@ function resolveSpringSetting(
 function presetSpec(
   name: MotionPresetName,
   options:
-    { readonly side?: EnterSide; readonly distance?: number } | undefined,
+    | {
+        readonly side?: EnterSide;
+        readonly distance?: number;
+        readonly fromScale?: number;
+      }
+    | undefined,
   exit: boolean,
 ): NshMotionSpec {
   const p = motion.preset(name);
@@ -94,6 +100,7 @@ function presetSpec(
     return { duration: 0, keyframes: { opacity: [1, 1] } };
   }
   const distance = options?.distance ?? (p.fromY !== 0 ? Math.abs(p.fromY) : 0);
+  const fromScale = options?.fromScale ?? p.fromScale;
   const side = options?.side ?? (p.fromY < 0 ? 'top' : 'bottom');
   const away =
     options?.side !== undefined
@@ -114,7 +121,7 @@ function presetSpec(
     ...(!exit && p.spring ? { spring: p.spring } : {}),
     keyframes: {
       opacity: frames(0, 1),
-      ...(p.fromScale === 1 ? {} : { scale: frames(p.fromScale, 1) }),
+      ...(fromScale === 1 ? {} : { scale: frames(fromScale, 1) }),
       ...(away === 0 ? {} : { [axis]: frames(away, 0) }),
     },
   };
@@ -126,6 +133,11 @@ export const motion = {
   default: motionRole(() => activeSpec().motion.default),
   slow: motionRole(() => activeSpec().motion.slow),
   state: motionRole(() => activeSpec().motion.state),
+  /** Press sink timing (`presets.press.timing`), falling back to `motion.state`. */
+  pressTiming: motionRole(
+    () =>
+      activeSpec().motion.presets.press?.timing ?? activeSpec().motion.state,
+  ),
   get spring(): MotionSpringSpec | undefined {
     return activeSpec().motion.spring;
   },
@@ -169,7 +181,11 @@ export const motion = {
   /** Build an NSH `MotionSpec` from a named theme enter preset, honoring `reduceMotion()` and `spring`. */
   enterSpec(
     name: MotionPresetName,
-    options?: { readonly side?: EnterSide; readonly distance?: number },
+    options?: {
+      readonly side?: EnterSide;
+      readonly distance?: number;
+      readonly fromScale?: number;
+    },
   ): NshMotionSpec {
     return presetSpec(name, options, false);
   },
@@ -210,7 +226,7 @@ export const motion = {
   },
   transition(
     properties: string,
-    role: 'state' | 'fast' | 'default' | 'slow' = 'state',
+    role: 'state' | 'fast' | 'default' | 'slow' | 'press' = 'state',
     spring?: MotionSpringSpec,
   ): ViewStyle {
     if (reduceMotion()) return { transitionProperty: 'none' };
@@ -227,7 +243,11 @@ export const motion = {
         transitionTimingFunction: motion.springCss(spring),
       };
     } else {
-      const spec = activeSpec().motion[role];
+      const spec =
+        role === 'press'
+          ? (activeSpec().motion.presets.press?.timing ??
+            activeSpec().motion.state)
+          : activeSpec().motion[role];
       const [x1, y1, x2, y2] = EASING_BEZIERS[spec.easing];
       out = {
         transitionProperty: properties,

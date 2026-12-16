@@ -127,10 +127,10 @@ function capStyle(): ViewStyle {
   };
 }
 
-/** The key's name on that cap. No type role has this size: a key cap's 12. */
+/** The key's name on that cap: the detail role, medium. */
 function keyText(): TextStyle {
   return {
-    fontSize: 12,
+    fontSize: font.size('detail'),
     fontWeight: font.weight('label'),
     numberOfLines: 1,
   };
@@ -167,6 +167,7 @@ function terminalCap(): ViewStyle {
 /** The key's name on the character grid: 14, in the monospaced face. */
 function terminalKeyText(): TextStyle {
   return {
+    // font: the terminal's character grid, not a type role.
     fontSize: 14,
     fontWeight: font.weight('label'),
     fontFamily: font.mono,

@@ -39,6 +39,7 @@ export function fieldDrawn(field: FieldLook): FieldLook {
     sideColor: colors.input,
     bottomColor: colors.input,
     hoverFace: null,
+    hoverEdge: colors.mutedForeground,
     focusFace: null,
   };
 }
@@ -147,7 +148,7 @@ export function fieldRing(tone: string): ViewStyle {
     outlineWidth: width,
     outlineOffset: offset,
     // Keep a non-zero alpha so the renderer retains `outlineStyle: solid` and interpolates from the
-    // ring hue rather than flashing from 100% `currentcolor` on focus.
+    // ring hue rather than flashing from 100% `currentcolor` on focus; it is a near-zero, not a tint.
     outlineColor: alpha(tone, 0.004),
   };
 }
@@ -185,20 +186,20 @@ function fieldFocusLine(state: EdgeFocus): string {
   return line;
 }
 
-/** The focus colour for a field: `destructive` when invalid, `ring` when `field.focus.colour` names it, else `primary`. */
+/** The focus colour for a field: `destructive` when invalid, `ring` when `field.focus.colour` names it, else `primary-ink`. */
 export function fieldFocusTone(field: FieldLook, invalid = false): string {
   if (invalid) return colors.destructive;
   const look = fieldDrawn(field);
-  if (look.focusLine) return colors.primary;
+  if (look.focusLine) return colors.primaryInk;
   if (look.focusUsesRing) return colors.ring;
-  return colors.primary;
+  return colors.primaryInk;
 }
 
 /**
- * A field whose focus is its primary outline (`field.focus.color: primary`): two control strokes wide,
+ * A field whose focus is its accent ink outline (`field.focus.color: primary-ink`): two control strokes wide,
  * one stroke inside the edge, both read from `stroke.control` rather than written as a number.
  */
-const primaryFocus = (): FocusRingValues => ({
+const accentFocus = (): FocusRingValues => ({
   style: 'outline',
   width: 2 * stroke.control,
   offset: -stroke.control,
@@ -219,7 +220,7 @@ export function fieldFocusEdge(field: FieldLook, tone: string): ViewStyle {
     };
   }
   if (!look.focusUsesRing) {
-    const ring = primaryFocus();
+    const ring = accentFocus();
     return {
       outlineStyle: 'solid',
       outlineWidth: ring.width,
@@ -242,7 +243,7 @@ export function fieldFocusFace(field: FieldLook): ViewStyle {
 interface EdgeOptions {
   /** The edge at rest: a border color class (`border-input`). */
   rest: string;
-  /** Draw the edge under the pointer (`border-muted-foreground`); none for a field that takes no hover. */
+  /** Draw the edge under the pointer (`field.hover.edge`); none for a field that takes no hover. */
   hover?: boolean;
   /** The variant the hover takes (`hover`, `enabled:hover`). */
   hoverVariant?: string;
@@ -257,76 +258,81 @@ interface EdgeOptions {
 const FOCUS_CLASSES = {
   focus: {
     border: {
-      primary: 'focus:border-primary',
+      'primary-ink': 'focus:border-primary-ink',
       ring: 'focus:border-ring',
       destructive: 'focus:border-destructive',
     },
     bottom: {
-      primary: 'focus:border-b-primary',
+      'primary-ink': 'focus:border-b-primary-ink',
       destructive: 'focus:border-b-destructive',
     },
     hoverBorder: {
       hover: {
-        primary: 'hover:focus:border-primary',
+        'primary-ink': 'hover:focus:border-primary-ink',
         ring: 'hover:focus:border-ring',
         destructive: 'hover:focus:border-destructive',
       },
       'enabled:hover': {
-        primary: 'enabled:hover:focus:border-primary',
+        'primary-ink': 'enabled:hover:focus:border-primary-ink',
         ring: 'enabled:hover:focus:border-ring',
         destructive: 'enabled:hover:focus:border-destructive',
       },
     },
     hoverBottom: {
       hover: {
-        primary: 'hover:focus:border-b-primary',
+        'primary-ink': 'hover:focus:border-b-primary-ink',
         destructive: 'hover:focus:border-b-destructive',
       },
       'enabled:hover': {
-        primary: 'enabled:hover:focus:border-b-primary',
+        'primary-ink': 'enabled:hover:focus:border-b-primary-ink',
         destructive: 'enabled:hover:focus:border-b-destructive',
       },
     },
   },
   'focus-within': {
     border: {
-      primary: 'focus-within:border-primary',
+      'primary-ink': 'focus-within:border-primary-ink',
       ring: 'focus-within:border-ring',
       destructive: 'focus-within:border-destructive',
     },
     bottom: {
-      primary: 'focus-within:border-b-primary',
+      'primary-ink': 'focus-within:border-b-primary-ink',
       destructive: 'focus-within:border-b-destructive',
     },
     hoverBorder: {
       hover: {
-        primary: 'hover:focus-within:border-primary',
+        'primary-ink': 'hover:focus-within:border-primary-ink',
         ring: 'hover:focus-within:border-ring',
         destructive: 'hover:focus-within:border-destructive',
       },
       'enabled:hover': {
-        primary: 'enabled:hover:focus-within:border-primary',
+        'primary-ink': 'enabled:hover:focus-within:border-primary-ink',
         ring: 'enabled:hover:focus-within:border-ring',
         destructive: 'enabled:hover:focus-within:border-destructive',
       },
     },
     hoverBottom: {
       hover: {
-        primary: 'hover:focus-within:border-b-primary',
+        'primary-ink': 'hover:focus-within:border-b-primary-ink',
         destructive: 'hover:focus-within:border-b-destructive',
       },
       'enabled:hover': {
-        primary: 'enabled:hover:focus-within:border-b-primary',
+        'primary-ink': 'enabled:hover:focus-within:border-b-primary-ink',
         destructive: 'enabled:hover:focus-within:border-b-destructive',
       },
     },
   },
 } as const;
 
-const HOVER_EDGE_CLASS = {
-  hover: 'hover:border-muted-foreground',
-  'enabled:hover': 'enabled:hover:border-muted-foreground',
-} as const;
+/** The field's hover edge as a static Tailwind class; `""` where the theme draws none. */
+export function fieldHoverEdgeClass(
+  variant: 'hover' | 'enabled:hover' | '' = 'hover',
+): string {
+  const color = control('field').hoverEdge;
+  if (color === null) return '';
+  const prefix = variant === '' ? '' : `${variant}:`;
+  return `${prefix}border-[color:${color.replace(/\s+/g, '_')}]`;
+}
 
 /**
  * A well's edge as static Tailwind classes: used by terminal fields and class-based wells
@@ -345,8 +351,12 @@ export function wellEdgeClasses(o: EdgeOptions): string {
   const line = drawn.focusLine;
   const borderless = drawn.width === 0;
   const usesRing = !line && drawn.focusUsesRing;
-  const lineTone = o.invalid ? 'destructive' : 'primary';
-  const ringTone = o.invalid ? 'destructive' : usesRing ? 'ring' : 'primary';
+  const lineTone = o.invalid ? 'destructive' : 'primary-ink';
+  const ringTone = o.invalid
+    ? 'destructive'
+    : usesRing
+      ? 'ring'
+      : 'primary-ink';
   const hoverEdge = own && (split || borderless) ? false : o.hover === true;
   // A field whose sides and bottom differ keeps both: the side color all round, the bottom's over it.
   const restClass =
@@ -366,13 +376,14 @@ export function wellEdgeClasses(o: EdgeOptions): string {
       ? ''
       : focusRingClass(focus, {
           tone: ringTone,
-          values: usesRing ? undefined : primaryFocus(),
+          values: usesRing ? undefined : accentFocus(),
           rest: true,
         });
+  const hoverClass = fieldHoverEdgeClass(hover);
   return [
     restClass,
-    hoverEdge
-      ? `${HOVER_EDGE_CLASS[hover]} ${borderless ? '' : hoverFocusEdge}`.trim()
+    hoverEdge && hoverClass
+      ? `${hoverClass} ${borderless ? '' : hoverFocusEdge}`.trim()
       : '',
     borderless ? '' : focusEdge,
     line ? fieldFocusLine(focus) : '',

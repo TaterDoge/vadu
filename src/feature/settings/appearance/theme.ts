@@ -7,7 +7,6 @@ import { selectTheme } from '@/lib/ui/theme';
 import apple from '@/themes/apple';
 import material from '@/themes/material';
 import shadcn from '@/themes/shadcn';
-import solidGlass from '@/themes/solid-glass';
 import winui from '@/themes/winui';
 
 import { currentSettings } from '../store';
@@ -18,7 +17,6 @@ import { accentPalettes, amberForeground } from './palette';
 export const themes = {
   'nsh-gallery': presetTheme,
   shadcn,
-  'solid-glass': solidGlass,
   apple,
   material,
   winui,
@@ -41,6 +39,7 @@ function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
   const palette = accentPalettes[scheme];
   return {
     primary: palette[accent],
+    'primary-ink': palette[accent],
     'primary-foreground':
       accent === 'amber' ? amberForeground : palette.foreground,
   };

@@ -63,15 +63,23 @@ export function GeneralPage() {
             </Text>
           }
         >
-          <RadioGroup class="flex-row flex-wrap gap-2">
+          <RadioGroup
+            value={preferences().translatePosition}
+            onValueChange={(value) => {
+              const option = translatePositions.find(
+                (item) => item.value === value,
+              );
+              if (option) save(option.value);
+            }}
+            class="flex-row flex-wrap gap-2"
+          >
             <Each of={translatePositions}>
               {(option) => (
                 <RadioGroupItem
                   testID={'translate-position-' + option().value}
                   accessibilityLabel={option().label}
                   disabled={!ready()}
-                  checked={preferences().translatePosition === option().value}
-                  onCheckedChange={() => save(option().value)}
+                  value={option().value}
                   variant="tile"
                   indicator={false}
                   style={{ minWidth: 112, flex: 1 }}

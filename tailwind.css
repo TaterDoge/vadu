@@ -10,8 +10,6 @@
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
   --color-scrim: var(--scrim);
-  --color-media: var(--media);
-  --color-on-media: var(--on-media);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --color-background: var(--background);
@@ -22,6 +20,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-accent: var(--accent);
   --color-border: var(--border);
@@ -36,10 +35,6 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-info-foreground: var(--info-foreground);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning-foreground: var(--warning-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

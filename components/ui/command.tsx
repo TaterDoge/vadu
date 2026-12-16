@@ -3,7 +3,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, StyleProp, TextStyle, ViewStyle } from 'nsh';
-import { platform, signal, split, Text, View } from 'nsh';
+import { computed, platform, signal, split, Text, View } from 'nsh';
 import {
   Command as BaseCommand,
   type CommandEntry,
@@ -44,6 +44,7 @@ import {
   stroke,
   terminal,
 } from '../../lib/ui/theme';
+import { typeClass } from '../../lib/ui/typography';
 import { Kbd } from './kbd';
 
 /** Every prop of `nsh/base` Command, its row choice in the standard's form. */
@@ -93,14 +94,13 @@ export function CommandHeading(props: {
   style?: StyleProp<TextStyle>;
 }) {
   return (
-    // Small capitals: an 11-point header, tracked out a little to read as a label.
+    // Small capitals: a caption header, tracked out a little to read as a label.
     <Text
       class={joinClass('text-muted-foreground', props.class)}
       classList={props.classList}
       style={[
         {
-          // No type role has this size: a group's heading is 11 on every screen, tracked out.
-          fontSize: 11,
+          fontSize: font.size('caption'),
           fontWeight: font.weight('title'),
           letterSpacing: 0.6,
         },
@@ -115,7 +115,7 @@ export function CommandHeading(props: {
 /**
  * A row's content: an icon, the label (and a `detail` under it), a `note`
  * at the end, the shortcut's keys with a pointer, and a check for the
- * item in effect. The icon and label take the primary color while
+ * item in effect. The icon and label take the accent ink while
  * highlighted (`group-focus:`).
  */
 export function CommandRow(props: {
@@ -176,7 +176,7 @@ export function CommandRow(props: {
         <CommandKeys label={props.entry.shortcutLabel} />
       ) : null}
       {props.entry.checked ? (
-        <Icon icon={Check} size={14} tint={colors.foreground} />
+        <Icon icon={Check} size={14} tint={colors.primaryInk} />
       ) : null}
     </View>
   );
@@ -200,8 +200,7 @@ export function CommandEmpty(props: {
         {
           paddingVertical: 24,
           textAlign: 'center',
-          // No type role has this size: an empty note's 13 in both tiers.
-          fontSize: 13,
+          fontSize: font.size('body'),
         },
         props.style ?? null,
       ]}
@@ -240,7 +239,11 @@ export function Command(props: CommandProps) {
   ]);
   // The overlay's look, read where it is applied: fill, edge, corner and ink are classes, the
   // shadow and the material's blur stay style.
-  const overlay = () => lookClasses(commandOverlayStyle());
+  const material = computed(() => popupSurface({ elevation: false }));
+  const overlay = () => {
+    const { padding: _padding, ...body } = material();
+    return lookClasses(body);
+  };
   return (
     <BaseCommand
       {...rest}
@@ -324,34 +327,28 @@ const commandClasses = {
    */
   searchBar: `flex-row flex-nowrap items-center gap-2 ${strokeWidthClass('bottom', stroke.hairline)} border-line ${terminal ? '' : 'px-3'}`,
   /**
-   * The search field: shadcn/ui's `h-11` and `text-sm` with a pointer (44 and 14), NSH Gallery's
-   * taller 48 and 16 on a touch screen.
-   *
-   * density: 44/48 with 14/16 text; no `metrics.height` step is 44/48 and no type role is 14/16
-   * (`label` is 14/15).
+   * The search field: shadcn/ui's `h-11` with a pointer (44) and NSH Gallery's taller `h-12` (48)
+   * on a touch screen; its text is the `label` role, 14 with a pointer and 15 on touch.
    */
-  search: `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11 text-sm' : 'h-12 text-base'} text-popover-foreground placeholder:text-muted-foreground`,
+  get search(): string {
+    return `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11' : 'h-12'} ${typeClass('label', 'body')} text-popover-foreground placeholder:text-muted-foreground`;
+  },
   /** A section's header: its sides are the group's padding. */
   group: 'pt-2.5 pb-1',
   /** Between two sections: its sides are the separator's margin. */
   separator: `my-1 ${hairlineSize(stroke.hairline)} bg-line`,
   /** A row, drawn as a Select or Combobox option is: a transparent edge at rest; while highlighted
-   * (`focus:`, the keys or the pointer on it) the `list.item.highlight` tint and the theme's
-   * `list.item.edge`; dimmed while disabled; its corners are the item's radius. */
+   * (`focus:`, the keys or the pointer on it) the official `list.option.highlight` wash and the
+   * theme's `list.option.edge`; dimmed while disabled; its corners are the item's radius. */
   get item(): string {
+    const option = control('list').option;
     return (
       `group ${strokeWidthClass('all', stroke.hairline)} border-transparent text-popover-foreground ${motionClass('colors')} ` +
-      `${control('list').highlightClass(true)} ${fillInkClass(control('list').highlightInk, 'focus')} ${pressedClass()} ${disabledClass()} ` +
+      `${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')} ${pressedClass()} ${disabledClass()} ` +
       lookClasses(rounded(itemRadius())).class
     );
   },
 };
-
-/** The overlay's body without the popup's row padding or elevation. The list already pads itself. */
-function commandOverlayStyle(): ViewStyle {
-  const { padding: _padding, ...body } = popupSurface({ elevation: false });
-  return body;
-}
 
 // Private helpers & looks
 

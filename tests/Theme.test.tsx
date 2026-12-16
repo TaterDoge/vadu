@@ -75,17 +75,17 @@ test('外观保存失败时显示错误，保留原主题与配置，下一次�
   expect(JSON.parse(saved).settings.appearance.style).toBe('apple');
 });
 
-test('坏配置按默认初始化并可继续编辑外观', async () => {
+test('配置损坏时保留原文并提示错误', async () => {
   const app = await open('./fixtures/Theme.tsx', {
     ...viewport,
     storage: { 'vadu.config': '{' },
   });
   await app.press('id:settings-appearance');
-  expect(app.enabled('id:appearance-dark')).toBe(true);
-  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
+  expect(app.texts().join('')).toContain('配置文件损坏');
+  expect(app.storage()['vadu.config']).toBe('{');
 });
 
-test('Nova 和 Lyra 旧配置按默认配置初始化', async () => {
+test('未知风格仅重置风格并保留显示模式', async () => {
   for (const style of ['nova', 'lyra']) {
     const legacy = settingsDocument();
     legacy.settings.appearance = { mode: 'dark', accent: 'blue', style };
@@ -93,10 +93,8 @@ test('Nova 和 Lyra 旧配置按默认配置初始化', async () => {
       ...viewport,
       storage: { 'vadu.config': JSON.stringify(legacy) },
     });
-    expect(status(app)).toMatchObject({ style: 'nsh-gallery', mode: 'system' });
-    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
-      settingsDocument(),
-    );
+    expect(status(app)).toMatchObject({ style: 'nsh-gallery', mode: 'dark' });
+    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(legacy);
   }
 });
 

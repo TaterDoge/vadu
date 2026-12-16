@@ -310,17 +310,20 @@ test('关闭时可预设键位，开启遇冲突保持关闭，恢复默认只�
   ).toEqual({ ...defaultShortcuts[0], enabled: false });
 });
 
-for (const raw of ['{', '{"settings":{}}']) {
-  test(`配置格式无效时按默认初始化并可继续编辑：${raw}`, async () => {
-    const app = await openShortcuts({ storage: { 'vadu.config': raw } });
-    expect(app.enabled(toggle)).toBe(true);
-    expect(app.enabled(reset)).toBe(true);
-    expect(app.enabled(enabled)).toBe(true);
-    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
-      settingsDocument(),
-    );
-  });
-}
+test('缺少快捷键时可编辑，读取不写回', async () => {
+  const raw = '{"settings":{}}';
+  const app = await openShortcuts({ storage: { 'vadu.config': raw } });
+  expect(app.enabled(toggle)).toBe(true);
+  expect(app.enabled(reset)).toBe(true);
+  expect(app.enabled(enabled)).toBe(true);
+  expect(app.storage()['vadu.config']).toBe(raw);
+});
+
+test('配置损坏时提示错误并保留原文', async () => {
+  const app = await openShortcuts({ storage: { 'vadu.config': '{' } });
+  expect(app.texts().join('')).toContain('配置文件损坏');
+  expect(app.storage()['vadu.config']).toBe('{');
+});
 
 test('存储配额不足时保留旧配置与键帽，不显示保存成功', async () => {
   const config = JSON.stringify(settingsDocument());

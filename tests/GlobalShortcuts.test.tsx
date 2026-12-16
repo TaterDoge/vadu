@@ -425,12 +425,10 @@ test('迟到注册清理后才重新绑定同一全局快捷键', async () => {
 });
 
 for (const raw of ['{', '{"settings":{}}']) {
-  test(`配置不可用时按默认初始化且不注册默认键：${raw}`, async () => {
+  test(`无有效绑定时不写回配置也不注册快捷键：${raw}`, async () => {
     const app = await openFixture({ storage: { 'vadu.config': raw } });
     expect(events(app)).toEqual([]);
-    expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
-      settingsDocument(),
-    );
+    expect(app.storage()['vadu.config']).toBe(raw);
     expect(app.shows('text:快捷键状态 已启用')).toBe(false);
   });
 }

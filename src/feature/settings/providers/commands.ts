@@ -23,7 +23,7 @@ export function readProfileConnection(
   id: string,
   signal: AbortSignal | undefined,
 ) {
-  return withSettings(async ({ profiles }) => {
+  return withSettings('profiles', async ({ profiles }) => {
     signal?.throwIfAborted();
     const profile = requireProfile(profiles, id);
     const key = await readBoundKey(id, profile.baseUrl);
@@ -38,7 +38,7 @@ function secretStorageKey(id: string) {
 
 export function readProfileKey(id: string, baseUrl: string) {
   // 地址校验与密钥读取之间不能插入服务商保存或删除。
-  return withSettings(async ({ profiles }) => {
+  return withSettings('profiles', async ({ profiles }) => {
     const profile = requireProfile(profiles, id);
     if (baseUrl !== profile.baseUrl) {
       throw new SettingsError(
@@ -78,7 +78,7 @@ export function saveProfile(
   create: boolean,
   key: string | null = null,
 ) {
-  return withSettings(async ({ profiles }, commit) => {
+  return withSettings('profiles', async ({ profiles }, commit) => {
     const index = profiles.findIndex((profile) => profile.id === id);
     if (create !== (index === -1)) {
       throw invalidConfig('服务商配置已变更，请重新打开后再保存。');
@@ -151,7 +151,7 @@ async function commitWithKeyChange(
 }
 
 export function duplicateProfile(sourceId: string, id: string) {
-  return withSettings(async ({ profiles }, commit) => {
+  return withSettings('profiles', async ({ profiles }, commit) => {
     const source = profiles.find((profile) => profile.id === sourceId);
     if (!source) {
       throw new SettingsError('INVALID_CONFIG', '服务商配置不存在或已损坏。');
@@ -182,7 +182,7 @@ export function duplicateProfile(sourceId: string, id: string) {
 }
 
 export function removeProfile(id: string) {
-  return withSettings(async ({ profiles }, commit) => {
+  return withSettings('profiles', async ({ profiles }, commit) => {
     const index = profiles.findIndex((profile) => profile.id === id);
     if (index === -1) throw invalidConfig('服务商配置已不存在。');
     profiles.splice(index, 1);
@@ -195,7 +195,7 @@ export function removeProfile(id: string) {
 }
 
 export function orderProfiles(ids: string[]) {
-  return updateSettings((settings) => {
+  return updateSettings('profiles', (settings) => {
     const byId = new Map(
       settings.profiles.map((profile) => [profile.id, profile]),
     );

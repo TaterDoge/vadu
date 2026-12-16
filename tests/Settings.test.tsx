@@ -119,7 +119,6 @@ function defaultSettings() {
   };
 }
 
-/** 不符合当前结构的数据直接按默认初始化并写回。 */
 async function expectInitialized(
   storage: Record<string, string>,
   platform: 'macos' | 'windows' | 'linux' = 'macos',
@@ -127,9 +126,97 @@ async function expectInitialized(
   const app = await open('fixtures/Settings.tsx', { platform, storage });
   await app.press('id:read');
   expect(status(app).settings).toEqual(defaultSettings());
-  const expected = config();
-  expected.settings.general = defaultGeneral;
-  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(expected);
+  expect(app.storage()['vadu.config']).toBe(storage['vadu.config']);
+}
+
+test('缺失字段和无效选项只影响对应设置，保存后保留用户数据和已有绑定', async () => {
+  const profiles = [provider('one', '测试')];
+  const custom = [
+    { id: 'one', name: '我的模板', systemPrompt: '', prompt: '{{input}}' },
+  ];
+  const shortcuts = [
+    { ...defaults[0], keystroke: 'alt+k' },
+    { ...defaults[3], keystroke: 'k' },
+  ];
+  const raw = JSON.stringify({
+    profiles,
+    settings: {
+      appearance: { mode: 'dark', accent: 'blue', removed: true },
+      general: {
+        selectionTranslation: false,
+        selectionMinLength: 51,
+        selectionExcludedLanguage: null,
+      },
+      shortcuts,
+      translationPrompts: { activeId: 'removed', custom },
+    },
+  });
+  const app = await open('fixtures/Settings.tsx', {
+    platform: 'macos',
+    storage: { 'vadu.config': raw },
+  });
+  await app.press('id:read');
+  expect(status(app).settings).toEqual({
+    ...defaultSettings(),
+    profiles,
+    appearance: { ...defaultAppearance, mode: 'dark', accent: 'blue' },
+    general: {
+      ...defaultGeneral,
+      selectionTranslation: false,
+      selectionExcludedLanguage: null,
+    },
+    shortcuts: snapshot([shortcuts[0], ...defaults.slice(1)]),
+    translationPrompts: { activeId: 'standard', custom },
+  });
+  expect(app.storage()['vadu.config']).toBe(raw);
+  await app.press('id:save-speech');
+  const saved = JSON.parse(app.storage()['vadu.config']);
+  expect(saved.profiles).toEqual(profiles);
+  expect(saved.settings.translationPrompts.custom).toEqual(custom);
+  expect(saved.settings.appearance).toEqual({
+    ...defaultAppearance,
+    mode: 'dark',
+    accent: 'blue',
+  });
+  expect(saved.settings.shortcuts[0]).toEqual(shortcuts[0]);
+  expect(saved.settings.speechProvider).toBe('bing');
+});
+
+test('损坏的服务商和提示词在其他设置保存时保留，禁止覆盖或写入密钥', async () => {
+  const profiles = [{ ...provider('one', '测试'), temperature: 'bad' }];
+  const translationPrompts = { custom: [{ id: 'one' }] };
+  const app = await open('fixtures/Settings.tsx', {
+    storage: {
+      'vadu.config': JSON.stringify({
+        profiles,
+        settings: { translationPrompts },
+      }),
+    },
+  });
+  await app.press('id:save-speech');
+  const saved = JSON.parse(app.storage()['vadu.config']);
+  expect(saved.settings.speechProvider).toBe('bing');
+  expect(saved.profiles).toEqual(profiles);
+  expect(saved.settings.translationPrompts).toEqual(translationPrompts);
+  const before = app.storage();
+  for (const action of ['save-profile', 'save-prompt']) {
+    await app.press('id:' + action);
+    expect(status(app)).toEqual({ code: 'INVALID_CONFIG' });
+    expect(app.storage()).toEqual(before);
+  }
+});
+
+for (const raw of ['{', 'null', '[]', '{"settings":null}']) {
+  test(`文档损坏时拒绝读写并保留原文 ${raw}`, async () => {
+    const app = await open('fixtures/Settings.tsx', {
+      storage: { 'vadu.config': raw },
+    });
+    for (const action of ['read', 'save-speech']) {
+      await app.press('id:' + action);
+      expect(status(app)).toEqual({ code: 'INVALID_CONFIG' });
+      expect(app.storage()['vadu.config']).toBe(raw);
+    }
+  });
 }
 
 const invalidDocuments = [
@@ -177,7 +264,6 @@ const invalidDocuments = [
       profiles: [{ ...provider('one', '测试'), temperature: '7.5e-1' }],
     },
   },
-  { name: '空值', value: null },
   { name: '缺少设置', value: { profiles: [] } },
   { name: '缺少服务商列表', value: { settings: config().settings } },
   {
@@ -185,7 +271,6 @@ const invalidDocuments = [
     value: { ...config(), settings: { shortcuts: defaults } },
   },
   ...[
-    ['缺少字段', { mode: 'dark', accent: 'blue' }],
     ['未知字段', { ...defaultAppearance, additional: true }],
     ['显示模式无效', { ...defaultAppearance, mode: 'auto' }],
     ['主题色无效', { ...defaultAppearance, accent: 'unknown' }],
@@ -315,7 +400,7 @@ const invalidDocuments = [
 ];
 
 for (const { name, value } of invalidDocuments) {
-  test(`不支持的配置按默认初始化：${name}`, async () => {
+  test(`缺失或无效配置使用默认值且不写回：${name}`, async () => {
     await expectInitialized({ 'vadu.config': JSON.stringify(value) });
   });
 }
@@ -363,17 +448,25 @@ for (const [first, second] of [
   ['mod+return', 'cmd+enter'],
   ['mod+plus', 'cmd+='],
 ]) {
-  test(`含冲突快捷键的配置按默认初始化：${first} / ${second}`, async () => {
-    await expectInitialized({
-      'vadu.config': JSON.stringify(
-        config([
-          { ...defaults[0], keystroke: first },
-          { ...defaults[1], keystroke: second },
-          { ...defaults[2], keystroke: 'alt+k' },
-          ...defaults.slice(3),
-        ]),
-      ),
+  test(`冲突快捷键恢复默认值并保留其他动作：${first} / ${second}`, async () => {
+    const third = { ...defaults[2], keystroke: 'alt+k' };
+    const raw = JSON.stringify(
+      config([
+        { ...defaults[0], keystroke: first },
+        { ...defaults[1], keystroke: second },
+        third,
+        ...defaults.slice(3),
+      ]),
+    );
+    const app = await open('fixtures/Settings.tsx', {
+      platform: 'macos',
+      storage: { 'vadu.config': raw },
     });
+    await app.press('id:read');
+    expect(status(app).settings.shortcuts).toEqual(
+      snapshot([defaults[0], defaults[1], third, ...defaults.slice(3)]),
+    );
+    expect(app.storage()['vadu.config']).toBe(raw);
   });
 }
 

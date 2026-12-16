@@ -13,6 +13,7 @@ export function TranslateInput() {
     <View
       testID="translation-source-panel"
       class="shrink-0 rounded-md border border-transparent bg-muted pb-1"
+      focusable={false}
       focusWithinStyle={{ borderColor: colors.border }}
     >
       <Input

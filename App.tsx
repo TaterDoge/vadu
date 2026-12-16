@@ -55,7 +55,8 @@ function App() {
       level="floating"
       open={settingsOpen()}
       defaultSize={{ width: 960, height: 620 }}
-      titleBar={{ style: 'hidden', height: 52 }}
+      frame="none"
+      transparent
       closeOnPress={false}
       onClosePress={hideSettings}
       onFocusChange={({ focused }) => settingsFocusChanged(focused)}

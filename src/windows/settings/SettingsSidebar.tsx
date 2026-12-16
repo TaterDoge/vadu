@@ -10,7 +10,6 @@ import { Logo } from '../../components/Logo';
 /** 展开时的宽度；折叠时只留图标一列。 */
 export const SETTINGS_SIDEBAR_BREAKPOINT = 768;
 const SETTINGS_SIDEBAR_WIDTH = 216;
-// 内容卡片在折叠时紧贴侧栏，侧栏宽度需容纳 macOS 窗口按钮。
 const SETTINGS_SIDEBAR_COLLAPSED_WIDTH = 72;
 const SETTINGS_SIDEBAR_ROW_HEIGHT = 40;
 

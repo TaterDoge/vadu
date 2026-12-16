@@ -6,7 +6,6 @@ import { cancelOcr, ocrRuntime, runOcrAction } from '@/src/app/ocr';
 import { notifyOcrFailure, ocrErrorCode } from '@/src/feature/ocr/errors';
 
 const events = signal<string[]>([]);
-const seenEnginesSignal = signal<string[]>([]);
 const record = (event: string) => events.set([...events(), event]);
 let frameId = 0;
 ocrRuntime.release = (id) => {
@@ -22,9 +21,7 @@ const pendingCapture: (() => void)[] = [];
 const pendingPrepare: (() => void)[] = [];
 
 ocrRuntime.cacheDirectory = () => '/models';
-const seenEngines: string[] = [];
-ocrRuntime.prepare = async (_cacheDir, engine) => {
-  seenEngines.push(`prepare:${engine}`);
+ocrRuntime.prepare = async () => {
   record('prepare');
   if (holdPrepare) {
     await new Promise<void>((resolve) => {
@@ -43,8 +40,7 @@ ocrRuntime.capture = async (_signal, onCaptureReady) => {
   }
   return { id: String(++frameId), region: { x: 0, y: 0, width: 2, height: 2 } };
 };
-ocrRuntime.recognize = async (_cacheDir, _shot, engine) => {
-  seenEngines.push(`recognize:${engine}`);
+ocrRuntime.recognize = async () => {
   record('recognize:spatial');
   if (hold) {
     await new Promise<void>((resolve) => {
@@ -80,9 +76,6 @@ function OcrShortcutsFixture() {
   host.on('release-prepare', () => {
     pendingPrepare.shift()?.();
   });
-  host.on('read-engines', () => {
-    seenEnginesSignal.set([...seenEngines]);
-  });
   host.on('release', () => {
     pendingRecognition.shift()?.();
   });
@@ -107,7 +100,6 @@ function OcrShortcutsFixture() {
         取消
       </Button>
       <Text testID="ocr-events">{`任务事件 ${JSON.stringify(events())}`}</Text>
-      <Text testID="ocr-engines">{`OCR 引擎 ${JSON.stringify(seenEnginesSignal())}`}</Text>
     </View>
   );
 }

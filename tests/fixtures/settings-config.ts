@@ -13,7 +13,6 @@ export const defaultGeneral = {
   selectionShortcutPrefill: true,
   defaultTargetLanguage: 'en',
   secondTargetLanguage: 'en',
-  ocrEngine: 'vision',
 };
 
 /** 已保存的快捷键文档：不含运行时推导的 `global`。 */

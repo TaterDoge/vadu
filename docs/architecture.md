@@ -22,9 +22,9 @@
 
 ## 截图识别
 
-[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧并裁切，Vision 直接读取 RGBA 像素，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
+[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧并裁切，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
 
-`vadu-ocr` 按通用设置选择识别引擎。macOS 默认使用系统 Vision 本地识别；也可选择 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，非 macOS 使用该模型。模型识别返回保留行列间距的 Spatial 文本，Vision 按视觉行分桶拼接文本。截图只在内存中处理，识别结束后清零截图缓冲区。
+`vadu-ocr` 统一使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 
 - OCR 复制将结果写入剪贴板，不打开翻译浮窗。
 - OCR 翻译在选区确认后立即显示识别进度。识别期间隐藏或关闭浮窗、编辑原文都会取消识别。成功后将文字交给翻译工作区，并在请求中提示模型保留布局。此后按翻译任务的取消规则处理。

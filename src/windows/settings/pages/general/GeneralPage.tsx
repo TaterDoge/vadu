@@ -12,10 +12,7 @@ import { Settings } from '../../../../feature/settings';
 import {
   defaultGeneral,
   type GeneralSettings,
-  type OcrEngine,
-  ocrEngines,
   translatePositions,
-  visionOcrSupported,
 } from '../../../../feature/settings/general/config';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 import { LaunchAtLoginSettings } from './LaunchAtLoginSettings';
@@ -34,10 +31,6 @@ export function GeneralPage() {
     void run(() => Settings.setGeneral({ translatePosition }));
   }
 
-  function saveOcrEngine(ocrEngine: OcrEngine) {
-    void run(() => Settings.setGeneral({ ocrEngine }));
-  }
-
   function saveLanguage(
     field: 'defaultTargetLanguage' | 'secondTargetLanguage',
     value: string | null,
@@ -54,42 +47,6 @@ export function GeneralPage() {
         </Alert>
       </If>
       <LaunchAtLoginSettings />
-      <View role="group" accessibilityLabel="OCR 识别引擎" class="gap-3">
-        <Text
-          role="header"
-          accessibilityLevel={2}
-          class="text-sm font-semibold text-foreground"
-        >
-          OCR 识别引擎
-        </Text>
-        <RadioGroup class="flex-row flex-wrap gap-2">
-          <Each of={ocrEngines}>
-            {(option) => (
-              <RadioGroupItem
-                testID={'ocr-engine-' + option().value}
-                accessibilityLabel={option().title}
-                disabled={
-                  !ready() ||
-                  (option().value === 'vision' && !visionOcrSupported)
-                }
-                checked={preferences().ocrEngine === option().value}
-                onCheckedChange={() => saveOcrEngine(option().value)}
-                variant="tile"
-                indicator={false}
-                style={{ minWidth: 112, flex: 1 }}
-              >
-                {option().title}
-              </RadioGroupItem>
-            )}
-          </Each>
-        </RadioGroup>
-        <Text class="text-xs leading-5 text-muted-foreground">
-          {preferences().ocrEngine === 'vision'
-            ? '使用 macOS Vision 系统框架离线识别，无需下载模型。'
-            : '使用 PP-OCRv6 Tiny 本地模型，首次使用需要联网下载。'}
-          {!visionOcrSupported && ' macOS Vision 仅在 macOS 可用。'}
-        </Text>
-      </View>
       <View role="group" accessibilityLabel="翻译窗口位置" class="gap-3">
         <Text
           role="header"

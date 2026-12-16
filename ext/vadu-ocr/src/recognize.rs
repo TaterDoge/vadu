@@ -26,6 +26,7 @@ use super::{
 /// 保留截图的原始检测尺度。过大时再缩小，避免窄条截图被默认短边 960 大幅放大。
 const DET_MAX_SIDE: i32 = 2000;
 const DET_MIN_SIDE: i32 = 128;
+const TEXT_SCORE: f32 = 0.7;
 const SCRIPT_MIN_SCORE: f32 = 0.9;
 
 type TextBox = [Point2f; 4];
@@ -46,22 +47,6 @@ struct RecognizedText {
 
 static ENGINES: OnceLock<Mutex<Option<Engines>>> = OnceLock::new();
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Engine {
-    Rusto,
-    Vision,
-}
-
-impl Engine {
-    pub(crate) fn parse(value: &str) -> Result<Self, SafeError> {
-        match value {
-            "rusto" => Ok(Self::Rusto),
-            "vision" => Ok(Self::Vision),
-            _ => Err(SafeError::InvalidRequest),
-        }
-    }
-}
-
 pub(crate) fn check_cancelled(cancelled: &AtomicBool) -> Result<(), SafeError> {
     if cancelled.load(Ordering::SeqCst) {
         Err(SafeError::Cancelled)
@@ -71,7 +56,12 @@ pub(crate) fn check_cancelled(cancelled: &AtomicBool) -> Result<(), SafeError> {
 }
 
 fn model_config(lang: Option<&str>, cache_dir: &Path) -> Result<InitializeConfig, SafeError> {
-    let mut config = serde_json::json!({ "model": "ppocrv6-tiny", "cacheDir": cache_dir });
+    // 低于该置信度的结果多为图标误识别。
+    let mut config = serde_json::json!({
+        "model": "ppocrv6-tiny",
+        "cacheDir": cache_dir,
+        "textScore": TEXT_SCORE,
+    });
     if let Some(lang) = lang {
         config["lang"] = serde_json::Value::String(lang.to_owned());
     }
@@ -257,45 +247,13 @@ fn choose(
     Ok(base)
 }
 
-pub(crate) fn prepare(
-    cache_dir: &Path,
-    engine: Engine,
-    cancelled: &AtomicBool,
-) -> Result<(), SafeError> {
+pub(crate) fn prepare(cache_dir: &Path, cancelled: &AtomicBool) -> Result<(), SafeError> {
     check_cancelled(cancelled)?;
-    if engine == Engine::Vision {
-        #[cfg(target_os = "macos")]
-        return Ok(());
-        #[cfg(not(target_os = "macos"))]
-        return Err(SafeError::ModelsUnavailable);
-    }
     drop(engines(cache_dir)?);
     check_cancelled(cancelled)
 }
 
 pub(crate) fn run(
-    cache_dir: &Path,
-    crop: SensitiveRgbaImage,
-    engine: Engine,
-    cancelled: &AtomicBool,
-) -> Result<String, SafeError> {
-    match engine {
-        Engine::Rusto => run_rusto(cache_dir, crop, cancelled),
-        Engine::Vision => {
-            #[cfg(target_os = "macos")]
-            {
-                crate::vision::recognize(crop, cancelled)
-            }
-            #[cfg(not(target_os = "macos"))]
-            {
-                let _ = (crop, cancelled);
-                Err(SafeError::ModelsUnavailable)
-            }
-        }
-    }
-}
-
-fn run_rusto(
     cache_dir: &Path,
     crop: SensitiveRgbaImage,
     cancelled: &AtomicBool,
@@ -340,20 +298,13 @@ fn run_rusto(
 #[cfg(test)]
 mod tests {
     use super::{
-        Engine, check_cancelled, detection_options, has_han, has_hangul, has_kana, reads_script,
+        check_cancelled, detection_options, has_han, has_hangul, has_kana, reads_script,
     };
     use rusto::TextResult;
     use std::sync::atomic::AtomicBool;
 
     fn line(text: &str, score: f32) -> TextResult {
         TextResult::from_coords(0.0, 0.0, 10.0, 10.0, text.to_owned(), score)
-    }
-
-    #[test]
-    fn engine_names_are_validated() {
-        assert_eq!(Engine::parse("rusto").ok(), Some(Engine::Rusto));
-        assert_eq!(Engine::parse("vision").ok(), Some(Engine::Vision));
-        assert!(Engine::parse("unknown").is_err());
     }
 
     #[test]

@@ -628,24 +628,6 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn vision_reads_frozen_region() {
-        let sample = image::load_from_memory(include_bytes!("../tests/fixtures/hello.png"))
-            .unwrap()
-            .to_rgba8();
-        let mut frame = RgbaImage::new(1000, 400);
-        imageops::replace(&mut frame, &sample, 50, 60);
-        let snapshot = FrozenSnapshot {
-            displays: vec![display(0., 0., 1000., 400., 1.)],
-            images: vec![SensitiveRgbaImage::new(frame)],
-        };
-        let pixels = crop_frozen(snapshot, region(50., 60., 900., 260.)).unwrap();
-        let text =
-            crate::vision::recognize(pixels, &std::sync::atomic::AtomicBool::new(false)).unwrap();
-        assert!(text.to_lowercase().contains("hello"));
-    }
-
     #[test]
     #[ignore = "requires screen recording permission on the native host"]
     fn real_freeze_and_crop_smoke_returns_pixels() {

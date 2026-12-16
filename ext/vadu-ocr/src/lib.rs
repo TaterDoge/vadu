@@ -12,8 +12,6 @@ use nsh_core::prelude::*;
 mod capture;
 mod recognize;
 mod sensitive;
-#[cfg(target_os = "macos")]
-mod vision;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SafeError {
@@ -128,16 +126,11 @@ impl Ocr {
     }
 
     /// 初始化或下载默认模型；冻结帧在快捷键触发时保存，识别在模型准备完成后开始。
-    pub async fn prepare(
-        cache_dir: String,
-        engine: String,
-        request_id: String,
-    ) -> Result<(), JsError> {
-        let engine = recognize::Engine::parse(&engine).map_err(SafeError::into_js)?;
+    pub async fn prepare(cache_dir: String, request_id: String) -> Result<(), JsError> {
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
         blocking(move || {
             let guard = guard;
-            recognize::prepare(Path::new(&cache_dir), engine, &guard.cancelled)
+            recognize::prepare(Path::new(&cache_dir), &guard.cancelled)
         })
         .await
         .map_err(|_| SafeError::ModelsUnavailable.into_js())?
@@ -149,10 +142,8 @@ impl Ocr {
         cache_dir: String,
         id: String,
         region: capture::ScreenRegion,
-        engine: String,
         request_id: String,
     ) -> Result<String, JsError> {
-        let engine = recognize::Engine::parse(&engine).map_err(SafeError::into_js)?;
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
         let snapshot = {
             let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
@@ -169,7 +160,7 @@ impl Ocr {
             let guard = guard;
             recognize::check_cancelled(&guard.cancelled).map_err(SafeError::into_js)?;
             let crop = capture::crop_frozen(snapshot, region).map_err(capture_error)?;
-            recognize::run(Path::new(&cache_dir), crop, engine, &guard.cancelled)
+            recognize::run(Path::new(&cache_dir), crop, &guard.cancelled)
                 .map_err(SafeError::into_js)
         })
         .await

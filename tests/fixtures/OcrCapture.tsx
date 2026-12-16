@@ -53,7 +53,6 @@ async function runCapture(openWindow = false) {
         '',
         output.id,
         output.region,
-        'vision',
         'capture-test',
       );
       showResult(JSON.parse(text));

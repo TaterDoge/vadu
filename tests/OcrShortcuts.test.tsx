@@ -202,29 +202,6 @@ for (const [name, text, source] of [
   });
 }
 
-test('识别引擎取自通用设置', async () => {
-  const storage = ocrStorage();
-  const document = JSON.parse(storage['vadu.config']);
-  document.settings.general.ocrEngine = 'vision';
-  const app = await openOcr({
-    storage: { ...storage, 'vadu.config': JSON.stringify(document) },
-  });
-  await app.host.send('set-hold', true);
-  await app.press('id:ocr-copy');
-  await waitForEvent(app, 'recognize:spatial');
-  await app.host.send('read-engines');
-  await app.waitUntil(() =>
-    app.texts().some((text) => text.startsWith('OCR 引擎 ')),
-  );
-  const line = app.texts().find((text) => text.startsWith('OCR 引擎 '))!;
-  expect(JSON.parse(line.slice('OCR 引擎 '.length))).toEqual([
-    'prepare:vision',
-    'recognize:vision',
-  ]);
-  await app.press('id:ocr-cancel');
-  await app.host.send('release');
-});
-
 test('真实全局 OCR 翻译快捷键进入 Spatial OCR 和翻译流程', async () => {
   const app = await open('./fixtures/Shortcuts.tsx', {
     width: 1200,

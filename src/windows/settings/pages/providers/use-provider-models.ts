@@ -22,7 +22,8 @@ type ModelControllerOptions = {
     action: () => Promise<void>,
     onError?: (message: string) => void,
   ) => Promise<void>;
-  showToast: (message: string) => void;
+  showToast: (message: string, type?: 'success' | 'info') => void;
+  showError: (message: string) => void;
   // 连接未保存的地址前调用，让草稿密钥绑定该地址。
   useAddress: (address: string) => void;
   changeModel: (model: string[]) => void;
@@ -123,11 +124,12 @@ export function useProviderModels(options: ModelControllerOptions) {
           found.length
             ? `已获取 ${found.length} 个模型。`
             : '模型列表为空，可以手动输入模型 ID。',
+          found.length ? 'success' : 'info',
         );
       }
     });
     if (profile) {
-      void options.run(action, fetchOptions.onError ?? options.showToast);
+      void options.run(action, fetchOptions.onError ?? options.showError);
     } else {
       options.useAddress(address);
       void options.run(action);

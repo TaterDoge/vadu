@@ -20,13 +20,19 @@ export function useShortcutSettings() {
   let disposed = false;
   const captureKeys = captureShortcutKeys();
 
-  function showToast(text: string, persistent = false) {
+  function showToast(
+    text: string,
+    type: 'success' | 'error',
+    persistent = false,
+  ) {
     persistentToast = persistent;
-    toast(text, {
+    const options = {
       id: toastId,
       testID: toastId,
       duration: persistent ? Infinity : 3000,
-    });
+    };
+    if (type === 'error') toast.error(text, options);
+    else toast.success(text, options);
   }
 
   function dismissPersistent() {
@@ -43,7 +49,8 @@ export function useShortcutSettings() {
 
   async function apply(
     action: () => Promise<unknown>,
-    reportError: (text: string) => void = (text) => showToast(text, true),
+    reportError: (text: string) => void = (text) =>
+      showToast(text, 'error', true),
   ) {
     if (pending() || disposed) return false;
     pending.set(true);
@@ -112,9 +119,14 @@ export function useShortcutSettings() {
 
   async function resetShortcut(id: string) {
     dismissPersistent();
-    if (await apply(() => Settings.resetShortcut(id), showToast)) {
+    if (
+      await apply(
+        () => Settings.resetShortcut(id),
+        (text) => showToast(text, 'error'),
+      )
+    ) {
       cancel();
-      showToast('快捷键已恢复默认。');
+      showToast('快捷键已恢复默认。', 'success');
     }
   }
 
@@ -156,7 +168,10 @@ export function useShortcutSettings() {
 
   function toggleEnabled(id: string, enabled: boolean) {
     cancel();
-    void apply(() => Settings.setShortcutEnabled(id, enabled), showToast);
+    void apply(
+      () => Settings.setShortcutEnabled(id, enabled),
+      (text) => showToast(text, 'error'),
+    );
   }
 
   return {

@@ -19,8 +19,10 @@ import {
   type AppearanceSettings,
   themeStyles,
 } from '../../../../feature/settings/appearance/config';
-import { accentSwatch } from '../../../../feature/settings/appearance/palette';
-import { themePreferences } from '../../../../feature/settings/appearance/theme';
+import {
+  accentSwatch,
+  themePreferences,
+} from '../../../../feature/settings/appearance/theme';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 
 export function AppearancePage() {
@@ -101,8 +103,14 @@ export function AppearancePage() {
                 style={{ minWidth: 80, flex: 1, justifyContent: 'flex-start' }}
               >
                 <View
+                  testID={'accent-swatch-' + option().value}
                   class="h-4 w-4 shrink-0 rounded-full"
-                  style={{ backgroundColor: accentSwatch(option().value) }}
+                  style={{
+                    backgroundColor: accentSwatch(
+                      option().value,
+                      themePreferences().style,
+                    ),
+                  }}
                 />
                 <Text class="text-sm text-foreground">{option().label}</Text>
               </RadioGroupItem>

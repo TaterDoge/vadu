@@ -151,6 +151,12 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       expect(selected.border).toBe(preset.border);
       expect(selected.focus).toEqual(preset.focus);
       expect(selected.neutral).toBe(preset.primary);
+      expect(app.viewStyle('id:accent-swatch-neutral')?.backgroundColor).toBe(
+        preset.neutral,
+      );
+      expect(app.viewStyle('id:accent-swatch-' + accent)?.backgroundColor).toBe(
+        selected[accent],
+      );
       expect(app.spanStyle('text:强调色预览').color).toBe(
         accent === 'amber' || scheme === 'dark' ? '#0a0a0aff' : '#fafafaff',
       );
@@ -162,6 +168,9 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       chartPrimary: preset.primary,
       accentSurface: preset.accentSurface,
     });
+    expect(app.viewStyle('id:accent-swatch-neutral')?.backgroundColor).toBe(
+      preset.neutral,
+    );
   }
 });
 
@@ -196,6 +205,9 @@ test('五套风格随浅深显示模式切换，应用各自的主色、圆角�
   expect(material.accent).toBe('amber');
   expect(material.primary).toBe(material.amber);
   expect(material.neutral).not.toBe(winui.neutral);
+  expect(app.viewStyle('id:accent-swatch-neutral')?.backgroundColor).toBe(
+    material.neutral,
+  );
   expect(material.buttonCorner).toBe(999);
   await app.press('id:accent-neutral');
   expect(status(app).primary).toBe(material.neutral);

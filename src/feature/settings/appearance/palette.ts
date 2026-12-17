@@ -1,9 +1,3 @@
-import { token } from 'nsh';
-
-import { isDark } from '@/lib/ui/theme';
-
-import type { AppearanceSettings } from './config';
-
 /** 强调色覆盖主色时的调色板：深浅各一套，默认色沿用所选风格自己的主色。 */
 export const accentPalettes = {
   light: {
@@ -26,9 +20,3 @@ export const accentPalettes = {
 
 /** 琥珀色在两种显示模式下都够浅，前景固定用深色。 */
 export const amberForeground = 'oklch(0.145 0 0)';
-
-/** 主题色列表上的色样：默认色显示所选风格的主色，其余显示对应的强调色。 */
-export function accentSwatch(accent: AppearanceSettings['accent']): string {
-  if (accent === 'neutral') return token('primary');
-  return accentPalettes[isDark() ? 'dark' : 'light'][accent];
-}

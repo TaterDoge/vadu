@@ -2,6 +2,19 @@ import { expect, open, test } from 'nsh/test';
 
 import { reopenSettings } from './fixtures/reopen-settings';
 
+test('设置窗口快速重开时取消上次失焦的延迟隐藏', async () => {
+  const app = await open('../App.tsx', { platform: 'macos', clock: {} });
+  const main = app.window('main');
+  await reopenSettings(app);
+  await main.pressClose();
+  expect(main.state()?.visible).toBe(false);
+
+  await app.reopen();
+  // 让重开请求和上次失焦的隐藏检查在同一帧到期。
+  await app.clock!.fastForward(150);
+  expect(main.state()).toMatchObject({ visible: true, focused: true });
+});
+
 test('启动不显示设置窗口，重新打开或托盘聚焦后保留分类', async () => {
   const app = await open('../App.tsx', {
     width: 1200,

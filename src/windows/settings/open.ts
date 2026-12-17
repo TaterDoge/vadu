@@ -26,9 +26,13 @@ export function settingsFocusHeld() {
 const blurSettle = 150;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function settingsFocusChanged(focused: boolean) {
+function cancelPendingHide() {
   clearTimeout(hideTimer);
   hideTimer = undefined;
+}
+
+export function settingsFocusChanged(focused: boolean) {
+  cancelPendingHide();
   if (focused) return;
   hideTimer = setTimeout(() => {
     hideTimer = undefined;
@@ -38,6 +42,7 @@ export function settingsFocusChanged(focused: boolean) {
 }
 
 export function openSettings() {
+  cancelPendingHide();
   settingsOpen.set(true);
   Window.get('main')?.focus();
 }

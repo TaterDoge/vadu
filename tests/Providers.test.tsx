@@ -166,6 +166,7 @@ test('配置写入失败时提示错误，不发布草稿且允许重试', async
   await app.type(name, ' 草稿');
   await app.press('label:aaa，已启用');
   await app.waitFor(`${toast} >> text:服务商修改未保存，请重试。`);
+  expect(app.shows(`${toast}-icon`)).toBe(true);
   expect(app.shows('label:test，已启用')).toBe(true);
   expect(app.shows('text:private storage detail')).toBe(false);
   expect(storage).toEqual(seededWithKeys);

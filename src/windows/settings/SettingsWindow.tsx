@@ -144,7 +144,7 @@ export function SettingsWindow() {
           )}
         </NavStack>
       </View>
-      <Toaster />
+      <Toaster side="start" align="center" />
       <WindowResizeEdges />
     </View>
   );

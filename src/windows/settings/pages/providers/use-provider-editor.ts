@@ -54,9 +54,11 @@ export function useProviderEditor(profileId: string) {
       : null;
   };
   const toastId = 'provider-toast';
-  function showToast(message: string) {
-    if (mounted)
-      toast(message, { id: toastId, testID: toastId, duration: 3000 });
+  function showToast(message: string, type: 'success' | 'info' = 'success') {
+    if (!mounted) return;
+    const options = { id: toastId, testID: toastId, duration: 3000 };
+    if (type === 'info') toast.info(message, options);
+    else toast.success(message, options);
   }
   function showError(message: string) {
     toast.error(message, { id: toastId, testID: toastId, duration: 5000 });
@@ -78,6 +80,7 @@ export function useProviderEditor(profileId: string) {
     busy,
     run,
     showToast,
+    showError,
     // 地址由用户自己填写，直接连接；只补上先填密钥时缺失的地址边界。
     useAddress,
     changeModel: (model) => {

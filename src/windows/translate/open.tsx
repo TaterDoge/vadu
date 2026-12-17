@@ -61,6 +61,7 @@ function launchTranslation(
       {
         id: translateWindowId,
         title: 'vadu 翻译',
+        kind: 'panel',
         frame: 'none',
         transparent: true,
         backdrop: 'none',

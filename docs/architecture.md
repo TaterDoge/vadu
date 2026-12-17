@@ -18,7 +18,7 @@
 2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发 `delta`，最后只发送一次 `done`、`error` 或 `cancelled`。
 3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 在同一次配置队列操作中读取服务商及其地址绑定的凭据。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
 
-停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。[窗口生命周期](../src/windows/translate/hooks/use-window-lifecycle.ts) 统一处理固定层级和失焦隐藏。应用活跃且原生弹层交接焦点时保留浮窗。焦点转到其他窗口或应用失活时，未固定的浮窗隐藏，清除未消费的提交并保留已启动的会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
+停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。[窗口生命周期](../src/windows/translate/hooks/use-window-lifecycle.ts) 统一处理固定层级和失焦隐藏。翻译浮窗统一使用 NSH `panel`，唤起时显式调用 `focus()`。在 macOS 上，原应用保持激活时面板可独立获得键盘焦点。应用活跃且原生弹层交接焦点时保留浮窗。面板交还键盘焦点、焦点转到其他窗口或已激活的应用失活时，未固定的浮窗隐藏，清除未消费的提交并保留已启动的会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
 
 ## 截图识别
 

@@ -192,6 +192,7 @@ test('全局快捷键唤起无边框翻译窗，隐藏不改变设置窗可见�
   expect(options).toMatchObject({
     id: 'translate',
     title: 'vadu 翻译',
+    kind: 'panel',
     frame: 'none',
     transparent: true,
     workspaces: 'all',
@@ -227,6 +228,44 @@ test('语言选择框打开时切换到其他应用，未固定浮窗隐藏', as
   await app.press('id:translation-language');
   await app.waitFor('label:搜索语言');
   await app.setLifecycle('inactive');
+  await app.waitUntil(() => app.window('translate').state()?.visible === false);
+});
+
+for (const platform of ['windows', 'linux'] as const) {
+  test(`${platform} 快捷键唤起翻译面板后可直接输入`, async () => {
+    const app = await openFixture({ platform });
+    await pressShortcut(app);
+    const text = app.texts().find((text) => text.startsWith('窗口参数 '));
+    expect(JSON.parse(text?.slice('窗口参数 '.length) ?? 'null')?.kind).toBe(
+      'panel',
+    );
+    await app.keyboard.press('x');
+    expect(app.value('id:translation-source-input')).toBe('x');
+  });
+}
+
+test('应用未激活时翻译面板可获得键盘焦点，失焦后隐藏', async () => {
+  const app = await openFixture();
+  await app.setLifecycle('inactive');
+  await pressShortcut(app);
+  const translate = app.window('translate');
+  expect(translate.state()).toMatchObject({
+    visible: true,
+    focused: true,
+  });
+  await app.host.send('focus-settings');
+  await app.waitUntil(() => translate.state()?.visible === false);
+});
+
+test('后台唤起翻译面板后可搜索语言，切换窗口后隐藏', async () => {
+  const app = await openFixture();
+  await app.setLifecycle('inactive');
+  await pressShortcut(app);
+  await app.press('id:translation-language');
+  await app.waitFor('label:搜索语言');
+  await app.keyboard.press('x');
+  expect(app.value('label:搜索语言')).toBe('x');
+  await app.host.send('focus-settings');
   await app.waitUntil(() => app.window('translate').state()?.visible === false);
 });
 

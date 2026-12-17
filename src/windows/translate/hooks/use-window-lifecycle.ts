@@ -16,7 +16,7 @@ export function useWindowLifecycle(
   const window = currentWindow();
   const visible = () => window.state()?.visible === true;
   let wasVisible = false;
-  let hadFocus = false;
+  let focus: 'active' | 'panel' | null = null;
   let closed = false;
 
   function close() {
@@ -31,7 +31,7 @@ export function useWindowLifecycle(
     const shown = visible();
     if (closed || shown === wasVisible) return;
     wasVisible = shown;
-    if (!shown) hadFocus = false;
+    if (!shown) focus = null;
     untracked(shown ? handlers.onShow : handlers.onHide);
   });
 
@@ -39,14 +39,25 @@ export function useWindowLifecycle(
     const state = window.state();
     if (closed || !state?.visible) return;
     const active = lifecycle() === 'active';
-    if (active && state.focused) {
-      hadFocus = true;
-      return;
+    if (state.focused) {
+      if (active) focus = 'active';
+      else focus ??= 'panel';
+      if (active || focus === 'panel') return;
     }
-    if (!hadFocus || pinned()) return;
-    // 原生弹层交接键盘时应用仍活跃，短暂没有聚焦窗口。
+    if (!focus || pinned()) return;
     const next = focusedWindow();
-    if (active && (!next || next.id === window.id)) return;
+    if (!next || next.id === window.id) {
+      if (active) return;
+      if (!state.focused) {
+        // 原生弹层接管键盘时，先收到面板失焦，再收到所属窗口重新聚焦。
+        focus = 'panel';
+        const frame = requestAnimationFrame(() => {
+          if (!closed && visible() && !pinned() && !window.state()?.focused)
+            window.hide();
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+    }
     window.hide();
   });
 

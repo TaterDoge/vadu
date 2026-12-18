@@ -31,10 +31,10 @@ import {
   type ShortcutBinding,
 } from '../../../../feature/settings';
 import { shortcutStatus } from '../../../../feature/settings/shortcuts/state';
-import type { shortcutGroups } from './constants';
+import type { ShortcutGroupItem } from './constants';
 
 export function ShortcutRow(props: {
-  shortcut: () => (typeof shortcutGroups)[number]['items'][number];
+  shortcut: () => ShortcutGroupItem;
   recording: Signal<string | null>;
   binding: () => ShortcutBinding | undefined;
   ready: boolean;

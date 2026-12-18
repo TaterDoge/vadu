@@ -58,10 +58,12 @@ export function withSettings<T>(
   return result;
 }
 
-export function readSettings() {
+export function readSettings(onInitialized?: () => void) {
   return withSettings(null, async (settings, commit, initialize) => {
-    if (initialize) await commit();
-    else current.set(settings);
+    if (initialize) {
+      await commit();
+      onInitialized?.();
+    } else current.set(settings);
     return settings;
   });
 }
@@ -69,10 +71,10 @@ export function readSettings() {
 let loading: Promise<AppSettings> | undefined;
 
 // 页面共享同一次初始化。显式读取与写入仍通过队列访问最新文档。
-export function loadSettings(): Promise<AppSettings> {
+export function loadSettings(onInitialized?: () => void): Promise<AppSettings> {
   const settings = current();
   if (settings) return Promise.resolve(settings);
-  loading ??= readSettings().finally(() => {
+  loading ??= readSettings(onInitialized).finally(() => {
     loading = undefined;
   });
   return loading;

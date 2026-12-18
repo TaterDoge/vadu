@@ -68,7 +68,11 @@ export type ProtectedData = Partial<
 export function decodeSettings(saved: string | null) {
   const protectedData: ProtectedData = {};
   const settings = defaultSettings();
-  if (saved === null) return { settings, protectedData };
+  // 首次启动可能直接进入翻译浮窗，保留待引导标记供下次打开设置时使用。
+  if (saved === null) {
+    settings.general.onboardingPending = true;
+    return { settings, protectedData };
+  }
   const damaged = () =>
     invalidConfig('配置文件损坏，已保留原数据。请修复配置后重试。');
   let value: unknown;

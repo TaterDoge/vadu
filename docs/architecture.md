@@ -4,7 +4,7 @@
 
 ## 窗口与输入
 
-设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。关闭时隐藏窗口，保留当前分类。系统打开翻译链接时可能同时触发重新打开事件，根组件会短暂延后显示设置，避免设置窗口覆盖翻译浮窗。
+设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。应用仅在首次创建配置后自动打开设置，若已进入翻译浮窗则保留浮窗焦点。后续启动保持静默。[SettingsWindow](../src/windows/settings/SettingsWindow.tsx) 按 `general.onboardingPending` 在全窗引导与侧栏常规设置之间切换；完成或跳过写入 false，开发构建的预览不修改该标记。引导按平台生成“权限（仅支持的平台）→全局快捷键→配置翻译服务”步骤，最后一步复用服务商工作区，至少启用一个带模型的翻译服务商才能完成。权限步骤暂停失焦隐藏并临时使用普通层级，退出步骤或卸载时恢复。关闭时隐藏窗口，保留当前分类。系统打开翻译链接时可能同时触发重新打开事件，根组件会短暂延后显示设置，避免设置窗口覆盖翻译浮窗。
 
 跨窗口调度集中在 `src/app/`。设置页通过[快捷键状态](../src/feature/settings/shortcuts/state.ts)读取注册结果并控制录入期间的暂停。
 
@@ -31,11 +31,11 @@
 
 ## 配置和文件
 
-界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表或自定义提示词校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
+界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表或自定义提示词校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
 | 位置                                 | 内容与生命周期                                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Storage 键 `vadu.config`             | `settings` 保存通用、外观、快捷键、朗读服务和翻译提示词，`profiles` 保存翻译服务商配置。                                                    |
+| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务和翻译提示词，`profiles` 保存翻译服务商配置。                                    |
 | Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。   |
 | 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                               |
 | 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                        |

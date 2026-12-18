@@ -166,6 +166,7 @@ export async function runOcrAction(action: OcrAction): Promise<void> {
       run.nativePending = false;
     }
     if (signal.aborted) return;
+    result = result.replace(/[\r\n]+$/, '');
     if (!result.trim()) throw new OcrFailure('ERR_VADU_OCR_EMPTY');
 
     if (finishTranslation) {

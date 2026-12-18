@@ -12,7 +12,7 @@ bun install
 nsh run
 ```
 
-启动后从托盘打开设置。NSH 会生成 `.nsh/`，根目录的 `tsconfig.json` 继承其中的类型配置。首次检出时若编辑器提示找不到 NSH 类型，先执行 `nsh check`。
+全新配置首次启动时自动显示引导，后续启动从托盘打开设置。开发构建可在「权限」页顶部说明文字后点击「重新打开新手引导」复查。NSH 会生成 `.nsh/`，根目录的 `tsconfig.json` 继承其中的类型配置。首次检出时若编辑器提示找不到 NSH 类型，先执行 `nsh check`。
 
 ## 检查与测试
 
@@ -24,13 +24,14 @@ nsh test
 
 `nsh test` 默认运行无界面测试。可传入文件名缩小范围，例如 `nsh test "tests/OcrShortcuts.test.tsx"`。原生模块的 Rust 测试可用 Cargo 单独运行，例如 `cargo test --manifest-path ext/vadu-ocr/Cargo.toml`。
 
-| 行为                           | 测试入口                                                                                                                                 |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 设置导航、侧栏滚动与键盘操作   | [App.test.tsx](../App.test.tsx)                                                                                                          |
-| 配置校验、凭据与提示词导入导出 | [Settings](../tests/Settings.test.tsx)、[Providers](../tests/Providers.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                   |
-| 全局热键、划词与外部链接       | [GlobalShortcuts](../tests/GlobalShortcuts.test.tsx)、[Selection](../tests/Selection.test.tsx)、[UrlScheme](../tests/UrlScheme.test.tsx) |
-| 结果卡、流式响应与取消         | [TranslateWindow](../tests/TranslateWindow.test.tsx)、[TranslationTask](../tests/TranslationTask.test.tsx)                               |
-| 冻结屏幕、裁切、识别与复制     | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                               |
+| 行为                                   | 测试入口                                                                                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 设置导航、侧栏滚动与键盘操作           | [App.test.tsx](../App.test.tsx)                                                                                                          |
+| 首次引导、权限入口、快捷键与服务商配置 | [Onboarding](../tests/Onboarding.test.tsx)                                                                                               |
+| 配置校验、凭据与提示词导入导出         | [Settings](../tests/Settings.test.tsx)、[Providers](../tests/Providers.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                   |
+| 全局热键、划词与外部链接               | [GlobalShortcuts](../tests/GlobalShortcuts.test.tsx)、[Selection](../tests/Selection.test.tsx)、[UrlScheme](../tests/UrlScheme.test.tsx) |
+| 结果卡、流式响应与取消                 | [TranslateWindow](../tests/TranslateWindow.test.tsx)、[TranslationTask](../tests/TranslationTask.test.tsx)                               |
+| 冻结屏幕、裁切、识别与复制             | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                               |
 
 macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 语言选择框 --target macos --foreground` 验证语言搜索和点击原文后的焦点切换。
 
@@ -41,7 +42,7 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 在目标系统上用打包后的应用验证以下行为。
 
-1. **启动与恢复** 从托盘打开设置，修改外观和快捷键，退出后重启。确认设置恢复，切换到其他应用后热键仍能唤起浮窗。开启登录启动后检查系统登录项与静默启动。
+1. **启动与恢复** 用全新配置启动，确认自动显示引导。中途退出后重启，确认保持静默，从托盘打开设置可再次进入引导。按平台顺序处理权限、录入快捷键，并新增或启用带模型的服务商（或跳过）后进入常规设置。再修改外观和快捷键，退出后重启。确认设置恢复，切换到其他应用后热键仍能唤起浮窗。开启登录启动后检查系统登录项与静默启动。
 2. **链接与焦点** 分别在应用退出和运行时打开 `vadu://translate?text=Hello&target=zh-Hans`。确认只显示翻译浮窗，第二次提交替换原文。macOS 可用 `open 'vadu://translate?text=Hello&target=zh-Hans'`。
 3. **翻译与取消** 用测试文本同时请求两个服务商。停止一张卡片，确认另一张继续输出。隐藏再唤起浮窗检查进度。用可观察请求状态的测试服务检查取消后的断连时机和系统代理行为。在 macOS 其他应用中拖选文本，用快捷键带入选区，翻译进行中单击原应用一次，确认原应用获得键盘焦点并能直接输入，未置顶浮窗立即隐藏。重新唤起后确认翻译继续，置顶时单击原应用应能直接输入且浮窗保持可见。
-4. **权限与截图** 在 macOS 分别检查辅助功能和屏幕录制权限被拒绝、获准后的行为。用 PP-OCRv6 Tiny 先联网下载模型，再断网测试 OCR 复制，并检查多屏拖选、取消和剪贴板内容。Linux 分别在 X11 与 Wayland 下验证取屏和桌面门户授权。
+4. **权限与截图** 在 macOS 分别检查辅助功能和屏幕录制权限被拒绝、获准后的行为。点击「前往设置」确认先请求授权再打开系统设置，等待时按钮显示「等待授权」，从系统设置返回后自动更新为「已授权」。用 PP-OCRv6 Tiny 先联网下载模型，再断网测试 OCR 复制，并检查多屏拖选、取消和剪贴板内容。Linux 分别在 X11 与 Wayland 下验证取屏和桌面门户授权。

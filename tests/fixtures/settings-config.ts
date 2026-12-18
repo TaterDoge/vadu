@@ -11,6 +11,7 @@ export const defaultGeneral = {
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
+  onboardingPending: false,
   defaultTargetLanguage: 'en',
   secondTargetLanguage: 'en',
 };
@@ -47,4 +48,14 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
     },
     profiles: [],
   };
+}
+
+/** 全新配置首次落盘后带待引导标记，用于首次启动的期望值。 */
+export function freshSettingsDocument(shortcuts: unknown[] = defaultShortcuts) {
+  const document = settingsDocument(shortcuts);
+  document.settings.general = {
+    ...document.settings.general,
+    onboardingPending: true,
+  };
+  return document;
 }

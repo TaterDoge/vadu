@@ -1,6 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 
 import { reopenSettings } from './tests/fixtures/reopen-settings';
+import { settingsDocument } from './tests/fixtures/settings-config';
 
 test('侧栏显示品牌与七个分类，切换时不显示公共标题与说明', async () => {
   const app = await open('./App.tsx', {
@@ -78,6 +79,7 @@ test('侧栏显示品牌与七个分类，切换时不显示公共标题与说�
 test('先打开翻译浮窗，默认宽度的设置侧栏仍展开', async () => {
   const app = await open('./tests/fixtures/SettingsSidebar.tsx', {
     platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
   });
   const settings = app.window('main');
   await app.waitFor('id:translation-toolbar >> label:打开设置');
@@ -96,6 +98,7 @@ test('设置窗口失焦后隐藏，重新打开保留当前分类', async () =>
     width: 960,
     height: 620,
     platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
   });
   const settings = app.window('main');
   await app.waitFor('id:translation-toolbar >> label:打开设置');

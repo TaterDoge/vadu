@@ -1,6 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 
 import { reopenSettings } from './fixtures/reopen-settings';
+import { settingsDocument } from './fixtures/settings-config';
 
 test('设置窗口快速重开时取消上次失焦的延迟隐藏', async () => {
   const app = await open('../App.tsx', { platform: 'macos', clock: {} });
@@ -15,15 +16,17 @@ test('设置窗口快速重开时取消上次失焦的延迟隐藏', async () =>
   expect(main.state()).toMatchObject({ visible: true, focused: true });
 });
 
-test('启动不显示设置窗口，重新打开或托盘聚焦后保留分类', async () => {
+test('已有配置启动不显示设置窗口，重新打开或托盘聚焦后保留分类', async () => {
   const app = await open('../App.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
     host: {},
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
   });
   const main = app.window('main');
 
+  await app.wait(200);
   expect(main.state()).toBeNull();
 
   await reopenSettings(app);

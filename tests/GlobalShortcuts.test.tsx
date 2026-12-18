@@ -1,6 +1,10 @@
 import { type App, expect, open, type OpenOptions, test } from 'nsh/test';
 
-import { defaultShortcuts, settingsDocument } from './fixtures/settings-config';
+import {
+  defaultShortcuts,
+  freshSettingsDocument,
+  settingsDocument,
+} from './fixtures/settings-config';
 
 const input = 'id:shortcut-toggle-translate-input';
 const reset = 'label:重置唤起翻译浮窗快捷键';
@@ -82,7 +86,12 @@ test('鼠标模式缺权限时快捷键直接居中打开翻译，不打开设�
 
 test('首次启动和切换空键位的开关都不注册系统热键', async () => {
   const app = await openFixture({ storage: {} });
-  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(settingsDocument());
+  expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
+    freshSettingsDocument(),
+  );
+  await app.waitFor('id:onboarding-skip');
+  await app.press('id:onboarding-skip');
+  await app.waitFor('id:settings-sidebar');
   await app.press('id:settings-shortcuts');
   expect(app.shows('text:快捷键状态 未绑定')).toBe(true);
   await app.press(enabled);

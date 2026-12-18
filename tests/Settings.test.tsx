@@ -11,6 +11,7 @@ import {
   defaultGeneral,
   defaultShortcuts as defaults,
   defaultTranslationPrompts,
+  freshSettingsDocument,
   incompleteShortcuts,
   settingsDocument as config,
 } from './fixtures/settings-config';
@@ -473,7 +474,7 @@ for (const [first, second] of [
 for (const platform of ['macos', 'windows', 'linux'] as const) {
   test(`${platform} 两项并发保存不互相覆盖，键表可绑定且无重复`, async () => {
     const apple = platform === 'macos';
-    const general = defaultGeneral;
+    const general = { ...defaultGeneral, onboardingPending: true };
     const app = await open('fixtures/Settings.tsx', {
       platform,
       host: { params: { first: apple ? 'Command+Alt+K' : 'CTRL+SHIFT+K' } },
@@ -659,7 +660,7 @@ test('首次读取写入失败可重试，初始化成功后只读已有配置',
   expect(saved).toBeNull();
   await app.press('id:read');
   await app.press('id:read');
-  expect(JSON.parse(saved!)).toEqual(config());
+  expect(JSON.parse(saved!)).toEqual(freshSettingsDocument());
   expect(writes).toBe(2);
 });
 
@@ -694,7 +695,7 @@ test('外观、快捷键、朗读、提示词与服务商并发保存，各项�
   const profiles = [provider('one', '测试')];
   const settings = {
     appearance,
-    general: defaultGeneral,
+    general: { ...defaultGeneral, onboardingPending: true },
     shortcuts,
     speechProvider: 'bing',
     translationPrompts: { activeId: 'natural', custom: [] },
@@ -723,7 +724,10 @@ test('校验失败不阻塞后续保存队列', async () => {
     { status: 'fulfilled' },
   ]);
   expect(JSON.parse(app.storage()['vadu.config'])).toEqual(
-    config([{ ...defaults[0], enabled: false }, ...defaults.slice(1)]),
+    freshSettingsDocument([
+      { ...defaults[0], enabled: false },
+      ...defaults.slice(1),
+    ]),
   );
 });
 
@@ -770,7 +774,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
     ],
     settings: {
       appearance: defaultAppearance,
-      general: defaultGeneral,
+      general: { ...defaultGeneral, onboardingPending: true },
       shortcuts: snapshot([
         { ...defaults[0], enabled: false },
         ...defaults.slice(1),
@@ -781,6 +785,9 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
     },
   });
   expect(JSON.parse(saved!)).toEqual(
-    config([{ ...defaults[0], enabled: false }, ...defaults.slice(1)]),
+    freshSettingsDocument([
+      { ...defaults[0], enabled: false },
+      ...defaults.slice(1),
+    ]),
   );
 });

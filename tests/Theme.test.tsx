@@ -8,7 +8,12 @@ function status(app: App) {
   return JSON.parse(text!.slice('主题状态 '.length));
 }
 
-const viewport = { width: 960, height: 900, platform: 'macos' } as const;
+const viewport = {
+  width: 960,
+  height: 900,
+  platform: 'macos',
+  storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+} as const;
 
 const themes = [
   { id: 'nsh-gallery', label: 'NSH Gallery', radius: 14, glass: false },

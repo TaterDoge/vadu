@@ -9,6 +9,7 @@ async function openWindows(options: OpenOptions = {}) {
     height: 800,
     platform: 'macos',
     host: {},
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
     ...options,
   });
 }

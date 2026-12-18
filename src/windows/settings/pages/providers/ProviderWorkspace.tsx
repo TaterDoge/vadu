@@ -18,8 +18,10 @@ import {
 import { ProviderEditor } from './ProviderEditor';
 import { ProviderList } from './ProviderList';
 
-export function ProviderWorkspace() {
+export function ProviderWorkspace(props: { startWithEditor?: boolean }) {
   const workspace = createProviderWorkspaceStore();
+  // 引导页直接进入新建表单，避免矮窗口下空状态的新增按钮被裁切。
+  if (props.startWithEditor && !workspace.hasProfiles()) workspace.add();
   const compact = signal(false);
 
   return (

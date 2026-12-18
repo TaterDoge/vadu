@@ -13,6 +13,7 @@ import {
   settingsOpen,
 } from './src/windows/settings/open';
 import { SettingsWindow } from './src/windows/settings/SettingsWindow';
+import { translateWindowId } from './src/windows/translate/translate-window-store';
 import { translateFromUrl } from './src/windows/translate/url';
 
 const linkReopenDelay = 100;
@@ -23,7 +24,7 @@ function App() {
   let openingLink = false;
 
   // NSH 打开链接时也会投递 reopen，两个事件的顺序因平台而异。
-  // 登录项启动属于首次启动，不派发 reopen，因此无需额外区分来源。
+  // 登录项启动不派发 reopen。
   // shortcut: 被 NSH 拒绝的链接只剩 reopen，待上游提供事件来源后按来源区分。
   cleanup(
     Application.on('reopen', () => {
@@ -46,7 +47,16 @@ function App() {
 
   setupTray();
   setupTheme();
-  setupShortcuts(Settings.load());
+  // 仅创建配置的这次启动主动弹窗，未完成引导的后续启动仍保持静默。
+  const settings = Settings.load(() => {
+    if (openingLink || reopenTimer !== undefined) return;
+    reopenTimer = setTimeout(() => {
+      if (settingsOpen() || Window.get(translateWindowId)?.state()?.visible)
+        return;
+      openSettings();
+    }, linkReopenDelay);
+  });
+  setupShortcuts(settings);
   setupSelectionTranslation();
 
   return (

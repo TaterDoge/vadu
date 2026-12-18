@@ -42,6 +42,7 @@ export type GeneralSettings = {
   selectionMinLength: number;
   selectionClickOnly: boolean;
   selectionShortcutPrefill: boolean;
+  onboardingPending: boolean;
   defaultTargetLanguage: LanguageCode;
   secondTargetLanguage: LanguageCode;
 };
@@ -61,6 +62,7 @@ export const defaultGeneral: GeneralSettings = {
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
+  onboardingPending: false,
   defaultTargetLanguage,
   secondTargetLanguage: 'en',
 };
@@ -83,6 +85,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
+    onboardingPending,
     defaultTargetLanguage,
     secondTargetLanguage,
   } = value;
@@ -90,6 +93,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     typeof selectionTranslation !== 'boolean' ||
     typeof selectionClickOnly !== 'boolean' ||
     typeof selectionShortcutPrefill !== 'boolean' ||
+    typeof onboardingPending !== 'boolean' ||
     (selectionExcludedLanguage !== null &&
       (typeof selectionExcludedLanguage !== 'string' ||
         !isLanguage(selectionExcludedLanguage) ||
@@ -111,6 +115,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
+    onboardingPending,
     defaultTargetLanguage,
     secondTargetLanguage,
     translatePosition: decodeOption(

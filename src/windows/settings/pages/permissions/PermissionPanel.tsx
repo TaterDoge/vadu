@@ -2,85 +2,172 @@ import { cleanup, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { CircleCheck, Icon } from '@/lib/ui/icons';
+import { toneColor, toneTint } from '@/lib/ui/theme';
 
 import type { PermissionDefinition } from './permission-definitions';
 
-type Status =
-  | 'checking'
-  | 'granted'
-  | 'denied'
-  | 'requesting'
-  | 'requested'
-  | 'checkFailed'
-  | 'requestFailed';
+type Status = 'checking' | 'granted' | 'denied' | 'checkFailed';
 
-const statusLabels: Record<Status, string> = {
-  checking: '正在检测',
-  granted: '已授权',
-  denied: '未授权',
-  requesting: '正在请求',
-  requested: '未授权',
-  checkFailed: '检测失败',
-  requestFailed: '请求失败',
-};
+const waitCheckInterval = 1_000;
+const waitTimeout = 30_000;
 
 export function PermissionPanel(props: { permission: PermissionDefinition }) {
   const permission = props.permission;
   const status = signal<Status>('checking');
+  const waiting = signal(false);
+  const requestFailed = signal(false);
   const linkFailed = signal(false);
   let revision = 0;
-  cleanup(() => ++revision);
+  let poll: ReturnType<typeof setInterval> | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
 
-  async function update(request: boolean) {
+  function stopWaiting() {
+    clearInterval(poll);
+    clearTimeout(timeout);
+    poll = undefined;
+    timeout = undefined;
+  }
+
+  cleanup(() => {
+    revision++;
+    stopWaiting();
+  });
+
+  async function check(quiet: boolean) {
     const current = ++revision;
-    linkFailed.set(false);
-    status.set(request ? 'requesting' : 'checking');
+    if (!quiet) status.set('checking');
     let result: Status;
     try {
-      const granted = await (request
-        ? permission.request()
-        : permission.check());
-      result = granted ? 'granted' : request ? 'requested' : 'denied';
+      result = (await permission.check()) ? 'granted' : 'denied';
     } catch {
-      result = request ? 'requestFailed' : 'checkFailed';
+      result = 'checkFailed';
     }
-    // 从系统设置回来发起的新检测优先于迟到的请求结果。
-    if (current === revision) status.set(result);
+    if (current !== revision) return;
+    status.set(result);
+    if (result === 'granted') {
+      requestFailed.set(false);
+      linkFailed.set(false);
+    }
+  }
+
+  async function checkWhileWaiting(current: number) {
+    if (current !== revision || !waiting()) return;
+    let granted = false;
+    try {
+      granted = await permission.check();
+    } catch {
+      // 等待期间检测失败不打断，继续等到返回或超时。
+      return;
+    }
+    if (current !== revision || !waiting() || !granted) return;
+    stopWaiting();
+    waiting.set(false);
+    requestFailed.set(false);
+    linkFailed.set(false);
+    status.set('granted');
+  }
+
+  function startWaiting(current: number) {
+    stopWaiting();
+    waiting.set(true);
+    poll = setInterval(() => {
+      void checkWhileWaiting(current);
+    }, waitCheckInterval);
+    timeout = setTimeout(() => {
+      if (current !== revision) return;
+      stopWaiting();
+      waiting.set(false);
+    }, waitTimeout);
+  }
+
+  function recheckAfterReturn() {
+    stopWaiting();
+    waiting.set(false);
+    void check(true);
   }
 
   cleanup(
     currentWindow().on('focusChange', ({ focused }) => {
-      if (focused) void update(false);
+      if (focused) recheckAfterReturn();
     }),
   );
-  void update(false);
+  void check(false);
 
   async function openSystemSettings() {
-    const current = revision;
+    if (waiting()) return;
+    const current = ++revision;
+    stopWaiting();
+    linkFailed.set(false);
+    requestFailed.set(false);
+    waiting.set(true);
+
+    let granted = false;
+    let requestFailedNow = false;
+    try {
+      granted = await permission.request();
+    } catch {
+      requestFailedNow = true;
+    }
+    if (current !== revision) return;
+
+    let checkFailedNow = false;
+    if (!granted) {
+      try {
+        granted = await permission.check();
+      } catch {
+        checkFailedNow = true;
+      }
+      if (current !== revision) return;
+    }
+
+    if (granted) {
+      waiting.set(false);
+      status.set('granted');
+      return;
+    }
+
+    requestFailed.set(requestFailedNow);
+    if (checkFailedNow) status.set('checkFailed');
+
     let opened = false;
     try {
       opened = await permission.openSettings();
     } catch {
       // 无法打开深链时，保留手动前往的路径。
     }
-    if (current === revision) linkFailed.set(!opened);
+    if (current !== revision) return;
+    linkFailed.set(!opened);
+    if (!opened) {
+      waiting.set(false);
+      return;
+    }
+    if (!checkFailedNow) status.set('denied');
+    startWaiting(current);
   }
 
   const hint = () => {
     if (linkFailed()) {
       return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.title}”。`;
     }
-    switch (status()) {
-      case 'requested':
-        return '已请求系统授权。若没有看到提示，请打开系统设置手动开启；授权后可能需要重启应用。';
-      case 'checkFailed':
-        return `无法检测${permission.title}权限，请重新检测。`;
-      case 'requestFailed':
-        return `无法请求${permission.title}权限，请重试或打开系统设置。`;
-      default:
-        return '';
+    if (requestFailed()) {
+      return `无法请求${permission.title}权限，请在系统设置中手动开启。`;
     }
+    if (status() === 'checkFailed') {
+      return `无法检测${permission.title}权限，请在系统设置中确认授权状态。`;
+    }
+    if (waiting()) {
+      return '请在系统设置中开启权限，返回后会自动检测。';
+    }
+    return '';
   };
 
   return (
@@ -90,52 +177,42 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     >
       <CardHeader>
         <CardTitle>{permission.title}</CardTitle>
-      </CardHeader>
-      <CardContent class="gap-3">
-        <View class="flex-row items-center justify-between gap-3">
-          <Text class="flex-1 text-sm text-muted-foreground">
-            {permission.description}
-          </Text>
-          <Text
-            accessibilityLiveRegion="polite"
-            class="text-sm text-foreground"
+        <CardDescription>{permission.description}</CardDescription>
+        <CardAction style={{ alignSelf: 'center' }}>
+          <If
+            when={status() === 'granted'}
+            else={
+              <Button
+                testID={`open-${permission.id}-settings`}
+                size="sm"
+                pending={waiting()}
+                onPress={() => void openSystemSettings()}
+              >
+                {waiting() ? '等待授权' : '前往设置'}
+              </Button>
+            }
           >
-            {statusLabels[status()]}
-          </Text>
-        </View>
-        <If when={hint()}>
-          <Text class="text-xs leading-5 text-muted-foreground">{hint()}</Text>
-        </If>
-        <View class="flex-row flex-wrap gap-2">
-          <If when={status() !== 'granted'}>
-            <Button
-              testID={`request-${permission.id}`}
-              size="sm"
-              pending={status() === 'requesting'}
-              onPress={() => void update(true)}
+            <View
+              class="flex-row items-center gap-1 rounded-md px-1.5 py-0.5"
+              style={{ backgroundColor: toneTint('success') }}
             >
-              请求授权
-            </Button>
-            <Button
-              testID={`open-${permission.id}-settings`}
-              size="sm"
-              variant="outline"
-              onPress={() => void openSystemSettings()}
-            >
-              打开系统设置
-            </Button>
+              <Icon icon={CircleCheck} size={12} tint={toneColor('success')} />
+              <Text
+                accessibilityLiveRegion="polite"
+                class="text-xs leading-4 font-medium"
+                style={{ color: toneColor('success') }}
+              >
+                已授权
+              </Text>
+            </View>
           </If>
-          <Button
-            testID={`recheck-${permission.id}`}
-            size="sm"
-            variant="outline"
-            pending={status() === 'checking'}
-            onPress={() => void update(false)}
-          >
-            重新检测
-          </Button>
-        </View>
-      </CardContent>
+        </CardAction>
+      </CardHeader>
+      <If when={hint()}>
+        <CardContent>
+          <Text class="text-xs leading-5 text-muted-foreground">{hint()}</Text>
+        </CardContent>
+      </If>
     </Card>
   );
 }

@@ -422,6 +422,38 @@ for (const outcome of ['written', 'requested'] as const) {
   });
 }
 
+for (const [name, text, expected] of [
+  ['单行', '你好\n', '你好'],
+  ['多行', '  第一行\r\n\r\n第二行  \r\n\r\n', '  第一行\r\n\r\n第二行  '],
+] as const) {
+  test(`OCR 复制${name}文字时只去掉末尾换行`, async () => {
+    const writes: string[] = [];
+    const app = await openOcr({ modules: clipboardStub(writes, 'written') });
+    await app.host.send('set-text', text);
+    await app.press('id:ocr-copy');
+    await app.waitUntil(() => writes.length === 1);
+    expect(writes).toEqual([expected]);
+  });
+
+  test(`OCR 识别并翻译${name}文字时原文和请求只去掉末尾换行`, async () => {
+    const app = await openOcr({
+      storage: ocrStorage(),
+      network: {
+        'POST https://example.com/v1/chat/completions': {
+          headers: sseHeaders,
+          body: translationBody('译文'),
+        },
+      },
+    });
+    await app.host.send('set-text', text);
+    await app.press('id:ocr-translate');
+    await app.waitUntil(() => app.requests().length > 0);
+    expect(app.value('id:translation-source-input')).toBe(expected);
+    const body = JSON.parse(app.requests()[0].body!);
+    expect(body.messages[1].content.endsWith(expected)).toBe(true);
+  });
+}
+
 test('OCR 结束后释放冻结帧', async () => {
   const writes: string[] = [];
   const app = await openOcr({ modules: clipboardStub(writes, 'written') });

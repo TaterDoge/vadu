@@ -15,8 +15,16 @@
 ## 翻译任务
 
 1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
-2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发 `delta`，最后只发送一次 `done`、`error` 或 `cancelled`。
+2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发普通翻译的 `delta` 或词典的 `dictionary` 字段快照，最后只发送一次 `done`、`error` 或 `cancelled`。
 3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 在同一次配置队列操作中读取服务商及其地址绑定的凭据。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
+
+浮窗提交、重新生成和切换模型时，均按当前原文与 `dictionary.automatic` [选择查词或翻译](../src/feature/dictionary/lookup.ts)。该设置默认开启。去除首尾空白并进行 NFC 规范化后，最多 64 个码点的单个拉丁字母词使用词典，支持词内连字符和撇号。其他输入或关闭该设置时使用普通翻译。自动查词让模型判断源语言，词条和例句朗读优先使用手选语种，其次识别完整例句。
+
+[词典预览](../src/windows/settings/pages/prompts/DictionaryPreview.tsx) 与浮窗共用[词条视图](../src/components/DictionaryEntryView.tsx)。本地示例不发请求。试查用独立会话，只向选定的服务商和模型提交词语与经过校验的草稿指令，使用默认目标语言和浮窗的查词流程，不写入配置。修改草稿、词语或模型，停止试查或关闭编辑器时，取消未完成的请求并清除结果。
+
+[词典指令](../src/feature/dictionary/messages.ts) 单独组合模板与固定字段规则。Rig 默认将 JSON Schema 转换为对应厂商的参数。[请求层](../src/api/schema-rejection.ts) 仅检查结构化请求的 HTTP 400 和 422 错误，最多读取 8 KiB。服务商明确拒绝输出格式参数时，当前任务保留原指令和中止信号，去掉结构化参数重试一次。运行期间按服务商 ID、接口地址、协议和模型 ID 在内存中记录不支持的组合，重启后重新判断。其他错误直接交付给调用方。
+
+[解析器](../src/feature/dictionary/entry.ts) 按名称收集已完成的字符串字段，限制累计输入长度为 65,536 个 UTF-16 码元。九个字段全部返回且词条与释义非空时才完成任务。词源 `etymology` 和近义词 `synonyms` 与释义共用一次请求，各自有内容时才显示。中途失败保留先前交付的字段，原始 JSON 不进入结果卡。
 
 停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。[窗口生命周期](../src/windows/translate/hooks/use-window-lifecycle.ts) 统一处理固定层级和失焦隐藏。翻译浮窗统一使用 NSH `panel`，唤起时显式调用 `focus()`。在 macOS 上，原应用保持激活时面板可独立获得键盘焦点。应用活跃且原生弹层交接焦点时保留浮窗。面板交还键盘焦点、焦点转到其他窗口或已激活的应用失活时，未固定的浮窗隐藏，清除未消费的提交并保留已启动的会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
 
@@ -27,15 +35,15 @@
 `vadu-ocr` 统一使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 
 - OCR 复制将结果写入剪贴板，不打开翻译浮窗。
-- OCR 翻译在选区确认后立即显示识别进度。识别期间隐藏或关闭浮窗、编辑原文都会取消识别。成功后将文字交给翻译工作区，并在请求中提示模型保留布局。此后按翻译任务的取消规则处理。
+- OCR 翻译在选区确认后立即显示识别进度。识别期间隐藏或关闭浮窗、编辑原文都会取消识别。成功后将文字交给翻译工作区，普通翻译请求会提示模型保留布局。此后按翻译任务的取消规则处理。
 
 ## 配置和文件
 
-界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表或自定义提示词校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
+界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词或词典模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
 | 位置                                 | 内容与生命周期                                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务和翻译提示词，`profiles` 保存翻译服务商配置。                                    |
+| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词和独立的词典设置 `dictionary`，`profiles` 保存翻译服务商配置。       |
 | Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。   |
 | 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                               |
 | 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                        |

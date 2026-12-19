@@ -1,0 +1,626 @@
+import { expect, open, test } from 'nsh/test';
+
+import { dictionarySchema } from '../src/feature/dictionary/entry';
+import {
+  findExampleTerm,
+  resolveAction,
+} from '../src/feature/dictionary/lookup';
+import { llmResponses } from './fixtures/llm-responses';
+import { provider, providerStorageWithKeys } from './fixtures/provider-config';
+
+const input = 'id:translation-source-input';
+const route = 'POST https://example.com/v1/chat/completions';
+const headers = { 'content-type': 'text/event-stream' };
+const card = 'id:translation-result-ready';
+const entry = {
+  definition: '树枝',
+  term: 'branch',
+  phonetic: '/brɑːntʃ/',
+  partOfSpeech: '名词',
+  example: 'The branches are heavy with snow.',
+  exampleTranslation: '树枝上积了厚厚的雪。',
+  etymology: '源自古法语 branche，意为树枝。',
+  synonyms: 'bough 常指粗大的树枝，branch 泛指树枝。',
+  difficulty: 'B1',
+};
+const word = 'branches';
+const json = JSON.stringify(entry);
+const split = json.indexOf('branch');
+const viewport = {
+  platform: 'macos',
+  width: 480,
+  height: 670,
+  reducedMotion: true,
+} as const;
+
+function chat(...deltas: string[]) {
+  const events = deltas.map(
+    (content) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+  );
+  return { headers, body: events.join('') + 'data: [DONE]\n\n' };
+}
+
+function storageWithDictionary(settings: Record<string, unknown>) {
+  const storage = providerStorageWithKeys(provider('ready', '测试服务商'));
+  const config = JSON.parse(storage['vadu.config']);
+  config.settings.general.defaultTargetLanguage = 'zh-Hans';
+  config.settings.speechProvider = 'google';
+  Object.assign(config.settings.dictionary, settings);
+  return { ...storage, 'vadu.config': JSON.stringify(config) };
+}
+
+test('例句优先匹配完整词形，避免短词匹配到其他词内部', () => {
+  expect(findExampleTerm('The one he saw.', 'he', 'he')).toEqual({
+    start: 8,
+    end: 10,
+  });
+  expect(findExampleTerm('The cat.', 'he', 'he')).toBeUndefined();
+  expect(findExampleTerm('Branch and branches.', 'branches', 'branch')).toEqual(
+    { start: 11, end: 19 },
+  );
+  expect(findExampleTerm('Branch out.', 'branches', 'branch')).toEqual({
+    start: 0,
+    end: 6,
+  });
+  expect(findExampleTerm('到了春天。', '春天', '春天')).toEqual({
+    start: 2,
+    end: 4,
+  });
+});
+
+test('自动查词仅匹配单个拉丁字母词，关闭后始终翻译', () => {
+  for (const text of [
+    'branches',
+    ' run ',
+    'bank',
+    "don't",
+    'l’esprit',
+    'Straße',
+    'well-being',
+    'cafe\u0301',
+    'x'.repeat(64),
+  ]) {
+    expect(resolveAction(text, true)).toBe('dictionary');
+    expect(resolveAction(text, false)).toBe('translate');
+  }
+  for (const text of [
+    '春天',
+    'ありがとう',
+    'take off',
+    'I run.',
+    'a\nb',
+    '42',
+    'foo_bar',
+    'a--b',
+    'C++',
+    'https://vadu.app',
+    'x'.repeat(65),
+  ]) {
+    expect(resolveAction(text, true)).toBe('translate');
+    expect(resolveAction(text, false)).toBe('translate');
+  }
+});
+
+test('单词自动查词，按当前模板构造请求，词条、例句和释义分别朗读与复制', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({ activeId: 'dictionary-programming' }),
+    network: { [route]: chat(json.slice(0, split), json.slice(split)) },
+  });
+  await app.type(input, word);
+  expect(app.requests()).toHaveLength(0);
+  await app.submit(input);
+  await app.waitFor(`${card} >> text:${entry.exampleTranslation}`);
+  await app.waitUntil(() => app.enabled(input));
+  expect(app.requests()).toHaveLength(1);
+  const body = JSON.parse(app.requests()[0].body!);
+  expect(body.response_format.json_schema.schema.required.sort()).toEqual(
+    [...dictionarySchema.required].sort(),
+  );
+  expect(body.response_format.json_schema.strict).toBe(true);
+  expect(body.messages[0].content).toContain('软件开发');
+  expect(body.messages[0].content).toContain('- etymology:');
+  expect(body.messages[0].content).toContain('- synonyms:');
+  expect(body.messages[0].content).not.toContain('Return only the translation');
+  expect(body.messages[1].content).toBe(word);
+  expect(app.texts().some((text) => text.includes('编程英语'))).toBe(false);
+  for (const text of [
+    '测试服务商',
+    'demo-model',
+    '词形 branches',
+    entry.term,
+    '约 B1',
+    entry.definition,
+    'AI 例句',
+    '词源：' + entry.etymology,
+    '近义词：' + entry.synonyms,
+  ]) {
+    expect(app.shows(`${card} >> text:${text}`)).toBe(true);
+  }
+  expect(app.texts().join('')).not.toContain('"definition"');
+  await app.press(`${card} >> label:复制释义`);
+  await app.waitUntil(() => app.clipboard() === entry.definition);
+  for (const [name, value, language] of [
+    ['词条', entry.term, 'en'],
+    ['例句', entry.example, 'en'],
+    ['释义', entry.definition, 'zh-CN'],
+  ]) {
+    await app.press(`${card} >> label:朗读${name}`);
+    await app.waitFor(`${card} >> label:停止朗读${name}`);
+    const call = app
+      .audio()
+      .filter((item) => item.command === 'open')
+      .at(-1)!;
+    const params = new URL(call.src).searchParams;
+    expect(params.get('q')).toBe(value);
+    expect(params.get('tl')).toBe(language);
+  }
+  await app.press('label:测试服务商翻译内容');
+  expect(app.audio().at(-1)?.command).toBe('close');
+});
+
+test('词源与近义词独立显示，重新生成无内容时收起提示框', async () => {
+  const notes = 'id:dictionary-notes-ready';
+  const entries = [
+    { ...entry, synonyms: '  ' },
+    { ...entry, etymology: '', example: '', exampleTranslation: '' },
+    { ...entry, etymology: '  ', synonyms: '' },
+  ];
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({}),
+    network: { [route]: () => chat(JSON.stringify(entries.shift())) },
+  });
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor(notes + ' >> text:词源：' + entry.etymology);
+  expect(app.texts().some((text) => text.startsWith('近义词：'))).toBe(false);
+  await app.press('label:重新生成');
+  await app.waitFor(notes + ' >> text:近义词：' + entry.synonyms);
+  expect(app.texts().some((text) => text.startsWith('词源：'))).toBe(false);
+  await app.press('label:重新生成');
+  await app.waitUntil(() => app.requests().length === 3 && app.enabled(input));
+  expect(app.shows(notes)).toBe(false);
+  expect(app.shows(card + ' >> text:树枝')).toBe(true);
+});
+
+test('自动查词按例句朗读短词，手选源语言优先', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({}),
+    network: {
+      [route]: chat(
+        JSON.stringify({
+          ...entry,
+          term: 'run',
+          example: 'I run along the river every morning.',
+        }),
+      ),
+    },
+  });
+  await app.type(input, 'run');
+  for (const language of ['en', 'de']) {
+    if (language === 'de') {
+      await app.press('id:translation-source-language');
+      await app.type('label:搜索语言', '德语');
+      await app.press('id:translation-source-language-popover >> text:德语');
+    }
+    await app.submit(input);
+    await app.waitFor(card + ' >> text:AI 例句');
+    await app.waitUntil(() => app.enabled(input));
+    await app.press(card + ' >> label:朗读词条');
+    await app.waitFor(card + ' >> label:停止朗读词条');
+    const call = app
+      .audio()
+      .filter((item) => item.command === 'open')
+      .at(-1)!;
+    expect(new URL(call.src).searchParams.get('tl')).toBe(language);
+  }
+});
+
+test('自动查词使用自定义词典和手选语言，原文改为短语后重新生成普通译文', async () => {
+  const custom = {
+    id: 'mine',
+    name: '自定义词典',
+    systemPrompt: 'Explain {{sourceLanguage}} in {{targetLanguage}}.',
+    prompt: 'Look up: {{input}}',
+  };
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({
+      activeId: custom.id,
+      custom: [custom],
+    }),
+    network: {
+      [route]: ({ body }) =>
+        JSON.parse(body!).messages[1].content.startsWith('Look up:')
+          ? chat('```json\n' + json + '\n```')
+          : chat('普通译文'),
+    },
+  });
+  await app.type(input, word);
+  await app.press('id:translation-source-language');
+  await app.press('id:translation-source-language-popover >> text:英语');
+  await app.submit(input);
+  await app.waitFor(`${card} >> text:${entry.definition}`);
+  const body = JSON.parse(app.requests()[0].body!);
+  expect(body.response_format.type).toBe('json_schema');
+  expect(body.messages[0].content).toContain(
+    'Explain English in Simplified Chinese.',
+  );
+  expect(body.messages[1].content).toBe('Look up: ' + word);
+  await app.clear(input);
+  await app.type(input, 'take off');
+  await app.press('label:重新生成');
+  await app.waitFor(`${card} >> text:普通译文`);
+  expect(app.shows('id:dictionary-entry-ready')).toBe(false);
+  expect(app.requests()).toHaveLength(2);
+});
+
+test('查词被明确拒绝后只去掉结构化参数，并按服务商和模型缓存', async () => {
+  const other = provider('other', '第二家', {
+    baseUrl: 'https://other.example.com/v1',
+  });
+  const storage = providerStorageWithKeys(
+    provider('ready', '第一家', { model: ['demo-model', 'new-model'] }),
+    other,
+  );
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 960,
+    storage,
+    network: {
+      [route]: ({ body }) => {
+        const request = JSON.parse(body!);
+        if (request.model === 'demo-model' && request.response_format) {
+          return {
+            status: 400,
+            body: {
+              error: {
+                message:
+                  "Invalid parameter: 'response_format' of type 'json_schema' is not supported with this model.",
+              },
+            },
+          };
+        }
+        return chat(json);
+      },
+      [`POST ${other.baseUrl}/chat/completions`]: chat(json),
+    },
+  });
+  const requests = () =>
+    app
+      .requests()
+      .filter((r) => r.url.startsWith('https://example.com/'))
+      .map((r) => JSON.parse(r.body!));
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor(card + ' >> text:树枝');
+  await app.waitUntil(() => app.enabled(input));
+  expect(requests()).toHaveLength(2);
+  const [first, retry] = requests();
+  expect(first.response_format.type).toBe('json_schema');
+  expect(first).toEqual({ ...retry, response_format: first.response_format });
+  expect(retry.response_format).toBeUndefined();
+  expect(retry.messages[0].content).toContain(
+    'Return only a single JSON object',
+  );
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length >= 5 && app.enabled(input));
+  expect(requests()).toHaveLength(3);
+  expect(requests()[2].response_format).toBeUndefined();
+  const others = app.requests().filter((r) => r.url.startsWith(other.baseUrl));
+  expect(others.map((r) => JSON.parse(r.body!).response_format.type)).toEqual([
+    'json_schema',
+    'json_schema',
+  ]);
+  await app.press('id:translation-model-ready');
+  await app.press('text:new-model');
+  await app.waitUntil(() => requests().length === 4 && app.enabled(input));
+  expect(requests()[3].response_format.type).toBe('json_schema');
+  expect(app.storage()).toEqual(storage);
+});
+
+test('其他错误和普通翻译不重试，降级请求失败时只交付一次错误', async () => {
+  const rejected = {
+    status: 400,
+    body: {
+      error: {
+        param: 'response_format',
+        code: 'unsupported_parameter',
+        message: 'private upstream',
+      },
+    },
+  };
+  const failures = [
+    {
+      status: 400,
+      body: {
+        error: {
+          param: 'temperature',
+          code: 'unsupported_parameter',
+          message: 'Unsupported parameter: temperature',
+        },
+      },
+    },
+    {
+      status: 400,
+      body: {
+        error: {
+          param: 'response_format',
+          code: 'invalid_json_schema',
+          message: 'Invalid schema for response_format: required field missing',
+        },
+      },
+    },
+    { status: 422, body: 'Bad request' },
+    { status: 400, body: 'Unsupported JSON Schema keyword: pattern' },
+    {
+      status: 400,
+      body: 'Unknown parameter: response_format.json_schema.strict',
+    },
+    {
+      status: 422,
+      body: {
+        detail: [
+          { loc: ['body', 'response_format'], type: 'extra_forbidden' },
+          { loc: ['body', 'temperature'], type: 'float_type' },
+        ],
+      },
+    },
+    {
+      status: 400,
+      body: 'response_format is not supported' + ' '.repeat(8200),
+    },
+    { status: 401, body: 'response_format is not supported' },
+    { status: 429, body: 'response_format is not supported' },
+    { status: 500, body: 'response_format is not supported' },
+  ];
+  let response: { status: number; body: unknown } = rejected;
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    ...viewport,
+    host: {},
+    storage: storageWithDictionary({}),
+    network: { [route]: () => response },
+  });
+  const events = () =>
+    JSON.parse(
+      app
+        .texts()
+        .find((s) => s.startsWith('任务事件 '))!
+        .slice(5),
+    ) as string[];
+  await app.host.send('translate-text', 'two words');
+  await app.waitUntil(() => events().length === 1);
+  expect(app.requests()).toHaveLength(1);
+  for (const [i, failure] of failures.entries()) {
+    response = failure;
+    await app.host.send('translate-text', word);
+    await app.waitUntil(() => events().length === i + 2);
+    expect(app.requests()).toHaveLength(i + 2);
+    expect(JSON.parse(app.requests().at(-1)!.body!).response_format.type).toBe(
+      'json_schema',
+    );
+  }
+  response = rejected;
+  await app.host.send('translate-text', word);
+  await app.waitUntil(() => events().length === failures.length + 2);
+  expect(app.requests()).toHaveLength(failures.length + 3);
+  expect(
+    JSON.parse(app.requests().at(-1)!.body!).response_format,
+  ).toBeUndefined();
+  expect(events().every((e) => e.endsWith(':error'))).toBe(true);
+  expect(app.texts().join('')).not.toContain('private upstream');
+});
+
+test('重试期间可取消查词，取消后不再交付词条', async () => {
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    ...viewport,
+    host: {},
+    storage: storageWithDictionary({}),
+    network: {
+      [route]: ({ body }) =>
+        JSON.parse(body!).response_format
+          ? { status: 400, body: "Unknown parameter: 'response_format'." }
+          : { headers, body: '', open: true },
+    },
+  });
+  await app.host.send('translate-text', word);
+  await app.waitUntil(() => app.requests().length === 2);
+  await app.press(card + ' >> label:停止查词');
+  await app.waitUntil(() =>
+    app.texts().some((text) => text.includes(':cancelled')),
+  );
+  expect(app.shows(card + ' >> text:已取消查词')).toBe(true);
+  expect(app.requests()).toHaveLength(2);
+});
+
+test('分段词典中断保留已完成的释义，错误不显示上游正文', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({}),
+    network: {
+      [route]: chat('{"definition":"树枝",', '"term":"private-unfinished'),
+    },
+  });
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor('text:词典内容不完整或格式有误，请重新生成。');
+  expect(app.shows(`${card} >> text:树枝`)).toBe(true);
+  expect(app.texts().join('')).not.toContain('private-unfinished');
+  expect(app.requests()).toHaveLength(1);
+});
+
+test('并行查词可单独停止和重新生成，清空时取消当前请求', async () => {
+  const second = provider('other', '第二家', {
+    baseUrl: 'https://other.example.com/v1',
+  });
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 950,
+    clock: {},
+    storage: providerStorageWithKeys(provider('ready', '第一家'), second),
+    network: {
+      [route]: { ...chat(json), delay: 1200 },
+      [`POST ${second.baseUrl}/chat/completions`]: chat(json),
+    },
+  });
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor('id:translation-result-other >> text:树枝');
+  await app.press(card + ' >> label:停止查词');
+  await app.waitFor(card + ' >> text:已取消查词');
+  await app.press(card + ' >> label:重新生成');
+  await app.waitUntil(() => app.requests().length === 3);
+  await app.clock!.runFor(1300);
+  await app.waitFor(card + ' >> text:树枝');
+  expect(app.shows('id:translation-result-other >> text:树枝')).toBe(true);
+  await app.press(card + ' >> label:重新生成');
+  await app.waitUntil(() => app.requests().length === 4);
+  await app.press('label:清空原文');
+  await app.clock!.runFor(1500);
+  expect(app.shows('text:树枝')).toBe(false);
+  expect(app.value(input)).toBe('');
+});
+
+test('无效 JSON 终止查词，服务商正文不进入卡片，手动重试可恢复', async () => {
+  let count = 0;
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({}),
+    network: {
+      [route]: () => chat(count++ === 0 ? 'private upstream response' : json),
+    },
+  });
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor('text:词典内容不完整或格式有误，请重新生成。');
+  expect(app.texts().join('')).not.toContain('private upstream response');
+  await app.press('label:重新生成');
+  await app.waitFor(card + ' >> text:树枝');
+  expect(app.requests()).toHaveLength(2);
+});
+
+test('同一单词重新生成和切换模型时读取最新的自动查词设置', async () => {
+  const app = await open('./fixtures/Windows.tsx', {
+    ...viewport,
+    width: 1200,
+    height: 800,
+    host: {},
+    storage: providerStorageWithKeys(
+      provider('ready', '测试服务商', { model: ['demo-model', 'new-model'] }),
+    ),
+    network: {
+      [route]: ({ body }) =>
+        JSON.parse(body!).response_format ? chat(json) : chat('普通译文'),
+    },
+  });
+  await app.press('id:settings-prompts');
+  await app.press('id:prompts-mode-dictionary');
+  const automatic = 'id:dictionary-automatic';
+  await app.waitFor(automatic);
+  expect(app.accessibility(automatic)?.checked).toBe('true');
+  await app.host.send('open-translate');
+  expect(app.shows('label:翻译模式')).toBe(false);
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor(card + ' >> text:树枝');
+  expect(app.shows('label:改用普通翻译')).toBe(false);
+
+  await app.host.send('open-settings');
+  await app.press(automatic);
+  await app.waitUntil(() => app.accessibility(automatic)?.checked === 'false');
+  await app.host.send('open-translate');
+  expect(app.requests()).toHaveLength(1);
+  await app.press(card + ' >> label:重新生成');
+  await app.waitFor(card + ' >> text:普通译文');
+  expect(app.shows('label:用词典查找')).toBe(false);
+
+  await app.host.send('open-settings');
+  await app.press(automatic);
+  await app.waitUntil(() => app.accessibility(automatic)?.checked === 'true');
+  await app.host.send('open-translate');
+  await app.press('id:translation-model-ready');
+  await app.press('text:new-model');
+  await app.waitFor(card + ' >> text:树枝');
+  expect(app.requests()).toHaveLength(3);
+  expect(JSON.parse(app.requests()[2].body!).model).toBe('new-model');
+});
+
+for (const api of llmResponses) {
+  const stream = (api.deltas + api.end)
+    .replaceAll('"第一段译文"', JSON.stringify(json))
+    .replaceAll('"第一段"', JSON.stringify(json.slice(0, split)))
+    .replaceAll('"译文"', JSON.stringify(json.slice(split)));
+  test(`${api.title} 明确拒绝结构化输出时重试并解析词条`, async () => {
+    const responses = api.protocol === 'responses';
+    const rejection = responses
+      ? {
+          status: 400,
+          body: { error: { message: "Unsupported parameter: 'text.format'" } },
+        }
+      : {
+          status: 422,
+          body: {
+            detail: [
+              { loc: ['body', 'output_config'], type: 'extra_forbidden' },
+            ],
+          },
+        };
+    let attempts = 0;
+    const app = await open('./fixtures/Translate.tsx', {
+      ...viewport,
+      storage: providerStorageWithKeys(
+        provider('ready', '服务商', { protocol: api.protocol }),
+      ),
+      network: {
+        [api.completionRoute]: () =>
+          attempts++ === 0 ? rejection : { headers, body: stream },
+      },
+    });
+    await app.type(input, word);
+    await app.submit(input);
+    await app.waitFor(card + ' >> text:树枝');
+    await app.waitUntil(() => app.enabled(input));
+    expect(app.requests()).toHaveLength(2);
+    const [first, retry] = app.requests().map((r) => JSON.parse(r.body!));
+    const field = responses ? 'text' : 'output_config';
+    expect(first[field].format.type).toBe('json_schema');
+    expect(retry[field]?.format).toBeUndefined();
+  });
+
+  test(`${api.title} 外部提交单词发送结构化约束，增量事件与终态按请求分发`, async () => {
+    const app = await open('./fixtures/TranslationTasks.tsx', {
+      ...viewport,
+      host: {},
+      storage: providerStorageWithKeys(
+        provider('ready', '服务商', { protocol: api.protocol }),
+      ),
+      network: { [api.completionRoute]: { headers, body: stream } },
+    });
+    await app.host.send('translate-text', word);
+    await app.waitFor(`${card} >> text:${entry.exampleTranslation}`);
+    await app.waitUntil(() => app.enabled(input));
+    const body = JSON.parse(app.requests()[0].body!);
+    const format =
+      api.protocol === 'responses'
+        ? body.text.format
+        : body.output_config.format;
+    expect(format.type).toBe('json_schema');
+    expect(format.schema.required.sort()).toEqual(
+      [...dictionarySchema.required].sort(),
+    );
+    const events: string[] = JSON.parse(
+      app
+        .texts()
+        .find((line) => line.startsWith('任务事件 '))!
+        .slice(5),
+    );
+    expect(events.map((event) => event.split(':')[1])).toEqual([
+      'dictionary',
+      'dictionary',
+      'done',
+    ]);
+  });
+}

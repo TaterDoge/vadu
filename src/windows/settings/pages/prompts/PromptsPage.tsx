@@ -3,19 +3,27 @@ import { cleanup, signal, Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Item,
   ItemDescription,
   ItemSeparator,
   ItemTitle,
 } from '@/components/ui/item';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
 import { colors } from '@/lib/ui/theme';
 
 import { Settings } from '../../../../feature/settings';
 import {
+  builtinDictionaryPrompts,
+  defaultDictionarySettings,
+} from '../../../../feature/settings/dictionary/config';
+import {
   builtinPrompts,
   defaultTranslationPrompts,
+  type PromptDraft,
   type TranslationPrompt,
 } from '../../../../feature/settings/prompts/config';
 import {
@@ -24,17 +32,43 @@ import {
 } from '../../../../feature/settings/prompts/files';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 import { holdSettingsFocus } from '../../open';
+import { DictionarySample } from './DictionarySample';
 import { PromptEditor } from './PromptEditor';
 
-type Editor = { prompt?: TranslationPrompt; builtin?: boolean };
+type PromptKind = 'translation' | 'dictionary';
+
+type Editor = {
+  kind: PromptKind;
+  prompt?: TranslationPrompt;
+  builtin?: boolean;
+};
+
+const promptModes = [
+  { value: 'translation', label: '翻译', testID: 'prompts-mode-translation' },
+  { value: 'dictionary', label: '词典', testID: 'prompts-mode-dictionary' },
+] as const;
 
 const toastId = 'prompt-toast';
 
 export function PromptsPage() {
   const { ready, error, run } =
     useSettingsPage('无法访问提示词配置，请稍后重试。');
+  const mode = signal<PromptKind>('translation');
+  const isDictionary = () => mode() === 'dictionary';
+  const dictionary = () =>
+    Settings.current()?.dictionary ?? defaultDictionarySettings;
   const settings = () =>
-    Settings.current()?.translationPrompts ?? defaultTranslationPrompts;
+    isDictionary()
+      ? dictionary()
+      : (Settings.current()?.translationPrompts ?? defaultTranslationPrompts);
+  const builtin = () =>
+    isDictionary() ? builtinDictionaryPrompts : builtinPrompts;
+  const select = (id: string) =>
+    commit(() =>
+      isDictionary()
+        ? Settings.selectDictionaryPrompt(id)
+        : Settings.selectTranslationPrompt(id),
+    );
   const editor = signal<Editor | null>(null);
   const busy = signal(false);
   let mounted = true;
@@ -97,107 +131,203 @@ export function PromptsPage() {
     showSuccess('已保存到下载目录：' + name);
   }
 
+  function savePrompt(draft: PromptDraft, id: string | null) {
+    const kind = editor()?.kind ?? 'translation';
+    return kind === 'dictionary'
+      ? Settings.saveDictionaryPrompt(draft, id)
+      : Settings.saveTranslationPrompt(draft, id);
+  }
+
+  function removePrompt(id: string) {
+    const kind = editor()?.kind ?? 'translation';
+    return kind === 'dictionary'
+      ? Settings.removeDictionaryPrompt(id)
+      : Settings.removeTranslationPrompt(id);
+  }
+
   return (
     <View testID="settings-prompts-page" class="gap-5">
-      <View class="gap-3">
+      <View class="flex-row justify-center">
+        <Tabs value={mode()} style={{ flexShrink: 0 }}>
+          <TabsList accessibilityLabel="提示词类型">
+            <Each of={promptModes} key={(item) => item.value}>
+              {(item) => (
+                <TabsTrigger
+                  testID={item().testID}
+                  accessibilityLabel={item().label}
+                  value={item().value}
+                  onPress={() => {
+                    if (!busy()) mode.set(item().value);
+                  }}
+                >
+                  {item().label}
+                </TabsTrigger>
+              )}
+            </Each>
+          </TabsList>
+        </Tabs>
+      </View>
+      <If when={error() && !editor()}>
+        <Alert variant="destructive">
+          <AlertDescription>{error()}</AlertDescription>
+        </Alert>
+      </If>
+      <If when={ready()}>
         <View class="flex-row flex-wrap items-center justify-between gap-3">
-          <View class="gap-1">
+          <View class="min-w-0 flex-1 gap-1">
             <Text
               role="header"
               accessibilityLevel={2}
               class="text-base font-semibold text-foreground"
             >
-              翻译提示词
+              {isDictionary() ? '词典模板' : '翻译提示词'}
             </Text>
             <Text class="text-xs text-muted-foreground">
-              用于手动、划词和 OCR 翻译。
+              {isDictionary()
+                ? '查看或编辑模板时，可用自己的模型试查。'
+                : '用于手动、划词和 OCR 翻译。'}
             </Text>
           </View>
           <View class="flex-row flex-wrap gap-2">
+            <If when={!isDictionary()}>
+              <Button
+                testID="prompt-import"
+                icon={Upload}
+                variant="ghost"
+                disabled={busy()}
+                onPress={() => void commit(importPrompts)}
+              >
+                导入 JSON
+              </Button>
+              <Button
+                testID="prompt-export"
+                icon={Download}
+                variant="ghost"
+                disabled={busy()}
+                onPress={() => void commit(exportPrompts)}
+              >
+                导出 JSON
+              </Button>
+            </If>
             <Button
-              testID="prompt-import"
-              icon={Upload}
-              variant="ghost"
-              disabled={!ready() || busy()}
-              onPress={() => void commit(importPrompts)}
-            >
-              导入 JSON
-            </Button>
-            <Button
-              testID="prompt-export"
-              icon={Download}
-              variant="ghost"
-              disabled={!ready() || busy()}
-              onPress={() => void commit(exportPrompts)}
-            >
-              导出 JSON
-            </Button>
-            <Button
-              testID="prompt-add"
+              testID={isDictionary() ? 'dictionary-add' : 'prompt-add'}
               icon={Plus}
-              disabled={!ready() || busy()}
-              onPress={() => showEditor({})}
+              disabled={busy()}
+              onPress={() => showEditor({ kind: mode() })}
             >
-              新建提示词
+              {isDictionary() ? '新建模板' : '新建提示词'}
             </Button>
           </View>
         </View>
-        <If when={error() && !editor()}>
-          <Alert variant="destructive">
-            <AlertDescription>{error()}</AlertDescription>
-          </Alert>
-        </If>
-      </View>
-      <If when={ready()}>
-        <View role="group" accessibilityLabel="内置提示词" class="gap-2">
-          <Text class="text-sm font-semibold text-foreground">内置</Text>
-          <View class="overflow-hidden rounded-lg border border-line">
-            <Each of={builtinPrompts} key={(item) => item.id}>
-              {(item, index) => (
-                <PromptRow
-                  divided={index() > 0}
-                  prompt={item()}
-                  active={settings().activeId === item().id}
-                  busy={busy()}
-                  description={item().description}
-                  builtin
-                  onOpen={() => showEditor({ prompt: item(), builtin: true })}
-                  onSelect={() =>
-                    void commit(() =>
-                      Settings.selectTranslationPrompt(item().id),
-                    )
-                  }
-                />
-              )}
-            </Each>
+        <View class="flex-row flex-wrap items-start gap-5">
+          <View class="min-w-0 shrink grow gap-5" style={{ flexBasis: 320 }}>
+            <View
+              role="group"
+              accessibilityLabel={
+                isDictionary() ? '内置词典模板' : '内置提示词'
+              }
+              class="gap-2"
+            >
+              <Text class="text-sm font-semibold text-foreground">内置</Text>
+              <View class="overflow-hidden rounded-lg border border-line">
+                <Each of={builtin()} key={(item) => item.id}>
+                  {(item, index) => (
+                    <PromptRow
+                      divided={index() > 0}
+                      prompt={item()}
+                      active={settings().activeId === item().id}
+                      busy={busy()}
+                      description={item().description}
+                      builtin
+                      onOpen={() =>
+                        showEditor({
+                          kind: mode(),
+                          prompt: item(),
+                          builtin: true,
+                        })
+                      }
+                      onSelect={() => void select(item().id)}
+                    />
+                  )}
+                </Each>
+              </View>
+            </View>
+            <View
+              role="group"
+              accessibilityLabel={
+                isDictionary() ? '自定义词典模板' : '自定义提示词'
+              }
+              class="gap-2"
+            >
+              <Text class="text-sm font-semibold text-foreground">
+                {isDictionary() ? '我的词典模板' : '我的提示词'}
+              </Text>
+              <If when={!settings().custom.length}>
+                <Text class="text-xs leading-5 text-muted-foreground">
+                  {isDictionary()
+                    ? '新建词典模板，或复制内置模板后修改。'
+                    : '新建提示词，或复制内置提示词后修改。'}
+                </Text>
+              </If>
+              <If when={settings().custom.length > 0}>
+                <View class="overflow-hidden rounded-lg border border-line">
+                  <Each of={settings().custom} key={(item) => item.id}>
+                    {(item, index) => (
+                      <PromptRow
+                        divided={index() > 0}
+                        prompt={item()}
+                        active={settings().activeId === item().id}
+                        busy={busy()}
+                        description={item().systemPrompt || item().prompt}
+                        onOpen={() =>
+                          showEditor({ kind: mode(), prompt: item() })
+                        }
+                        onSelect={() => void select(item().id)}
+                      />
+                    )}
+                  </Each>
+                </View>
+              </If>
+            </View>
+            <If when={isDictionary()}>
+              <Card>
+                <CardContent>
+                  <View class="flex-row items-center justify-between gap-3">
+                    <View class="min-w-0 flex-1 gap-0.5">
+                      <Text class="text-sm text-foreground">单词自动查词</Text>
+                      <Text class="text-xs text-muted-foreground">
+                        单个拉丁字母单词使用当前模板。
+                      </Text>
+                    </View>
+                    <Switch
+                      testID="dictionary-automatic"
+                      size="sm"
+                      accessibilityLabel="单词自动查词"
+                      checked={dictionary().automatic}
+                      disabled={busy()}
+                      onCheckedChange={(checked) =>
+                        void commit(() =>
+                          Settings.setDictionaryAutomatic(checked),
+                        )
+                      }
+                    />
+                  </View>
+                </CardContent>
+              </Card>
+            </If>
           </View>
-        </View>
-        <View role="group" accessibilityLabel="自定义提示词" class="gap-2">
-          <Text class="text-sm font-semibold text-foreground">我的提示词</Text>
-          <If when={!settings().custom.length}>
-            <Text class="text-xs leading-5 text-muted-foreground">
-              新建提示词，或复制内置提示词后修改。
-            </Text>
-          </If>
-          <If when={settings().custom.length > 0}>
-            <View class="overflow-hidden rounded-lg border border-line">
-              <Each of={settings().custom} key={(item) => item.id}>
-                {(item, index) => (
-                  <PromptRow
-                    divided={index() > 0}
-                    prompt={item()}
-                    active={settings().activeId === item().id}
-                    busy={busy()}
-                    description={item().systemPrompt || item().prompt}
-                    onOpen={() => showEditor({ prompt: item() })}
-                    onSelect={() =>
-                      void commit(() =>
-                        Settings.selectTranslationPrompt(item().id),
-                      )
-                    }
-                  />
+          <If when={isDictionary()}>
+            <View class="min-w-0 shrink grow gap-2" style={{ flexBasis: 300 }}>
+              <DictionarySample promptId={dictionary().activeId} />
+              <If
+                when={dictionary().custom.some(
+                  (item) => item.id === dictionary().activeId,
                 )}
-              </Each>
+              >
+                <Text class="text-xs leading-5 text-muted-foreground">
+                  示例仅展示排版。编辑当前模板并试查，即可查看模型返回的词条。
+                </Text>
+              </If>
             </View>
           </If>
         </View>
@@ -206,16 +336,13 @@ export function PromptsPage() {
         <PromptEditor
           prompt={editor()?.prompt}
           builtin={editor()?.builtin}
+          dictionary={editor()?.kind === 'dictionary'}
           busy={busy()}
           error={error()}
           clearError={() => error.set('')}
           onClose={() => showEditor(null)}
-          onSave={(draft, id) =>
-            void commit(() => Settings.saveTranslationPrompt(draft, id), true)
-          }
-          onDelete={(id) =>
-            void commit(() => Settings.removeTranslationPrompt(id), true)
-          }
+          onSave={(draft, id) => void commit(() => savePrompt(draft, id), true)}
+          onDelete={(id) => void commit(() => removePrompt(id), true)}
         />
       </If>
     </View>

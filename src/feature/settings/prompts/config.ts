@@ -1,11 +1,12 @@
 import { hasFields, isRecord } from '../../../lib/utils/record';
 import { invalidConfig } from '../validation';
 
-export type PromptDraft = {
-  name: string;
+export type PromptTemplate = {
   systemPrompt: string;
   prompt: string;
 };
+
+export type PromptDraft = PromptTemplate & { name: string };
 
 export type TranslationPrompt = PromptDraft & { id: string };
 
@@ -93,6 +94,16 @@ export function decodePromptDraft(value: unknown): PromptDraft {
   if (!name || name.length > promptNameLimit || /[\r\n]/.test(name)) {
     throw invalidConfig(`请输入 1 到 ${promptNameLimit} 字符的提示词名称。`);
   }
+  return {
+    name,
+    ...decodePromptTemplate({
+      systemPrompt: value.systemPrompt,
+      prompt: value.prompt,
+    }),
+  };
+}
+
+export function decodePromptTemplate(value: PromptTemplate): PromptTemplate {
   if (
     value.systemPrompt.length > promptTextLimit ||
     value.prompt.length > promptTextLimit
@@ -118,17 +129,25 @@ export function decodePromptDraft(value: unknown): PromptDraft {
   if (messageVariables.filter((key) => key === 'input').length !== 1) {
     throw invalidConfig('用户消息必须包含一次 {{input}} 原文变量。');
   }
-  return { name, systemPrompt, prompt };
+  return { systemPrompt, prompt };
 }
 
 export function decodeTranslationPrompts(
   value: unknown,
 ): TranslationPromptSettings {
+  return decodePromptList(value, builtinPrompts, standardPromptId);
+}
+
+export function decodePromptList(
+  value: unknown,
+  builtin: TranslationPrompt[],
+  defaultId: string,
+): TranslationPromptSettings {
   if (!isRecord(value)) throw invalidConfig();
   const items = value.custom === undefined ? [] : value.custom;
   if (!Array.isArray(items) || items.length > customPromptLimit)
     throw invalidConfig();
-  const ids = new Set(builtinPrompts.map(({ id }) => id));
+  const ids = new Set(builtin.map(({ id }) => id));
   const custom = items.map((item: unknown): TranslationPrompt => {
     if (
       !hasFields(item, ['id', 'name', 'systemPrompt', 'prompt']) ||
@@ -145,6 +164,6 @@ export function decodeTranslationPrompts(
   const activeId =
     typeof value.activeId === 'string' && ids.has(value.activeId)
       ? value.activeId
-      : standardPromptId;
+      : defaultId;
   return { activeId, custom };
 }

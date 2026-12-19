@@ -37,6 +37,12 @@ export const defaultTranslationPrompts = {
   custom: [],
 };
 
+export const defaultDictionarySettings = {
+  automatic: true,
+  activeId: 'dictionary-daily',
+  custom: [],
+};
+
 export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
   return {
     settings: {
@@ -45,6 +51,7 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
       general: defaultGeneral,
       speechProvider: 'youdao',
       translationPrompts: defaultTranslationPrompts,
+      dictionary: defaultDictionarySettings,
     },
     profiles: [],
   };

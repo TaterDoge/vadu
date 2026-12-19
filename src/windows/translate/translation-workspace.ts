@@ -8,8 +8,10 @@ import {
   untracked,
 } from 'nsh';
 
+import { resolveAction } from '../../feature/dictionary/lookup';
 import type { LanguageCode } from '../../feature/language/catalog';
 import { Settings, settingsErrorMessage } from '../../feature/settings';
+import { defaultDictionarySettings } from '../../feature/settings/dictionary/config';
 import { useTranslationLanguages } from './hooks/use-translation-languages';
 import { useTranslationScroll } from './hooks/use-translation-scroll';
 import { useTranslationSessions } from './hooks/use-translation-sessions';
@@ -19,7 +21,10 @@ import type {
   TranslateWindowStore,
   TranslationSubmission,
 } from './translate-window-store';
-import type { TranslationSession } from './translation-session';
+import type {
+  TranslationInput,
+  TranslationSession,
+} from './translation-session';
 
 const sourceSpeechId = Symbol('source-speech');
 
@@ -85,6 +90,22 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     });
   }
 
+  function buildInput(text: string, target: LanguageCode): TranslationInput {
+    const { automatic } =
+      Settings.current()?.dictionary ?? defaultDictionarySettings;
+    const action = resolveAction(text, automatic);
+    const detected = languages.resolveSource();
+    if (action === 'translate')
+      return { text, target, action, source: detected ?? 'auto' };
+    return {
+      text,
+      target,
+      action,
+      source: languages.source(),
+      speechLanguage: detected ?? undefined,
+    };
+  }
+
   function execute(request: TranslationSubmission) {
     batch(() => {
       updateSource(request.text);
@@ -93,7 +114,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       speech.stop();
       const pair = languages.resolve(request.target);
       viewport.prepareSubmission();
-      translation.submit({ ...pair, text: request.text });
+      translation.submit(buildInput(request.text, pair.target));
     });
   }
 
@@ -121,12 +142,15 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     session.selectModel(value, () => {
       const text = source();
       if (!text.trim()) return;
-      return {
-        source: languages.resolveSource() ?? 'auto',
-        target: languages.target(),
-        text,
-      };
+      return buildInput(text, languages.target());
     });
+  }
+
+  function resubmit(session: TranslationSession) {
+    const text = source();
+    if (!text.trim() || session.pending()) return;
+    speech.stop();
+    batch(() => session.submit(buildInput(text, languages.target())));
   }
 
   return {
@@ -171,6 +195,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       pending: translation.pending,
       hasResults: translation.hasResults,
       submit,
+      resubmit,
       selectModel,
     },
   };

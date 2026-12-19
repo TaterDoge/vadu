@@ -1,9 +1,17 @@
 import { expect, open, test } from 'nsh/test';
 
+import { dictionarySchema } from '../src/feature/dictionary/entry';
+import {
+  builtinDictionaryPrompts,
+  dailyDictionaryPromptId,
+  defaultDictionarySettings,
+  findDictionaryPrompt,
+} from '../src/feature/settings/dictionary/config';
 import {
   builtinPrompts,
   promptJsonLimit,
 } from '../src/feature/settings/prompts/config';
+import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
 
@@ -13,6 +21,19 @@ const name = 'id:prompt-name';
 const system = 'id:prompt-system';
 const message = 'id:prompt-message';
 const save = 'id:prompt-save';
+const dictionaryMode = 'id:prompts-mode-dictionary';
+const dictionaryAdd = 'id:dictionary-add';
+
+async function openDictionary(options: Parameters<typeof open>[1] = {}) {
+  const app = await openPrompts(options);
+  await app.press(dictionaryMode);
+  await app.waitFor(dictionaryAdd);
+  return app;
+}
+
+function savedDictionary(app: Awaited<ReturnType<typeof openPrompts>>) {
+  return JSON.parse(app.storage()['vadu.config']).settings.dictionary;
+}
 
 async function openPrompts(options: Parameters<typeof open>[1] = {}) {
   const app = await open('../App.tsx', {
@@ -307,4 +328,287 @@ test('系统文件对话框期间挂起失焦隐藏，结束后恢复', async ()
   expect(settingsFocusHeld()).toBe(true);
   releaseAnother();
   expect(settingsFocusHeld()).toBe(false);
+});
+
+test('词典模板查找回退到日常模板', () => {
+  expect(findDictionaryPrompt(defaultDictionarySettings).name).toBe('日常英语');
+  const custom = {
+    id: 'mine',
+    name: '我的词典',
+    systemPrompt: '',
+    prompt: '{{input}}',
+  };
+  expect(
+    findDictionaryPrompt({
+      ...defaultDictionarySettings,
+      activeId: 'mine',
+      custom: [custom],
+    }),
+  ).toEqual(custom);
+  expect(
+    findDictionaryPrompt({
+      ...defaultDictionarySettings,
+      activeId: 'missing',
+    }).id,
+  ).toBe(dailyDictionaryPromptId);
+});
+
+test('词典默认使用日常模板，可切换编程模板并在重新打开后恢复', async () => {
+  const app = await openDictionary();
+  expect(savedDictionary(app)).toEqual(defaultDictionarySettings);
+  expect(app.accessibility('id:dictionary-automatic')?.checked).toBe('true');
+  expect(app.shows('id:dictionary-structured')).toBe(false);
+  expect(app.shows('text:日常英语')).toBe(true);
+  expect(app.shows('text:编程英语')).toBe(true);
+  const sample = 'id:dictionary-sample';
+  expect(app.shows(sample + ' >> text:词形 branches')).toBe(true);
+  expect(app.shows(sample + ' >> text:树枝，树干上分出的部分')).toBe(true);
+  expect(app.layout(sample)!.x).toBeGreaterThan(
+    app.layout('id:prompt-dictionary-daily')!.x,
+  );
+  expect(app.shows('id:prompt-dictionary-daily >> text:当前使用')).toBe(true);
+
+  await app.press('label:查看日常英语');
+  expect(app.value(system)).toContain('日常生活');
+  expect(app.value(message)).toBe('{{input}}');
+  expect(app.shows('id:dictionary-preview-model')).toBe(false);
+  await app.press('id:dictionary-fields');
+  await app.waitFor('text:exampleTranslation');
+  for (const key of dictionarySchema.required) {
+    expect(app.shows('text:' + key)).toBe(true);
+  }
+  await app.press('id:prompt-cancel');
+  await app.press('label:使用编程英语');
+  await app.waitUntil(
+    () => savedDictionary(app).activeId === 'dictionary-programming',
+  );
+  await app.waitFor(sample + ' >> text:代码分支，独立于主线的开发版本');
+  expect(app.shows(sample + ' >> text:约 B1')).toBe(false);
+  expect(app.requests()).toHaveLength(0);
+
+  const reopened = await openDictionary({ storage: app.storage() });
+  expect(
+    reopened.shows('id:prompt-dictionary-programming >> text:当前使用'),
+  ).toBe(true);
+});
+
+test('窄窗口词典预览移到表单下方，展开字段后可以滚动查看示例', async () => {
+  const app = await openDictionary();
+  await app.press('label:查看编程英语');
+  const preview = 'id:dictionary-preview';
+  expect(
+    app.shows(preview + ' >> text:测试完成后，我们合并了这两个分支。'),
+  ).toBe(true);
+  expect(app.layout(preview)!.x).toBeGreaterThan(app.layout(message)!.x);
+  await app.setViewport(440, 350);
+  await app.press('id:dictionary-fields');
+  await app.waitFor('text:exampleTranslation');
+  expect(app.layout(preview)!.y).toBeGreaterThan(app.layout(message)!.y);
+  expect(app.layout(preview)!.width).toBe(app.layout(message)!.width);
+  const y = app.layout(preview)!.y;
+  await app.scroll('id:prompt-sheet-scroll', 600);
+  expect(app.layout(preview)!.y).toBeLessThan(y);
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows(preview));
+  expect(savedDictionary(app)).toEqual(defaultDictionarySettings);
+});
+
+test('用所选模型试查未保存的指令，修改草稿后清除结果并校验变量', async () => {
+  const storage = providerStorageWithKeys(
+    provider('unused', '其他服务商'),
+    provider('ready', '测试服务商', { model: ['first', 'second'] }),
+  );
+  const entry = {
+    term: 'port',
+    phonetic: '',
+    partOfSpeech: 'noun',
+    definition: '网络端口',
+    example: 'The server listens on port 80.',
+    exampleTranslation: '服务器监听 80 端口。',
+    etymology: '',
+    synonyms: '',
+    difficulty: '',
+  };
+  const content = JSON.stringify(entry);
+  const app = await openDictionary({
+    storage,
+    network: {
+      'POST https://example.com/v1/chat/completions': ({ body }) =>
+        JSON.parse(body!).response_format
+          ? {
+              status: 400,
+              body: { error: { message: '该模型不支持 JSON Schema。' } },
+            }
+          : {
+              headers: { 'content-type': 'text/event-stream' },
+              body:
+                'data: ' +
+                JSON.stringify({ choices: [{ delta: { content } }] }) +
+                '\n\ndata: [DONE]\n\n',
+            },
+    },
+  });
+  await app.press(dictionaryAdd);
+  await app.type(system, '优先解释网络术语，使用 {{targetLanguage}}。');
+  await app.clear(message);
+  await app.type(message, '解释 {{input}}');
+  const run = 'id:dictionary-preview-run';
+  const word = 'id:dictionary-preview-word';
+  const result = 'id:dictionary-preview-result';
+  expect(app.enabled(run)).toBe(false);
+  await app.press('id:dictionary-preview-model');
+  await app.press('text:测试服务商 · second');
+  await app.clear(word);
+  expect(app.enabled(run)).toBe(false);
+  await app.type(word, 'port');
+  expect(app.requests()).toHaveLength(0);
+  await app.press(run);
+  await app.waitFor(result + ' >> text:网络端口');
+  expect(app.shows(result + ' >> text:服务器监听 80 端口。')).toBe(true);
+  const body = JSON.parse(app.requests()[0].body!);
+  expect(body.model).toBe('second');
+  expect(body.messages[0].content).toContain(
+    '优先解释网络术语，使用 English。',
+  );
+  expect(body.messages[1].content).toBe('解释 port');
+  expect(body.response_format.json_schema.strict).toBe(true);
+  const retry = JSON.parse(app.requests()[1].body!);
+  expect(retry.model).toBe('second');
+  expect(retry.messages).toEqual(body.messages);
+  expect(retry.response_format).toBeUndefined();
+  await app.clear(message);
+  expect(app.shows(result)).toBe(false);
+  await app.press(run);
+  await app.waitFor(
+    result + ' >> text:用户消息必须包含一次 {{input}} 原文变量。',
+  );
+  expect(app.requests()).toHaveLength(2);
+  await app.press('id:prompt-cancel');
+  expect(app.storage()).toEqual(storage);
+});
+
+test('停止试查、修改词语或关闭编辑器后清除未完成的词条', async () => {
+  const storage = providerStorageWithKeys(provider('ready', '测试服务商'));
+  const app = await openDictionary({
+    storage,
+    network: {
+      'POST https://example.com/v1/chat/completions': ({ body }) => {
+        const text = JSON.parse(body!).messages[1].content;
+        const content = '{"definition":"' + text + ' 的释义",';
+        return {
+          headers: { 'content-type': 'text/event-stream' },
+          body:
+            'data: ' +
+            JSON.stringify({ choices: [{ delta: { content } }] }) +
+            '\n\n',
+          open: true,
+        };
+      },
+    },
+  });
+  const run = 'id:dictionary-preview-run';
+  const word = 'id:dictionary-preview-word';
+  const result = 'id:dictionary-preview-result';
+  await app.press('label:查看日常英语');
+  await app.press('id:dictionary-preview-model');
+  await app.press('text:测试服务商 · demo-model');
+  await app.press(run);
+  await app.waitFor(result + ' >> text:branches 的释义');
+  await app.press('label:停止试查');
+  expect(app.shows(result)).toBe(false);
+  await app.press(run);
+  await app.waitFor(result + ' >> text:branches 的释义');
+  await app.clear(word);
+  expect(app.shows(result)).toBe(false);
+  await app.type(word, 'leaf');
+  await app.press(run);
+  await app.waitFor(result + ' >> text:leaf 的释义');
+  await app.press('id:prompt-cancel');
+  await app.press('label:查看日常英语');
+  expect(app.shows(result)).toBe(false);
+  expect(app.value(word)).toBe('branches');
+  expect(app.requests()).toHaveLength(3);
+  expect(app.storage()).toEqual(storage);
+});
+
+test('复制词典模板后可直接编辑，删除当前模板恢复日常模板', async () => {
+  const app = await openDictionary();
+  const original = builtinDictionaryPrompts.find(
+    ({ id }) => id === 'dictionary-programming',
+  )!;
+  await app.press('label:查看编程英语');
+  expect(app.value(name)).toBe(original.name);
+  expect(app.value(system)).toBe(original.systemPrompt);
+  expect(app.enabled(name)).toBe(false);
+  expect(app.shows(save)).toBe(false);
+  await app.press('id:prompt-duplicate');
+  expect(app.value(name)).toBe('编程英语 副本');
+  expect(app.enabled(name)).toBe(true);
+  await app.clear(system);
+  await app.type(system, '优先解释前端框架中的用法。');
+  await app.press(save);
+  await app.waitFor('label:编辑编程英语 副本');
+  const copied = savedDictionary(app).custom[0];
+  expect(copied).toMatchObject({
+    name: '编程英语 副本',
+    systemPrompt: '优先解释前端框架中的用法。',
+    prompt: '{{input}}',
+  });
+  expect(savedDictionary(app).activeId).toBe(dailyDictionaryPromptId);
+
+  await app.press('label:使用编程英语 副本');
+  await app.waitUntil(() => savedDictionary(app).activeId === copied.id);
+  await app.press('label:编辑编程英语 副本');
+  await app.press('id:prompt-delete');
+  await app.press('id:prompt-confirm-delete');
+  await app.waitUntil(() => savedDictionary(app).custom.length === 0);
+  expect(savedDictionary(app).activeId).toBe(dailyDictionaryPromptId);
+});
+
+test('词典开关仅保存自动查词偏好', async () => {
+  const app = await openDictionary();
+  await app.press('id:dictionary-automatic');
+  await app.waitUntil(() => savedDictionary(app).automatic === false);
+  expect(savedDictionary(app)).toEqual({
+    ...defaultDictionarySettings,
+    automatic: false,
+  });
+
+  const reopened = await openDictionary({ storage: app.storage() });
+  expect(reopened.accessibility('id:dictionary-automatic')?.checked).toBe(
+    'false',
+  );
+  expect(reopened.shows('id:dictionary-structured')).toBe(false);
+});
+
+test('词典模板与翻译模板分开保存，沿用原文变量校验', async () => {
+  const app = await openPrompts();
+  await create(app, '技术文档');
+  await app.press(dictionaryMode);
+  await app.waitFor(dictionaryAdd);
+  expect(app.shows('label:编辑技术文档')).toBe(false);
+
+  await app.press(dictionaryAdd);
+  await app.type(name, '我的词典');
+  await app.clear(message);
+  await app.type(message, '解释');
+  await app.press(save);
+  await app.waitFor('text:用户消息必须包含一次 {{input}} 原文变量。');
+  expect(savedDictionary(app).custom).toEqual([]);
+  await app.press('id:prompt-cancel');
+
+  await app.press(dictionaryAdd);
+  expect(app.value(name)).toBe('');
+  await app.type(name, '短语词典');
+  await app.type(system, '优先解释短语。');
+  await app.press(save);
+  await app.waitFor('label:编辑短语词典');
+  expect(saved(app).custom).toHaveLength(1);
+  expect(savedDictionary(app).custom).toHaveLength(1);
+  expect(savedDictionary(app).custom[0].name).toBe('短语词典');
+
+  await app.press('id:prompts-mode-translation');
+  await app.waitFor(add);
+  expect(app.shows('label:编辑短语词典')).toBe(false);
+  expect(app.shows('label:编辑技术文档')).toBe(true);
 });

@@ -1,5 +1,9 @@
 import type { FetchHead, FetchRequest } from 'vadu-llm';
 
+import { rejectsOutputSchema } from './schema-rejection';
+
+type ResponseMode = 'json' | 'stream' | 'schema-stream';
+
 const jsonLimit = 1024 * 1024;
 const responseDeadline = 25_000;
 
@@ -67,9 +71,10 @@ function checkStatus(response: Response) {
 async function openResponse(
   request: FetchRequest,
   customHeaders: string,
-  streaming: boolean,
+  mode: ResponseMode,
   signal: AbortSignal,
 ) {
+  const streaming = mode !== 'json';
   const headers = new Headers(JSON.parse(customHeaders || '{}'));
   for (const { name, value } of request.headers) {
     headers.set(name, value);
@@ -83,6 +88,12 @@ async function openResponse(
     redirect: 'manual',
     credentials: 'omit',
   });
+  if (mode === 'schema-stream' && (await rejectsOutputSchema(response))) {
+    throw new ProviderRequestError(
+      'UNSUPPORTED_OUTPUT_SCHEMA',
+      '服务商不支持结构化输出。',
+    );
+  }
   checkStatus(response);
   const contentType = response.headers.get('content-type');
   if (
@@ -105,8 +116,9 @@ export async function withProviderFetch<T>(
     open: (request: FetchRequest) => Promise<FetchHead>,
     read: () => Promise<Uint8Array | null>,
   ) => Promise<T>,
-  streaming = false,
+  mode: ResponseMode = 'json',
 ): Promise<T> {
+  const streaming = mode !== 'json';
   const controller = new AbortController();
   const signal = cancellation
     ? AbortSignal.any([cancellation, controller.signal])
@@ -151,12 +163,7 @@ export async function withProviderFetch<T>(
 
   function open(request: FetchRequest) {
     return runFetch(async () => {
-      const response = await openResponse(
-        request,
-        customHeaders,
-        streaming,
-        signal,
-      );
+      const response = await openResponse(request, customHeaders, mode, signal);
       reader = response.reader;
       return response.head;
     });

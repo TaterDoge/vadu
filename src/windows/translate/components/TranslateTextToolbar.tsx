@@ -1,5 +1,5 @@
 import { Check, Copy, Eraser, Square, Volume2 } from 'lucide';
-import { cleanup, Clipboard, signal, Text, View } from 'nsh';
+import { cleanup, Clipboard, type JSX, signal, Text, View } from 'nsh';
 
 import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -15,7 +15,8 @@ const toolHoverStyle = () => ({
 
 export function TranslateTextToolbar(props: {
   value: string;
-  label: '原文' | '译文';
+  label: '原文' | '译文' | '释义';
+  children?: JSX.Element;
   recognizing?: boolean;
   speech?: SpeechControls;
   clear?: { disabled: boolean; onPress: () => void };
@@ -123,6 +124,7 @@ export function TranslateTextToolbar(props: {
           <Icon icon={Eraser} {...iconButtonGlyph({ size: 'sm' })} />
         </IconButton>
       </If>
+      {props.children}
     </View>
   );
 }

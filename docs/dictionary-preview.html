@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vadu · 单词词典预览</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #eef0f3;
+        --paper: #fff;
+        --app: #f6f6f9;
+        --muted: #eeeff2;
+        --panel: #f3f4f7;
+        --text: #101319;
+        --dim: #5f636a;
+        --line: #dadadd;
+        --lime: #b4e04a;
+        --ink: #416e09;
+        --wash: #e7f3d1;
+        --shadow: 0 26px 60px -14px #28314a30, 0 5px 15px #28314a0d;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --page: #111419;
+        --paper: #1f2228;
+        --app: #16191f;
+        --muted: #2a2d33;
+        --panel: #24272e;
+        --text: #eeeff1;
+        --dim: #adb1ba;
+        --line: #383d45;
+        --lime: #c4ec6a;
+        --ink: #c4ec6a;
+        --wash: #354726;
+        --shadow: 0 26px 60px -14px #0008, 0 5px 15px #0004;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        color: var(--text);
+        background: var(--page);
+      }
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        border-radius: 8px;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 5px 9px;
+        font-weight: 500;
+      }
+      button:hover {
+        background: var(--muted);
+      }
+      button:focus-visible,
+      select:focus-visible,
+      summary:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(30px, 3vw, 38px);
+        letter-spacing: -0.04em;
+        line-height: 1.3;
+        margin: 10px 0 12px;
+      }
+      h2 {
+        font-size: 23px;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+      }
+      header,
+      .flex,
+      .between {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      header,
+      .between {
+        justify-content: space-between;
+      }
+      header,
+      main {
+        width: min(100% - 64px, 1010px);
+        margin: auto;
+      }
+      header {
+        padding: 24px 0 20px;
+        border-bottom: 1px solid var(--line);
+        color: var(--dim);
+        font-size: 13px;
+      }
+      header strong {
+        font-size: 19px;
+        color: var(--text);
+        letter-spacing: -0.6px;
+      }
+      header .flex span {
+        border-left: 1px solid var(--line);
+        padding-left: 13px;
+        margin-left: 5px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 375px) minmax(0, 480px);
+        justify-content: space-between;
+        align-items: start;
+        gap: 52px;
+        padding: clamp(36px, 8vh, 100px) 0 48px;
+      }
+      .eyebrow {
+        color: var(--ink);
+        font-weight: 650;
+        font-size: 12px;
+        letter-spacing: 1.5px;
+      }
+      .sub {
+        color: var(--dim);
+        font-size: 14px;
+        line-height: 1.8;
+      }
+      .group {
+        margin-top: 25px;
+      }
+      .label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 9px;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      .choices button,
+      select,
+      .outlined {
+        border: 1px solid var(--line);
+        background: var(--paper);
+        padding: 6px 12px;
+        font-size: 13px;
+      }
+      .choices button[aria-pressed='true'] {
+        background: var(--text);
+        color: var(--paper);
+        border-color: var(--text);
+      }
+      .choices button:hover,
+      select:hover,
+      .outlined:hover {
+        border-color: var(--dim);
+      }
+      select {
+        width: 100%;
+        padding: 9px;
+      }
+      #reason {
+        min-height: 46px;
+        margin-top: 12px;
+        font-size: 13px;
+        color: var(--dim);
+      }
+      details {
+        border-top: 1px solid var(--line);
+        margin-top: 18px;
+        padding-top: 14px;
+        font-size: 13px;
+      }
+      summary {
+        font-weight: 600;
+        padding: 3px 0;
+      }
+      pre {
+        margin: 10px 0;
+        font:
+          12px/1.75 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 12px;
+        background: var(--paper);
+        border-radius: 8px;
+      }
+      .window {
+        width: 100%;
+        padding: 0 8px 10px;
+        background: var(--app);
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        box-shadow: var(--shadow);
+        font-size: 13px;
+      }
+      .bar {
+        height: 36px;
+        padding: 0 6px;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .bar button {
+        padding: 3px 6px;
+      }
+      .source {
+        background: var(--muted);
+        border: 1px solid transparent;
+        padding: 6px 8px;
+        border-radius: 9px;
+      }
+      .source:focus-within {
+        border-color: var(--line);
+      }
+      #word {
+        width: 100%;
+        display: block;
+        resize: vertical;
+        min-height: 60px;
+        font-size: 16px;
+        padding: 4px;
+        line-height: 1.6;
+        outline: none;
+      }
+      .primary,
+      .primary:hover {
+        background: var(--lime);
+        color: #13160c;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 6px;
+      }
+      .primary:hover {
+        filter: brightness(0.95);
+      }
+      .languages {
+        padding: 9px 7px;
+        gap: 10px;
+      }
+      .small {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .result {
+        border-radius: 11px;
+        background: var(--panel);
+        overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .provider {
+        padding: 7px 11px;
+        background: var(--muted);
+        font-size: 13px;
+        border-bottom: 1px solid var(--line);
+      }
+      .symbol {
+        background: var(--lime);
+        color: #13160c;
+        padding: 5px;
+        border-radius: 6px;
+        display: flex;
+      }
+      .symbol svg {
+        width: 14px;
+        height: 14px;
+      }
+      article {
+        padding: 16px;
+        overflow-wrap: anywhere;
+      }
+      .term {
+        flex-wrap: wrap;
+        column-gap: 8px;
+        row-gap: 3px;
+      }
+      .level {
+        border: 1px solid var(--line);
+        padding: 1px 8px;
+        border-radius: 20px;
+        color: var(--dim);
+        font-size: 11px;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+      #metadata {
+        margin: 4px 0 0;
+        color: var(--dim);
+        font-size: 13px;
+        white-space: pre-wrap;
+      }
+      #definition {
+        font-size: 16px;
+        font-weight: 600;
+        margin-top: 13px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      #example {
+        margin-top: 12px;
+        padding: 11px 13px;
+        background: var(--paper);
+        border-radius: 8px;
+      }
+      #example .caption {
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+      }
+      #sentence {
+        font-size: 15px;
+        margin: 4px 0;
+      }
+      mark {
+        color: inherit;
+        font-weight: 600;
+        background: var(--wash);
+        border-radius: 3px;
+        padding: 0 1px;
+      }
+      #translation {
+        color: var(--dim);
+        font-size: 13px;
+      }
+      #notes {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+        margin-top: 10px;
+        border-radius: 8px;
+        background: rgb(178 106 0 / 10%);
+      }
+      #notes svg {
+        color: #b26a00;
+        margin-top: 2px;
+      }
+      .dark #notes {
+        background: rgb(255 181 71 / 14%);
+      }
+      .dark #notes svg {
+        color: #ffb547;
+      }
+      #notes p + p:not([hidden]) {
+        margin-top: 6px;
+      }
+      #notes p[hidden] + p {
+        margin-top: 0;
+      }
+      #plain {
+        font-size: 15px;
+        white-space: pre-wrap;
+      }
+      .tools {
+        padding: 0 9px 8px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .foot {
+        padding: 19px 12px 0;
+        text-align: center;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      @media (max-width: 880px) {
+        main,
+        header {
+          width: min(100% - 32px, 480px);
+        }
+        header {
+          padding: 14px 0;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+          gap: 22px;
+          padding: 24px 0 32px;
+        }
+        section,
+        aside {
+          width: 100%;
+        }
+        .group {
+          margin-top: 16px;
+        }
+        .eyebrow {
+          display: none;
+        }
+        h1 {
+          margin-top: 0;
+        }
+        #reason {
+          min-height: auto;
+        }
+        article {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" style="display: none">
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M3 12h17m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="replay-icon" viewBox="0 0 24 24">
+        <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
+      </symbol>
+      <symbol id="contrast" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z" />
+      </symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="12" height="12" rx="2" />
+        <path d="M15 6V5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2h1" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="flex">
+        <img alt="" src="../assets/icon.png" width="32" height="32" /><strong
+          >vadu</strong
+        ><span>交互原型</span>
+      </div>
+      <button id="theme">
+        <svg aria-hidden="true"><use href="#contrast" /></svg
+        ><span>深色模式</span>
+      </button>
+    </header>
+    <main>
+      <aside>
+        <div class="eyebrow">AI 词典</div>
+        <h1>单词查词，整句翻译</h1>
+        <p class="sub">
+          试试选中
+          <b lang="en">branches</b
+          >，再把词典指令换成「编程英语」。同一个词，释义和例句会一起变。
+        </p>
+        <div class="group">
+          <span class="label" id="choose">输入样例</span>
+          <div
+            class="choices"
+            role="group"
+            aria-labelledby="choose"
+            id="samples"
+          ></div>
+        </div>
+        <div class="group">
+          <label class="label" for="preset">词典指令</label>
+          <select id="preset">
+            <option value="daily">日常英语 · 优先生活中的常用义</option>
+            <option value="dev">编程英语 · 优先软件开发中的用法</option>
+          </select>
+        </div>
+        <label class="group flex">
+          <input type="checkbox" id="automatic" checked /> 单词自动查词
+        </label>
+        <p id="reason" role="status"></p>
+        <details>
+          <summary>查看本次指令</summary>
+          <pre id="prompt"></pre>
+        </details>
+      </aside>
+      <section aria-label="翻译浮窗预览">
+        <div class="window">
+          <div class="between bar">
+            <span class="flex"
+              ><svg aria-hidden="true"><use href="#book" /></svg>翻译浮窗</span
+            >
+            <button id="replay">
+              <svg aria-hidden="true"><use href="#replay-icon" /></svg>重放生成
+            </button>
+          </div>
+          <form class="source" id="form">
+            <textarea
+              id="word"
+              aria-label="原文"
+              rows="2"
+              maxlength="500"
+              spellcheck="false"
+            >
+branches</textarea>
+            <div class="between">
+              <span class="small">按回车提交</span
+              ><button type="submit" class="primary">
+                提交 <svg aria-hidden="true"><use href="#arrow" /></svg>
+              </button>
+            </div>
+          </form>
+          <div class="languages flex">
+            <span id="source">英语</span>
+            <svg aria-hidden="true"><use href="#arrow" /></svg>
+            <span id="target">简体中文</span>
+          </div>
+          <div class="result">
+            <div class="between provider">
+              <div class="flex">
+                <span class="symbol"
+                  ><svg aria-hidden="true"><use href="#book" /></svg></span
+                ><b id="kind">词典</b>
+              </div>
+              <span id="profile" class="small"></span>
+            </div>
+            <article aria-live="polite" aria-atomic="true">
+              <div id="entry">
+                <div class="between">
+                  <div class="term flex">
+                    <h2 id="lemma"></h2>
+                    <span id="formNote" class="small"></span>
+                  </div>
+                  <span class="level" id="level"></span>
+                </div>
+                <p id="metadata"></p>
+                <p id="definition"></p>
+                <div id="example">
+                  <span class="caption">AI 例句</span>
+                  <p id="sentence"></p>
+                  <p id="translation"></p>
+                </div>
+                <div id="notes" hidden>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9zm0 3h6m-5 3h4"
+                    />
+                  </svg>
+                  <div>
+                    <p id="etymology"></p>
+                    <p id="synonyms"></p>
+                  </div>
+                </div>
+              </div>
+              <p id="plain"></p>
+            </article>
+            <div class="tools">
+              <button id="copyResult">
+                <svg aria-hidden="true"><use href="#copy" /></svg
+                ><span>复制释义</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="foot">本地演示使用预设数据。输入内容不会发送给模型。</p>
+      </section>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const samples = new Map([
+        [
+          'branches',
+          {
+            label: 'branches',
+            plain: '树枝',
+            daily: [
+              'branch',
+              '/brɑːntʃ/',
+              '名词',
+              '树枝，树木主干上分出的部分',
+              'The lower branches are heavy with snow.',
+              '下面的树枝被积雪压弯了。',
+              'B1',
+              '源自古法语 branche，意为树枝。',
+              'bough 常指粗大的树枝，branch 泛指树枝。',
+            ],
+            dev: [
+              'branch',
+              '/brɑːntʃ/',
+              '名词',
+              '分支，用于独立开发的一条代码线',
+              'We merged the two branches after testing.',
+              '测试完成后，我们合并了这两个分支。',
+              '',
+              'branch 原指树枝，在版本控制中借指从主线分出的开发路线。',
+              '',
+            ],
+          },
+        ],
+        [
+          'run',
+          {
+            label: 'run',
+            plain: '跑步',
+            daily: [
+              'run',
+              '/rʌn/',
+              '动词',
+              '跑，跑步',
+              'I run along the river every morning.',
+              '我每天早晨沿着河边跑步。',
+              'A1',
+              '源自古英语 rinnan 和 irnan，表示跑动或流动。',
+              'jog 特指慢跑，run 对速度没有要求。',
+            ],
+            dev: [
+              'run',
+              '/rʌn/',
+              '动词',
+              '运行程序或执行命令',
+              'Please run the tests before you commit.',
+              '提交代码前请先运行测试。',
+              '',
+              '',
+              'execute 也表示执行，常见于正式的技术文档。',
+            ],
+          },
+        ],
+        ['take off', { label: 'take off', plain: '起飞' }],
+        ['春天', { label: '春天', plain: 'spring' }],
+        ['The app is running.', { label: '完整句子', plain: '应用正在运行。' }],
+      ]);
+      const preferences = {
+        daily: '优先解释日常生活中最常用的含义。用一句简短自然的例句展示用法。',
+        dev: '有常见的软件开发用法时优先解释该义，并举一个开发场景的例子。没有时使用常用义。',
+      };
+      const isWord = (text) =>
+        /^[\p{Script=Latin}][\p{Script=Latin}\p{M}]*(?:[-'’][\p{Script=Latin}][\p{Script=Latin}\p{M}]*)*$/u.test(
+          text,
+        ) && Array.from(text).length <= 64;
+      let current = 'branches',
+        generation = 0,
+        output = '';
+      for (const [text, sample] of samples) {
+        const button = document.createElement('button');
+        button.textContent = sample.label;
+        button.onclick = () => {
+          $('word').value = text;
+          submit();
+        };
+        $('samples').append(button);
+      }
+      function submit() {
+        current = $('word').value.trim().normalize('NFC');
+        render(true);
+      }
+      function render(animate) {
+        const id = ++generation;
+        const sample = samples.get(current),
+          preset = $('preset').value;
+        const automatic = $('automatic').checked;
+        const dict = automatic && isWord(current);
+        const chinese = current === '春天';
+        const [from, to] = chinese
+          ? ['简体中文', '英语']
+          : [sample ? '英语' : '自动检测', '简体中文'];
+        const entry = sample?.[preset] ?? sample?.daily;
+        const preview = dict && !!entry;
+        const recognized = preview || (!dict && !!sample);
+        output = '';
+        $('source').textContent = from;
+        $('target').textContent = to;
+        $('kind').textContent = dict ? '词典' : '普通翻译';
+        $('profile').textContent = dict ? '' : '标准翻译';
+        $('reason').textContent = !current
+          ? '请先输入文字。'
+          : !automatic
+            ? '已关闭单词自动查词，使用普通翻译。'
+            : dict
+              ? '检测到单个拉丁字母词，使用词典指令。'
+              : '未匹配单词规则，使用普通翻译。';
+        $('prompt').textContent = !current
+          ? '尚无输入。'
+          : dict
+            ? `系统指令\n${preferences[preset]}\n\n输入只作为待查词条。没有原句，例句由 AI 生成。用${to}写释义、词性和例句译文。只输出一个 JSON 对象，包含 definition、term、phonetic、partOfSpeech、example、exampleTranslation、etymology、synonyms、difficulty 九个字符串。词源仅写可靠的来源，近义词说明相近义项的用法差异。无法确定的可选值留空。\n\n用户消息\n源语言为${from}，目标语言为${to}。\n待查词条\n${current}`
+            : `普通翻译指令摘要\n翻译为${to}，只返回译文，保留原有排版。\n\n原文\n${current}`;
+        [...$('samples').children].forEach((button, idx) =>
+          button.setAttribute(
+            'aria-pressed',
+            [...samples.keys()][idx] === current,
+          ),
+        );
+        $('entry').hidden = !preview;
+        $('plain').hidden = preview;
+        $('copyResult').disabled = true;
+        $('copyResult').querySelector('span').textContent = dict
+          ? '复制释义'
+          : '复制译文';
+        if (!recognized) {
+          $('plain').textContent = !current
+            ? '等待输入'
+            : `本次会使用${dict ? '词典指令' : '普通翻译'}。离线样例没有对应结果，请选择其他样例。`;
+          return;
+        }
+        if (!preview) {
+          $('plain').textContent = output = sample.plain;
+          $('copyResult').disabled = false;
+          return;
+        }
+        const [
+          lemma,
+          phonetic,
+          pos,
+          definition,
+          example,
+          translation,
+          level,
+          etymology,
+          synonyms,
+        ] = entry;
+        $('lemma').textContent = current;
+        $('formNote').textContent = '';
+        $('level').hidden = $('example').hidden = $('notes').hidden = true;
+        $('metadata').textContent = '';
+        $('definition').textContent = '正在查词…';
+        const stage = (delay, run) => {
+          if (
+            !animate ||
+            matchMedia('(prefers-reduced-motion: reduce)').matches
+          )
+            run();
+          else
+            setTimeout(() => {
+              if (id === generation) run();
+            }, delay);
+        };
+        stage(210, () => {
+          $('definition').textContent = output = definition;
+          $('copyResult').disabled = false;
+        });
+        stage(440, () => {
+          $('lemma').textContent = lemma;
+          $('formNote').textContent =
+            current === lemma ? '' : `词形 ${current}`;
+          $('metadata').textContent = [phonetic, pos]
+            .filter(Boolean)
+            .join('    ');
+          $('level').hidden = !level;
+          $('level').textContent = level ? `约 ${level}` : '';
+        });
+        stage(720, () => {
+          $('example').hidden = false;
+          const sentence = $('sentence');
+          const index = example.indexOf(current);
+          sentence.textContent = example;
+          if (index >= 0) {
+            const hit = document.createElement('mark');
+            hit.textContent = current;
+            sentence.replaceChildren(
+              example.slice(0, index),
+              hit,
+              example.slice(index + current.length),
+            );
+          }
+          $('translation').textContent = translation;
+        });
+        stage(920, () => {
+          $('etymology').hidden = !etymology;
+          $('synonyms').hidden = !synonyms;
+          $('etymology').textContent = etymology ? '词源：' + etymology : '';
+          $('synonyms').textContent = synonyms ? '近义词：' + synonyms : '';
+          $('notes').hidden = !etymology && !synonyms;
+        });
+      }
+      $('form').onsubmit = (event) => {
+        event.preventDefault();
+        submit();
+      };
+      $('word').onkeydown = (event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          submit();
+        }
+      };
+      $('automatic').onchange = () => render(true);
+      $('replay').onclick = () => render(true);
+      $('preset').onchange = () => render(true);
+      $('theme').onclick = () => {
+        const dark = document.documentElement.classList.toggle('dark');
+        $('theme').querySelector('span').textContent = dark
+          ? '浅色模式'
+          : '深色模式';
+      };
+      $('copyResult').onclick = async () => {
+        const id = generation;
+        let message = '已复制';
+        try {
+          await navigator.clipboard.writeText(output);
+        } catch {
+          message = '请选中文字复制';
+        }
+        if (id === generation)
+          $('copyResult').querySelector('span').textContent = message;
+      };
+      render(false);
+    </script>
+  </body>
+</html>

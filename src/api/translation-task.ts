@@ -1,3 +1,7 @@
+import {
+  createDictionaryParser,
+  type DictionaryEntry,
+} from '../feature/dictionary/entry';
 import { isLanguage } from '../feature/language/catalog';
 import { SettingsError } from '../feature/settings';
 import { exceedsCodePointLimit } from '../lib/utils/text-length';
@@ -5,6 +9,8 @@ import { ProviderRequestError } from './request';
 import { streamTranslation, type TranslationRequest } from './translation';
 
 type TranslateInput = {
+  action?: TranslationRequest['action'];
+  dictionaryPrompt?: TranslationRequest['dictionaryPrompt'];
   requestId: string;
   profileId: string;
   model: string;
@@ -16,7 +22,9 @@ type TranslateInput = {
 type ApiError = Pick<ProviderRequestError, 'code' | 'message' | 'retryable'>;
 
 type TranslateEvent = { requestId: string } & (
-  | { type: 'delta' | 'done'; text: string }
+  | { type: 'delta'; text: string }
+  | { type: 'dictionary'; entry: Partial<DictionaryEntry> }
+  | { type: 'done'; text: string; entry?: DictionaryEntry }
   | { type: 'error'; error: ApiError }
   | { type: 'cancelled' }
 );
@@ -62,7 +70,15 @@ function start(
   // 终态回调抛错时，请求也已离开登记表。
   void runTranslation(
     requestId,
-    { profileId, model, text, source, target },
+    {
+      action: input.action ?? 'translate',
+      dictionaryPrompt: input.dictionaryPrompt,
+      profileId,
+      model,
+      text,
+      source,
+      target,
+    },
     controller.signal,
     onEvent,
   ).catch(() => {});
@@ -75,19 +91,56 @@ async function runTranslation(
   signal: AbortSignal,
   onEvent: (event: TranslateEvent) => void,
 ) {
-  let translated = '';
   let terminal: TranslateEvent;
   try {
-    await streamTranslation(request, signal, (delta) => {
-      translated += delta;
-      onEvent({ requestId, type: 'delta', text: delta });
-    });
-    terminal = { requestId, type: 'done', text: translated };
+    if (request.action === 'dictionary') {
+      const entry = await streamDictionary(request, signal, (entry) => {
+        onEvent({ requestId, type: 'dictionary', entry });
+      });
+      terminal = { requestId, type: 'done', text: entry.definition, entry };
+    } else {
+      let translated = '';
+      await streamTranslation(request, signal, (delta) => {
+        translated += delta;
+        onEvent({ requestId, type: 'delta', text: delta });
+      });
+      terminal = { requestId, type: 'done', text: translated };
+    }
   } catch (cause) {
     terminal = { requestId, type: 'error', error: translationError(cause) };
   }
   requests.delete(requestId);
   onEvent(signal.aborted ? { requestId, type: 'cancelled' } : terminal);
+}
+
+async function streamDictionary(
+  request: TranslationRequest,
+  signal: AbortSignal,
+  emit: (entry: Partial<DictionaryEntry>) => void,
+) {
+  const parser = createDictionaryParser();
+  // 增量回调抛出的错误经过原生桥接会丢失类型，只在本地保留格式错误标记。
+  let invalid = false;
+  try {
+    await streamTranslation(request, signal, (delta) => {
+      let snapshot;
+      try {
+        snapshot = parser.push(delta);
+      } catch (cause) {
+        invalid = true;
+        throw cause;
+      }
+      if (snapshot) emit(snapshot);
+    });
+    invalid = true;
+    return parser.finish();
+  } catch (cause) {
+    if (!invalid) throw cause;
+    throw new ProviderRequestError(
+      'INVALID_RESPONSE',
+      '词典内容不完整或格式有误，请重新生成。',
+    );
+  }
 }
 
 function translationError(cause: unknown): ApiError {

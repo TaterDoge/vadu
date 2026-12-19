@@ -1,19 +1,20 @@
-import { CircleAlert } from 'lucide';
+import { CircleAlert, RotateCw } from 'lucide';
 import { effect, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { Icon } from '@/lib/ui/icons';
 import { RowGroup } from '@/lib/ui/rows';
 import { colors } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
+import { DictionaryResult } from './DictionaryResult';
 import { StreamingTextView } from './StreamingTextView';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 import { TranslationResultHeader } from './TranslationResultHeader';
@@ -21,7 +22,12 @@ import { TranslationResultHeader } from './TranslationResultHeader';
 export function TranslateResult(props: { session: TranslationSession }) {
   // 卡片按 Profile ID 挂载；重排和保存时复用会话及其内部信号。
   const session = props.session;
-  const { speech } = useTranslationWorkspace();
+  const { speech, translation, input } = useTranslationWorkspace();
+  const value = () =>
+    session.dictionary()
+      ? (session.entry().definition ?? '')
+      : session.result();
+  const canSubmit = () => !session.pending() && !!input.source().trim();
   const profile = session.profile;
   const id = profile().id;
   const summary = () =>
@@ -34,7 +40,8 @@ export function TranslateResult(props: { session: TranslationSession }) {
   });
 
   effect(() => {
-    if (!session.result()) untracked(() => speech.stop(id));
+    session.input();
+    untracked(() => speech.stop(id));
   });
 
   return (
@@ -75,11 +82,18 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 </Alert>
               </If>
               <If when={session.cancelled()}>
-                <Text class="text-xs text-muted-foreground">已取消翻译</Text>
+                <Text class="text-xs text-muted-foreground">
+                  {session.dictionary() ? '已取消查词' : '已取消翻译'}
+                </Text>
+              </If>
+              <If when={session.dictionary()}>
+                <DictionaryResult session={session} />
               </If>
               <If
                 when={
-                  session.result() || (!session.error() && !session.cancelled())
+                  !session.dictionary() &&
+                  (session.result() ||
+                    (!session.error() && !session.cancelled()))
                 }
               >
                 <StreamingTextView
@@ -97,14 +111,21 @@ export function TranslateResult(props: { session: TranslationSession }) {
               </If>
             </View>
             <TranslateTextToolbar
-              value={session.result()}
-              label="译文"
-              speech={speech.controls(
-                id,
-                session.result(),
-                session.language() ?? undefined,
-              )}
-            />
+              value={value()}
+              label={session.dictionary() ? '释义' : '译文'}
+              speech={speech.controls(id, value(), session.language())}
+            >
+              <If when={session.input()}>
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  icon={RotateCw}
+                  accessibilityLabel="重新生成"
+                  disabled={!canSubmit()}
+                  onPress={() => translation.resubmit(session)}
+                />
+              </If>
+            </TranslateTextToolbar>
           </CollapsibleContent>
         </Collapsible>
       </RowGroup>

@@ -14,6 +14,7 @@ const horizontalPadding = 20;
 export function PromptSheet(props: {
   title: string;
   description?: string;
+  wide?: boolean;
   busy: boolean;
   onClose: () => void;
   children: JSX.Element;
@@ -31,7 +32,7 @@ export function PromptSheet(props: {
         scroll={false}
         // 窄窗口露出左上角的原生窗控按钮。
         style={{
-          width: Math.min(440, windowSize().width - 72),
+          width: Math.min(props.wide ? 840 : 440, windowSize().width - 72),
           paddingHorizontal: 0,
         }}
         accessibilityLabel={props.title}

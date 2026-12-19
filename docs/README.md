@@ -31,6 +31,7 @@ nsh test
 | 配置校验、凭据与提示词导入导出         | [Settings](../tests/Settings.test.tsx)、[Providers](../tests/Providers.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                   |
 | 全局热键、划词与外部链接               | [GlobalShortcuts](../tests/GlobalShortcuts.test.tsx)、[Selection](../tests/Selection.test.tsx)、[UrlScheme](../tests/UrlScheme.test.tsx) |
 | 结果卡、流式响应与取消                 | [TranslateWindow](../tests/TranslateWindow.test.tsx)、[TranslationTask](../tests/TranslationTask.test.tsx)                               |
+| 单词识别、结构化输出、词典会话和朗读   | [Dictionary](../tests/Dictionary.test.tsx)、[DictionaryEntry](../tests/DictionaryEntry.test.ts)                                          |
 | 冻结屏幕、裁切、识别与复制             | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                               |
 
 macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 语言选择框 --target macos --foreground` 验证语言搜索和点击原文后的焦点切换。
@@ -45,4 +46,5 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 1. **启动与恢复** 用全新配置启动，确认自动显示引导。中途退出后重启，确认保持静默，从托盘打开设置可再次进入引导。按平台顺序处理权限、录入快捷键，并新增或启用带模型的服务商（或跳过）后进入常规设置。再修改外观和快捷键，退出后重启。确认设置恢复，切换到其他应用后热键仍能唤起浮窗。开启登录启动后检查系统登录项与静默启动。
 2. **链接与焦点** 分别在应用退出和运行时打开 `vadu://translate?text=Hello&target=zh-Hans`。确认只显示翻译浮窗，第二次提交替换原文。macOS 可用 `open 'vadu://translate?text=Hello&target=zh-Hans'`。
 3. **翻译与取消** 用测试文本同时请求两个服务商。停止一张卡片，确认另一张继续输出。隐藏再唤起浮窗检查进度。用可观察请求状态的测试服务检查取消后的断连时机和系统代理行为。在 macOS 其他应用中拖选文本，用快捷键带入选区，翻译进行中单击原应用一次，确认原应用获得键盘焦点并能直接输入，未置顶浮窗立即隐藏。重新唤起后确认翻译继续，置顶时单击原应用应能直接输入且浮窗保持可见。
-4. **权限与截图** 在 macOS 分别检查辅助功能和屏幕录制权限被拒绝、获准后的行为。点击「前往设置」确认先请求授权再打开系统设置，等待时按钮显示「等待授权」，从系统设置返回后自动更新为「已授权」。用 PP-OCRv6 Tiny 先联网下载模型，再断网测试 OCR 复制，并检查多屏拖选、取消和剪贴板内容。Linux 分别在 X11 与 Wayland 下验证取屏和桌面门户授权。
+4. **词典** 在「提示词 → 词典」切换内置模板，检查 `branches` 的本地示例。复制模板，修改指令并选择模型试查，检查结果随指令变化。停止试查或关闭面板，确认请求取消且草稿未保存。缩窄窗口，检查字段说明和预览可滚动。分别用三种协议的模型查 `branches`，检查词形、释义、AI 例句、词源、近义词辨析、朗读与复制。切换到「编程英语」后重新生成，检查释义。关闭「单词自动查词」，重新生成同一单词，检查普通译文。重新开启后切换模型，检查词条恢复。让网关明确拒绝 JSON Schema，确认首次查词自动重试一次，同一模型再次查词只发送一次请求，切换模型后恢复结构化请求。检查鉴权失败和限流时没有重试。再提交整句，检查普通译文和排版。
+5. **权限与截图** 在 macOS 分别检查辅助功能和屏幕录制权限被拒绝、获准后的行为。点击「前往设置」确认先请求授权再打开系统设置，等待时按钮显示「等待授权」，从系统设置返回后自动更新为「已授权」。用 PP-OCRv6 Tiny 先联网下载模型，再断网测试 OCR 复制，并检查多屏拖选、取消和剪贴板内容。Linux 分别在 X11 与 Wayland 下验证取屏和桌面门户授权。

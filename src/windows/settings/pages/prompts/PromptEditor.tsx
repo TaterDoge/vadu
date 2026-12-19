@@ -11,12 +11,15 @@ import {
   promptNameLimit,
   type TranslationPrompt,
 } from '../../../../feature/settings/prompts/config';
+import { DictionaryFields } from './DictionaryFields';
+import { DictionaryPreview } from './DictionaryPreview';
 import { PromptSheet } from './PromptSheet';
 import { PromptTemplateField } from './PromptTemplateField';
 
 export function PromptEditor(props: {
   prompt?: TranslationPrompt;
   builtin?: boolean;
+  dictionary?: boolean;
   busy: boolean;
   error: string;
   clearError: () => void;
@@ -25,6 +28,7 @@ export function PromptEditor(props: {
   onDelete: (id: string) => void;
 }) {
   const original = props.prompt;
+  const dictionary = props.dictionary === true;
   const draft = signal<PromptDraft>({
     name: original?.name ?? '',
     systemPrompt: original?.systemPrompt ?? '',
@@ -36,6 +40,12 @@ export function PromptEditor(props: {
   const readonly = () => preview() || props.busy;
   const existing = original && !props.builtin ? original : null;
   const title = () => {
+    if (dictionary) {
+      if (deleting()) return '删除词典模板';
+      if (preview()) return '查看词典模板';
+      if (existing) return '编辑词典模板';
+      return '新建词典模板';
+    }
     if (deleting()) return '删除提示词';
     if (preview()) return '查看提示词';
     if (existing) return '编辑提示词';
@@ -131,6 +141,7 @@ export function PromptEditor(props: {
   return (
     <PromptSheet
       title={title()}
+      wide={dictionary && !deleting()}
       busy={props.busy}
       onClose={props.onClose}
       actions={actions()}
@@ -141,45 +152,69 @@ export function PromptEditor(props: {
         </Alert>
       </If>
       <If when={!deleting()}>
-        <View class="gap-1.5">
-          <Text class="text-sm font-medium text-foreground">名称</Text>
-          <Input
-            testID="prompt-name"
-            accessibilityLabel="提示词名称"
-            value={draft().name}
-            onValueChange={(value) => edit('name', value)}
-            maxLength={promptNameLimit}
-            readOnly={readonly()}
-            placeholder="例如：技术文档"
-          />
+        <View class="flex-row flex-wrap items-start gap-5">
+          <View class="min-w-0 shrink grow gap-4" style={{ flexBasis: 340 }}>
+            <View class="gap-1.5">
+              <Text class="text-sm font-medium text-foreground">名称</Text>
+              <Input
+                testID="prompt-name"
+                accessibilityLabel="提示词名称"
+                value={draft().name}
+                onValueChange={(value) => edit('name', value)}
+                maxLength={promptNameLimit}
+                readOnly={readonly()}
+                placeholder={dictionary ? '例如：医学英语' : '例如：技术文档'}
+              />
+            </View>
+            <PromptTemplateField
+              id="prompt-system"
+              class={dictionary ? 'h-28' : 'h-48'}
+              label="附加系统指令"
+              value={draft().systemPrompt}
+              onChange={(value) => edit('systemPrompt', value)}
+              readonly={readonly()}
+              placeholder={
+                preview()
+                  ? dictionary
+                    ? '沿用 Vadu 的词典规则。'
+                    : '沿用 Vadu 的标准翻译规则。'
+                  : dictionary
+                    ? '例如：优先解释日常生活中的常用义。'
+                    : '例如：保留代码和命令行参数，术语前后一致。'
+              }
+              hint="可选"
+            />
+            <PromptTemplateField
+              id="prompt-message"
+              class={dictionary ? 'h-20' : 'h-28'}
+              label="用户消息"
+              value={draft().prompt}
+              onChange={(value) => edit('prompt', value)}
+              readonly={readonly()}
+              allowInput
+              hint="须保留一次 {{input}}"
+            />
+            <If when={dictionary}>
+              <DictionaryFields />
+            </If>
+          </View>
+          <If when={dictionary}>
+            <View class="min-w-0 shrink grow" style={{ flexBasis: 320 }}>
+              <DictionaryPreview
+                draft={draft()}
+                promptId={original?.id}
+                busy={props.busy}
+              />
+            </View>
+          </If>
         </View>
-        <PromptTemplateField
-          id="prompt-system"
-          class="h-48"
-          label="附加系统指令"
-          value={draft().systemPrompt}
-          onChange={(value) => edit('systemPrompt', value)}
-          readonly={readonly()}
-          placeholder={
-            preview()
-              ? '沿用 Vadu 的标准翻译规则。'
-              : '例如：保留代码和命令行参数，术语前后一致。'
-          }
-          hint="可选"
-        />
-        <PromptTemplateField
-          id="prompt-message"
-          class="h-28"
-          label="用户消息"
-          value={draft().prompt}
-          onChange={(value) => edit('prompt', value)}
-          readonly={readonly()}
-          allowInput
-          hint="须保留一次 {{input}}"
-        />
       </If>
       <If when={deleting()}>
-        <SheetDescription>{`删除「${existing?.name ?? ''}」？如果它正在使用，下一次翻译将使用标准翻译。`}</SheetDescription>
+        <SheetDescription>
+          {dictionary
+            ? `删除「${existing?.name ?? ''}」？如果它正在使用，下一次查词将使用日常英语。`
+            : `删除「${existing?.name ?? ''}」？如果它正在使用，下一次翻译将使用标准翻译。`}
+        </SheetDescription>
       </If>
     </PromptSheet>
   );

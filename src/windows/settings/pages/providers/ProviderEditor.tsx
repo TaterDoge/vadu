@@ -74,6 +74,27 @@ export function ProviderEditor(props: { profileId: string }) {
         />
       </View>
       <View class="gap-1.5">
+        <View class="flex-row items-center justify-between gap-2">
+          <View class="min-w-0 flex-1 gap-0.5">
+            <Text class={providerHeadingClass}>参与浮窗翻译</Text>
+            <Text class={hintClass}>
+              关闭后仅用于工具模型，不创建翻译卡片。
+            </Text>
+          </View>
+          <Switch
+            testID="provider-translation-enabled"
+            accessibilityLabel="参与浮窗翻译"
+            disabled={busy()}
+            checked={draft().translationEnabled}
+            onCheckedChange={(checked) => {
+              patchDraft({ translationEnabled: checked });
+              saveField('translationEnabled', true);
+            }}
+            size="sm"
+          />
+        </View>
+      </View>
+      <View class="gap-1.5">
         <Text class={providerHeadingClass}>API 协议</Text>
         <Select
           value={draft().protocol}

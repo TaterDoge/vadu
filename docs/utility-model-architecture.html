@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vadu · 工具模型与自动查词架构设计</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --paper: #f5f5f5;
+        --ink: #2d3142;
+        --muted: #4f5d75;
+        --soft: #5a6580;
+        --accent: #bf4520;
+        --link: #2e5aa8;
+        --sans:
+          'Geist', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        --mono: 'Geist Mono', ui-monospace, monospace;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+      }
+      main {
+        width: min(100%, 1360px);
+        margin: 0 auto;
+        padding: 32px 40px 24px;
+      }
+      header {
+        border-bottom: 1px solid #bfc0c0;
+        padding: 0 16px 20px;
+      }
+      p {
+        margin: 0;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+      .eyebrow {
+        font: 600 12px var(--mono);
+        letter-spacing: 0.12em;
+      }
+      h1 {
+        font:
+          500 clamp(24px, 3vw, 34px)/1.3 'Instrument Serif',
+          'Songti SC',
+          serif;
+        margin: 12px 0 8px;
+      }
+      .diagram-container {
+        overflow-x: auto;
+        width: 100%;
+      }
+      svg {
+        width: 100%;
+        min-width: 1280px;
+        display: block;
+        font-family: var(--sans);
+      }
+      text {
+        fill: var(--ink);
+      }
+      .section,
+      .tag {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        fill: var(--muted);
+      }
+      .box {
+        fill: var(--paper);
+        stroke: var(--muted);
+        stroke-width: 1.4;
+      }
+      .focus {
+        fill: #f5e7e4;
+        stroke: var(--accent);
+        stroke-width: 1.8;
+      }
+      .name {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .body {
+        font-size: 15px;
+        fill: var(--muted);
+      }
+      .code {
+        font: 500 15px var(--mono);
+      }
+      .label {
+        font-size: 14px;
+        font-weight: 500;
+        fill: var(--muted);
+      }
+      .blue {
+        fill: var(--link);
+      }
+      .accent {
+        fill: var(--accent);
+      }
+      .paths {
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.6;
+        marker-end: url(#arrow);
+      }
+      .remote {
+        stroke: var(--link);
+        marker-end: url(#arrow-link);
+      }
+      .optional {
+        stroke-dasharray: 5 4;
+      }
+      .stop {
+        marker-end: none;
+        stroke-dasharray: 3 4;
+      }
+      .mask {
+        fill: var(--paper);
+      }
+      @media (max-width: 1359px) {
+        main {
+          padding: 24px 12px;
+        }
+      }
+      @media print {
+        @page {
+          size: landscape;
+          margin: 8mm;
+        }
+        main {
+          padding: 0;
+        }
+        header {
+          padding-bottom: 8px;
+        }
+        h1 {
+          font-size: 22px;
+          margin: 4px 0;
+        }
+        p {
+          font-size: 13px;
+        }
+        .diagram-container {
+          overflow: visible;
+        }
+        svg {
+          min-width: 0;
+          max-height: 78vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">VADU　/　架构设计　·　首期</p>
+        <h1>工具模型与自动查词</h1>
+        <p>
+          每次提交最多分类一次。分类成功后，各翻译服务商使用相同模式并行生成内容。图中以两张结果卡片为例。
+        </p>
+      </header>
+      <div
+        class="diagram-container"
+        tabindex="0"
+        role="region"
+        aria-label="架构图，可横向滚动"
+      >
+        <svg
+          viewBox="0 0 1280 720"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-labelledby="utility-model-architecture-title utility-model-architecture-desc"
+        >
+          <title id="utility-model-architecture-title">
+            Vadu 工具模型与自动查词架构
+          </title>
+          <desc id="utility-model-architecture-desc">
+            工作区直接翻译多行正文和列表，其他内容可由工具模型统一分类，未配置或分类失败时各翻译模型自行判断，取消的批次停止分发。
+          </desc>
+          <defs>
+            <marker
+              id="arrow"
+              markerWidth="8"
+              markerHeight="6"
+              refX="7"
+              refY="3"
+              orient="auto"
+            >
+              <polygon points="0 0, 8 3, 0 6" fill="#4f5d75" />
+            </marker>
+            <marker
+              id="arrow-link"
+              markerWidth="8"
+              markerHeight="6"
+              refX="7"
+              refY="3"
+              orient="auto"
+            >
+              <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8" />
+            </marker>
+          </defs>
+          <rect width="1280" height="720" fill="#f5f5f5" />
+          <g class="section">
+            <text x="16" y="36">01　提交与本地判断</text>
+            <text x="376" y="36">02　选择请求模式</text>
+            <text x="736" y="36">03　工作区分发</text>
+            <text x="1064" y="36">04　并行生成</text>
+          </g>
+          <rect
+            x="1044"
+            y="68"
+            width="236"
+            height="544"
+            rx="8"
+            fill="#ececec"
+            stroke="#bfc0c0"
+            stroke-dasharray="5 4"
+          />
+          <g class="paths">
+            <path
+              d="M264 296 H304 Q312 296 312 288 V144 Q312 136 320 136 H376"
+              class="remote"
+            />
+            <path d="M640 136 H848 Q856 136 856 144 V244" class="remote" />
+            <path d="M264 344 H736" />
+            <path
+              d="M264 392 H304 Q312 392 312 400 V540 Q312 548 320 548 H376"
+              class="optional"
+            />
+            <path d="M508 204 V336 a8 8 0 0 0 0 16 V484" class="optional" />
+            <path d="M640 548 H848 Q856 548 856 540 V444" class="optional" />
+            <path d="M140 440 V484" class="stop" />
+            <path
+              d="M976 311 H1012 Q1020 311 1020 303 V184 Q1020 176 1028 176 H1064"
+              class="remote"
+            />
+            <path
+              d="M976 377 H1012 Q1020 377 1020 385 V504 Q1020 512 1028 512 H1064"
+              class="remote"
+            />
+          </g>
+          <path
+            d="M132 480 H148"
+            fill="none"
+            stroke="#4f5d75"
+            stroke-width="2"
+          />
+          <g class="label" text-anchor="middle">
+            <rect class="mask" x="128" y="184" width="176" height="24" />
+            <text class="blue" x="216" y="201">可分类且已选工具模型</text>
+            <rect class="mask" x="664" y="104" width="164" height="24" />
+            <text class="blue" x="746" y="121">分类成功，统一模式</text>
+            <rect class="mask" x="328" y="312" width="156" height="24" />
+            <text x="406" y="329">关闭查词、多行或列表</text>
+            <rect class="mask" x="536" y="312" width="160" height="24" />
+            <text x="616" y="329" class="code">translate</text>
+            <rect class="mask" x="516" y="248" width="156" height="24" />
+            <text x="594" y="265">超时、失败或格式无效</text>
+            <rect class="mask" x="320" y="420" width="164" height="24" />
+            <text x="402" y="437">未配置或工具不可用</text>
+            <rect class="mask" x="664" y="516" width="160" height="24" />
+            <text x="744" y="533" class="code">auto</text>
+            <rect class="mask" x="148" y="448" width="108" height="24" />
+            <text x="202" y="465">整批取消</text>
+          </g>
+          <g>
+            <rect x="16" y="248" width="248" height="192" rx="6" class="box" />
+            <text x="36" y="276" class="tag">本地　/　浮窗</text>
+            <text x="36" y="312" class="name">翻译工作区</text>
+            <text x="36" y="344" class="body">输入、划词、OCR、外部链接</text>
+            <text x="36" y="372" class="body">保留原文、语种和参与会话</text>
+            <text x="36" y="400" class="body">检查开关、换行和列表标记</text>
+          </g>
+          <g>
+            <rect
+              x="376"
+              y="68"
+              width="264"
+              height="136"
+              rx="6"
+              class="focus"
+            />
+            <text x="396" y="96" class="tag accent">
+              可选　/　用户指定的服务商
+            </text>
+            <text x="396" y="128" class="name">工具模型</text>
+            <text x="396" y="156" class="body">接收完整原文，只返回模式</text>
+            <text x="396" y="184" class="code">dictionary | translate</text>
+          </g>
+          <g>
+            <rect x="16" y="484" width="248" height="128" rx="6" class="box" />
+            <text x="36" y="516" class="name">终止旧批次</text>
+            <text x="36" y="548" class="body">中止请求，丢弃迟到结果</text>
+            <text x="36" y="576" class="body">不再生成或回退</text>
+          </g>
+          <g>
+            <rect x="376" y="484" width="264" height="128" rx="6" class="box" />
+            <text x="396" y="516" class="name">沿用各模型独立判断</text>
+            <text x="396" y="548" class="body">生成请求携带两套模板</text>
+            <text x="396" y="576" class="body">各卡片的模式可能不同</text>
+          </g>
+          <g>
+            <rect x="736" y="244" width="240" height="200" rx="6" class="box" />
+            <text x="756" y="272" class="tag">本地　/　每批一次</text>
+            <text x="756" y="308" class="name">向有效会话分发</text>
+            <text x="756" y="340" class="body">核对批次与参与者</text>
+            <text x="756" y="368" class="body">跳过已停止的卡片</text>
+            <text x="756" y="396" class="body">每卡分配独立请求 ID</text>
+            <text x="756" y="424" class="code">requestId</text>
+          </g>
+          <g>
+            <rect
+              x="1064"
+              y="108"
+              width="196"
+              height="136"
+              rx="6"
+              class="box"
+            />
+            <text x="1084" y="136" class="tag">服务商 A</text>
+            <text x="1084" y="172" class="name">翻译模型 A</text>
+            <text x="1084" y="208" class="body">流式更新卡片 A</text>
+            <rect
+              x="1064"
+              y="444"
+              width="196"
+              height="136"
+              rx="6"
+              class="box"
+            />
+            <text x="1084" y="472" class="tag">服务商 B</text>
+            <text x="1084" y="508" class="name">翻译模型 B</text>
+            <text x="1084" y="544" class="body">流式更新卡片 B</text>
+            <text x="1162" y="332" text-anchor="middle" class="body">
+              每张卡片可单独停止
+            </text>
+            <text x="1162" y="360" text-anchor="middle" class="body">
+              互不影响
+            </text>
+          </g>
+          <path d="M16 648 H1264" stroke="#bfc0c0" />
+          <g class="label">
+            <path d="M16 684 H56" class="paths remote" />
+            <text x="68" y="689">模型请求或返回</text>
+            <path d="M264 684 H304" class="paths" />
+            <text x="316" y="689">直接翻译</text>
+            <path d="M468 684 H508" class="paths optional" />
+            <text x="520" y="689">独立判断</text>
+            <path
+              d="M664 684 H704 M704 676 V692"
+              stroke="#4f5d75"
+              stroke-width="1.6"
+              fill="none"
+            />
+            <text x="716" y="689">取消</text>
+            <text x="1264" y="689" text-anchor="end">
+              隐藏窗口时，已提交的任务继续执行
+            </text>
+          </g>
+        </svg>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,10 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 
 import { dictionarySchema } from '../src/feature/dictionary/entry';
-import {
-  findExampleTerm,
-  resolveAction,
-} from '../src/feature/dictionary/lookup';
+import { findExampleTerm } from '../src/feature/dictionary/lookup';
 import { llmResponses } from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
@@ -24,7 +21,7 @@ const entry = {
   difficulty: 'B1',
 };
 const word = 'branches';
-const json = JSON.stringify(entry);
+const json = JSON.stringify({ result: entry });
 const split = json.indexOf('branch');
 const viewport = {
   platform: 'macos',
@@ -69,36 +66,93 @@ test('例句优先匹配完整词形，避免短词匹配到其他词内部', ()
   });
 });
 
-test('自动查词仅匹配单个拉丁字母词，关闭后始终翻译', () => {
-  for (const text of [
-    'branches',
-    ' run ',
-    'bank',
-    "don't",
-    'l’esprit',
-    'Straße',
-    'well-being',
-    'cafe\u0301',
-    'x'.repeat(64),
-  ]) {
-    expect(resolveAction(text, true)).toBe('dictionary');
-    expect(resolveAction(text, false)).toBe('translate');
+test('整段说明和列表只提交普通翻译，重新生成时按当前原文选择模式', async () => {
+  const passage = `- For a standalone word, term, idiom or fixed expression
+     (including greetings like hello and 你好), set "result" to a
+ dictionary object.
+   - For sentences, free phrases, passages, code or other content,
+     set "result" to the full translation as a JSON string.`;
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({}),
+    network: {
+      [route]: ({ body }) =>
+        JSON.parse(body!).response_format ? chat(json) : chat('完整', '译文'),
+    },
+  });
+  await app.paste(input, { text: '\nhello\n' });
+  await app.submit(input);
+  await app.waitFor('id:dictionary-entry-ready');
+  await app.waitUntil(() => app.enabled(input));
+
+  const samples = [
+    passage,
+    passage.replace(/\s+/g, ' '),
+    'hello\n你好',
+    '1. hello',
+  ];
+  for (const [index, text] of samples.entries()) {
+    await app.clear(input);
+    await app.paste(input, { text });
+    if (index === 0) await app.press(card + ' >> label:重新生成');
+    else await app.submit(input);
+    await app.waitUntil(
+      () => app.requests().length === index + 2 && app.enabled(input),
+    );
+    const body = JSON.parse(app.requests().at(-1)!.body!);
+    expect(body.response_format).toBeUndefined();
+    expect(body.messages[0].content).not.toContain('Dictionary object');
+    expect(body.messages[1].content.endsWith(text)).toBe(true);
+    expect(app.shows('id:dictionary-entry-ready')).toBe(false);
+    expect(app.shows(card + ' >> text:完整译文')).toBe(true);
   }
-  for (const text of [
-    '春天',
-    'ありがとう',
-    'take off',
-    'I run.',
-    'a\nb',
-    '42',
-    'foo_bar',
-    'a--b',
-    'C++',
-    'https://vadu.app',
-    'x'.repeat(65),
-  ]) {
-    expect(resolveAction(text, true)).toBe('translate');
-    expect(resolveAction(text, false)).toBe('translate');
+});
+
+test('同一中文原文由各模型独立决定显示词条或流式译文', async () => {
+  const second = provider('other', '第二家', {
+    baseUrl: 'https://other.example.com/v1',
+  });
+  const greeting = {
+    ...entry,
+    term: '你好',
+    definition: 'hello',
+    phonetic: 'nǐ hǎo',
+    example: '你好，很高兴见到你。',
+    exampleTranslation: 'Hello, nice to meet you.',
+    etymology: '',
+    synonyms: '',
+    partOfSpeech: 'interjection',
+  };
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 950,
+    storage: providerStorageWithKeys(provider('ready', '第一家'), second),
+    network: {
+      [route]: chat(JSON.stringify({ result: greeting })),
+      [`POST ${second.baseUrl}/chat/completions`]: chat(
+        '{"res',
+        'ult":"Hel',
+        'lo!"}',
+      ),
+    },
+  });
+  await app.type(input, '你好');
+  await app.submit(input);
+  await app.waitFor(card + ' >> text:hello');
+  await app.waitFor('id:translation-result-other >> text:Hello!');
+  await app.waitUntil(() => app.enabled(input));
+  expect(app.shows('id:dictionary-entry-ready')).toBe(true);
+  expect(app.shows('id:dictionary-entry-other')).toBe(false);
+  expect(app.shows(card + ' >> label:复制释义')).toBe(true);
+  expect(app.shows('id:translation-result-other >> label:复制译文')).toBe(true);
+  expect(app.requests()).toHaveLength(2);
+  for (const request of app.requests()) {
+    const body = JSON.parse(request.body!);
+    expect(body.messages[1].content).toBe('你好');
+    expect(body.response_format.json_schema.schema.required).toEqual([
+      'result',
+    ]);
+    expect(body.messages[0].content).toContain('any language');
   }
 });
 
@@ -115,14 +169,18 @@ test('单词自动查词，按当前模板构造请求，词条、例句和释�
   await app.waitUntil(() => app.enabled(input));
   expect(app.requests()).toHaveLength(1);
   const body = JSON.parse(app.requests()[0].body!);
-  expect(body.response_format.json_schema.schema.required.sort()).toEqual(
+  const schema = body.response_format.json_schema.schema;
+  expect(schema.required).toEqual(['result']);
+  const [translation, dictionary] = schema.properties.result.anyOf;
+  expect(translation.type).toBe('string');
+  expect(dictionary.required.sort()).toEqual(
     [...dictionarySchema.required].sort(),
   );
   expect(body.response_format.json_schema.strict).toBe(true);
   expect(body.messages[0].content).toContain('软件开发');
   expect(body.messages[0].content).toContain('- etymology:');
   expect(body.messages[0].content).toContain('- synonyms:');
-  expect(body.messages[0].content).not.toContain('Return only the translation');
+  expect(body.messages[0].content).toContain('Translation string');
   expect(body.messages[1].content).toBe(word);
   expect(app.texts().some((text) => text.includes('编程英语'))).toBe(false);
   for (const text of [
@@ -170,7 +228,9 @@ test('词源与近义词独立显示，重新生成无内容时收起提示框',
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     storage: storageWithDictionary({}),
-    network: { [route]: () => chat(JSON.stringify(entries.shift())) },
+    network: {
+      [route]: () => chat(JSON.stringify({ result: entries.shift() })),
+    },
   });
   await app.type(input, word);
   await app.submit(input);
@@ -185,6 +245,87 @@ test('词源与近义词独立显示，重新生成无内容时收起提示框',
   expect(app.shows(card + ' >> text:树枝')).toBe(true);
 });
 
+test('今日从日语切回英语后，词条与例句仍用中文，释义按本次目标语言朗读', async () => {
+  const today = {
+    ...entry,
+    term: '今日',
+    phonetic: 'jīnrì',
+    definition: 'today',
+    example: '今日很忙。',
+    exampleTranslation: 'I am busy today.',
+    etymology: '',
+    synonyms: '',
+  };
+  const results = [
+    {
+      ...today,
+      definition: 'きょう',
+      exampleTranslation: '今日は忙しいです。',
+    },
+    { ...today, example: '今日は忙しいです。' },
+    today,
+    { ...today, phonetic: 'きょう', example: '今日は忙しいです。' },
+  ];
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: storageWithDictionary({}),
+    network: {
+      [route]: () => chat(JSON.stringify({ result: results.shift() })),
+    },
+  });
+  await app.type(input, '今日');
+  await app.waitFor('text:自动（简体中文）');
+  const target = 'id:translation-language';
+  await app.press(target);
+  await app.press(target + '-popover >> text:日语');
+  await app.submit(input);
+  await app.waitFor(card + ' >> text:きょう');
+  await app.waitUntil(() => app.enabled(input));
+  await app.press(target);
+  await app.press(target + '-popover >> text:英语');
+  expect(app.requests()).toHaveLength(1);
+  await app.press(card + ' >> label:重新生成');
+  await app.waitFor(card + ' >> text:today');
+  await app.waitUntil(() => app.enabled(input));
+  expect(app.requests()).toHaveLength(2);
+  const prompts = app
+    .requests()
+    .map(({ body }) => JSON.parse(body!).messages[0].content);
+  expect(prompts[0]).toContain('from Simplified Chinese to Japanese');
+  expect(prompts[1]).toContain('from Simplified Chinese to English');
+  expect(prompts[1]).not.toContain('Japanese');
+
+  async function checkSpeech(label: string, language: string) {
+    await app.press(card + ' >> label:朗读' + label);
+    await app.waitFor(card + ' >> label:停止朗读' + label);
+    const call = app
+      .audio()
+      .filter((item) => item.command === 'open')
+      .at(-1)!;
+    expect(new URL(call.src).searchParams.get('tl')).toBe(language);
+  }
+  await checkSpeech('词条', 'zh-CN');
+  await checkSpeech('释义', 'en');
+  expect(app.shows(card + ' >> text:AI 例句')).toBe(false);
+  expect(app.texts().join('')).not.toContain('今日は忙しいです。');
+  expect(prompts[1]).toContain('The source language is Simplified Chinese.');
+  await app.submit(input);
+  await app.waitFor(card + ' >> text:I am busy today.');
+  await checkSpeech('例句', 'zh-CN');
+
+  await app.press('id:translation-source-language');
+  await app.press('id:translation-source-language-popover >> text:日语');
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 4 && app.enabled(input));
+  expect(app.texts().join('')).toContain('今日は忙しいです。');
+  await app.waitFor(card + ' >> text:AI 例句');
+  expect(
+    JSON.parse(app.requests().at(-1)!.body!).messages[0].content,
+  ).toContain('The source language is Japanese.');
+  await checkSpeech('词条', 'ja');
+  await checkSpeech('例句', 'ja');
+});
+
 test('自动查词按例句朗读短词，手选源语言优先', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
@@ -192,9 +333,11 @@ test('自动查词按例句朗读短词，手选源语言优先', async () => {
     network: {
       [route]: chat(
         JSON.stringify({
-          ...entry,
-          term: 'run',
-          example: 'I run along the river every morning.',
+          result: {
+            ...entry,
+            term: 'run',
+            example: 'I run along the river every morning.',
+          },
         }),
       ),
     },
@@ -234,9 +377,9 @@ test('自动查词使用自定义词典和手选语言，原文改为短语后�
     }),
     network: {
       [route]: ({ body }) =>
-        JSON.parse(body!).messages[1].content.startsWith('Look up:')
+        JSON.parse(body!).messages[1].content === word
           ? chat('```json\n' + json + '\n```')
-          : chat('普通译文'),
+          : chat('{"result":"普通译文"}'),
     },
   });
   await app.type(input, word);
@@ -249,7 +392,9 @@ test('自动查词使用自定义词典和手选语言，原文改为短语后�
   expect(body.messages[0].content).toContain(
     'Explain English in Simplified Chinese.',
   );
-  expect(body.messages[1].content).toBe('Look up: ' + word);
+  expect(body.messages[0].content).toContain('Look up: {{input}}');
+  expect(body.messages[0].content).not.toContain(word);
+  expect(body.messages[1].content).toBe(word);
   await app.clear(input);
   await app.type(input, 'take off');
   await app.press('label:重新生成');
@@ -391,7 +536,7 @@ test('其他错误和普通翻译不重试，降级请求失败时只交付一�
         .find((s) => s.startsWith('任务事件 '))!
         .slice(5),
     ) as string[];
-  await app.host.send('translate-text', 'two words');
+  await app.host.send('start', { id: 'plain', text: 'two words' });
   await app.waitUntil(() => events().length === 1);
   expect(app.requests()).toHaveLength(1);
   for (const [i, failure] of failures.entries()) {
@@ -428,11 +573,11 @@ test('重试期间可取消查词，取消后不再交付词条', async () => {
   });
   await app.host.send('translate-text', word);
   await app.waitUntil(() => app.requests().length === 2);
-  await app.press(card + ' >> label:停止查词');
+  await app.press(card + ' >> label:停止翻译');
   await app.waitUntil(() =>
     app.texts().some((text) => text.includes(':cancelled')),
   );
-  expect(app.shows(card + ' >> text:已取消查词')).toBe(true);
+  expect(app.shows(card + ' >> text:已取消翻译')).toBe(true);
   expect(app.requests()).toHaveLength(2);
 });
 
@@ -441,12 +586,15 @@ test('分段词典中断保留已完成的释义，错误不显示上游正文',
     ...viewport,
     storage: storageWithDictionary({}),
     network: {
-      [route]: chat('{"definition":"树枝",', '"term":"private-unfinished'),
+      [route]: chat(
+        '{"result":{"definition":"树枝",',
+        '"term":"private-unfinished',
+      ),
     },
   });
   await app.type(input, word);
   await app.submit(input);
-  await app.waitFor('text:词典内容不完整或格式有误，请重新生成。');
+  await app.waitFor('text:模型返回的内容不完整或格式有误，请重新生成。');
   expect(app.shows(`${card} >> text:树枝`)).toBe(true);
   expect(app.texts().join('')).not.toContain('private-unfinished');
   expect(app.requests()).toHaveLength(1);
@@ -469,8 +617,8 @@ test('并行查词可单独停止和重新生成，清空时取消当前请求',
   await app.type(input, word);
   await app.submit(input);
   await app.waitFor('id:translation-result-other >> text:树枝');
-  await app.press(card + ' >> label:停止查词');
-  await app.waitFor(card + ' >> text:已取消查词');
+  await app.press(card + ' >> label:停止翻译');
+  await app.waitFor(card + ' >> text:已取消翻译');
   await app.press(card + ' >> label:重新生成');
   await app.waitUntil(() => app.requests().length === 3);
   await app.clock!.runFor(1300);
@@ -495,7 +643,7 @@ test('无效 JSON 终止查词，服务商正文不进入卡片，手动重试�
   });
   await app.type(input, word);
   await app.submit(input);
-  await app.waitFor('text:词典内容不完整或格式有误，请重新生成。');
+  await app.waitFor('text:模型返回的内容不完整或格式有误，请重新生成。');
   expect(app.texts().join('')).not.toContain('private upstream response');
   await app.press('label:重新生成');
   await app.waitFor(card + ' >> text:树枝');
@@ -534,6 +682,8 @@ test('同一单词重新生成和切换模型时读取最新的自动查词设�
   await app.host.send('open-translate');
   expect(app.requests()).toHaveLength(1);
   await app.press(card + ' >> label:重新生成');
+  await app.waitUntil(() => app.requests().length === 2 && app.enabled(input));
+  expect(JSON.parse(app.requests()[1].body!).response_format).toBeUndefined();
   await app.waitFor(card + ' >> text:普通译文');
   expect(app.shows('label:用词典查找')).toBe(false);
 
@@ -608,7 +758,8 @@ for (const api of llmResponses) {
         ? body.text.format
         : body.output_config.format;
     expect(format.type).toBe('json_schema');
-    expect(format.schema.required.sort()).toEqual(
+    expect(format.schema.required).toEqual(['result']);
+    expect(format.schema.properties.result.anyOf[1].required.sort()).toEqual(
       [...dictionarySchema.required].sort(),
     );
     const events: string[] = JSON.parse(

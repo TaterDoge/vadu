@@ -1,5 +1,9 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
+import {
+  plainTranslationBody,
+  translationBody,
+} from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
 const sourceInput = 'id:translation-source-input';
@@ -19,13 +23,13 @@ function openVadu(options: OpenOptions = {}) {
     network: {
       'POST https://example.com/v1/chat/completions': (request) => {
         const { messages } = JSON.parse(request.body!);
-        const text = messages[1].content.endsWith(firstText)
-          ? '旧译文'
-          : '新译文';
+        const first = messages[1].content.endsWith(firstText);
         return {
-          delay: text === '旧译文' ? 3000 : 0,
+          delay: first ? 3000 : 0,
           headers: { 'content-type': 'text/event-stream' },
-          body: `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`,
+          body: first
+            ? plainTranslationBody('旧译文')
+            : translationBody('新译文'),
         };
       },
     },

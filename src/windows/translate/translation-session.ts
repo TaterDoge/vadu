@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { batch, computed, signal } from 'nsh';
+import { batch, signal } from 'nsh';
 
 import type { TranslationRequest } from '../../api/translation';
 import { Translation } from '../../api/translation-task';
@@ -21,18 +21,11 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   const model = () => selectedModel() ?? profile().model[0];
   const unavailable = () => (model() ? '' : '请在设置中为此服务商保存模型。');
   const input = signal<TranslationInput | null>(null);
-  const entry = signal<Partial<DictionaryEntry>>({});
-  const dictionary = () => input()?.action === 'dictionary';
-  const example = computed(() => entry().example);
-  const sourceLanguage = computed(() => {
-    const submitted = input();
-    if (!submitted) return;
-    if (submitted.source !== 'auto') return submitted.source;
-    // 短词如 run 可能误判为德语，完整例句更适合判断朗读语种。
-    const sentence = example();
-    return (sentence && detectLanguage(sentence)) || submitted.speechLanguage;
-  });
+  const entry = signal<Partial<DictionaryEntry> | null>(null);
+  const dictionary = () => input()?.action === 'dictionary' || entry() !== null;
+  const sourceLanguage = signal<LanguageCode | undefined>(undefined);
   const requestId = signal<string | null>(null);
+  const waiting = signal<(() => void) | null>(null);
   const result = signal('');
   const error = signal('');
   const cancelled = signal(false);
@@ -41,7 +34,8 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   function reset() {
     cancel();
     input.set(null);
-    entry.set({});
+    entry.set(null);
+    sourceLanguage.set(undefined);
     result.set('');
     error.set('');
     cancelled.set(false);
@@ -66,32 +60,58 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     if (
       next.baseUrl !== before.baseUrl ||
       next.protocol !== before.protocol ||
-      model() !== previousModel
+      model() !== previousModel ||
+      (waiting() &&
+        (next.headers !== before.headers ||
+          next.providerOptions !== before.providerOptions ||
+          next.temperature !== before.temperature))
     ) {
       reset();
     }
   }
 
-  function selectModel(
-    value: string | null,
-    currentInput: () => TranslationInput | undefined,
-  ) {
+  function selectModel(value: string | null, resubmit: () => void) {
     if (!value || value === model() || !profile().model.includes(value)) return;
     batch(() => {
-      const next = result() || dictionary() ? currentInput() : undefined;
+      const rerun = result() || dictionary() || waiting();
       selectedModel.set(value);
-      if (next) submit(next);
-      else reset();
+      reset();
+      if (rerun) resubmit();
     });
+  }
+
+  function waitForClassification(next: TranslationInput, remove: () => void) {
+    reset();
+    input.set(next);
+    waiting.set(remove);
   }
 
   function submit(next: TranslationInput) {
     const { source, target, text, action } = next;
     const chosen = model();
     if (!chosen) return;
+    let exampleLanguage: LanguageCode | null | undefined;
+    function updateEntry(value: Partial<DictionaryEntry>) {
+      if (value.example && exampleLanguage === undefined) {
+        exampleLanguage = detectLanguage(value.example);
+        if (source === 'auto' && exampleLanguage)
+          sourceLanguage.set(exampleLanguage);
+      }
+      // 中日同形词可能生成日语例句，连同对应的例句译文一起隐藏。
+      if (
+        (source === 'zh-Hans' || source === 'zh-Hant') &&
+        exampleLanguage === 'ja'
+      ) {
+        entry.set({ ...value, example: '', exampleTranslation: '' });
+        return;
+      }
+      entry.set(value);
+    }
+
     const id = randomUUID();
     reset();
     input.set(next);
+    sourceLanguage.set(source === 'auto' ? next.speechLanguage : source);
     requestId.set(id);
     try {
       const failure = Translation.start(
@@ -112,13 +132,13 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
             return;
           }
           if (event.type === 'dictionary') {
-            entry.set(event.entry);
+            updateEntry(event.entry);
             return;
           }
           batch(() => {
             requestId.set(null);
             if (event.type === 'done') {
-              if (event.entry) entry.set(event.entry);
+              if (event.entry) updateEntry(event.entry);
               result.set(event.text);
             }
             if (event.type === 'error') error.set(event.error.message);
@@ -135,6 +155,13 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   }
 
   function cancel() {
+    const remove = waiting();
+    if (remove) {
+      waiting.set(null);
+      cancelled.set(true);
+      remove();
+      return;
+    }
     const id = requestId();
     if (!id) return;
     // 先撤销视图对该 ID 的订阅，再中止可能仍会返回事件的请求。
@@ -151,10 +178,12 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     unavailable,
     input,
     dictionary,
-    entry,
+    entry: () => entry() ?? {},
     sourceLanguage,
     language: () => input()?.target,
-    pending: () => requestId() !== null,
+    waitForClassification,
+    classifying: () => waiting() !== null,
+    pending: () => waiting() !== null || requestId() !== null,
     result,
     error,
     cancelled,

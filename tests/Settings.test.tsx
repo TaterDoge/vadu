@@ -118,6 +118,7 @@ function defaultSettings() {
     speechProvider: 'youdao',
     translationPrompts: defaultTranslationPrompts,
     dictionary: defaultDictionarySettings,
+    utilityModel: null,
     profiles: [],
   };
 }
@@ -131,6 +132,26 @@ async function expectInitialized(
   expect(status(app).settings).toEqual(defaultSettings());
   expect(app.storage()['vadu.config']).toBe(storage['vadu.config']);
 }
+
+test('缺失参与偏好默认参与翻译，无效工具选择只在内存中清除', async () => {
+  const profile = provider('one', '测试');
+  const { translationEnabled, ...saved } = profile;
+  const raw = JSON.stringify({
+    profiles: [saved],
+    settings: { utilityModel: { profileId: 'one', model: 'removed' } },
+  });
+  const app = await open('fixtures/Settings.tsx', {
+    platform: 'macos',
+    storage: { 'vadu.config': raw },
+  });
+  await app.press('id:read');
+  expect(status(app).settings.profiles).toEqual([profile]);
+  expect(status(app).settings.utilityModel).toBeNull();
+  expect(app.storage()['vadu.config']).toBe(raw);
+  expect(() =>
+    checkProfile({ ...profile, translationEnabled: 'false' }),
+  ).toThrow();
+});
 
 test('缺失字段和无效选项只影响对应设置，保存后保留用户数据和已有绑定', async () => {
   const profiles = [provider('one', '测试')];
@@ -555,6 +576,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         speechProvider: 'youdao',
         translationPrompts: defaultTranslationPrompts,
         dictionary: defaultDictionarySettings,
+        utilityModel: null,
         profiles: [],
       },
     });
@@ -756,6 +778,7 @@ test('外观、快捷键、朗读、提示词与服务商并发保存，各项�
     speechProvider: 'bing',
     translationPrompts: { activeId: 'natural', custom: [] },
     dictionary: defaultDictionarySettings,
+    utilityModel: null,
   };
   expect(status(app).settings).toEqual({
     ...settings,
@@ -839,6 +862,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
       speechProvider: 'youdao',
       translationPrompts: defaultTranslationPrompts,
       dictionary: defaultDictionarySettings,
+      utilityModel: null,
       profiles: [],
     },
   });

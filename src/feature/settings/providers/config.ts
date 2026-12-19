@@ -9,10 +9,26 @@ export type ProviderProfile = {
   baseUrl: string;
   model: string[];
   enabled: boolean;
+  translationEnabled: boolean;
   temperature: number;
   providerOptions: string;
   headers: string;
 };
+
+export type UtilityModel = { profileId: string; model: string } | null;
+
+export function decodeUtilityModel(
+  value: unknown,
+  profiles: ProviderProfile[],
+): UtilityModel {
+  if (!hasFields(value, ['profileId', 'model'])) return null;
+  const { profileId, model } = value;
+  if (typeof profileId !== 'string' || typeof model !== 'string') return null;
+  const profile = profiles.find((item) => item.id === profileId);
+  return profile?.enabled && profile.model.includes(model)
+    ? { profileId, model }
+    : null;
+}
 
 export function normalizeBaseUrl(raw: string) {
   const badAddress = () =>
@@ -47,6 +63,7 @@ export const defaultProfileFields: Omit<ProviderProfile, 'id'> = {
   baseUrl: '',
   model: [],
   enabled: true,
+  translationEnabled: true,
   temperature: 0.3,
   providerOptions: '',
   headers: '',
@@ -177,6 +194,7 @@ export function checkProfile(value: unknown) {
     baseUrl,
     model,
     enabled,
+    translationEnabled,
     temperature: rawTemperature,
     providerOptions,
     headers,
@@ -189,6 +207,7 @@ export function checkProfile(value: unknown) {
       protocol !== 'anthropic-messages') ||
     typeof baseUrl !== 'string' ||
     typeof enabled !== 'boolean' ||
+    typeof translationEnabled !== 'boolean' ||
     typeof providerOptions !== 'string' ||
     typeof headers !== 'string'
   ) {
@@ -238,6 +257,7 @@ export function checkProfile(value: unknown) {
     baseUrl: url.href,
     model: models,
     enabled,
+    translationEnabled,
     temperature,
     providerOptions,
     headers,
@@ -251,7 +271,10 @@ export function decodeProfiles(value: unknown): ProviderProfile[] {
   const ids = new Set<string>();
   for (const item of value) {
     if (!isRecord(item)) throw invalidConfig();
-    const { profile } = checkProfile(item);
+    const { profile } = checkProfile({
+      translationEnabled: defaultProfileFields.translationEnabled,
+      ...item,
+    });
     if (ids.has(profile.id) || profile.baseUrl !== item.baseUrl)
       throw invalidConfig();
     ids.add(profile.id);

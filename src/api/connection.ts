@@ -1,5 +1,8 @@
 import { Settings } from '../feature/settings';
-import type { ProviderProfile } from '../feature/settings/providers/config';
+import type {
+  ProviderProfile,
+  UtilityModel,
+} from '../feature/settings/providers/config';
 import { ProviderRequestError } from './request';
 
 export type Connection = Pick<
@@ -9,11 +12,27 @@ export type Connection = Pick<
   key: string;
 };
 
-export async function savedConnection(profileId: string, signal?: AbortSignal) {
-  const { profile, key } = await Settings.readProfileConnection(
+export type UtilityConnection = NonNullable<UtilityModel> &
+  Pick<ProviderProfile, 'baseUrl' | 'protocol'>;
+
+export async function savedConnection(
+  profileId: string,
+  signal?: AbortSignal,
+  utility?: UtilityConnection,
+) {
+  const { profile, key, utilityModel } = await Settings.readProfileConnection(
     profileId,
     signal,
   );
+  if (
+    utility &&
+    (utilityModel?.profileId !== profileId ||
+      utilityModel.model !== utility.model ||
+      profile.baseUrl !== utility.baseUrl ||
+      profile.protocol !== utility.protocol)
+  ) {
+    throw new ProviderRequestError('INVALID_CONFIG', '工具模型配置已变更。');
+  }
   if (!key) {
     throw new ProviderRequestError(
       'AUTH_FAILED',

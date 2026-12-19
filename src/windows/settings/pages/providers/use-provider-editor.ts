@@ -26,6 +26,7 @@ function profileFields(value: Draft) {
     baseUrl: value.baseUrl.trim(),
     model: value.model,
     enabled: value.enabled,
+    translationEnabled: value.translationEnabled,
     temperature: value.temperature ?? defaultProfileFields.temperature,
     providerOptions: value.providerOptions.trim(),
     headers: value.headers.trim(),

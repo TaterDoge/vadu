@@ -390,6 +390,24 @@ test('权限步骤暂停失焦隐藏，进入下一步后恢复', async () => {
   await app.waitUntil(() => main.state()?.visible === false);
 });
 
+test('工具专用服务商不满足翻译就绪条件，不能完成引导', async () => {
+  const app = await openOnboarding({
+    storage: onboardingStorage([
+      provider('tool', '工具专用', {
+        model: ['tool-model'],
+        translationEnabled: false,
+      }),
+    ]),
+  });
+  await goToProviderStep(app);
+  await app.waitFor('id:onboarding-provider-required');
+  expect(app.shows('id:onboarding-provider-ready')).toBe(false);
+  expect(app.enabled(finish)).toBe(false);
+  await expect(app.press(finish)).rejects.toMatchObject({
+    code: 'ERR_NSH_TEST_DISABLED',
+  });
+});
+
 test('存储配额不足时提示错误并进入设置，保留待引导标记', async () => {
   const config = JSON.stringify(freshSettingsDocument());
   const storage = {

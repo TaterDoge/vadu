@@ -1,10 +1,12 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
+import {
+  plainTranslationBody,
+  translationBody,
+} from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
 const sseHeaders = { 'content-type': 'text/event-stream' };
-const translationBody = (text: string) =>
-  `data: {"choices":[{"delta":{"content":"${text}"}}]}\n\ndata: [DONE]\n\n`;
 
 type App = Awaited<ReturnType<typeof open>>;
 
@@ -441,7 +443,10 @@ for (const [name, text, expected] of [
       network: {
         'POST https://example.com/v1/chat/completions': {
           headers: sseHeaders,
-          body: translationBody('译文'),
+          body:
+            name === '多行'
+              ? plainTranslationBody('译文')
+              : translationBody('译文'),
         },
       },
     });
@@ -451,6 +456,7 @@ for (const [name, text, expected] of [
     expect(app.value('id:translation-source-input')).toBe(expected);
     const body = JSON.parse(app.requests()[0].body!);
     expect(body.messages[1].content.endsWith(expected)).toBe(true);
+    expect(!!body.response_format).toBe(name === '单行');
   });
 }
 

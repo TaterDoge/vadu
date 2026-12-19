@@ -1,5 +1,8 @@
 import { batch, computed, effect, signal, untracked } from 'nsh';
 
+import { classify } from '../../../api/classify';
+import type { UtilityConnection } from '../../../api/connection';
+import { isValidTranslationText } from '../../../api/translation-task';
 import { Settings } from '../../../feature/settings';
 import {
   createTranslationSession,
@@ -8,7 +11,19 @@ import {
 } from '../translation-session';
 import type { TranslationSpeech } from './use-translation-speech';
 
+function selectedUtility(): UtilityConnection | undefined {
+  const settings = Settings.current();
+  const selected = settings?.utilityModel;
+  if (!selected) return;
+  const profile = settings.profiles.find(
+    (item) => item.id === selected.profileId,
+  );
+  if (!profile?.enabled || !profile.model.includes(selected.model)) return;
+  return { ...selected, baseUrl: profile.baseUrl, protocol: profile.protocol };
+}
+
 export function useTranslationSessions(speech: TranslationSpeech) {
+  const classifications = new Map<AbortController, UtilityConnection>();
   const sessions = signal<TranslationSession[]>([]);
   const available = computed(() =>
     sessions().filter((session) => !session.unavailable()),
@@ -35,7 +50,7 @@ export function useTranslationSessions(speech: TranslationSpeech) {
         );
         const next: TranslationSession[] = [];
         for (const profile of profiles) {
-          if (!profile.enabled) continue;
+          if (!profile.enabled || !profile.translationEnabled) continue;
           const session = previous.get(profile.id);
           if (session) {
             previous.delete(profile.id);
@@ -48,6 +63,16 @@ export function useTranslationSessions(speech: TranslationSpeech) {
           speech.stop(id);
         }
         sessions.set(next);
+        const selected = selectedUtility();
+        for (const [controller, utility] of classifications) {
+          if (
+            selected?.profileId !== utility.profileId ||
+            selected.model !== utility.model ||
+            selected.baseUrl !== utility.baseUrl ||
+            selected.protocol !== utility.protocol
+          )
+            controller.abort();
+        }
       }),
     );
   });
@@ -70,8 +95,35 @@ export function useTranslationSessions(speech: TranslationSpeech) {
     }
   }
 
-  function submit(input: TranslationInput) {
-    for (const session of available()) session.submit(input);
+  function submit(input: TranslationInput, targets: TranslationSession[]) {
+    const utility = input.action === 'auto' ? selectedUtility() : undefined;
+    if (!utility || !targets.length || !isValidTranslationText(input.text)) {
+      for (const session of targets) session.submit(input);
+      return;
+    }
+    const controller = new AbortController();
+    classifications.set(controller, utility);
+    // 参与集合只属于本次提交。停止、替换和移除卡片都会先从集合退出。
+    const participants = new Set(targets);
+    for (const session of participants) {
+      session.waitForClassification(input, () => {
+        participants.delete(session);
+        if (!participants.size) controller.abort();
+      });
+    }
+    void classify(utility, input.text, controller.signal)
+      .catch(() => 'auto' as const)
+      .then((action) => {
+        classifications.delete(controller);
+        if (!participants.size) return;
+        const next = {
+          ...input,
+          action: controller.signal.aborted ? input.action : action,
+        };
+        batch(() => {
+          for (const session of participants) session.submit(next);
+        });
+      });
   }
 
   return {

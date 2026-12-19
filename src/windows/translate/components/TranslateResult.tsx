@@ -86,11 +86,17 @@ export function TranslateResult(props: { session: TranslationSession }) {
                   {session.dictionary() ? '已取消查词' : '已取消翻译'}
                 </Text>
               </If>
+              <If when={session.classifying()}>
+                <Text class="text-sm leading-5 text-muted-foreground">
+                  正在判断翻译模式…
+                </Text>
+              </If>
               <If when={session.dictionary()}>
                 <DictionaryResult session={session} />
               </If>
               <If
                 when={
+                  !session.classifying() &&
                   !session.dictionary() &&
                   (session.result() ||
                     (!session.error() && !session.cancelled()))

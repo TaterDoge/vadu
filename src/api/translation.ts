@@ -1,20 +1,26 @@
 import { Llm } from 'vadu-llm';
 
+import { automaticSchema } from '../feature/dictionary/automatic';
 import { dictionarySchema } from '../feature/dictionary/entry';
-import type { TranslationAction } from '../feature/dictionary/lookup';
-import { buildDictionaryMessages } from '../feature/dictionary/messages';
+import {
+  buildAutomaticMessages,
+  buildDictionaryMessages,
+} from '../feature/dictionary/messages';
 import type { LanguageCode } from '../feature/language/catalog';
-import { Settings } from '../feature/settings';
+import { type AppSettings, Settings } from '../feature/settings';
 import type { PromptTemplate } from '../feature/settings/prompts/config';
 import { buildTranslationMessages } from '../feature/settings/prompts/messages';
 import { savedConnection } from './connection';
 import { ProviderRequestError, withProviderFetch } from './request';
 
 const unsupportedSchemas = new Set<string>();
-const outputSchema = JSON.stringify(dictionarySchema);
+const outputSchemas = {
+  auto: JSON.stringify(automaticSchema),
+  dictionary: JSON.stringify(dictionarySchema),
+};
 
 export type TranslationRequest = {
-  action: TranslationAction;
+  action: 'auto' | 'translate' | 'dictionary';
   dictionaryPrompt?: PromptTemplate;
   profileId: string;
   model: string;
@@ -23,20 +29,33 @@ export type TranslationRequest = {
   target: LanguageCode;
 };
 
+function buildMessages(request: TranslationRequest, settings: AppSettings) {
+  const { dictionary, translationPrompts } = settings;
+  switch (request.action) {
+    case 'auto':
+      return buildAutomaticMessages(dictionary, translationPrompts, request);
+    case 'dictionary':
+      return buildDictionaryMessages(dictionary, request);
+    case 'translate':
+      return buildTranslationMessages(translationPrompts, request);
+  }
+}
+
 export async function streamTranslation(
   request: TranslationRequest,
   signal: AbortSignal,
   emit: (delta: string) => void,
 ) {
   const { action, profileId, model } = request;
-  const { translationPrompts, dictionary } = await Settings.load();
+  const settings = await Settings.load();
   signal.throwIfAborted();
-  const { userMessage, systemMessage } =
-    action === 'dictionary'
-      ? buildDictionaryMessages(dictionary, request)
-      : buildTranslationMessages(translationPrompts, request);
+  const { userMessage, systemMessage } = buildMessages(request, settings);
   const profile = await savedConnection(profileId, signal);
-  if (!profile.enabled || !profile.model.includes(model)) {
+  if (
+    !profile.enabled ||
+    !profile.translationEnabled ||
+    !profile.model.includes(model)
+  ) {
     throw new ProviderRequestError(
       'INVALID_CONFIG',
       '请选择已启用且已设置模型的服务商。',
@@ -68,7 +87,7 @@ export async function streamTranslation(
       schema ? 'schema-stream' : 'stream',
     );
 
-  if (action !== 'dictionary') return complete(null);
+  if (action === 'translate') return complete(null);
   const key = JSON.stringify([
     profileId,
     profile.baseUrl,
@@ -77,7 +96,7 @@ export async function streamTranslation(
   ]);
   if (unsupportedSchemas.has(key)) return complete(null);
   try {
-    await complete(outputSchema);
+    await complete(outputSchemas[action]);
   } catch (cause) {
     if (
       !(cause instanceof ProviderRequestError) ||

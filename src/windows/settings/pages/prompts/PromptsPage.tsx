@@ -296,7 +296,7 @@ export function PromptsPage() {
                     <View class="min-w-0 flex-1 gap-0.5">
                       <Text class="text-sm text-foreground">单词自动查词</Text>
                       <Text class="text-xs text-muted-foreground">
-                        单个拉丁字母单词使用当前模板。
+                        模型判断单行原文是否需要查词，多行文本和列表直接翻译。
                       </Text>
                     </View>
                     <Switch

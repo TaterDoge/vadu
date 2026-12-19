@@ -3,6 +3,10 @@ import { expect, open, type OpenOptions, test } from 'nsh/test';
 import { googleSpeechUrls, youdaoSpeechUrl } from '../src/api/speech/urls';
 import type { SpeechProvider } from '../src/feature/settings';
 import {
+  plainTranslationBody,
+  translationBody,
+} from './fixtures/llm-responses';
+import {
   provider,
   providerStorage,
   providerStorageWithKeys,
@@ -206,7 +210,7 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
     network: {
       [completionRoute]: {
         headers: sseHeaders,
-        body: translationBody(paragraph),
+        body: plainTranslationBody(paragraph),
       },
     },
   });
@@ -524,10 +528,6 @@ const completionRoute = `POST ${readyProfile.baseUrl}/chat/completions`;
 const sseHeaders = { 'content-type': 'text/event-stream; charset=utf-8' };
 const result = 'id:translation-result-ready';
 
-function translationBody(text: string) {
-  return `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`;
-}
-
 test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部越出屏幕时上移', async () => {
   const longText = Array.from(
     { length: 120 },
@@ -647,7 +647,8 @@ async function openReadyTranslation(network: OpenOptions['network']) {
 
 test('译文分段流式渲染 Markdown，完成后结束流式状态且复制原始文本', async () => {
   const markdown = '# 译题\n\n**重点**\n\n- 第一项\n\n```txt\n代码\n```';
-  const splitAt = markdown.indexOf('重点');
+  const payload = JSON.stringify({ result: markdown });
+  const splitAt = payload.indexOf('重点');
   const delta = (content: string) =>
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
   const app = await openReadyTranslation({
@@ -655,8 +656,8 @@ test('译文分段流式渲染 Markdown，完成后结束流式状态且复制�
       delay: 1200,
       headers: sseHeaders,
       body:
-        delta(markdown.slice(0, splitAt)) +
-        delta(markdown.slice(splitAt)) +
+        delta(payload.slice(0, splitAt)) +
+        delta(payload.slice(splitAt)) +
         'data: [DONE]\n\n',
     },
   });
@@ -697,9 +698,9 @@ test('译文保留模型输出的单个换行，不把源行折成一行', async
 
 test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安全错误', async () => {
   const first =
-    ': heartbeat\r\n\r\ndata: {"choices":[\r\ndata: {"delta":{"content":"原"}}]}\r\n\r\n';
+    ': heartbeat\r\n\r\ndata: {"choices":[\r\ndata: {"delta":{"content":"{\\"result\\":\\"原"}}]}\r\n\r\n';
   const second =
-    'data: {"choices":[{"delta":{"content":"文"},"finish_reason":"stop"}]}\n\n';
+    'data: {"choices":[{"delta":{"content":"文\\"}"},"finish_reason":"stop"}]}\n\n';
   let incomplete = false;
   const app = await openReadyTranslation({
     [completionRoute]: () => ({
@@ -725,7 +726,7 @@ test('翻译解析 SSE 分段，流提前结束时保留部分结果并显示安
   expect(body.messages[0].content).toContain('English');
   expect(body.messages[1]).toEqual({
     role: 'user',
-    content: 'Translate to English:\n\n\nFake source',
+    content: 'Fake source',
   });
 
   incomplete = true;

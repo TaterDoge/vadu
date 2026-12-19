@@ -19,6 +19,7 @@ import {
   readProfileKey,
   removeProfile,
   saveProfile,
+  setUtilityModel,
 } from './providers/commands';
 import { checkProfile } from './providers/config';
 import {
@@ -52,6 +53,7 @@ export const Settings = {
   resetShortcut,
   setShortcutEnabled,
   setSpeechProvider,
+  setUtilityModel,
   saveTranslationPrompt,
   selectTranslationPrompt,
   removeTranslationPrompt,

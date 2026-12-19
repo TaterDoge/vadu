@@ -1,5 +1,6 @@
 import { expect, test } from 'nsh/test';
 
+import { createAutomaticParser } from '../src/feature/dictionary/automatic';
 import {
   createDictionaryParser,
   DICTIONARY_MAX_LENGTH,
@@ -42,6 +43,52 @@ const blankEntry: DictionaryEntry = {
   synonyms: '',
   difficulty: '',
 };
+
+test('自动模式逐段解码译文，保留换行、引号、反斜线和跨段代理对', () => {
+  const parser = createAutomaticParser();
+  const source =
+    ' ```json\n { "result" : "A\\n\\\"B\\\"\\\\\\ud83d\\ude00" }\n``` ';
+  const chunks = [];
+  for (const char of source) {
+    const chunk = parser.push(char);
+    if (chunk) chunks.push(chunk);
+  }
+  expect(chunks).toEqual(['A', '\n', '"', 'B', '"', '\\', '😀']);
+  expect(parser.finish()).toBe(chunks.join(''));
+});
+
+test('自动模式的长译文不受词条大小限制，词条继续校验全部字段', () => {
+  const text = '原文'.repeat(DICTIONARY_MAX_LENGTH);
+  const translation = createAutomaticParser();
+  expect(translation.push(JSON.stringify({ result: text }))).toBe(text);
+  expect(translation.finish()).toBe(text);
+
+  const parser = createAutomaticParser();
+  const source = JSON.stringify({ result: entry });
+  for (const char of source) parser.push(char);
+  expect(parser.finish()).toEqual(entry);
+});
+
+test('自动模式拒绝错误类型、不完整输出、重复字段和额外正文', () => {
+  for (const raw of [
+    'private upstream response',
+    '{"text":"译文"}',
+    '{"result":null}',
+    '{"result":" "}',
+    '{"result":{"term":"你好"}}',
+    '{"result":"译文"',
+    '{"result":"译文","result":"重复"}',
+    '{"result":"译文"}private',
+    '{"result":"\\u12xx"}',
+    '```json\n{"result":"译文"}',
+  ]) {
+    const parser = createAutomaticParser();
+    expect(() => {
+      parser.push(raw);
+      parser.finish();
+    }).toThrow();
+  }
+});
 
 test('schema 固定九个字符串字段并禁止额外字段', () => {
   expect(dictionarySchema.title).toBe('DictionaryEntry');

@@ -19,7 +19,12 @@ import {
   defaultTranslationPrompts,
   type TranslationPromptSettings,
 } from './prompts/config';
-import { decodeProfiles, type ProviderProfile } from './providers/config';
+import {
+  decodeProfiles,
+  decodeUtilityModel,
+  type ProviderProfile,
+  type UtilityModel,
+} from './providers/config';
 import {
   decodeShortcuts,
   defaultShortcuts,
@@ -40,6 +45,7 @@ export type AppSettings = {
   translationPrompts: TranslationPromptSettings;
   dictionary: DictionarySettings;
   profiles: ProviderProfile[];
+  utilityModel: UtilityModel;
 };
 
 function restore<T>(decode: () => T, fallback: T): T {
@@ -108,6 +114,10 @@ export function decodeSettings(saved: string | null) {
     if (profiles) settings.profiles = profiles;
     else protectedData.profiles = value.profiles;
   }
+  settings.utilityModel = decodeUtilityModel(
+    raw.utilityModel,
+    settings.profiles,
+  );
   if (raw.translationPrompts !== undefined) {
     const prompts = restore(
       () => decodeTranslationPrompts(raw.translationPrompts),
@@ -136,6 +146,7 @@ export function defaultSettings(): AppSettings {
     translationPrompts: { ...defaultTranslationPrompts, custom: [] },
     dictionary: { ...defaultDictionarySettings, custom: [] },
     profiles: [],
+    utilityModel: null,
   };
 }
 
@@ -163,6 +174,7 @@ export function encodeSettings(
         enabled,
       })),
       speechProvider,
+      utilityModel: settings.utilityModel,
       translationPrompts:
         'translationPrompts' in protectedData
           ? protectedData.translationPrompts

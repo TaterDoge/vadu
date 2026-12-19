@@ -1,3 +1,4 @@
+import { createAutomaticParser } from '../feature/dictionary/automatic';
 import {
   createDictionaryParser,
   type DictionaryEntry,
@@ -31,6 +32,10 @@ type TranslateEvent = { requestId: string } & (
 
 const requests = new Map<string, AbortController>();
 
+export function isValidTranslationText(text: string) {
+  return !!text.trim() && !exceedsCodePointLimit(text, 50_000);
+}
+
 function start(
   input: TranslateInput,
   onEvent: (event: TranslateEvent) => void,
@@ -48,7 +53,7 @@ function start(
       '请选择支持的源语言。',
     );
   }
-  if (!text.trim() || exceedsCodePointLimit(text, 50_000)) {
+  if (!isValidTranslationText(text)) {
     return new ProviderRequestError(
       'INVALID_CONFIG',
       '请输入原文，最多 50,000 字符。',
@@ -93,19 +98,15 @@ async function runTranslation(
 ) {
   let terminal: TranslateEvent;
   try {
-    if (request.action === 'dictionary') {
-      const entry = await streamDictionary(request, signal, (entry) => {
-        onEvent({ requestId, type: 'dictionary', entry });
-      });
-      terminal = { requestId, type: 'done', text: entry.definition, entry };
-    } else {
-      let translated = '';
-      await streamTranslation(request, signal, (delta) => {
-        translated += delta;
-        onEvent({ requestId, type: 'delta', text: delta });
-      });
-      terminal = { requestId, type: 'done', text: translated };
-    }
+    const result = await streamResult(request, signal, (value) => {
+      if (typeof value === 'string')
+        onEvent({ requestId, type: 'delta', text: value });
+      else onEvent({ requestId, type: 'dictionary', entry: value });
+    });
+    terminal =
+      typeof result === 'string'
+        ? { requestId, type: 'done', text: result }
+        : { requestId, type: 'done', text: result.definition, entry: result };
   } catch (cause) {
     terminal = { requestId, type: 'error', error: translationError(cause) };
   }
@@ -113,12 +114,23 @@ async function runTranslation(
   onEvent(signal.aborted ? { requestId, type: 'cancelled' } : terminal);
 }
 
-async function streamDictionary(
+async function streamResult(
   request: TranslationRequest,
   signal: AbortSignal,
-  emit: (entry: Partial<DictionaryEntry>) => void,
+  emit: (value: string | Partial<DictionaryEntry>) => void,
 ) {
-  const parser = createDictionaryParser();
+  if (request.action === 'translate') {
+    let text = '';
+    await streamTranslation(request, signal, (delta) => {
+      text += delta;
+      emit(delta);
+    });
+    return text;
+  }
+  const parser =
+    request.action === 'auto'
+      ? createAutomaticParser()
+      : createDictionaryParser();
   // 增量回调抛出的错误经过原生桥接会丢失类型，只在本地保留格式错误标记。
   let invalid = false;
   try {
@@ -138,7 +150,9 @@ async function streamDictionary(
     if (!invalid) throw cause;
     throw new ProviderRequestError(
       'INVALID_RESPONSE',
-      '词典内容不完整或格式有误，请重新生成。',
+      request.action === 'auto'
+        ? '模型返回的内容不完整或格式有误，请重新生成。'
+        : '词典内容不完整或格式有误，请重新生成。',
     );
   }
 }

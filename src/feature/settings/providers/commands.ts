@@ -6,9 +6,11 @@ import { invalidConfig, SettingsError } from '../validation';
 import {
   apiKeyError,
   checkProfile,
+  decodeUtilityModel,
   defaultProfileFields,
   isValidApiKey,
   type ProviderProfile,
+  type UtilityModel,
 } from './config';
 
 function requireProfile(profiles: ProviderProfile[], id: string) {
@@ -19,16 +21,25 @@ function requireProfile(profiles: ProviderProfile[], id: string) {
   return profile;
 }
 
+export function setUtilityModel(value: UtilityModel) {
+  return updateSettings('profiles', (settings) => {
+    const selected = decodeUtilityModel(value, settings.profiles);
+    if (value !== null && !selected)
+      throw invalidConfig('请选择已启用的服务商和已保存的工具模型。');
+    settings.utilityModel = selected;
+  });
+}
+
 export function readProfileConnection(
   id: string,
   signal: AbortSignal | undefined,
 ) {
-  return withSettings('profiles', async ({ profiles }) => {
+  return withSettings('profiles', async ({ profiles, utilityModel }) => {
     signal?.throwIfAborted();
     const profile = requireProfile(profiles, id);
     const key = await readBoundKey(id, profile.baseUrl);
     signal?.throwIfAborted();
-    return { profile, key };
+    return { profile, key, utilityModel };
   });
 }
 
@@ -78,7 +89,8 @@ export function saveProfile(
   create: boolean,
   key: string | null = null,
 ) {
-  return withSettings('profiles', async ({ profiles }, commit) => {
+  return withSettings('profiles', async (settings, commit) => {
+    const { profiles, utilityModel } = settings;
     const index = profiles.findIndex((profile) => profile.id === id);
     if (create !== (index === -1)) {
       throw invalidConfig('服务商配置已变更，请重新打开后再保存。');
@@ -97,6 +109,14 @@ export function saveProfile(
     const changed = JSON.stringify(profile) !== JSON.stringify(previous);
     if (create) profiles.push(profile);
     else profiles[index] = profile;
+    if (
+      utilityModel?.profileId === id &&
+      (!profile.enabled ||
+        !profile.model.includes(utilityModel.model) ||
+        previous?.baseUrl !== profile.baseUrl ||
+        previous.protocol !== profile.protocol)
+    )
+      settings.utilityModel = null;
     if (key === null) {
       if (changed) await commit();
       return profile;
@@ -182,10 +202,12 @@ export function duplicateProfile(sourceId: string, id: string) {
 }
 
 export function removeProfile(id: string) {
-  return withSettings('profiles', async ({ profiles }, commit) => {
+  return withSettings('profiles', async (settings, commit) => {
+    const { profiles } = settings;
     const index = profiles.findIndex((profile) => profile.id === id);
     if (index === -1) throw invalidConfig('服务商配置已不存在。');
     profiles.splice(index, 1);
+    if (settings.utilityModel?.profileId === id) settings.utilityModel = null;
     await commitWithKeyChange(
       id,
       () => Storage.removeItem(secretStorageKey(id)),

@@ -8,7 +8,7 @@ import {
   untracked,
 } from 'nsh';
 
-import { resolveAction } from '../../feature/dictionary/lookup';
+import { canAutoLookup, isLatinWord } from '../../feature/dictionary/lookup';
 import type { LanguageCode } from '../../feature/language/catalog';
 import { Settings, settingsErrorMessage } from '../../feature/settings';
 import { defaultDictionarySettings } from '../../feature/settings/dictionary/config';
@@ -93,15 +93,16 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   function buildInput(text: string, target: LanguageCode): TranslationInput {
     const { automatic } =
       Settings.current()?.dictionary ?? defaultDictionarySettings;
-    const action = resolveAction(text, automatic);
     const detected = languages.resolveSource();
-    if (action === 'translate')
-      return { text, target, action, source: detected ?? 'auto' };
+    const lookup = automatic && canAutoLookup(text);
+    // 单个拉丁词的识别容易出错，例如 run 会被识别为德语。
+    const inferSource =
+      lookup && languages.source() === 'auto' && isLatinWord(text.trim());
     return {
       text,
       target,
-      action,
-      source: languages.source(),
+      action: lookup ? 'auto' : 'translate',
+      source: inferSource ? 'auto' : (detected ?? 'auto'),
       speechLanguage: detected ?? undefined,
     };
   }
@@ -114,7 +115,10 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       speech.stop();
       const pair = languages.resolve(request.target);
       viewport.prepareSubmission();
-      translation.submit(buildInput(request.text, pair.target));
+      translation.submit(
+        buildInput(request.text, pair.target),
+        translation.available(),
+      );
     });
   }
 
@@ -139,18 +143,16 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   });
 
   function selectModel(session: TranslationSession, value: string | null) {
-    session.selectModel(value, () => {
-      const text = source();
-      if (!text.trim()) return;
-      return buildInput(text, languages.target());
-    });
+    session.selectModel(value, () => resubmit(session));
   }
 
   function resubmit(session: TranslationSession) {
     const text = source();
     if (!text.trim() || session.pending()) return;
     speech.stop();
-    batch(() => session.submit(buildInput(text, languages.target())));
+    batch(() =>
+      translation.submit(buildInput(text, languages.target()), [session]),
+    );
   }
 
   return {

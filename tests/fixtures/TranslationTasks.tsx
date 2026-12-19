@@ -2,6 +2,7 @@ import { cleanup, host, mount, signal, Text } from 'nsh';
 
 import { Translation } from '../../src/api/translation-task';
 import { Settings } from '../../src/feature/settings';
+import type { ProviderProfile } from '../../src/feature/settings/providers/config';
 import {
   openTranslateWindow,
   translateText,
@@ -22,6 +23,23 @@ function TranslationTasks() {
 
   host.on<string>('select-prompt', async (id) => {
     await Settings.selectTranslationPrompt(id);
+  });
+  host.on('disable-utility', async () => {
+    await Settings.setUtilityModel(null);
+  });
+  host.on<{ id: string; changes: Partial<ProviderProfile> }>(
+    'change-profile',
+    async ({ id, changes }) => {
+      await Settings.saveProfile(
+        id,
+        changes,
+        false,
+        changes.baseUrl ? 'fixture-key' : null,
+      );
+    },
+  );
+  host.on<string>('remove-profile', async (id) => {
+    await Settings.removeProfile(id);
   });
   host.on('open-translate', openTranslateWindow);
   host.on<string>('translate-text', translateText);

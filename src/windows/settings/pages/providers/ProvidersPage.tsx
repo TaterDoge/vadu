@@ -7,8 +7,9 @@ import { useSettingsPage } from '../../hooks/use-settings-page';
 import { OcrSettings } from './OcrSettings';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { SpeechProviders } from './SpeechProviders';
+import { UtilityModelSettings } from './UtilityModelSettings';
 
-const capabilities = ['翻译', '识别', '朗读'] as const;
+const capabilities = ['翻译', '工具模型', '识别', '朗读'] as const;
 
 export function ProvidersPage() {
   const capability = signal<(typeof capabilities)[number]>('翻译');
@@ -47,6 +48,9 @@ export function ProvidersPage() {
         </Tabs>
         <If when={capability() === '朗读'}>
           <SpeechProviders />
+        </If>
+        <If when={capability() === '工具模型'}>
+          <UtilityModelSettings />
         </If>
         <If when={capability() === '识别'}>
           <OcrSettings />

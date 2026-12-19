@@ -50,6 +50,7 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
       appearance: defaultAppearance,
       general: defaultGeneral,
       speechProvider: 'youdao',
+      utilityModel: null,
       translationPrompts: defaultTranslationPrompts,
       dictionary: defaultDictionarySettings,
     },

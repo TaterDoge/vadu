@@ -14,17 +14,23 @@
 
 ## 翻译任务
 
-1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
+1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用且参与浮窗翻译的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
 2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发普通翻译的 `delta` 或词典的 `dictionary` 字段快照，最后只发送一次 `done`、`error` 或 `cancelled`。
 3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 在同一次配置队列操作中读取服务商及其地址绑定的凭据。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
 
-浮窗提交、重新生成和切换模型时，均按当前原文与 `dictionary.automatic` [选择查词或翻译](../src/feature/dictionary/lookup.ts)。该设置默认开启。去除首尾空白并进行 NFC 规范化后，最多 64 个码点的单个拉丁字母词使用词典，支持词内连字符和撇号。其他输入或关闭该设置时使用普通翻译。自动查词让模型判断源语言，词条和例句朗读优先使用手选语种，其次识别完整例句。
+浮窗提交、重新生成和切换模型时读取 `dictionary.automatic`。该设置默认开启。工作区[检查原文结构](../src/feature/dictionary/lookup.ts)时忽略首尾空白。正文含换行符或以列表标记和空白开头时，工作区直接提交 `translate` 请求，保留原文排版。其他输入由[会话集合](../src/windows/translate/hooks/use-translation-sessions.ts)按本次提交的配置和参与者决定模式。
 
-[词典预览](../src/windows/settings/pages/prompts/DictionaryPreview.tsx) 与浮窗共用[词条视图](../src/components/DictionaryEntryView.tsx)。本地示例不发请求。试查用独立会话，只向选定的服务商和模型提交词语与经过校验的草稿指令，使用默认目标语言和浮窗的查词流程，不写入配置。修改草稿、词语或模型，停止试查或关闭编辑器时，取消未完成的请求并清除结果。
+若设置了工具模型，[分类请求](../src/api/classify.ts)在分发前将完整原文发送一次，只接受仅含 `action` 的 JSON 对象，取值为 `dictionary` 或 `translate`。分类耗时上限 2 秒，累计输出上限 1 KiB，不重试。等待期间，停止、移除或替换卡片会使其退出本批次，最后一张卡片退出时中止分类。分类成功后只向仍参与的会话分发相同模式。单卡重新生成和切换模型另起一次单卡提交。
+
+未配置工具模型、授权失效或分类失败时，仍参与的会话使用 `auto` 请求，各模型独立判断。[自动模式解析器](../src/feature/dictionary/automatic.ts) 读取 JSON 对象的唯一字段 `result`。字符串逐段解码为译文，词条对象交给词典解析器，收到首个字段快照时切换到词典卡片。关闭自动查词后仅提交 `translate` 请求，直接显示流式译文。
+
+每次提交时记录源语言和目标语言，切换语言选择框不修改已有结果。词条和例句使用手选或本机识别的源语言，释义使用提交时的目标语言。自动检测下的单个拉丁字母词交给模型推断源语言，朗读时优先识别完整例句。中文词条的例句若被识别为日语，隐藏该例句及其对应译文。
+
+[词典预览](../src/windows/settings/pages/prompts/DictionaryPreview.tsx) 与浮窗共用[词条视图](../src/components/DictionaryEntryView.tsx)。本地示例不发请求。试查用独立会话，只向选定的服务商和模型提交词语与经过校验的草稿指令，固定使用 `dictionary` 请求和默认目标语言，直接解析词条，不写入配置。修改草稿、词语或模型，停止试查或关闭编辑器时，取消未完成的请求并清除结果。
 
 [词典指令](../src/feature/dictionary/messages.ts) 单独组合模板与固定字段规则。Rig 默认将 JSON Schema 转换为对应厂商的参数。[请求层](../src/api/schema-rejection.ts) 仅检查结构化请求的 HTTP 400 和 422 错误，最多读取 8 KiB。服务商明确拒绝输出格式参数时，当前任务保留原指令和中止信号，去掉结构化参数重试一次。运行期间按服务商 ID、接口地址、协议和模型 ID 在内存中记录不支持的组合，重启后重新判断。其他错误直接交付给调用方。
 
-[解析器](../src/feature/dictionary/entry.ts) 按名称收集已完成的字符串字段，限制累计输入长度为 65,536 个 UTF-16 码元。九个字段全部返回且词条与释义非空时才完成任务。词源 `etymology` 和近义词 `synonyms` 与释义共用一次请求，各自有内容时才显示。中途失败保留先前交付的字段，原始 JSON 不进入结果卡。
+[词典解析器](../src/feature/dictionary/entry.ts) 按名称收集已完成的字符串字段，限制累计输入长度为 65,536 个 UTF-16 码元。九个字段全部返回且词条与释义非空时才完成任务。词源 `etymology` 和近义词 `synonyms` 与释义共用一次请求，各自有内容时才显示。中途失败保留先前交付的字段，原始 JSON 不进入结果卡。
 
 停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。[窗口生命周期](../src/windows/translate/hooks/use-window-lifecycle.ts) 统一处理固定层级和失焦隐藏。翻译浮窗统一使用 NSH `panel`，唤起时显式调用 `focus()`。在 macOS 上，原应用保持激活时面板可独立获得键盘焦点。应用活跃且原生弹层交接焦点时保留浮窗。面板交还键盘焦点、焦点转到其他窗口或已激活的应用失活时，未固定的浮窗隐藏，清除未消费的提交并保留已启动的会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
 
@@ -39,14 +45,16 @@
 
 ## 配置和文件
 
+工具模型默认关闭，`settings.utilityModel` 只保存 `{ profileId, model }` 或 `null`。服务商总开关 `enabled` 控制两种用途，`translationEnabled` 默认开启，仅控制翻译卡片、引导就绪和词典试查。保存时若所选模型失效、服务商停用、被删除或更改地址和协议，同步清空工具引用。分类前重新核对工具引用、地址、协议和绑定的密钥。见[工具模型架构图](./utility-model-architecture.html)。
+
 界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词或词典模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
-| 位置                                 | 内容与生命周期                                                                                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词和独立的词典设置 `dictionary`，`profiles` 保存翻译服务商配置。       |
-| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。   |
-| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                               |
-| 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                        |
-| 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。 |
+| 位置                                 | 内容与生命周期                                                                                                                                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词、词典设置 `dictionary` 和工具引用 `utilityModel`，`profiles` 保存服务商配置。 |
+| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。             |
+| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                         |
+| 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                  |
+| 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。           |
 
 应用 ID 决定数据目录。登录启动状态从系统登录项读取。日志和错误报告应排除密钥、授权头、原文、译文和上游响应正文。磁盘恢复与网络断连的验证步骤见[开发指南](README.md)。

@@ -10,6 +10,7 @@ function withPrompts(
   ...custom: TranslationPrompt[]
 ) {
   const document = JSON.parse(storage['vadu.config']);
+  document.settings.dictionary.automatic = false;
   document.settings.translationPrompts = { activeId: 'standard', custom };
   return { ...storage, 'vadu.config': JSON.stringify(document) };
 }

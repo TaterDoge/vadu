@@ -4,7 +4,12 @@ import { cleanup, computed, effect, signal, Text, untracked, View } from 'nsh';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
 
 import { DictionaryEntryView } from '../../../../components/DictionaryEntryView';
 import { getLanguage } from '../../../../feature/language/catalog';
@@ -23,7 +28,7 @@ export function DictionaryPreview(props: {
 }) {
   const models = computed(() =>
     (Settings.current()?.profiles ?? [])
-      .filter((profile) => profile.enabled)
+      .filter((profile) => profile.enabled && profile.translationEnabled)
       .flatMap((profile) =>
         profile.model.map((model) => ({
           value: profile.id + '/' + model,
@@ -96,10 +101,13 @@ export function DictionaryPreview(props: {
               accessibilityLabel="试查服务商和模型"
               style={{ width: '100%' }}
             />
-            <SelectContent
-              items={models().map(({ value, title }) => ({ value, title }))}
-              cover={false}
-            />
+            <SelectContent cover={false}>
+              <Each of={models()}>
+                {(item) => (
+                  <SelectItem value={item().value}>{item().title}</SelectItem>
+                )}
+              </Each>
+            </SelectContent>
           </Select>
           <View class="flex-row items-center gap-2">
             <Input

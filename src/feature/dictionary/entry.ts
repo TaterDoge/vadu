@@ -103,5 +103,5 @@ export function createDictionaryParser() {
     return entry as DictionaryEntry;
   }
 
-  return { push, finish };
+  return { push, finish, complete: () => expected === '' };
 }

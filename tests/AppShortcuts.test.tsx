@@ -1,5 +1,9 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
+import {
+  plainTranslationBody,
+  translationBody,
+} from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 import { defaultShortcuts, settingsDocument } from './fixtures/settings-config';
 
@@ -83,7 +87,7 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
     network: {
       'POST https://example.com/v1/chat/completions': {
         headers: { 'content-type': 'text/event-stream' },
-        body: 'data: {"choices":[{"delta":{"content":"键盘译文"}}]}\n\ndata: [DONE]\n\n',
+        body: plainTranslationBody('键盘译文'),
       },
     },
   });
@@ -153,7 +157,7 @@ test('切换朗读服务停止当前音频并更新浮窗原文和译文', async
     network: {
       'POST https://example.com/v1/chat/completions': {
         headers: { 'content-type': 'text/event-stream' },
-        body: 'data: {"choices":[{"delta":{"content":"测试译文"}}]}\n\ndata: [DONE]\n\n',
+        body: translationBody('测试译文'),
       },
     },
   });
@@ -275,7 +279,7 @@ test('双击 Esc 隐藏窗口不取消翻译，重新唤起后显示结果', asy
       'POST https://example.com/v1/chat/completions': {
         delay: 3000,
         headers: { 'content-type': 'text/event-stream' },
-        body: 'data: {"choices":[{"delta":{"content":"迟到译文"}}]}\n\ndata: [DONE]\n\n',
+        body: translationBody('迟到译文'),
       },
     },
   });

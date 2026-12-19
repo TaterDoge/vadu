@@ -1,6 +1,6 @@
 import { expect, open, type OpenOptions, test } from 'nsh/test';
 
-import { llmResponses } from './fixtures/llm-responses';
+import { llmResponses, translationBody } from './fixtures/llm-responses';
 import {
   provider,
   providerStorage,
@@ -33,6 +33,9 @@ const temperature = 'label:温度';
 const providerOptions = 'label:服务商选项';
 const headers = 'label:请求头';
 const category = 'id:settings-providers';
+const utilityTab = 'label:工具模型';
+const utilityModel = 'id:utility-model';
+const utilityStatus = 'id:utility-model-settings';
 const compactViewportWidth = 500;
 const profiles = [provider('1', 'test'), provider('2', 'aaa')];
 const seeded = providerStorage(...profiles);
@@ -586,7 +589,7 @@ test('保存星标默认模型后，已打开的翻译窗同步选择和请求�
     network: {
       'POST https://example.com/v1/chat/completions': {
         headers: { 'content-type': 'text/event-stream' },
-        body: 'data: {"choices":[{"delta":{"content":"译文"}}]}\n\ndata: [DONE]\n\n',
+        body: translationBody('译文'),
       },
     },
   });
@@ -1314,4 +1317,146 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
   await app.clear(address);
   expect(app.value(keyInput)).toBe('');
   expect(app.enabled('label:显示密钥')).toBe(false);
+});
+
+test('工具模型页签显示未配置状态和可访问选择器', async () => {
+  const app = await openProviders({ storage: {} });
+  await app.press(utilityTab);
+  await app.waitFor('id:utility-model-settings');
+  await app.waitUntil(() => app.enabled(utilityModel));
+  expect(app.accessibility(utilityModel)?.name).toBe('选择工具模型');
+  expect(app.shows(`${utilityModel} >> text:未启用`)).toBe(true);
+  expect(app.shows('id:utility-model-empty')).toBe(true);
+});
+
+test('工具模型选择器在宽窗口靠右，窄窗口下换行', async () => {
+  const model = 'raccoon/sn-sensenova-6-8-flash-lite';
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    width: 960,
+    height: 620,
+    reducedMotion: true,
+    storage: providerStorage(provider('tool', '分类服务', { model: [model] })),
+  });
+  await app.press(category);
+  await app.press(utilityTab);
+  await app.press(utilityModel);
+  await app.press(`text:分类服务 · ${model}`);
+  await app.waitFor(`${utilityModel} >> text:分类服务 · ${model}`);
+
+  const title = `${utilityStatus} >> text:工具模型`;
+  const label = app.layout(title)!;
+  const trigger = app.layout(utilityModel)!;
+  expect(trigger.x).toBeGreaterThan(label.x + label.width);
+  expect(trigger.y).toBeLessThan(label.y + label.height);
+
+  await app.setViewport(compactViewportWidth, 620);
+  const compact = app.layout(utilityModel)!;
+  const compactLabel = app.layout(title)!;
+  const page = app.layout(utilityStatus)!;
+  expect(compact.y).toBeGreaterThan(compactLabel.y + compactLabel.height);
+  expect(compact.x + compact.width).toBeLessThan(page.x + page.width);
+});
+
+test('工具模型只列出已启用服务商的模型，支持斜杠并保存结构化引用', async () => {
+  const storage = providerStorage(
+    provider('fast', 'Fast', {
+      model: ['vendor/fast-small', 'plain'],
+    }),
+    provider('off', '停用', { enabled: false, model: ['off-model'] }),
+    provider('tool', '工具专用', {
+      translationEnabled: false,
+      model: ['tool-model'],
+    }),
+  );
+  const app = await openProviders({ storage });
+  await app.press(utilityTab);
+  await app.waitUntil(() => app.enabled(utilityModel));
+  await app.press(utilityModel);
+  expect(app.shows('text:Fast · vendor/fast-small')).toBe(true);
+  expect(app.shows('text:工具专用 · tool-model')).toBe(true);
+  expect(app.shows('text:停用 · off-model')).toBe(false);
+  await app.press('text:Fast · vendor/fast-small');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.utilityModel?.model ===
+      'vendor/fast-small',
+  );
+  expect(
+    JSON.parse(app.storage()['vadu.config']).settings.utilityModel,
+  ).toEqual({ profileId: 'fast', model: 'vendor/fast-small' });
+  expect(app.shows(`${utilityModel} >> text:Fast · vendor/fast-small`)).toBe(
+    true,
+  );
+
+  const reopened = await openProviders({ storage: app.storage() });
+  await reopened.press(utilityTab);
+  await reopened.waitFor(`${utilityModel} >> text:Fast · vendor/fast-small`);
+
+  await app.press(utilityModel);
+  await app.press('text:未启用');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.utilityModel === null,
+  );
+  expect(app.shows(`${utilityModel} >> text:未启用`)).toBe(true);
+});
+
+test('工具模型保存失败时显示错误并保留原选择', async () => {
+  const storage: Record<string, string> = providerStorage(
+    provider('1', 'test', { model: ['vendor/fast-small'] }),
+  );
+  let fail = true;
+  const app = await openProviders({
+    storage,
+    modules: {
+      nsh: {
+        'Storage.getItem': (key: string) => storage[key] ?? null,
+        'Storage.setItem': (key: string, value: string) => {
+          if (fail) throw new Error('private storage detail');
+          storage[key] = value;
+        },
+      },
+    },
+  });
+  await app.press(utilityTab);
+  await app.waitUntil(() => app.enabled(utilityModel));
+  await app.press(utilityModel);
+  await app.press('text:test · vendor/fast-small');
+  await app.waitFor('text:工具模型设置未保存，请重试。');
+  expect(app.shows('text:private storage detail')).toBe(false);
+  expect(app.shows(`${utilityModel} >> text:未启用`)).toBe(true);
+  expect(JSON.parse(storage['vadu.config']).settings.utilityModel).toBeNull();
+
+  fail = false;
+  await app.press(utilityModel);
+  await app.press('text:test · vendor/fast-small');
+  await app.waitUntil(
+    () =>
+      JSON.parse(storage['vadu.config']).settings.utilityModel?.profileId ===
+      '1',
+  );
+  expect(app.shows('text:工具模型设置未保存，请重试。')).toBe(false);
+  expect(JSON.parse(storage['vadu.config']).settings.utilityModel).toEqual({
+    profileId: '1',
+    model: 'vendor/fast-small',
+  });
+});
+
+test('可关闭服务商的浮窗翻译参与，工具模型仍可选择', async () => {
+  const storage = providerStorage(provider('1', 'test'));
+  const app = await openProviders({ storage });
+  const toggle = 'label:参与浮窗翻译';
+  expect(app.accessibility(toggle)?.checked).toBe('true');
+  await app.press(toggle);
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).profiles[0]
+        .translationEnabled === false,
+  );
+  expect(app.accessibility(toggle)?.checked).toBe('false');
+  await app.press(utilityTab);
+  await app.waitUntil(() => app.enabled(utilityModel));
+  await app.press(utilityModel);
+  expect(app.shows('text:test · demo-model')).toBe(true);
 });

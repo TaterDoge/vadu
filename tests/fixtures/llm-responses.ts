@@ -1,5 +1,13 @@
 const baseUrl = 'https://example.com/v1';
 
+export function translationBody(result: string) {
+  return plainTranslationBody(JSON.stringify({ result }));
+}
+
+export function plainTranslationBody(content: string) {
+  return `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`;
+}
+
 function sse(...events: { type: string; [name: string]: unknown }[]) {
   return events
     .map(

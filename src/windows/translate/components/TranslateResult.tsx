@@ -75,7 +75,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
             <TranslationResultHeader session={session} />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <View class="gap-1 p-2" focusable={false}>
+            <View class="gap-1 px-2 py-1" focusable={false}>
               <If when={session.error()}>
                 <Alert variant="destructive" icon={CircleAlert}>
                   <AlertDescription>{session.error()}</AlertDescription>
@@ -116,22 +116,24 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 />
               </If>
             </View>
-            <TranslateTextToolbar
-              value={value()}
-              label={session.dictionary() ? '释义' : '译文'}
-              speech={speech.controls(id, value(), session.language())}
-            >
-              <If when={session.input()}>
-                <IconButton
-                  size="sm"
-                  variant="ghost"
-                  icon={RotateCw}
-                  accessibilityLabel="重新生成"
-                  disabled={!canSubmit()}
-                  onPress={() => translation.resubmit(session)}
-                />
-              </If>
-            </TranslateTextToolbar>
+            <View class="-mb-2" focusable={false}>
+              <TranslateTextToolbar
+                value={value()}
+                label={session.dictionary() ? '释义' : '译文'}
+                speech={speech.controls(id, value(), session.language())}
+              >
+                <If when={session.input()}>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    icon={RotateCw}
+                    accessibilityLabel="重新生成"
+                    disabled={!canSubmit()}
+                    onPress={() => translation.resubmit(session)}
+                  />
+                </If>
+              </TranslateTextToolbar>
+            </View>
           </CollapsibleContent>
         </Collapsible>
       </RowGroup>

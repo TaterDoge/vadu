@@ -58,6 +58,17 @@ test('浮标定位在选区末尾且不抢焦点，悬停直接提交翻译', as
   expect(panel.state()?.visible).toBe(false);
 });
 
+test('浮标只提交选中的单词，自动附带词典字段', async () => {
+  const app = await openSelectionApp();
+  await app.host.send('selection', { ...selection, text: 'branches' });
+  await app.waitFor(icon);
+  await app.press(icon);
+  await app.waitUntil(() => app.requests().length === 1);
+  const body = JSON.parse(app.requests()[0].body!);
+  expect(body.messages[1].content).toBe('branches');
+  expect(body.response_format.type).toBe('json_schema');
+});
+
 test('浮标唤起翻译时按设置的居中模式定位', async () => {
   const app = await openSelectionApp({ translatePosition: 'center' });
   await app.host.send('selection', selection);

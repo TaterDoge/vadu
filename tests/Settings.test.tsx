@@ -8,6 +8,7 @@ import { provider } from './fixtures/provider-config';
 import { reopenSettings } from './fixtures/reopen-settings';
 import {
   defaultAppearance,
+  defaultDictionarySettings,
   defaultGeneral,
   defaultShortcuts as defaults,
   defaultTranslationPrompts,
@@ -116,6 +117,7 @@ function defaultSettings() {
     shortcuts: snapshot(defaults),
     speechProvider: 'youdao',
     translationPrompts: defaultTranslationPrompts,
+    dictionary: defaultDictionarySettings,
     profiles: [],
   };
 }
@@ -181,16 +183,22 @@ test('缺失字段和无效选项只影响对应设置，保存后保留用户�
   });
   expect(saved.settings.shortcuts[0]).toEqual(shortcuts[0]);
   expect(saved.settings.speechProvider).toBe('bing');
+  expect(saved.settings.dictionary).toEqual(defaultDictionarySettings);
 });
 
-test('损坏的服务商和提示词在其他设置保存时保留，禁止覆盖或写入密钥', async () => {
+test('损坏的服务商、提示词和词典在其他设置保存时保留，禁止覆盖或写入密钥', async () => {
   const profiles = [{ ...provider('one', '测试'), temperature: 'bad' }];
   const translationPrompts = { custom: [{ id: 'one' }] };
+  const dictionary = {
+    automatic: true,
+    activeId: 'dictionary-daily',
+    custom: [{ id: 'invalid' }],
+  };
   const app = await open('fixtures/Settings.tsx', {
     storage: {
       'vadu.config': JSON.stringify({
         profiles,
-        settings: { translationPrompts },
+        settings: { translationPrompts, dictionary },
       }),
     },
   });
@@ -199,8 +207,9 @@ test('损坏的服务商和提示词在其他设置保存时保留，禁止覆�
   expect(saved.settings.speechProvider).toBe('bing');
   expect(saved.profiles).toEqual(profiles);
   expect(saved.settings.translationPrompts).toEqual(translationPrompts);
+  expect(saved.settings.dictionary).toEqual(dictionary);
   const before = app.storage();
-  for (const action of ['save-profile', 'save-prompt']) {
+  for (const action of ['save-profile', 'save-prompt', 'save-dictionary']) {
     await app.press('id:' + action);
     expect(status(app)).toEqual({ code: 'INVALID_CONFIG' });
     expect(app.storage()).toEqual(before);
@@ -256,6 +265,52 @@ const invalidDocuments = [
     value: {
       ...config(),
       settings: { ...config().settings, translationPrompts },
+    },
+  })),
+  ...[
+    [
+      '自定义词典模板占用内置 ID',
+      {
+        automatic: true,
+        activeId: 'dictionary-daily',
+        custom: [
+          {
+            id: 'dictionary-daily',
+            name: '测试',
+            systemPrompt: '',
+            prompt: '{{input}}',
+          },
+        ],
+      },
+    ],
+    [
+      '词典模板缺少原文',
+      {
+        automatic: true,
+        activeId: 'one',
+        custom: [
+          {
+            id: 'one',
+            name: '测试',
+            systemPrompt: '',
+            prompt: '{{targetLanguage}}',
+          },
+        ],
+      },
+    ],
+    [
+      '词典开关不是布尔值',
+      {
+        automatic: 'true',
+        activeId: 'dictionary-daily',
+        custom: [],
+      },
+    ],
+  ].map(([name, dictionary]) => ({
+    name,
+    value: {
+      ...config(),
+      settings: { ...config().settings, dictionary },
     },
   })),
   {
@@ -499,6 +554,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         general,
         speechProvider: 'youdao',
         translationPrompts: defaultTranslationPrompts,
+        dictionary: defaultDictionarySettings,
         profiles: [],
       },
     });
@@ -699,6 +755,7 @@ test('外观、快捷键、朗读、提示词与服务商并发保存，各项�
     shortcuts,
     speechProvider: 'bing',
     translationPrompts: { activeId: 'natural', custom: [] },
+    dictionary: defaultDictionarySettings,
   };
   expect(status(app).settings).toEqual({
     ...settings,
@@ -781,6 +838,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
       ]),
       speechProvider: 'youdao',
       translationPrompts: defaultTranslationPrompts,
+      dictionary: defaultDictionarySettings,
       profiles: [],
     },
   });

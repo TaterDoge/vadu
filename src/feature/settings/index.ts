@@ -1,4 +1,10 @@
 import { setAppearance } from './appearance/commands';
+import {
+  removeDictionaryPrompt,
+  saveDictionaryPrompt,
+  selectDictionaryPrompt,
+  setDictionaryAutomatic,
+} from './dictionary/commands';
 import { setGeneral } from './general/commands';
 import {
   importTranslationPrompts,
@@ -50,6 +56,10 @@ export const Settings = {
   selectTranslationPrompt,
   removeTranslationPrompt,
   importTranslationPrompts,
+  saveDictionaryPrompt,
+  selectDictionaryPrompt,
+  removeDictionaryPrompt,
+  setDictionaryAutomatic,
   checkProfile,
   duplicateProfile,
   readProfileConnection,

@@ -5,6 +5,11 @@ import {
   defaultAppearance,
 } from './appearance/config';
 import {
+  decodeDictionarySettings,
+  defaultDictionarySettings,
+  type DictionarySettings,
+} from './dictionary/config';
+import {
   decodeGeneral,
   defaultGeneral,
   type GeneralSettings,
@@ -33,6 +38,7 @@ export type AppSettings = {
   shortcuts: ShortcutBinding[];
   speechProvider: SpeechProvider;
   translationPrompts: TranslationPromptSettings;
+  dictionary: DictionarySettings;
   profiles: ProviderProfile[];
 };
 
@@ -62,7 +68,7 @@ function preferences<T extends object>(
 }
 
 export type ProtectedData = Partial<
-  Record<'profiles' | 'translationPrompts', unknown>
+  Record<'profiles' | 'translationPrompts' | 'dictionary', unknown>
 >;
 
 export function decodeSettings(saved: string | null) {
@@ -110,6 +116,14 @@ export function decodeSettings(saved: string | null) {
     if (prompts) settings.translationPrompts = prompts;
     else protectedData.translationPrompts = raw.translationPrompts;
   }
+  if (raw.dictionary !== undefined) {
+    const dictionary = restore(
+      () => decodeDictionarySettings(raw.dictionary),
+      null,
+    );
+    if (dictionary) settings.dictionary = dictionary;
+    else protectedData.dictionary = raw.dictionary;
+  }
   return { settings, protectedData };
 }
 
@@ -120,6 +134,7 @@ export function defaultSettings(): AppSettings {
     shortcuts: defaultShortcuts(),
     speechProvider: defaultSpeechProvider,
     translationPrompts: { ...defaultTranslationPrompts, custom: [] },
+    dictionary: { ...defaultDictionarySettings, custom: [] },
     profiles: [],
   };
 }
@@ -134,6 +149,7 @@ export function encodeSettings(
     shortcuts,
     speechProvider,
     translationPrompts,
+    dictionary,
     profiles,
   } = settings;
   return JSON.stringify({
@@ -151,6 +167,8 @@ export function encodeSettings(
         'translationPrompts' in protectedData
           ? protectedData.translationPrompts
           : translationPrompts,
+      dictionary:
+        'dictionary' in protectedData ? protectedData.dictionary : dictionary,
     },
     profiles: 'profiles' in protectedData ? protectedData.profiles : profiles,
   });

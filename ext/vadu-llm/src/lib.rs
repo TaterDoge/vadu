@@ -66,6 +66,7 @@ pub struct Prompt {
     pub preamble: Option<String>,
     pub temperature: f64,
     pub provider_options: String,
+    pub output_schema: Option<String>,
 }
 
 impl Prompt {
@@ -93,10 +94,31 @@ impl Prompt {
         {
             return Err(invalid_config());
         }
+        if self.output_schema.is_some()
+            && let Some(params) = &options
+        {
+            // Rig 会合并高级选项，避免自定义格式悄悄改写词典的字段约束。
+            let path = match protocol {
+                "responses" => "/text/format",
+                "anthropic-messages" => "/output_config/format",
+                _ => "/response_format",
+            };
+            if params.pointer(path).is_some() {
+                return Err(JsError::Error(
+                    "服务商高级选项已指定输出格式，请移除该选项后重新查词。".into(),
+                )
+                .with_code("INVALID_CONFIG"));
+            }
+        }
         let mut request = CompletionRequest::new(self.text)
             .temperature(self.temperature)
             .on_unsupported(OnUnsupported::Ignore)
             .additional_params(options);
+        if let Some(raw) = self.output_schema {
+            let schema = serde_json::from_str::<rig_core::schemars::Schema>(&raw)
+                .map_err(|_| invalid_config())?;
+            request = request.output_schema(schema);
+        }
         if let Some(preamble) = self.preamble {
             request = request.preamble(preamble);
         }

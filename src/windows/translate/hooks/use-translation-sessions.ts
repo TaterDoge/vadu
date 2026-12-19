@@ -64,7 +64,10 @@ export function useTranslationSessions(speech: TranslationSpeech) {
   }
 
   function readResults() {
-    for (const session of sessions()) session.result();
+    for (const session of sessions()) {
+      if (session.dictionary()) session.entry();
+      else session.result();
+    }
   }
 
   function submit(input: TranslationInput) {

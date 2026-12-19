@@ -1,4 +1,4 @@
-import { CirclePause, Server } from 'lucide';
+import { BookOpen, CirclePause, Server } from 'lucide';
 import { Text, View } from 'nsh';
 
 import { IconButton } from '@/components/ui/button';
@@ -20,7 +20,11 @@ export function TranslationResultHeader(props: {
     <View class="min-w-0 flex-row items-center gap-2" style={{ paddingEnd: 8 }}>
       <View class="min-w-0 flex-1 flex-row items-center gap-2">
         <View class="h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
-          <Icon icon={Server} size={14} tint={colors.primaryForeground} />
+          <Icon
+            icon={session.dictionary() ? BookOpen : Server}
+            size={14}
+            tint={colors.primaryForeground}
+          />
         </View>
         <View class="min-w-0 shrink" style={{ maxWidth: '50%' }}>
           <Text
@@ -63,7 +67,7 @@ export function TranslationResultHeader(props: {
         <IconButton
           size="sm"
           variant="destructive"
-          accessibilityLabel="停止翻译"
+          accessibilityLabel={session.dictionary() ? '停止查词' : '停止翻译'}
           icon={CirclePause}
           onPress={() => session.cancel()}
         />

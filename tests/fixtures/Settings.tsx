@@ -126,6 +126,16 @@ function SettingsFixture() {
         选择提示词
       </Button>
       <Button
+        testID="save-dictionary"
+        onPress={() =>
+          reportSettings(() =>
+            Settings.selectDictionaryPrompt('dictionary-daily'),
+          )
+        }
+      >
+        选择词典模板
+      </Button>
+      <Button
         testID="save-profile"
         onPress={() =>
           reportSettings(async () => {

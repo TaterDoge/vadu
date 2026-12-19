@@ -42,7 +42,12 @@ export function withSettings<T>(
     const saved = await Storage.getItem(CONFIG_KEY);
     const { settings, protectedData } = decodeSettings(saved);
     if (section && section in protectedData) {
-      const name = section === 'profiles' ? '服务商' : '提示词';
+      const name =
+        section === 'profiles'
+          ? '服务商'
+          : section === 'dictionary'
+            ? '词典'
+            : '提示词';
       throw new SettingsError(
         'INVALID_CONFIG',
         name + '配置损坏，已保留原数据。请修复后重试。',

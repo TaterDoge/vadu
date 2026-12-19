@@ -83,7 +83,7 @@ export function DictionaryEntryView(props: {
       <If when={entry().example}>
         <View class="gap-1 rounded-md bg-card p-2">
           <View class="flex-row items-center gap-1">
-            <Text class="text-xs font-semibold text-primary-ink">AI 例句</Text>
+            <Text class="text-xs font-semibold text-primary-ink">example</Text>
             {props.exampleAudio}
           </View>
           <TextView

@@ -190,7 +190,7 @@ test('单词自动查词，按当前模板构造请求，词条、例句和释�
     entry.term,
     '约 B1',
     entry.definition,
-    'AI 例句',
+    'example',
     '词源：' + entry.etymology,
     '近义词：' + entry.synonyms,
   ]) {
@@ -306,7 +306,7 @@ test('今日从日语切回英语后，词条与例句仍用中文，释义按�
   }
   await checkSpeech('词条', 'zh-CN');
   await checkSpeech('释义', 'en');
-  expect(app.shows(card + ' >> text:AI 例句')).toBe(false);
+  expect(app.shows(card + ' >> text:example')).toBe(false);
   expect(app.texts().join('')).not.toContain('今日は忙しいです。');
   expect(prompts[1]).toContain('The source language is Simplified Chinese.');
   await app.submit(input);
@@ -318,7 +318,7 @@ test('今日从日语切回英语后，词条与例句仍用中文，释义按�
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 4 && app.enabled(input));
   expect(app.texts().join('')).toContain('今日は忙しいです。');
-  await app.waitFor(card + ' >> text:AI 例句');
+  await app.waitFor(card + ' >> text:example');
   expect(
     JSON.parse(app.requests().at(-1)!.body!).messages[0].content,
   ).toContain('The source language is Japanese.');
@@ -350,7 +350,7 @@ test('自动查词按例句朗读短词，手选源语言优先', async () => {
       await app.press('id:translation-source-language-popover >> text:德语');
     }
     await app.submit(input);
-    await app.waitFor(card + ' >> text:AI 例句');
+    await app.waitFor(card + ' >> text:example');
     await app.waitUntil(() => app.enabled(input));
     await app.press(card + ' >> label:朗读词条');
     await app.waitFor(card + ' >> label:停止朗读词条');

@@ -1,4 +1,13 @@
-import { cleanup, computed, effect, Image, keymap, Text, View } from 'nsh';
+import {
+  cleanup,
+  computed,
+  effect,
+  Image,
+  keymap,
+  Text,
+  untracked,
+  View,
+} from 'nsh';
 import {
   type Display,
   displays,
@@ -83,7 +92,7 @@ function OcrCaptureOverlay(props: {
       current.bounds.size.height !== display.bounds.size.height ||
       current.scaleFactor !== display.scaleFactor
     ) {
-      selection.cancel();
+      untracked(selection.cancel);
     }
   });
 

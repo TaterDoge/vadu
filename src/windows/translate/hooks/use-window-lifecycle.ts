@@ -25,7 +25,10 @@ export function useWindowLifecycle(
     handlers.onClose();
   }
 
-  effect(() => window.set({ level: pinned() ? 'aboveDock' : 'floating' }));
+  effect(() => {
+    const level = pinned() ? 'aboveDock' : 'floating';
+    untracked(() => window.set({ level }));
+  });
 
   effect(() => {
     const shown = visible();

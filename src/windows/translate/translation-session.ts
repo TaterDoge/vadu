@@ -66,6 +66,21 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
 
   function updateProfile(next: ProviderProfile) {
     const before = profile();
+    const connectionChanged =
+      next.baseUrl !== before.baseUrl || next.protocol !== before.protocol;
+    const optionsChanged =
+      next.headers !== before.headers ||
+      next.providerOptions !== before.providerOptions ||
+      next.temperature !== before.temperature;
+    // 这里只同步同一 ID 且仍参与翻译的服务商。保存无关设置也会重新解码模型数组。
+    if (
+      !connectionChanged &&
+      !optionsChanged &&
+      next.name === before.name &&
+      next.model.length === before.model.length &&
+      next.model.every((value, index) => value === before.model[index])
+    )
+      return;
     const previousModel = model();
     profile.set(next);
     const selected = selectedModel();
@@ -76,13 +91,9 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
       selectedModel.set(null);
     }
     if (
-      next.baseUrl !== before.baseUrl ||
-      next.protocol !== before.protocol ||
+      connectionChanged ||
       model() !== previousModel ||
-      (waiting() &&
-        (next.headers !== before.headers ||
-          next.providerOptions !== before.providerOptions ||
-          next.temperature !== before.temperature))
+      (waiting() && optionsChanged)
     ) {
       reset();
     }
@@ -98,9 +109,14 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     });
   }
 
-  function waitForClassification(next: TranslationInput, remove: () => void) {
+  function begin(next: TranslationInput) {
     reset();
     input.set(next);
+    open.set(true);
+  }
+
+  function waitForClassification(next: TranslationInput, remove: () => void) {
+    begin(next);
     waiting.set(remove);
   }
 
@@ -127,8 +143,7 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     }
 
     const id = randomUUID();
-    reset();
-    input.set(next);
+    begin(next);
     sourceLanguage.set(source === 'auto' ? next.speechLanguage : source);
     requestId.set(id);
     try {

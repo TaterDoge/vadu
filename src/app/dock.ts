@@ -1,32 +1,37 @@
-import { effect, platform, signal } from 'nsh';
+import { computed, effect, platform, signal, untracked } from 'nsh';
 import { Dock } from 'vadu-pointer';
 
 import { Settings } from '../feature/settings';
 
 export const dockSupported = platform.os === 'macos';
-export const dockBusy = signal(false);
-export const dockFailed = signal(false);
+const status = signal<'idle' | 'busy' | 'failed'>('idle');
+export const dockBusy = () => status() === 'busy';
+export const dockFailed = () => status() === 'failed';
 
 export function setupDock() {
   if (!dockSupported) return;
+  const visible = computed(
+    () => Settings.current()?.general.showDockIcon ?? true,
+  );
   let requested = true;
 
-  async function applyVisibility(value: boolean) {
-    dockFailed.set(false);
-    dockBusy.set(true);
-    try {
-      dockFailed.set(!(await Dock.setVisible(value)));
-    } catch {
-      dockFailed.set(true);
-    } finally {
-      dockBusy.set(false);
-    }
-  }
-
   effect(() => {
-    const visible = Settings.current()?.general.showDockIcon;
-    if (visible === undefined || visible === requested) return;
-    requested = visible;
-    void applyVisibility(visible);
+    const next = visible();
+    if (next === requested) return;
+    requested = next;
+    let active = true;
+    // 只接受当前请求的结果，避免迟到的原生回调提前解除开关的禁用状态。
+    void untracked(async () => {
+      status.set('busy');
+      try {
+        const success = await Dock.setVisible(next);
+        if (active) status.set(success ? 'idle' : 'failed');
+      } catch {
+        if (active) status.set('failed');
+      }
+    });
+    return () => {
+      active = false;
+    };
   });
 }

@@ -24,7 +24,12 @@ function selectedUtility(): UtilityConnection | undefined {
 
 export function useTranslationSessions(speech: TranslationSpeech) {
   const classifications = new Map<AbortController, UtilityConnection>();
-  const sessions = signal<TranslationSession[]>([]);
+  // 保存偏好会重新读取配置，卡片和顺序不变时保留列表引用。
+  const sessions = signal<TranslationSession[]>([], {
+    equals: (previous, next) =>
+      previous.length === next.length &&
+      previous.every((item, index) => item === next[index]),
+  });
   const available = computed(() =>
     sessions().filter((session) => !session.unavailable()),
   );

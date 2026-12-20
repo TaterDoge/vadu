@@ -1,9 +1,9 @@
-import { cleanup, computed, effect, keymap, platform } from 'nsh';
+import { cleanup, computed, effect, keymap, platform, untracked } from 'nsh';
 import { GlobalShortcut, Window } from 'nsh/desktop';
 
 import {
+  registrationResults,
   shortcutRecording,
-  shortcutStatus,
 } from '../feature/settings/shortcuts/state';
 import { type AppSettings, currentSettings } from '../feature/settings/store';
 import { SettingsError } from '../feature/settings/validation';
@@ -58,7 +58,7 @@ const shortcutActions = [
 const doubleEscapeIntervalMs = 350;
 
 function setStatus(id: string, text: string) {
-  shortcutStatus.update((current) => ({ ...current, [id]: text }));
+  registrationResults.update((current) => ({ ...current, [id]: text }));
 }
 
 // 同一系统组合的上一轮注册必须结束，才能开始下一轮。迟到的注销按键位生效。
@@ -70,8 +70,13 @@ function bindGlobalShortcut(id: string, shortcut: string, onPress: () => void) {
   cleanup(() => {
     active = false;
     if (registered) GlobalShortcut.unregister(shortcut);
+    registrationResults.update((current) => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
   });
-  setStatus(id, '正在注册…');
 
   async function register() {
     if (!active) return;
@@ -171,27 +176,16 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
 
     effect(() => {
       const shortcut = keystroke();
-      const recording = shortcutRecording();
-      if (!shortcut) {
-        if (action.scope === 'global' && currentSettings()) {
-          setStatus(action.id, shortcut === null ? '未绑定' : '已关闭');
-        }
+      if (!shortcut || shortcutRecording()) return;
+      if (action.scope === 'global') {
+        // 注册和注销由该 effect 管理，原生回调读取的状态不参与重新绑定。
+        untracked(() => bindGlobalShortcut(action.id, shortcut, action.run));
         return;
       }
-      if (recording) {
-        if (action.scope === 'global') {
-          setStatus(action.id, '录入期间已暂停');
-        }
-        return;
-      }
-      if (action.scope !== 'global') {
-        const state = Window.get(action.scope)?.state();
-        // keymap 绑定共享应用 engine，失焦时解绑，避免截获其他窗口的按键。
-        if (!state?.visible || !state.focused) return;
-        return keymap.bind(shortcut, action.run, { when: 'always' });
-      }
-
-      bindGlobalShortcut(action.id, shortcut, action.run);
+      const state = Window.get(action.scope)?.state();
+      // keymap 绑定共享应用 engine，失焦时解绑，避免截获其他窗口的按键。
+      if (!state?.visible || !state.focused) return;
+      return keymap.bind(shortcut, action.run, { when: 'always' });
     });
   }
 }

@@ -1,14 +1,5 @@
 import { Eye, EyeOff } from 'lucide';
-import {
-  cleanup,
-  computed,
-  effect,
-  type Signal,
-  signal,
-  Text,
-  View,
-} from 'nsh';
-import { currentWindow } from 'nsh/desktop';
+import { computed, effect, type Signal, signal, Text, View } from 'nsh';
 
 import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import {
@@ -34,43 +25,40 @@ export function ProviderKeyField(props: {
   keyVisible: Signal<boolean>;
 }) {
   const { keyVisible } = props;
-  const savedKey = signal('');
-  const keyStatus = signal('');
-  const apiKey = () => props.draftKey ?? savedKey();
+  const saved = signal<{ key: string; status: string }>();
+  const apiKey = () => props.draftKey ?? saved()?.key ?? '';
+  const keyStatus = () =>
+    props.baseUrl ? (saved()?.status ?? '正在读取本地存储…') : '';
   const issue = computed(() =>
     props.draftKey === null ? '' : apiKeyError(props.draftKey.trim()),
   );
-  const window = currentWindow();
-  const windowActive = computed(() => {
-    const state = window.state();
-    return !state || (state.visible && state.focused);
-  });
 
   effect(() => {
-    const baseUrl = windowActive() ? props.baseUrl : null;
-    // 仅在连接或凭据改变时刷新，不因无关字段保存打断密钥录入。
-    void props.keyVersion;
-    keyVisible.set(false);
-    savedKey.set('');
-    keyStatus.set(baseUrl ? '正在读取本地存储…' : '');
+    const baseUrl = props.baseUrl;
     if (!baseUrl) return;
+    void props.keyVersion;
     let current = true;
     void Settings.readProfileKey(props.profileId, baseUrl)
       .then((key) => {
-        if (!current) return;
-        savedKey.set(key ?? '');
-        keyStatus.set(key ? '已保存 API Key' : '未设置 API Key');
+        if (current)
+          saved.set({
+            key: key ?? '',
+            status: key ? '已保存 API Key' : '未设置 API Key',
+          });
       })
       .catch((cause) => {
         if (current)
-          keyStatus.set(settingsErrorMessage(cause, '无法读取本地存储。'));
+          saved.set({
+            key: '',
+            status: settingsErrorMessage(cause, '无法读取本地存储。'),
+          });
       });
-    cleanup(() => {
+    // 地址改变、失焦或卸载时立即丢弃旧凭据，过期的读取结果也不能回填。
+    return () => {
       current = false;
-    });
+      saved.set(undefined);
+    };
   });
-
-  cleanup(() => savedKey.set(''));
 
   function changeKey(value: string) {
     props.onChange(value);

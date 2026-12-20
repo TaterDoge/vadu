@@ -8,6 +8,10 @@ import {
   untracked,
 } from 'nsh';
 
+import type {
+  TranslationInput,
+  TranslationSession,
+} from '../../app/translation-session';
 import { canAutoLookup, isLatinWord } from '../../feature/dictionary/lookup';
 import type { LanguageCode } from '../../feature/language/catalog';
 import { Settings, settingsErrorMessage } from '../../feature/settings';
@@ -21,10 +25,6 @@ import type {
   TranslateWindowStore,
   TranslationSubmission,
 } from './translate-window-store';
-import type {
-  TranslationInput,
-  TranslationSession,
-} from './translation-session';
 
 const sourceSpeechId = Symbol('source-speech');
 

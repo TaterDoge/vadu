@@ -1,5 +1,5 @@
+import type { TranslationSession } from '../../../app/translation-session';
 import { DictionaryEntryView } from '../../../components/DictionaryEntryView';
-import type { TranslationSession } from '../translation-session';
 import { Pronunciation } from './Pronunciation';
 
 export function DictionaryResult(props: { session: TranslationSession }) {

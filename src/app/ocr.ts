@@ -10,10 +10,7 @@ import { notifyOcrFailure } from '../feature/ocr/errors';
 import { screenRecordingPermissionMissing } from '../feature/permissions/screen-recording';
 import { Settings } from '../feature/settings';
 import { resolveAutomaticTarget } from '../feature/settings/general/config';
-import {
-  captureScreenRegion,
-  type FrozenRegion,
-} from '../windows/ocr/OcrCaptureOverlay';
+import { captureScreenRegion, type FrozenRegion } from '../windows/ocr/capture';
 import { showScreenRecordingPermissionDialog } from '../windows/ocr/screen-recording-permission';
 import { beginOcrTranslation } from '../windows/translate/open';
 

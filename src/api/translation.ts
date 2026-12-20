@@ -1,5 +1,3 @@
-import { Llm } from 'vadu-llm';
-
 import { automaticSchema } from '../feature/dictionary/automatic';
 import { dictionarySchema } from '../feature/dictionary/entry';
 import {
@@ -12,8 +10,9 @@ import { buildSentenceMessages } from '../feature/sentence/messages';
 import { type AppSettings, Settings } from '../feature/settings';
 import type { PromptTemplate } from '../feature/settings/prompts/config';
 import { buildTranslationMessages } from '../feature/settings/prompts/messages';
+import { completeModel } from './completion';
 import { savedConnection } from './connection';
-import { ProviderRequestError, withProviderFetch } from './request';
+import { ProviderRequestError } from './request';
 
 const unsupportedSchemas = new Set<string>();
 const outputSchemas = {
@@ -77,30 +76,12 @@ export async function streamTranslation(
       '请选择已启用且已设置模型的服务商。',
     );
   }
-  const { temperature, providerOptions } = profile;
-  const complete = (schema: string | null) =>
-    withProviderFetch(
-      profile.headers,
+  const complete = (outputSchema: string | null) =>
+    completeModel(
+      profile,
+      { model, text: userMessage, preamble: systemMessage, outputSchema },
       signal,
-      (open, read) =>
-        Llm.complete(
-          profile,
-          {
-            model,
-            text: userMessage,
-            preamble: systemMessage,
-            temperature,
-            providerOptions,
-            outputSchema: schema,
-          },
-          open,
-          read,
-          (delta) => {
-            signal.throwIfAborted();
-            emit(delta);
-          },
-        ),
-      schema ? 'schema-stream' : 'stream',
+      emit,
     );
 
   if (action === 'translate') return complete(null);

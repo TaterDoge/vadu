@@ -12,12 +12,12 @@ import {
 import { RowGroup } from '@/lib/ui/rows';
 import { colors } from '@/lib/ui/theme';
 
+import type { TranslationSession } from '../../../app/translation-session';
 import {
   SentenceAnalysisView,
   SentencePending,
 } from '../../../components/SentenceAnalysisView';
 import { isSentenceInput } from '../../../feature/sentence/analysis';
-import type { TranslationSession } from '../translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
 import { DictionaryResult } from './DictionaryResult';
 import { Pronunciation } from './Pronunciation';

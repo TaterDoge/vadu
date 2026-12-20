@@ -14,9 +14,9 @@
 
 ## 翻译任务
 
-1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用且参与浮窗翻译的服务商对应一个[翻译会话](../src/windows/translate/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
+1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用且参与浮窗翻译的服务商对应一个[翻译会话](../src/app/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
 2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发普通翻译的 `delta` 或词典的 `dictionary` 字段快照，最后只发送一次 `done`、`error` 或 `cancelled`。
-3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 在同一次配置队列操作中读取服务商及其地址绑定的凭据。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
+3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 在同一次配置队列操作中读取服务商及其地址绑定的凭据。翻译、分类和模型检查通过 [completion.ts](../src/api/completion.ts) 统一传入模型参数和增量回调。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
 
 浮窗提交、重新生成和切换模型时读取 `dictionary.automatic`。该设置默认开启。工作区[检查原文结构](../src/feature/dictionary/lookup.ts)时忽略首尾空白。正文含换行符或以列表标记和空白开头时，工作区直接提交 `translate` 请求，保留原文排版。其他输入由[会话集合](../src/windows/translate/hooks/use-translation-sessions.ts)按本次提交的配置和参与者决定模式。
 
@@ -26,7 +26,7 @@
 
 每次提交时记录源语言和目标语言，切换语言选择框不修改已有结果。词条和例句使用手选或本机识别的源语言，释义使用提交时的目标语言。自动检测下的单个拉丁字母词交给模型推断源语言，朗读时优先识别完整例句。中文词条的例句若被识别为日语，隐藏该例句及其对应译文。
 
-[词典预览](../src/windows/settings/pages/prompts/DictionaryPreview.tsx) 与浮窗共用[词条视图](../src/components/DictionaryEntryView.tsx)。本地示例不发请求。试查用独立会话，只向选定的服务商和模型提交词语与经过校验的草稿指令，固定使用 `dictionary` 请求和默认目标语言，直接解析词条，不写入配置。修改草稿、词语或模型，停止试查或关闭编辑器时，取消未完成的请求并清除结果。
+[词典预览](../src/windows/settings/pages/prompts/DictionaryPreview.tsx) 与浮窗共用[词条视图](../src/components/DictionaryEntryView.tsx)。本地示例不发请求。试查和翻译浮窗共用应用层的会话实现，各自创建独立实例。试查只向选定的服务商和模型提交词语与经过校验的草稿指令，固定使用 `dictionary` 请求和默认目标语言，直接解析词条，不写入配置。修改草稿、词语或模型，停止试查或关闭编辑器时，取消未完成的请求并清除结果。
 
 [词典指令](../src/feature/dictionary/messages.ts) 单独组合模板与固定字段规则。Rig 默认将 JSON Schema 转换为对应厂商的参数。[请求层](../src/api/schema-rejection.ts) 仅检查结构化请求的 HTTP 400 和 422 错误，最多读取 8 KiB。服务商明确拒绝输出格式参数时，当前任务保留原指令和中止信号，去掉结构化参数重试一次。运行期间按服务商 ID、接口地址、协议和模型 ID 在内存中记录不支持的组合，重启后重新判断。其他错误直接交付给调用方。
 
@@ -46,11 +46,11 @@
 
 收尾时校验完整响应、各层词语覆盖和从句内部的谓语。返回内容截断时仅保留已验证的完整前缀。缺少成分或出现无效行时提示用户手动重试。无可用标注、停止、网络失败或超限时撤回预览。最多 96 条标注，累计输出上限为 65,536 个 UTF-16 码元。
 
-[句法视图](../src/components/SentenceAnalysisView.tsx)与[设置试用](../src/windows/settings/pages/prompts/SentencePreview.tsx)共用排版。只读 Editor 先显示原生下划线，坐标返回后 Canvas 为新增标注描线，每批最多 320 毫秒。按原文范围复用测量结果，标签、星号、窗口宽度或换行改变时重新测量。断句只替换边界空格。试用结果展示从任务启动到收到首段非空文本、解析出首条标注和整次完成的累计时间，包含请求准备和必要的 Schema 降级，计时不含最终绘制。耗时只保留在当前任务中。设置键 `settings.sentencePrompts` 独立保存模板选择和自定义指令，配置损坏时沿用原数据保护。
+[句法视图](../src/components/SentenceAnalysisView.tsx)与[设置试用](../src/windows/settings/pages/prompts/SentencePreview.tsx)共用排版。只读 Editor 先显示原生下划线。[测量与动画](../src/components/use-sentence-measurement.ts)负责读取坐标、丢弃过期结果并控制描线进度。坐标返回后 Canvas 为新增标注描线，每批最多 320 毫秒。按原文范围复用测量结果，标签、星号、窗口宽度或换行改变时重新测量。断句只替换边界空格。试用结果展示从任务启动到收到首段非空文本、解析出首条标注和整次完成的累计时间，包含请求准备和必要的 Schema 降级，计时不含最终绘制。耗时只保留在当前任务中。设置键 `settings.sentencePrompts` 独立保存模板选择和自定义指令，配置损坏时沿用原数据保护。
 
 ## 截图识别
 
-[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧并裁切，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
+[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
 
 `vadu-ocr` 统一使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 
@@ -60,6 +60,8 @@
 ## 配置和文件
 
 工具模型默认关闭，`settings.utilityModel` 只保存 `{ profileId, model }` 或 `null`。服务商总开关 `enabled` 控制两种用途，`translationEnabled` 默认开启，仅控制翻译卡片、引导就绪和词典试查。保存时若所选模型失效、服务商停用、被删除或更改地址和协议，同步清空工具引用。分类前重新核对工具引用、地址、协议和绑定的密钥。见[工具模型架构图](./utility-model-architecture.html)。
+
+[提示词页](../src/windows/settings/pages/prompts/PromptsPage.tsx)负责列表与编辑器布局，[页面状态](../src/windows/settings/pages/prompts/use-prompts-page.ts)管理编辑、提交互斥和文件对话框。翻译、词典和长难句各自定义内置模板、默认 ID 和配置字段，共用[模板命令](../src/feature/settings/prompts/collection.ts)。模板 ID 仅在本集合内唯一。删除当前模板时恢复本集合的默认模板，删除其他模板时保留当前选择。批量导入仅用于翻译提示词。
 
 界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词、词典模板或长难句模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 

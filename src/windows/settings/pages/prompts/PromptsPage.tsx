@@ -1,5 +1,5 @@
 import { Download, Eye, Plus, Upload } from 'lucide';
-import { cleanup, signal, Text, View } from 'nsh';
+import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -12,170 +12,20 @@ import {
 } from '@/components/ui/item';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { toast } from '@/components/ui/toast';
 import { colors } from '@/lib/ui/theme';
 
-import { Settings } from '../../../../feature/settings';
-import {
-  builtinDictionaryPrompts,
-  defaultDictionarySettings,
-} from '../../../../feature/settings/dictionary/config';
-import {
-  builtinPrompts,
-  defaultTranslationPrompts,
-  type TranslationPrompt,
-} from '../../../../feature/settings/prompts/config';
-import {
-  exportPromptJson,
-  pickPromptJson,
-} from '../../../../feature/settings/prompts/files';
-import {
-  builtinSentencePrompts,
-  defaultSentencePrompts,
-} from '../../../../feature/settings/sentence/config';
-import { useSettingsPage } from '../../hooks/use-settings-page';
-import { holdSettingsFocus } from '../../open';
+import type { TranslationPrompt } from '../../../../feature/settings/prompts/config';
 import { DictionarySample } from './DictionarySample';
 import { PromptEditor } from './PromptEditor';
 import { SentenceSample } from './SentenceSample';
-
-const sections = {
-  translation: {
-    title: '翻译提示词',
-    noun: '提示词',
-    addId: 'prompt-add',
-    description: '用于手动、划词和 OCR 翻译。',
-    builtin: builtinPrompts,
-    select: Settings.selectTranslationPrompt,
-    save: Settings.saveTranslationPrompt,
-    remove: Settings.removeTranslationPrompt,
-  },
-  dictionary: {
-    title: '词典模板',
-    noun: '词典模板',
-    addId: 'dictionary-add',
-    description: '查看或编辑模板时，可用自己的模型试查。',
-    builtin: builtinDictionaryPrompts,
-    select: Settings.selectDictionaryPrompt,
-    save: Settings.saveDictionaryPrompt,
-    remove: Settings.removeDictionaryPrompt,
-  },
-  sentence: {
-    title: '长难句分析模板',
-    noun: '长难句模板',
-    addId: 'sentence-add',
-    description: '在译文卡片点击「分析原句」。编辑模板时可以试用草稿。',
-    builtin: builtinSentencePrompts,
-    select: Settings.selectSentencePrompt,
-    save: Settings.saveSentencePrompt,
-    remove: Settings.removeSentencePrompt,
-  },
-};
-type PromptKind = keyof typeof sections;
-
-type Editor = {
-  kind: PromptKind;
-  prompt?: TranslationPrompt;
-  builtin?: boolean;
-};
-
-const promptModes = [
-  { value: 'translation', label: '翻译', testID: 'prompts-mode-translation' },
-  { value: 'dictionary', label: '词典', testID: 'prompts-mode-dictionary' },
-  {
-    value: 'sentence',
-    label: '长难句分析',
-    testID: 'prompts-mode-sentence',
-  },
-] as const;
-
-const toastId = 'prompt-toast';
+import { promptModes, usePromptsPage } from './use-prompts-page';
 
 export function PromptsPage() {
-  const { ready, error, run } =
-    useSettingsPage('无法访问提示词配置，请稍后重试。');
-  const mode = signal<PromptKind>('translation');
-  const isDictionary = () => mode() === 'dictionary';
-  const isSentence = () => mode() === 'sentence';
-  const dictionary = () =>
-    Settings.current()?.dictionary ?? defaultDictionarySettings;
-  const sentencePrompts = () =>
-    Settings.current()?.sentencePrompts ?? defaultSentencePrompts;
-  const settings = () => {
-    if (isDictionary()) return dictionary();
-    if (isSentence()) return sentencePrompts();
-    return Settings.current()?.translationPrompts ?? defaultTranslationPrompts;
-  };
-  const section = () => sections[mode()];
-  const select = (id: string) => commit(() => section().select(id));
-  const editor = signal<Editor | null>(null);
-  const busy = signal(false);
-  let mounted = true;
-
-  cleanup(() => {
-    mounted = false;
-    toast.dismiss(toastId);
-  });
-
-  function showEditor(next: Editor | null) {
-    if (busy()) return;
-    error.set('');
-    editor.set(next);
-  }
-
-  async function commit(action: () => Promise<unknown>, close = false) {
-    if (busy()) return;
-    busy.set(true);
-    error.set('');
-    try {
-      if ((await run(action)) && close) editor.set(null);
-    } finally {
-      busy.set(false);
-    }
-  }
-
-  function showSuccess(message: string) {
-    if (mounted) {
-      toast.success(message, { id: toastId, testID: toastId, duration: 3000 });
-    }
-  }
-
-  async function importPrompts() {
-    // 系统文件对话框会让主窗失焦，期间不能按失焦隐藏，否则对话框随窗口一起取消。
-    const release = holdSettingsFocus();
-    try {
-      const json = await pickPromptJson();
-      if (json === null) return;
-      await Settings.importTranslationPrompts(json);
-      showSuccess('已导入提示词。');
-    } finally {
-      release();
-    }
-  }
-
-  async function exportPrompts() {
-    const custom = settings().custom;
-    // 空列表不调用原生导出，避免无反馈地进入忙碌态。
-    if (!custom.length) {
-      if (mounted) {
-        toast.info('暂无可导出的自定义提示词，请先创建。', {
-          id: toastId,
-          testID: toastId,
-          duration: 3000,
-        });
-      }
-      return;
-    }
-    const name = await exportPromptJson(custom);
-    showSuccess('已保存到下载目录：' + name);
-  }
-
-  const editing = () => sections[editor()?.kind ?? mode()];
-
+  const page = usePromptsPage();
   return (
     <View testID="settings-prompts-page" class="gap-5">
       <View class="flex-row justify-center">
-        <Tabs value={mode()} style={{ flexShrink: 0 }}>
+        <Tabs value={page.mode()} style={{ flexShrink: 0 }}>
           <TabsList accessibilityLabel="提示词类型">
             <Each of={promptModes} key={(item) => item.value}>
               {(item) => (
@@ -183,9 +33,7 @@ export function PromptsPage() {
                   testID={item().testID}
                   accessibilityLabel={item().label}
                   value={item().value}
-                  onPress={() => {
-                    if (!busy()) mode.set(item().value);
-                  }}
+                  onPress={() => page.changeMode(item().value)}
                 >
                   {item().label}
                 </TabsTrigger>
@@ -194,12 +42,12 @@ export function PromptsPage() {
           </TabsList>
         </Tabs>
       </View>
-      <If when={error() && !editor()}>
+      <If when={page.error() && !page.editor()}>
         <Alert variant="destructive">
-          <AlertDescription>{error()}</AlertDescription>
+          <AlertDescription>{page.error()}</AlertDescription>
         </Alert>
       </If>
-      <If when={ready()}>
+      <If when={page.ready()}>
         <View class="flex-row flex-wrap items-center justify-between gap-3">
           <View class="min-w-0 flex-1 gap-1">
             <Text
@@ -207,20 +55,20 @@ export function PromptsPage() {
               accessibilityLevel={2}
               class="text-base font-semibold text-foreground"
             >
-              {section().title}
+              {page.section().title}
             </Text>
             <Text class="text-xs text-muted-foreground">
-              {section().description}
+              {page.section().description}
             </Text>
           </View>
           <View class="flex-row flex-wrap gap-2">
-            <If when={mode() === 'translation'}>
+            <If when={page.mode() === 'translation'}>
               <Button
                 testID="prompt-import"
                 icon={Upload}
                 variant="ghost"
-                disabled={busy()}
-                onPress={() => void commit(importPrompts)}
+                disabled={page.busy()}
+                onPress={() => void page.importPrompts()}
               >
                 导入 JSON
               </Button>
@@ -228,19 +76,21 @@ export function PromptsPage() {
                 testID="prompt-export"
                 icon={Download}
                 variant="ghost"
-                disabled={busy()}
-                onPress={() => void commit(exportPrompts)}
+                disabled={page.busy()}
+                onPress={() => void page.exportPrompts()}
               >
                 导出 JSON
               </Button>
             </If>
             <Button
-              testID={section().addId}
+              testID={page.section().addId}
               icon={Plus}
-              disabled={busy()}
-              onPress={() => showEditor({ kind: mode() })}
+              disabled={page.busy()}
+              onPress={() => page.showEditor({ kind: page.mode() })}
             >
-              {isDictionary() || isSentence() ? '新建模板' : '新建提示词'}
+              {page.isDictionary() || page.isSentence()
+                ? '新建模板'
+                : '新建提示词'}
             </Button>
           </View>
         </View>
@@ -248,28 +98,28 @@ export function PromptsPage() {
           <View class="min-w-0 shrink grow gap-5" style={{ flexBasis: 320 }}>
             <View
               role="group"
-              accessibilityLabel={'内置' + section().noun}
+              accessibilityLabel={'内置' + page.section().noun}
               class="gap-2"
             >
               <Text class="text-sm font-semibold text-foreground">内置</Text>
               <View class="overflow-hidden rounded-lg border border-line">
-                <Each of={section().builtin} key={(item) => item.id}>
+                <Each of={page.section().builtin} key={(item) => item.id}>
                   {(item, index) => (
                     <PromptRow
                       divided={index() > 0}
                       prompt={item()}
-                      active={settings().activeId === item().id}
-                      busy={busy()}
+                      active={page.settings().activeId === item().id}
+                      busy={page.busy()}
                       description={item().description}
                       builtin
                       onOpen={() =>
-                        showEditor({
-                          kind: mode(),
+                        page.showEditor({
+                          kind: page.mode(),
                           prompt: item(),
                           builtin: true,
                         })
                       }
-                      onSelect={() => void select(item().id)}
+                      onSelect={() => void page.select(item().id)}
                     />
                   )}
                 </Each>
@@ -277,38 +127,38 @@ export function PromptsPage() {
             </View>
             <View
               role="group"
-              accessibilityLabel={'自定义' + section().noun}
+              accessibilityLabel={'自定义' + page.section().noun}
               class="gap-2"
             >
               <Text class="text-sm font-semibold text-foreground">
-                {'我的' + section().noun}
+                {'我的' + page.section().noun}
               </Text>
-              <If when={!settings().custom.length}>
+              <If when={!page.settings().custom.length}>
                 <Text class="text-xs leading-5 text-muted-foreground">
-                  {'新建' + section().noun + '，或复制内置模板后修改。'}
+                  {'新建' + page.section().noun + '，或复制内置模板后修改。'}
                 </Text>
               </If>
-              <If when={settings().custom.length > 0}>
+              <If when={page.settings().custom.length > 0}>
                 <View class="overflow-hidden rounded-lg border border-line">
-                  <Each of={settings().custom} key={(item) => item.id}>
+                  <Each of={page.settings().custom} key={(item) => item.id}>
                     {(item, index) => (
                       <PromptRow
                         divided={index() > 0}
                         prompt={item()}
-                        active={settings().activeId === item().id}
-                        busy={busy()}
+                        active={page.settings().activeId === item().id}
+                        busy={page.busy()}
                         description={item().systemPrompt || item().prompt}
                         onOpen={() =>
-                          showEditor({ kind: mode(), prompt: item() })
+                          page.showEditor({ kind: page.mode(), prompt: item() })
                         }
-                        onSelect={() => void select(item().id)}
+                        onSelect={() => void page.select(item().id)}
                       />
                     )}
                   </Each>
                 </View>
               </If>
             </View>
-            <If when={isDictionary()}>
+            <If when={page.isDictionary()}>
               <Card>
                 <CardContent>
                   <View class="flex-row items-center justify-between gap-3">
@@ -322,12 +172,10 @@ export function PromptsPage() {
                       testID="dictionary-automatic"
                       size="sm"
                       accessibilityLabel="单词自动查词"
-                      checked={dictionary().automatic}
-                      disabled={busy()}
+                      checked={page.dictionary().automatic}
+                      disabled={page.busy()}
                       onCheckedChange={(checked) =>
-                        void commit(() =>
-                          Settings.setDictionaryAutomatic(checked),
-                        )
+                        void page.setAutomatic(checked)
                       }
                     />
                   </View>
@@ -335,13 +183,15 @@ export function PromptsPage() {
               </Card>
             </If>
           </View>
-          <If when={isDictionary()}>
+          <If when={page.isDictionary()}>
             <View class="min-w-0 shrink grow gap-2" style={{ flexBasis: 300 }}>
-              <DictionarySample promptId={dictionary().activeId} />
+              <DictionarySample promptId={page.dictionary().activeId} />
               <If
-                when={dictionary().custom.some(
-                  (item) => item.id === dictionary().activeId,
-                )}
+                when={page
+                  .dictionary()
+                  .custom.some(
+                    (item) => item.id === page.dictionary().activeId,
+                  )}
               >
                 <Text class="text-xs leading-5 text-muted-foreground">
                   示例仅展示排版。编辑当前模板并试查，即可查看模型返回的词条。
@@ -349,26 +199,24 @@ export function PromptsPage() {
               </If>
             </View>
           </If>
-          <If when={isSentence()}>
+          <If when={page.isSentence()}>
             <View class="min-w-0 shrink grow gap-2" style={{ flexBasis: 300 }}>
               <SentenceSample />
             </View>
           </If>
         </View>
       </If>
-      <If when={editor()}>
+      <If when={page.editor()}>
         <PromptEditor
-          prompt={editor()?.prompt}
-          builtin={editor()?.builtin}
-          kind={editor()?.kind ?? mode()}
-          busy={busy()}
-          error={error()}
-          clearError={() => error.set('')}
-          onClose={() => showEditor(null)}
-          onSave={(draft, id) =>
-            void commit(() => editing().save(draft, id), true)
-          }
-          onDelete={(id) => void commit(() => editing().remove(id), true)}
+          prompt={page.editor()?.prompt}
+          builtin={page.editor()?.builtin}
+          kind={page.editor()?.kind ?? page.mode()}
+          busy={page.busy()}
+          error={page.error()}
+          clearError={page.clearError}
+          onClose={() => page.showEditor(null)}
+          onSave={(draft, id) => void page.save(draft, id)}
+          onDelete={(id) => void page.remove(id)}
         />
       </If>
     </View>

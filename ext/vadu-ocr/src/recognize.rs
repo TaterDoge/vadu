@@ -297,9 +297,7 @@ pub(crate) fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        check_cancelled, detection_options, has_han, has_hangul, has_kana, reads_script,
-    };
+    use super::{check_cancelled, detection_options, has_han, has_hangul, has_kana, reads_script};
     use rusto::TextResult;
     use std::sync::atomic::AtomicBool;
 

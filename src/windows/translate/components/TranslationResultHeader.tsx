@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
 import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
-import type { TranslationSession } from '../translation-session';
+import type { TranslationSession } from '../../../app/translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
 
 export function TranslationResultHeader(props: {

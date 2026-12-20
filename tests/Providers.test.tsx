@@ -450,7 +450,12 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
     key,
   });
   expect(storage['vadu.config']).not.toContain(key);
-  const reopened = await openProviders({ height, storage });
+  // 此处验证取消后重开和删除持久化，避免退出动画遮挡第二次点击。
+  const reopened = await openProviders({
+    height,
+    storage,
+    reducedMotion: true,
+  });
   expect(reopened.shows('label:新服务商，已停用')).toBe(true);
   expect(reopened.value(address)).toBe('http://127.0.0.1:9876/v1');
   const dialog = 'id:provider-confirm-dialog';
@@ -460,7 +465,8 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   expect(reopened.shows(dialog)).toBe(false);
   expect(reopened.storage()).toEqual(storage);
   await reopened.press('label:删除');
-  await reopened.press('label:确认删除');
+  await reopened.waitFor(`${dialog} >> label:确认删除`);
+  await reopened.press(`${dialog} >> label:确认删除`);
   expect(reopened.shows('id:providers-empty >> text:暂无翻译服务商')).toBe(
     true,
   );

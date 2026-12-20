@@ -1,5 +1,5 @@
 import { Cpu } from 'lucide';
-import { computed, Scroll, signal, Text } from 'nsh';
+import { computed, signal, Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -60,11 +60,11 @@ export function UtilityModelSettings() {
   }
 
   return (
-    <Scroll
+    <View
+      role="group"
       testID="utility-model-settings"
       accessibilityLabel="工具模型设置"
-      class="min-h-0 min-w-0 flex-1 p-1"
-      contentClass="gap-2"
+      class="gap-2"
     >
       <Item variant="outline">
         <ItemMedia variant="icon">
@@ -104,7 +104,8 @@ export function UtilityModelSettings() {
           testID="utility-model-empty"
           class="text-xs leading-4 text-muted-foreground"
         >
-          还没有已启用且包含模型的服务商。请先在「翻译」页签中添加并启用服务商和模型。
+          还没有已启用且包含模型的服务商。请先在「服务商 →
+          翻译」中添加并启用服务商和模型。
         </Text>
       </If>
       <If when={error()}>
@@ -112,6 +113,6 @@ export function UtilityModelSettings() {
           <AlertDescription>{error()}</AlertDescription>
         </Alert>
       </If>
-    </Scroll>
+    </View>
   );
 }

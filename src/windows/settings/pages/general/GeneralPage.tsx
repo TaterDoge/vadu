@@ -17,6 +17,7 @@ import {
 import { useSettingsPage } from '../../hooks/use-settings-page';
 import { ApplicationSettings } from './ApplicationSettings';
 import { SelectionSettings } from './SelectionSettings';
+import { UtilityModelSettings } from './UtilityModelSettings';
 
 const languageOptions = languages.map(({ value, title }) => ({
   value,
@@ -137,6 +138,7 @@ export function GeneralPage() {
           </CardContent>
         </Card>
       </View>
+      <UtilityModelSettings />
       <If when={accessibilitySupported}>
         <SelectionSettings
           settings={preferences()}

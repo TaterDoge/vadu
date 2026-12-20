@@ -73,8 +73,7 @@ test('在设置中选择工具模型后浮窗使用独立分类结果', async ()
       [firstRoute]: { headers, body: plainTranslationBody(entry) },
     },
   });
-  await app.press('id:settings-providers');
-  await app.press('label:工具模型');
+  await app.press('id:settings-general');
   await app.press('id:utility-model');
   await app.press('text:分类服务 · vendor/fast');
   await app.waitFor('id:utility-model >> text:分类服务 · vendor/fast');

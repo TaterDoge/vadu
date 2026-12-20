@@ -33,7 +33,7 @@ const temperature = 'label:温度';
 const providerOptions = 'label:服务商选项';
 const headers = 'label:请求头';
 const category = 'id:settings-providers';
-const utilityTab = 'label:工具模型';
+const general = 'id:settings-general';
 const utilityModel = 'id:utility-model';
 const utilityStatus = 'id:utility-model-settings';
 const compactViewportWidth = 500;
@@ -1319,9 +1319,10 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
   expect(app.enabled('label:显示密钥')).toBe(false);
 });
 
-test('工具模型页签显示未配置状态和可访问选择器', async () => {
+test('通用设置中的工具模型显示未配置状态和可访问选择器', async () => {
   const app = await openProviders({ storage: {} });
-  await app.press(utilityTab);
+  expect(app.shows('label:工具模型')).toBe(false);
+  await app.press(general);
   await app.waitFor('id:utility-model-settings');
   await app.waitUntil(() => app.enabled(utilityModel));
   expect(app.accessibility(utilityModel)?.name).toBe('选择工具模型');
@@ -1338,8 +1339,7 @@ test('工具模型选择器在宽窗口靠右，窄窗口下换行', async () =>
     reducedMotion: true,
     storage: providerStorage(provider('tool', '分类服务', { model: [model] })),
   });
-  await app.press(category);
-  await app.press(utilityTab);
+  await app.press(general);
   await app.press(utilityModel);
   await app.press(`text:分类服务 · ${model}`);
   await app.waitFor(`${utilityModel} >> text:分类服务 · ${model}`);
@@ -1370,7 +1370,7 @@ test('工具模型只列出已启用服务商的模型，支持斜杠并保存�
     }),
   );
   const app = await openProviders({ storage });
-  await app.press(utilityTab);
+  await app.press(general);
   await app.waitUntil(() => app.enabled(utilityModel));
   await app.press(utilityModel);
   expect(app.shows('text:Fast · vendor/fast-small')).toBe(true);
@@ -1390,7 +1390,7 @@ test('工具模型只列出已启用服务商的模型，支持斜杠并保存�
   );
 
   const reopened = await openProviders({ storage: app.storage() });
-  await reopened.press(utilityTab);
+  await reopened.press(general);
   await reopened.waitFor(`${utilityModel} >> text:Fast · vendor/fast-small`);
 
   await app.press(utilityModel);
@@ -1419,7 +1419,7 @@ test('工具模型保存失败时显示错误并保留原选择', async () => {
       },
     },
   });
-  await app.press(utilityTab);
+  await app.press(general);
   await app.waitUntil(() => app.enabled(utilityModel));
   await app.press(utilityModel);
   await app.press('text:test · vendor/fast-small');
@@ -1455,7 +1455,7 @@ test('可关闭服务商的浮窗翻译参与，工具模型仍可选择', async
         .translationEnabled === false,
   );
   expect(app.accessibility(toggle)?.checked).toBe('false');
-  await app.press(utilityTab);
+  await app.press(general);
   await app.waitUntil(() => app.enabled(utilityModel));
   await app.press(utilityModel);
   expect(app.shows('text:test · demo-model')).toBe(true);

@@ -19,11 +19,13 @@ type Status = 'checking' | 'granted' | 'denied' | 'checkFailed';
 
 const waitCheckInterval = 1_000;
 const waitTimeout = 30_000;
+// 系统提示可能异步出现，返回值只表示授权状态。引导和设置页共用本次运行的请求记录。
+const requestedPermissions = new Set<PermissionDefinition['id']>();
 
 export function PermissionPanel(props: { permission: PermissionDefinition }) {
   const permission = props.permission;
   const status = signal<Status>('checking');
-  const waiting = signal(false);
+  const pending = signal<'request' | 'settings' | null>(null);
   const requestFailed = signal(false);
   const linkFailed = signal(false);
   let revision = 0;
@@ -42,9 +44,7 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     stopWaiting();
   });
 
-  async function check(quiet: boolean) {
-    const current = ++revision;
-    if (!quiet) status.set('checking');
+  async function check(current: number) {
     let result: Status;
     try {
       result = (await permission.check()) ? 'granted' : 'denied';
@@ -60,7 +60,7 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
   }
 
   async function checkWhileWaiting(current: number) {
-    if (current !== revision || !waiting()) return;
+    if (current !== revision || pending() !== 'settings') return;
     let granted = false;
     try {
       granted = await permission.check();
@@ -68,9 +68,9 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
       // 等待期间检测失败不打断，继续等到返回或超时。
       return;
     }
-    if (current !== revision || !waiting() || !granted) return;
+    if (current !== revision || pending() !== 'settings' || !granted) return;
     stopWaiting();
-    waiting.set(false);
+    pending.set(null);
     requestFailed.set(false);
     linkFailed.set(false);
     status.set('granted');
@@ -78,21 +78,20 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
 
   function startWaiting(current: number) {
     stopWaiting();
-    waiting.set(true);
     poll = setInterval(() => {
       void checkWhileWaiting(current);
     }, waitCheckInterval);
     timeout = setTimeout(() => {
       if (current !== revision) return;
       stopWaiting();
-      waiting.set(false);
+      pending.set(null);
     }, waitTimeout);
   }
 
   function recheckAfterReturn() {
     stopWaiting();
-    waiting.set(false);
-    void check(true);
+    pending.set(null);
+    void check(++revision);
   }
 
   cleanup(
@@ -100,43 +99,36 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
       if (focused) recheckAfterReturn();
     }),
   );
-  void check(false);
+  void check(revision);
 
-  async function openSystemSettings() {
-    if (waiting()) return;
+  async function requestOrOpenSettings() {
+    if (pending() || status() === 'granted') return;
     const current = ++revision;
-    stopWaiting();
     linkFailed.set(false);
     requestFailed.set(false);
-    waiting.set(true);
 
+    const firstRequest = !requestedPermissions.has(permission.id);
+    pending.set(firstRequest ? 'request' : 'settings');
     let granted = false;
-    let requestFailedNow = false;
-    try {
-      granted = await permission.request();
-    } catch {
-      requestFailedNow = true;
-    }
-    if (current !== revision) return;
-
-    let checkFailedNow = false;
-    if (!granted) {
+    if (firstRequest) {
+      requestedPermissions.add(permission.id);
       try {
-        granted = await permission.check();
+        granted = await permission.request();
       } catch {
-        checkFailedNow = true;
+        if (current !== revision) return;
+        requestFailed.set(true);
+        pending.set('settings');
       }
       if (current !== revision) return;
     }
 
-    if (granted) {
-      waiting.set(false);
-      status.set('granted');
+    if (granted) status.set('granted');
+    else await check(current);
+    if (current !== revision) return;
+    if (status() === 'granted' || pending() === 'request') {
+      pending.set(null);
       return;
     }
-
-    requestFailed.set(requestFailedNow);
-    if (checkFailedNow) status.set('checkFailed');
 
     let opened = false;
     try {
@@ -147,16 +139,15 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     if (current !== revision) return;
     linkFailed.set(!opened);
     if (!opened) {
-      waiting.set(false);
+      pending.set(null);
       return;
     }
-    if (!checkFailedNow) status.set('denied');
     startWaiting(current);
   }
 
   const hint = () => {
     if (linkFailed()) {
-      return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.title}”。`;
+      return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.settingsTitle}”。`;
     }
     if (requestFailed()) {
       return `无法请求${permission.title}权限，请在系统设置中手动开启。`;
@@ -164,8 +155,15 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     if (status() === 'checkFailed') {
       return `无法检测${permission.title}权限，请在系统设置中确认授权状态。`;
     }
-    if (waiting()) {
+    if (pending() === 'settings') {
       return '请在系统设置中开启权限，返回后会自动检测。';
+    }
+    if (
+      !pending() &&
+      status() === 'denied' &&
+      requestedPermissions.has(permission.id)
+    ) {
+      return '已请求授权。再次点击「前往设置」可直接打开系统设置。';
     }
     return '';
   };
@@ -185,10 +183,10 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
               <Button
                 testID={`open-${permission.id}-settings`}
                 size="sm"
-                pending={waiting()}
-                onPress={() => void openSystemSettings()}
+                pending={pending() !== null}
+                onPress={() => void requestOrOpenSettings()}
               >
-                {waiting() ? '等待授权' : '前往设置'}
+                {pending() === 'settings' ? '等待授权' : '前往设置'}
               </Button>
             }
           >
@@ -210,7 +208,12 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
       </CardHeader>
       <If when={hint()}>
         <CardContent>
-          <Text class="text-xs leading-5 text-muted-foreground">{hint()}</Text>
+          <Text
+            accessibilityLiveRegion="polite"
+            class="text-xs leading-5 text-muted-foreground"
+          >
+            {hint()}
+          </Text>
         </CardContent>
       </If>
     </Card>

@@ -5,7 +5,7 @@
 import type { InputStyle, KeyboardAppearance, ViewStyle } from 'nsh';
 import { reduceMotion } from 'nsh';
 
-import { disabledClass, disabledFace, disabledFade } from './feedback';
+import { disabledClass, disabledFace } from './feedback';
 import {
   type EdgeFocus,
   fieldCornerClass,
@@ -25,6 +25,7 @@ import {
 } from './field-edge';
 import { inkClass, lookClasses } from './look';
 import { cssMotion } from './motion';
+import { outlineFaceStyle } from './outline-look';
 import {
   colors,
   control,
@@ -61,11 +62,10 @@ export function triggerIsButton(): boolean {
  * it states one: it takes the face's and the edge's place.
  */
 export function buttonTriggerFace(off?: ViewStyle | null): ViewStyle {
-  const { face, edge } = control('button').outline;
   return {
     borderWidth: stroke.control,
     ...rounded(shape.control),
-    ...(off ?? { backgroundColor: face ?? 'transparent', ...edge }),
+    ...(off ?? outlineFaceStyle()),
   };
 }
 
@@ -76,48 +76,98 @@ export function buttonTriggerEdge(color: string): ViewStyle {
 
 // `fieldLook` is the well; the recipe is `control("field")`.
 
-/**
- * A text field's sizes, shared by every single-line field and picker
- * trigger (an input, a number input, a select, a combobox, a palette's
- * trigger): the theme's middle control height (`controlHeight.md`, 28 with a
- * pointer and 40 on a touch screen, 32 / 44 in Apple's metrics), text 14 and 10
- * points in from its edges with a pointer (shadcn's `text-sm`), text 15 and 14 in
- * on a touch screen. In the terminal a field is three rows (its border's and the
- * text's), the text one Cell inside the border's own column.
- */
-export const fieldSize = terminal
-  ? // The terminal's text is the character grid's size, not a type role's.
-    { height: 3 * TERMINAL_ROW, font: 13, pad: 2 * TERMINAL_COLUMN - 1 }
-  : {
-      /** The theme's middle control height, the one a `Button` of the default size draws. */
-      get height() {
-        return controlHeight.md;
-      },
-      /** The `label` role: 14 with a pointer, 15 on a touch screen. */
-      get font() {
-        return font.size('label');
-      },
-      // density: NSH Gallery's field text, 10 points in with a pointer and 14 on touch; no
-      // `metrics.control` padding is 10/14.
-      pad: pointer ? 10 : 14,
-    };
+/** A field's size: the button scale's three steps, `md` the middle. */
+export type FieldSize = 'sm' | 'md' | 'lg';
 
-/** A field's variants: `default` the field's fill and edge, `ghost` neither until the keys are in it. */
-export type InputVariant = 'default' | 'ghost';
+/** A field's height, text size, resting line height and side padding. */
+export interface FieldSizeMetrics {
+  readonly height: number;
+  readonly font: number;
+  readonly lineHeight: number;
+  readonly pad: number;
+}
+
+const fieldSizes: Record<FieldSize, FieldSizeMetrics> = {
+  sm: {
+    get height() {
+      return terminal ? 3 * TERMINAL_ROW : controlHeight.sm;
+    },
+    get font() {
+      return terminal ? 13 : font.size('detail');
+    },
+    get lineHeight() {
+      return font.lineHeight('detail');
+    },
+    // density: the field's own side padding, one step under `md`; no `metrics` step is
+    // 8/12 (`control.padding` is 8/8).
+    pad: terminal ? 2 * TERMINAL_COLUMN - 1 : pointer ? 8 : 12,
+  },
+  md: {
+    get height() {
+      return terminal ? 3 * TERMINAL_ROW : controlHeight.md;
+    },
+    get font() {
+      return terminal ? 13 : font.size('label');
+    },
+    get lineHeight() {
+      return font.lineHeight('label');
+    },
+    // density: NSH Gallery's field text, 10 points in with a pointer and 14 on touch; no
+    // `metrics.control` padding is 10/14.
+    pad: terminal ? 2 * TERMINAL_COLUMN - 1 : pointer ? 10 : 14,
+  },
+  lg: {
+    get height() {
+      return terminal ? 3 * TERMINAL_ROW : controlHeight.lg;
+    },
+    get font() {
+      return terminal ? 13 : font.size('title');
+    },
+    get lineHeight() {
+      return font.lineHeight('title');
+    },
+    // density: a roomier field, 12 points in with a pointer and 16 on touch.
+    pad: terminal ? 2 * TERMINAL_COLUMN - 1 : pointer ? 12 : 16,
+  },
+};
+
+/**
+ * A text field's metrics at `size`: the theme's control height at that step (`controlHeight.sm`,
+ * `.md` or `.lg` — the same step a `Button` of that size draws), the type role and the side
+ * padding. Shared by every field and picker trigger. In the terminal a field is three rows (its
+ * border's and the text's), the text one Cell inside the border's own column.
+ */
+export function fieldSize(size: FieldSize = 'md'): FieldSizeMetrics {
+  return fieldSizes[size];
+}
+
+/**
+ * How much more (or less) side room a field at `size` keeps than at `md`: what a part with
+ * an inset of its own (a trigger's title, kept over its popup's rows; a joined field's text) adds
+ * to it, so each step keeps `md`'s alignment.
+ */
+export function fieldPadStep(size: FieldSize = 'md'): number {
+  return fieldSize(size).pad - fieldSize().pad;
+}
+
+/** A field's variants: `default` the field's fill and edge, `soft` a faint fill without a resting edge, `ghost` neither until the keys are in it. */
+export type InputVariant = 'default' | 'soft' | 'ghost';
 
 /** Options of `fieldLook` and `inputLook`. */
 export interface FieldLookOptions {
   /**
-   * `default`: the field's fill and edge. `ghost`: nothing at rest — no fill, no edge — with
-   * the text and the placeholder as they are and the focus ring kept (a search field, a title
-   * that turns into a field); disabled and invalid still show.
+   * `default`: the field's fill and edge. `soft`: the theme's faint fill and no resting edge,
+   * hover deepening the fill, the focus edge kept without a focus fill (a search field, a
+   * toolbar filter); invalid and disabled still show. `ghost`: nothing at rest — no fill, no
+   * edge — with the text and the placeholder as they are and the focus ring kept (a title that
+   * turns into a field); disabled and invalid still show.
    */
   variant?: Live<InputVariant | undefined>;
   /** Edged in the danger tone, its focus edge too. */
   invalid?: Live<boolean>;
   /** Read-only: lies flat (no recess) on a quieter edge. */
   readOnly?: Live<boolean>;
-  /** Disabled: flat on the quieter edge, as read-only; `disabledStyle` dims it. */
+  /** Disabled: flat on the quieter edge, as read-only; the disabled class dims it. */
   disabled?: Live<boolean>;
   /** Focused: locks the focus ground and edge/ring and suppresses the hover. */
   focused?: Live<boolean>;
@@ -128,6 +178,8 @@ export interface FieldLookOptions {
   hasKeys?: Live<boolean>;
   /** Several lines: the content starts at the top, in a box at least one line tall. */
   multiline?: Live<boolean>;
+  /** The field's step: `sm`, `md` or `lg`. */
+  size?: Live<FieldSize | undefined>;
   /**
    * The state the well's edge answers: `focus` where the well itself takes the keys (a lone input,
    * a date field), `focus-within` (the default) around the control that has them (a group, a
@@ -140,13 +192,15 @@ export interface FieldLookOptions {
 
 /** Resolved boolean state flags of `FieldLookOptions`. */
 function fieldFlags(o: FieldLookOptions | undefined) {
-  const invalid = !!read(o?.invalid);
-  const ghost = (read(o?.variant) ?? 'default') === 'ghost';
+  const variant = read(o?.variant) ?? 'default';
+  const ghost = variant === 'ghost';
+  const soft = variant === 'soft';
   const disabled = !!read(o?.disabled);
+  const invalid = !disabled && !!read(o?.invalid);
   const readOnly = !!read(o?.readOnly);
   const flat = readOnly || disabled;
   const focused = !!read(o?.focused);
-  return { invalid, ghost, disabled, flat, focused };
+  return { invalid, ghost, soft, disabled, flat, focused };
 }
 
 /**
@@ -154,9 +208,10 @@ function fieldFlags(o: FieldLookOptions | undefined) {
  * disabled, and transparent while `ghost` or painted by `field.disabled.face`.
  */
 function fieldEdge(o: FieldLookOptions | undefined): string {
-  const { invalid, ghost, disabled, flat } = fieldFlags(o);
+  const { invalid, ghost, soft, disabled, flat } = fieldFlags(o);
   if (invalid) return wellEdgeClasses({ rest: 'border-destructive', invalid });
-  if (ghost) return wellEdgeClasses({ rest: 'border-transparent' });
+  if (ghost || (soft && !flat))
+    return wellEdgeClasses({ rest: 'border-transparent' });
   if (disabled && feedback.disabled.replaceFace) {
     return wellEdgeClasses({ rest: 'border-transparent' });
   }
@@ -175,14 +230,14 @@ export function insetShade(): ViewStyle {
   return shadow === 'none' ? {} : { boxShadow: shadow };
 }
 
-/** A field with the keys: the theme's focus ground (a ghost field keeps none) and focus edge. */
+/** A field with the keys: the theme's focus ground (ghost and soft keep their resting fill) and focus edge. */
 function fieldFocus(o: FieldLookOptions | undefined): ViewStyle {
-  const { invalid, ghost } = fieldFlags(o);
+  const { invalid, ghost, soft } = fieldFlags(o);
   const field = fieldDrawn(control('field'));
   const tone = fieldFocusTone(field, invalid);
   if (terminal) return { borderColor: tone };
   return {
-    ...(ghost ? {} : fieldFocusFace(field)),
+    ...(ghost || soft ? {} : fieldFocusFace(field)),
     ...fieldFocusEdge(field, tone),
   };
 }
@@ -192,17 +247,19 @@ function fieldFocus(o: FieldLookOptions | undefined): ViewStyle {
  * focus ring and inset shade. `fieldLook` adds the row; `inputLook` spreads this under the text.
  */
 export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
-  const { invalid, ghost, disabled, flat, focused } = fieldFlags(o);
+  const { invalid, ghost, soft, disabled, flat, focused } = fieldFlags(o);
   const field = fieldDrawn(control('field'));
   // A theme that states the ground a field that cannot be used turns over to draws the whole box in
   // it (edge and all) rather than fading it, as WinUI's disabled brushes do.
   const off = !ghost && disabled ? disabledFace() : null;
   const face = ghost
     ? { backgroundColor: 'transparent' }
-    : { backgroundColor: field.face };
-  // Recessed while editable; a read-only, disabled or ghost field lies flat. Under the focus,
+    : soft
+      ? { backgroundColor: field.softFace }
+      : { backgroundColor: field.face };
+  // Recessed while editable; a read-only, disabled, soft or ghost field lies flat. Under the focus,
   // whose ring or line takes the shadow over.
-  const shade = off || flat || ghost ? undefined : field.shadow;
+  const shade = off || flat || ghost || soft ? undefined : field.shadow;
   const restEdge: ViewStyle =
     field.width === 0 || off
       ? fieldShade(shade)
@@ -212,7 +269,9 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
           ? { borderColor: 'transparent' }
           : flat
             ? { borderColor: colors.line }
-            : fieldRestEdge(field, shade);
+            : soft
+              ? { borderColor: 'transparent' }
+              : fieldRestEdge(field, shade);
   const tone = fieldFocusTone(field, invalid);
   const ringInit: ViewStyle = terminal
     ? {}
@@ -231,10 +290,10 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
     ...ringInit,
     transitionProperty: reduceMotion()
       ? 'none'
-      : field.hoverFace || field.focusFace
+      : field.hoverFace || field.focusFace || (soft && field.softHoverFace)
         ? 'border-color, background-color, opacity'
         : 'border-color, opacity',
-    ...cssMotion(motion.state),
+    ...cssMotion(motion.instant),
   };
 }
 
@@ -255,11 +314,16 @@ export function fieldLook(o?: FieldLookOptions) {
   // The focus edge's remainder: the same style whether the ring follows the field or what is in it.
   const focusRest = (): ViewStyle =>
     terminal ? fieldFocus(o) : (lookClasses(fieldFocus(o), state).rest ?? {});
-  // The hover fill and edge: none while the field has the keys, is invalid, ghost, disabled or flat.
+  // The hover fill and edge: none while the field has the keys, is invalid, ghost, disabled or flat;
+  // a soft field deepens its own fill and never draws an edge.
   const hover = (): ViewStyle | undefined => {
-    const { invalid, ghost, disabled, flat, focused } = fieldFlags(o);
+    const { invalid, ghost, soft, disabled, flat, focused } = fieldFlags(o);
     if (focused || invalid || ghost || disabled || flat) return undefined;
     const field = fieldDrawn(control('field'));
+    if (soft) {
+      if (!field.softHoverFace || read(o?.hasKeys)) return undefined;
+      return { backgroundColor: field.softHoverFace };
+    }
     const { hoverFace } = field;
     if (hoverFace && read(o?.hasKeys)) return undefined;
     const edge =
@@ -300,10 +364,6 @@ export function fieldLook(o?: FieldLookOptions) {
     get focusWithinStyle(): ViewStyle {
       return focusRest();
     },
-    get disabledStyle(): ViewStyle {
-      // A box drawn over to the disabled brushes dims nothing: its fill and its ink are the theme's.
-      return lookClasses(disabledFade(), 'disabled').rest ?? {};
-    },
   };
 }
 
@@ -311,6 +371,8 @@ export function fieldLook(o?: FieldLookOptions) {
 export interface FieldTextOptions {
   /** Several lines: a least height and the padding above and below instead of a set height. */
   multiline?: boolean;
+  /** The field's step: `sm`, `md` or `lg`. */
+  size?: FieldSize;
   /** Inside a `fieldLook` well, whose 1-point edge is part of the field's height: the text is that much shorter, so the
    * whole field is as tall as a lone input, a select or a number input. */
   inWell?: boolean;
@@ -347,6 +409,7 @@ export function fieldTextClass(o?: FieldTextOptions): string {
  */
 export function fieldText(o?: FieldTextOptions): InputStyle {
   const field = fieldDrawn(control('field'));
+  const size = fieldSize(o?.size);
   // The well's edge above and below (0, 1, or 2 points depending on the theme's edges).
   const edge = o?.inWell && !terminal ? fieldEdgeThickness(field) : 0;
   const box = terminal
@@ -360,23 +423,23 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
     : o?.multiline
       ? pointer
         ? {
-            minHeight: fieldSize.height - edge,
+            minHeight: size.height - edge,
             // density: NSH Gallery's multiline room, 7 points above and below with a pointer (a
             // field's text sits 10 in).
             paddingTop: 7 - edge / 2,
             paddingBottom: 7 - edge / 2,
           }
         : {
-            minHeight: fieldSize.height - edge,
+            minHeight: size.height - edge,
             // density: 13 points above and below on touch, under a field's 14-point text room.
             paddingTop: 13 - edge / 2,
             paddingBottom: 13 - edge / 2,
           }
-      : { height: fieldSize.height - edge };
+      : { minHeight: size.height - edge };
   return {
     flex: 1,
-    paddingHorizontal: fieldSize.pad,
-    fontSize: fieldSize.font,
+    paddingHorizontal: size.pad,
+    fontSize: size.font,
     placeholderColor: colors.mutedForeground,
     caretColor: colors.primaryInk,
     selectionColor: colors.primaryInk,
@@ -393,12 +456,15 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
  * runtime. The ground is `timeFieldStyle`, which a class cannot name (`field.face` depends on the mode and the
  * token expression).
  */
-export function timeFieldClass(): string {
+export function timeFieldClass(size: FieldSize = 'md'): string {
   const field = control('field');
+  const metrics = fieldSize(size);
   return [
-    // density: NSH Gallery's time well, 32 points high and 8 in with a pointer, 44 and 12 on touch;
-    // the terminal's is one character row, two columns in.
-    terminal ? 'h-4 px-2' : pointer ? 'h-8 px-2' : 'h-11 px-3',
+    // density: the terminal's is one character row, two columns in; elsewhere the field's height,
+    // and NSH Gallery's time well inset (8 points with a pointer, 12 on touch) moved by the step.
+    terminal
+      ? 'h-4 px-2'
+      : `min-h-[${metrics.height}px] px-[${(pointer ? 8 : 12) + fieldPadStep(size)}px]`,
     fieldCornerClass(field),
     'items-center',
     fieldEdgeClass(field),

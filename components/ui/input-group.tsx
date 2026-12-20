@@ -21,9 +21,11 @@ import { t } from 'nsh/i18n';
 
 import {
   fieldLook,
+  type FieldSize,
   fieldSize,
   fieldText,
   fieldTextClass,
+  type InputVariant,
   keyboardAppearance,
 } from '../../lib/ui/field-look';
 import {
@@ -58,8 +60,8 @@ import type { InputChangeReason } from './input';
 export type InputGroupAddonAlign =
   'inline-start' | 'inline-end' | 'block-start' | 'block-end';
 
-/** shadcn's sizes for a button inside a group: `xs`, `sm`, and the same two as a square. */
-export type InputGroupButtonSize = 'xs' | 'sm' | 'icon-xs' | 'icon-sm';
+/** A group button's size: `md` the middle, `sm` and `lg` the steps under and over it. */
+export type InputGroupButtonSize = 'sm' | 'md' | 'lg';
 
 /**
  * A group's frame: a field around a control and its addons, as `InputGroup` draws it. Every
@@ -70,6 +72,14 @@ export type InputGroupProps = ViewProps & {
    * @default false
    */
   invalid?: boolean;
+  /** The group's step: `sm`, `md` or `lg`, shared by its control, addons and buttons.
+   * @default "md"
+   */
+  size?: FieldSize;
+  /** The frame's variant: `default` the field's fill and edge, `soft` a faint fill with no resting edge, `ghost` nothing at rest; all keep the focus edge.
+   * @default "default"
+   */
+  variant?: InputVariant;
 };
 
 /**
@@ -141,16 +151,16 @@ export type InputGroupTextProps = Omit<ViewProps, 'children'> & {
 };
 
 /**
- * A `Button` for a group. Every button prop passes through but `size`, which takes shadcn's sizes
- * for a group's button on this library's scale: `xs` is a `sm` button (24 points high with a
- * pointer, 36 on a touch screen), `sm` a `default` one (28 / 40), and `icon-xs` / `icon-sm` a
- * square of that height with no side padding. `variant` is a button's, `ghost` unless set, and the
- * style props go over the look's. A string child is the label; an icon alone needs an
- * `accessibilityLabel`.
+ * A `Button` for a group. Every button prop passes through but `size`, which takes the group's
+ * three tiers: `md` is a `sm` button (24 points high with a pointer, 36 on a touch screen),
+ * `lg` a `md` one (28 / 40), and `sm` sits one step under `md` by the same difference
+ * (20 / 32). With an `icon` and no children it is a square of that height with no side padding.
+ * `variant` is a button's, `ghost` unless set, and the style props go over the look's. A string
+ * child is the label; an icon alone needs an `accessibilityLabel`.
  */
 export type InputGroupButtonProps = Omit<ButtonProps, 'size' | 'variant'> & {
-  /** Default `xs`.
-   * @default "xs"
+  /** Default `md`.
+   * @default "md"
    */
   size?: InputGroupButtonSize;
   /** Default `ghost`: the button sits inside the field's frame.
@@ -160,7 +170,7 @@ export type InputGroupButtonProps = Omit<ButtonProps, 'size' | 'variant'> & {
 };
 
 /**
- * The clear button of a group: an `icon-xs` ghost button with the X glyph, in an
+ * The clear button of a group: a square ghost button with the X glyph, in an
  * `InputGroupAddon`. It shows only while the group's control has text; a press empties the control
  * through its `onValueChange` (`reason: "clearPress"`) and puts the keys back in it. While it is
  * in the group, Escape in a filled control empties it the same way (`reason: "escapeKey"`).
@@ -182,6 +192,7 @@ export type InputClearProps = Omit<
 export function InputGroup(props: InputGroupProps) {
   const [, rest] = split(props, [
     'invalid',
+    'variant',
     'class',
     'classList',
     'style',
@@ -189,6 +200,7 @@ export function InputGroup(props: InputGroupProps) {
     'focusWithinStyle',
     'disabledStyle',
     'accessibilityState',
+    'size',
     'onFocusIn',
     'onFocusOut',
     'children',
@@ -202,9 +214,11 @@ export function InputGroup(props: InputGroupProps) {
     disabled: () => !!props.disabled,
   });
   const look = inputGroupLook({
+    variant: () => props.variant,
     invalid: field.invalid,
     disabled: field.disabled,
     hasKeys: () => hasKeys(),
+    size: () => props.size,
   });
   // Both read the control where they are called, so a control that registers itself after the
   // clear part still empties and focuses.
@@ -223,7 +237,15 @@ export function InputGroup(props: InputGroupProps) {
   };
   return (
     <InputGroupContext.Provider
-      value={{ input, control, clearPart, hasText, clearText, locked }}
+      value={{
+        input,
+        control,
+        clearPart,
+        hasText,
+        clearText,
+        locked,
+        size: () => props.size ?? 'md',
+      }}
     >
       {/* The row wraps: a `block-start` or `block-end` addon is as wide as the group, so it takes
           a line of its own, above or below the control's (`InputGroup`). */}
@@ -254,7 +276,7 @@ export function InputGroup(props: InputGroupProps) {
           look.focusWithinStyle,
           props.focusWithinStyle ?? null,
         ]}
-        disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
+        disabledStyle={props.disabledStyle ?? null}
       >
         {props.children}
       </View>
@@ -262,7 +284,7 @@ export function InputGroup(props: InputGroupProps) {
   );
 }
 
-/** One line in a group. A `FieldLabel`'s text names it, and its field's description or error describes it. */
+/** A control in a group; `multiline` gives it several lines. A `FieldLabel`'s text names it, and its field's description or error describes it. */
 export function InputGroupInput(props: InputGroupInputProps) {
   const group = useInputGroup();
   const [, rest] = split(props, [
@@ -280,7 +302,10 @@ export function InputGroupInput(props: InputGroupInputProps) {
     'accessibilityDescribedBy',
     'accessibilityState',
   ]);
-  const look = inputGroupControlLook({ multiline: () => !!props.multiline });
+  const look = inputGroupControlLook({
+    multiline: () => !!props.multiline,
+    size: group.size,
+  });
   const text = createControllable<string, InputChangeReason>({
     get value() {
       return props.value;
@@ -335,7 +360,7 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
     'accessibilityDescribedBy',
     'accessibilityState',
   ]);
-  const look = inputGroupControlLook({ multiline: true });
+  const look = inputGroupControlLook({ multiline: true, size: group.size });
   const text = createControllable<string, InputChangeReason>({
     get value() {
       return props.value;
@@ -372,6 +397,206 @@ export function InputGroupTextarea(props: InputGroupTextareaProps) {
     />
   );
 }
+
+/** What sits before or after the control, on its line or on one of its own. */
+export function InputGroupAddon(props: InputGroupAddonProps) {
+  const group = useInputGroup();
+  const [, rest] = split(props, [
+    'align',
+    'class',
+    'classList',
+    'style',
+    'children',
+  ]);
+  return (
+    <View
+      focusable={false}
+      onPress={() => group.input()?.focus()}
+      {...rest}
+      class={props.class}
+      classList={props.classList}
+      style={[
+        inputGroupAddonLook(props.align, group.size()),
+        props.style ?? null,
+      ]}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/** A unit, a word, an icon beside a group's control. */
+export function InputGroupText(props: InputGroupTextProps) {
+  const group = useInputGroup();
+  const look = inputGroupTextLook(group.size);
+  const [, rest] = split(props, [
+    'class',
+    'classList',
+    'style',
+    'ref',
+    'children',
+  ]);
+  return (
+    <View
+      {...rest}
+      class={props.class}
+      classList={props.classList}
+      style={[look.style, props.style ?? null]}
+    >
+      <AsText class={look.labelClass} style={look.label}>
+        {props.children}
+      </AsText>
+    </View>
+  );
+}
+
+/** A button in a group: a trailing clear, a send. */
+export function InputGroupButton(props: InputGroupButtonProps) {
+  const group = useInputGroup();
+  const [, rest] = split(props, [
+    'size',
+    'class',
+    'classList',
+    'style',
+    'children',
+  ]);
+  // Read where it is drawn, so the button follows the group's step, its own `size` and an icon.
+  const size = () => props.size ?? group.size();
+  // children-lint: whether the button has a label; re-read when its children change.
+  const readKids = () => props.children;
+  const iconOnly = () => props.icon != null && readKids() == null;
+  return (
+    <Button
+      {...rest}
+      variant={props.variant ?? 'ghost'}
+      size={groupButtonSize(size())}
+      class={props.class}
+      classList={props.classList}
+      style={[groupButtonStyle(size(), iconOnly()), props.style ?? null]}
+    >
+      {readKids()}
+    </Button>
+  );
+}
+
+/** The clear button of a group: it shows while the control has text, empties it and returns the keys. */
+export function InputClear(props: InputClearProps) {
+  const group = useInputGroup();
+  // Escape clears only while a clear part is in the group (`clearOnEscape`).
+  group.clearPart.set(true);
+  cleanup(() => group.clearPart.set(false));
+  return (
+    <If when={group.hasText() && !group.locked()}>
+      <InputGroupButton
+        {...props}
+        variant="ghost"
+        icon={X}
+        accessibilityLabel={props.accessibilityLabel ?? t('ui.input.clear')}
+        onPress={() => {
+          group.clearText();
+          void props.onPress?.();
+        }}
+      />
+    </If>
+  );
+}
+
+// Shared input group primitives
+// The group's own control look, private: `InputGroupInput` and `InputGroupTextarea` wear it.
+
+/** Options of `inputGroupLook`. */
+interface InputGroupLookOptions {
+  /** The frame's variant: `default`, `soft` or `ghost`. */
+  variant?: Live<InputVariant | undefined>;
+  /** Edged in the danger tone, its focus edge too (a field the app rejects), as `Input`'s. */
+  invalid?: Live<boolean | undefined>;
+  /** Disabled: flat on the quieter edge, dimmed to half; what it holds is disabled with it. */
+  disabled?: Live<boolean | undefined>;
+  /** A control in the group has the keys (the group's `onFocusIn` / `onFocusOut`): `fieldLook`'s `hasKeys`. */
+  hasKeys?: Live<boolean | undefined>;
+  /** The group's step: `sm`, `md` or `lg`. */
+  size?: Live<FieldSize | undefined>;
+}
+
+/**
+ * A group's frame, as the props of the view holding its parts (spread them): the field's own look
+ * (`fieldLook`) — the field's fill, its 1-point edge, and while a control in it has the keys a
+ * 2-point edge in the accent with its ring; the danger tone while invalid; flat on the quieter
+ * edge and dimmed while disabled — as wide as the room it is given. Its parts sit in one row,
+ * wrapping so that a `block-start` or `block-end` addon takes a line of its own. Its corners are
+ * `shape.control`, or the radius `style` gives it (`style={{ borderRadius: 22 }}`), which the
+ * focus ring follows: the ring is drawn on the frame, not on the control.
+ */
+function inputGroupLook(o?: InputGroupLookOptions) {
+  const field = fieldLook({
+    variant: () => read(o?.variant),
+    invalid: () => !!read(o?.invalid),
+    disabled: () => !!read(o?.disabled),
+    hasKeys: () => !!read(o?.hasKeys),
+    size: () => read(o?.size),
+  });
+  return {
+    get class(): string {
+      return field.class;
+    },
+    get style(): ViewStyle {
+      return {
+        ...field.style,
+        width: '100%',
+        flexWrap: 'wrap',
+      };
+    },
+    get hoverStyle(): ViewStyle | undefined {
+      return field.hoverStyle;
+    },
+    get focusWithinStyle(): ViewStyle {
+      return field.focusWithinStyle;
+    },
+  };
+}
+
+/** Options of `inputGroupControlLook` (private: the group's own controls wear it). */
+interface InputGroupControlLookOptions {
+  /** Several lines: the content starts at the top and the group grows with it. */
+  multiline?: Live<boolean | undefined>;
+  /** The group's step: `sm`, `md` or `lg`. */
+  size?: Live<FieldSize | undefined>;
+}
+
+/**
+ * A group's control, as the props of the input in it (spread them): the field's text — its size,
+ * its padding, its placeholder, its caret and selection colors, and its ink as a class — and none
+ * of the frame: no fill, no edge and no focus ring, because the group around it draws them. Its
+ * height is a lone field's less the group's edge, so a group around one control is as tall as an
+ * `Input`.
+ */
+function inputGroupControlLook(o?: InputGroupControlLookOptions) {
+  return {
+    get class(): string {
+      return (
+        joinClass(
+          'bg-transparent',
+          fieldTextClass({
+            multiline: !!read(o?.multiline),
+            size: read(o?.size),
+          }),
+        ) ?? ''
+      );
+    },
+    get style(): InputStyle {
+      return {
+        ...fieldText({
+          multiline: !!read(o?.multiline),
+          inWell: true,
+          size: read(o?.size),
+        }),
+        ...controlOutline(),
+      };
+    },
+  };
+}
+
+// Private helpers & looks
 
 /**
  * Escape in a filled control empties it once, while the group holds an `InputClear`; further
@@ -426,211 +651,35 @@ function useGroupControl(
   return { ...control, state: () => controlAccessibilityState(field, props) };
 }
 
-/** What sits before or after the control, on its line or on one of its own. */
-export function InputGroupAddon(props: InputGroupAddonProps) {
-  const group = useInputGroup();
-  const [, rest] = split(props, [
-    'align',
-    'class',
-    'classList',
-    'style',
-    'children',
-  ]);
-  return (
-    <View
-      focusable={false}
-      onPress={() => group.input()?.focus()}
-      {...rest}
-      class={props.class}
-      classList={props.classList}
-      style={[inputGroupAddonLook(props.align), props.style ?? null]}
-    >
-      {props.children}
-    </View>
-  );
-}
-
-/** A unit, a word, an icon beside a group's control. */
-export function InputGroupText(props: InputGroupTextProps) {
-  const look = inputGroupTextLook;
-  const [, rest] = split(props, [
-    'class',
-    'classList',
-    'style',
-    'ref',
-    'children',
-  ]);
-  return (
-    <View
-      {...rest}
-      class={props.class}
-      classList={props.classList}
-      style={[look.style, props.style ?? null]}
-    >
-      <AsText class={look.labelClass} style={look.label}>
-        {props.children}
-      </AsText>
-    </View>
-  );
-}
-
-/** A button in a group: a trailing clear, a send. */
-export function InputGroupButton(props: InputGroupButtonProps) {
-  const [, rest] = split(props, [
-    'size',
-    'class',
-    'classList',
-    'style',
-    'children',
-  ]);
-  // Read where it is drawn, so the button follows `size`.
-  const size = () => props.size ?? 'xs';
-  return (
-    <Button
-      {...rest}
-      variant={props.variant ?? 'ghost'}
-      size={groupButtonSize(size())}
-      class={props.class}
-      classList={props.classList}
-      style={[squareStyle(size()), props.style ?? null]}
-    >
-      {props.children}
-    </Button>
-  );
-}
-
-/** The clear button of a group: it shows while the control has text, empties it and returns the keys. */
-export function InputClear(props: InputClearProps) {
-  const group = useInputGroup();
-  // Escape clears only while a clear part is in the group (`clearOnEscape`).
-  group.clearPart.set(true);
-  cleanup(() => group.clearPart.set(false));
-  return (
-    <If when={group.hasText() && !group.locked()}>
-      <InputGroupButton
-        {...props}
-        size="icon-xs"
-        variant="ghost"
-        icon={X}
-        accessibilityLabel={props.accessibilityLabel ?? t('ui.input.clear')}
-        onPress={() => {
-          group.clearText();
-          void props.onPress?.();
-        }}
-      />
-    </If>
-  );
-}
-
-// Shared input group primitives
-// The group's own control look, private: `InputGroupInput` and `InputGroupTextarea` wear it.
-
-/** Options of `inputGroupLook`. */
-interface InputGroupLookOptions {
-  /** Edged in the danger tone, its focus edge too (a field the app rejects), as `Input`'s. */
-  invalid?: Live<boolean | undefined>;
-  /** Disabled: flat on the quieter edge, dimmed to half; what it holds is disabled with it. */
-  disabled?: Live<boolean | undefined>;
-  /** A control in the group has the keys (the group's `onFocusIn` / `onFocusOut`): `fieldLook`'s `hasKeys`. */
-  hasKeys?: Live<boolean | undefined>;
-  /** More style (a radius, a padding, a width), over the look's. */
-  style?: Live<ViewStyle | undefined>;
-}
-
-/**
- * A group's frame, as the props of the view holding its parts (spread them): the field's own look
- * (`fieldLook`) — the field's fill, its 1-point edge, and while a control in it has the keys a
- * 2-point edge in the accent with its ring; the danger tone while invalid; flat on the quieter
- * edge and dimmed while disabled — as wide as the room it is given. Its parts sit in one row,
- * wrapping so that a `block-start` or `block-end` addon takes a line of its own. Its corners are
- * `shape.control`, or the radius `style` gives it (`style={{ borderRadius: 22 }}`), which the
- * focus ring follows: the ring is drawn on the frame, not on the control.
- */
-function inputGroupLook(o?: InputGroupLookOptions) {
-  const field = fieldLook({
-    invalid: () => !!read(o?.invalid),
-    disabled: () => !!read(o?.disabled),
-    hasKeys: () => !!read(o?.hasKeys),
-  });
-  return {
-    get class(): string {
-      return field.class;
-    },
-    get style(): ViewStyle {
-      return {
-        ...field.style,
-        width: '100%',
-        flexWrap: 'wrap',
-        ...read(o?.style),
-      };
-    },
-    get hoverStyle(): ViewStyle | undefined {
-      return field.hoverStyle;
-    },
-    get focusWithinStyle(): ViewStyle {
-      return field.focusWithinStyle;
-    },
-    get disabledStyle(): ViewStyle {
-      return field.disabledStyle;
-    },
-  };
-}
-
-/** Options of `inputGroupControlLook` (private: the group's own controls wear it). */
-interface InputGroupControlLookOptions {
-  /** Several lines: the content starts at the top and the group grows with it. */
-  multiline?: Live<boolean | undefined>;
-  /** More style (a width, a text style), over the look's. */
-  style?: Live<InputStyle | undefined>;
-}
-
-/**
- * A group's control, as the props of the input in it (spread them): the field's text — its size,
- * its padding, its placeholder, its caret and selection colors, and its ink as a class — and none
- * of the frame: no fill, no edge and no focus ring, because the group around it draws them. Its
- * height is a lone field's less the group's edge, so a group around one control is as tall as an
- * `Input`.
- */
-function inputGroupControlLook(o?: InputGroupControlLookOptions) {
-  return {
-    get class(): string {
-      return (
-        joinClass(
-          'bg-transparent',
-          fieldTextClass({ multiline: !!read(o?.multiline) }),
-        ) ?? ''
-      );
-    },
-    get style(): InputStyle {
-      return {
-        ...fieldText({ multiline: !!read(o?.multiline), inWell: true }),
-        ...controlOutline(),
-        ...read(o?.style),
-      };
-    },
-  };
-}
-
-// Private helpers & looks
-
-/** What a group-button size takes from this library's scale: `xs` and `icon-xs` are a `sm`
- * button's height (24 points with a pointer, 36 on a touch screen), `sm` and `icon-sm` a
- * `default` one's (28 / 40). */
+/** What a group-button size takes from this library's scale: `md` is a `sm` button's
+ * height (24 points with a pointer, 36 on a touch screen) and `lg` a `md` one's (28 / 40). */
 function groupButtonSize(size: InputGroupButtonSize): ButtonSize {
-  return size === 'sm' || size === 'icon-sm' ? 'default' : 'sm';
+  return size === 'lg' ? 'md' : 'sm';
 }
 
-/** A square group button (`icon-xs`, `icon-sm`): the height of the button it takes, no side padding. */
-function squareStyle(size: InputGroupButtonSize): ViewStyle | null {
-  return size.startsWith('icon')
-    ? {
-        width:
-          groupButtonSize(size) === 'default'
-            ? controlHeight.md
-            : controlHeight.sm,
-        paddingHorizontal: 0,
-      }
-    : null;
+/** A group button's height: `md` and `lg` are the button heights they map to, and `sm`
+ * sits one symmetric step under `md` by the `md` → `lg` difference (20 / 32 from
+ * 24 / 36 and 28 / 40).
+ *
+ * density: the step under `sm` has no button size of its own, so the difference is extrapolated.
+ */
+function groupButtonHeight(size: InputGroupButtonSize): number {
+  if (size === 'sm') return 2 * controlHeight.sm - controlHeight.md;
+  return groupButtonSize(size) === 'md' ? controlHeight.md : controlHeight.sm;
+}
+
+/** A group button's geometry over the button look: the extrapolated `sm` height, and a square
+ * with no side padding for an icon without a label. */
+function groupButtonStyle(
+  size: InputGroupButtonSize,
+  iconOnly: boolean,
+): ViewStyle | null {
+  const height = groupButtonHeight(size);
+  const style: ViewStyle = {
+    ...(size === 'sm' ? { minHeight: height } : null),
+    ...(iconOnly ? { width: height, paddingHorizontal: 0 } : null),
+  };
+  return Object.keys(style).length === 0 ? null : style;
 }
 
 /** What a group's parts share: its control, so a press on an addon puts the keys in it. */
@@ -647,6 +696,8 @@ type InputGroupContextValue = {
   clearText: () => void;
   /** The control or its group takes no change: disabled, or `readOnly`. */
   locked: () => boolean;
+  /** The group's step: `sm`, `md` or `lg`. */
+  size: () => FieldSize;
 };
 
 /** What a group's control registers for its `InputClear`. */
@@ -682,14 +733,15 @@ function hold(
 
 /**
  * An addon's look: a row (an icon by a word) that keeps its size beside the control, with
- * `fieldSize.pad` between its content and the frame's edge on the side it faces — the control
+ * `fieldSize(size).pad` between its content and the frame's edge on the side it faces — the control
  * keeps its own padding on its side, as shadcn's do. A block addon spans its line, inset the
  * same on both sides, with the padding above (or below) that separates it from the control.
  */
 function inputGroupAddonLook(
   align: InputGroupAddonAlign = 'inline-start',
+  size: FieldSize = 'md',
 ): ViewStyle {
-  const pad = addonPad();
+  const pad = addonPad(size);
   const row: ViewStyle = {
     flexShrink: 0,
     flexDirection: 'row',
@@ -724,27 +776,29 @@ interface InputGroupTextLook {
 }
 
 /** A group's text (a unit, a word beside an icon): a row in the field's type, muted. */
-const inputGroupTextLook: InputGroupTextLook = {
-  get style(): ViewStyle {
-    return {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: addonGap(),
-    };
-  },
-  get label(): TextStyle {
-    return { fontSize: fieldSize.font };
-  },
-  get labelClass(): string {
-    return inkClass(colors.mutedForeground);
-  },
-};
+function inputGroupTextLook(size: () => FieldSize): InputGroupTextLook {
+  return {
+    get style(): ViewStyle {
+      return {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: addonGap(),
+      };
+    },
+    get label(): TextStyle {
+      return { fontSize: fieldSize(size()).font };
+    },
+    get labelClass(): string {
+      return inkClass(colors.mutedForeground);
+    },
+  };
+}
 
 // Terminal
 
 /** The padding an addon keeps against the frame: the field's, or one column in the terminal. */
-function addonPad(): number {
-  return terminal ? metrics.control.padding : fieldSize.pad;
+function addonPad(size: FieldSize = 'md'): number {
+  return terminal ? metrics.control.padding : fieldSize(size).pad;
 }
 
 /** The gap inside an addon: 6 points, none in the terminal (the grid is the gap). */

@@ -68,8 +68,7 @@ export type CollapsibleTriggerProps = {
    * The chevron at its trailing edge: `along` (default) points along the row and turns down as it
    * opens, `down` points down and turns up like an accordion's, for a collapsible that reads as a
    * section of one.
-
-    * @default "along"
+   * @default "along"
    */
   chevron?: 'along' | 'down';
   /** The row takes no presses and dims; the content stays. */
@@ -168,7 +167,7 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
         look.focusVisibleStyle,
         props.focusVisibleStyle ?? null,
       ]}
-      disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
+      disabledStyle={props.disabledStyle ?? null}
     >
       <RowDivider row={look.row} testID={partTestID(props.testID, 'divider')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', flexGrow: 1 }}>
@@ -205,6 +204,7 @@ export function CollapsibleContent(props: CollapsibleContentProps) {
     'panel',
   ]);
   const panel = props.panel;
+  // motion: nsh/base reveals the panel's height on a spring; height is not a transform.
   return (
     <BaseCollapsible
       {...rest}

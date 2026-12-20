@@ -1,5 +1,4 @@
 import { base } from '../lib/ui/base';
-import { GLASS_EDGE } from '../lib/ui/materials';
 /**
  * Windows 11 WinUI 3 as a sparse Theme v7 override over `base` (`docs/theme.md`).
  */
@@ -9,6 +8,12 @@ import { defineTheme } from '../lib/ui/schema';
 const sheen = {
   light: [{ y: 1, blur: 0, color: 'oklch(1 0 0 / 0.6)' }],
   dark: [{ y: 1, blur: 0, color: 'oklch(1 0 0 / 0.09)' }],
+} as const;
+
+/** `SurfaceStrokeColorFlyout` (`Common_themeresources_any.xaml`): light `#0F000000`, dark `#33000000`. */
+const FLYOUT_STROKE = {
+  light: 'oklch(0 0 0 / 0.059)',
+  dark: 'oklch(0 0 0 / 0.2)',
 } as const;
 
 /** WinUI's `ControlFillColorDefault`, as an opaque face over the page. */
@@ -28,6 +33,18 @@ const subtleFill = {
 export const winui = defineTheme({
   id: 'winui',
   label: 'WinUI 3',
+  accent: 'system',
+  window: {
+    backdrop: 'window',
+    // NavigationView's content grid over Mica: LayerFillColorDefault (`#FFFFFF80` light,
+    // `#3A3A3A4C` dark), CardStrokeColorDefault (`#0000000F` light, `#FFFFFF0D` dark), and the
+    // overlay corner radius (8).
+    content: {
+      face: { light: 'oklch(1 0 0 / 0.502)', dark: 'oklch(0.348 0 0 / 0.298)' },
+      corner: 8,
+      edge: { light: 'oklch(0 0 0 / 0.059)', dark: 'oklch(1 0 0 / 0.051)' },
+    },
+  },
   extends: base,
   tokens: {
     radius: { control: 4, container: 8, modal: 8, curve: 'circular' },
@@ -135,15 +152,17 @@ export const winui = defineTheme({
       dark: { border: 'oklch(0 0 0 / 0.102)' },
     },
     chrome: {
-      glass: { level: 'regular' },
+      material: { blur: 'thick' },
       light: {
         background: 'oklch(0.93911 0 0)',
-        border: GLASS_EDGE.light,
+        border: null,
+        borderBottom: null,
         sheen: sheen.light,
       },
       dark: {
         background: 'oklch(0.2178 0 0)',
-        border: GLASS_EDGE.dark,
+        border: null,
+        borderBottom: null,
         sheen: sheen.dark,
       },
     },
@@ -171,47 +190,46 @@ export const winui = defineTheme({
         borderTop: 'oklch(1 0 0 / 0.094)',
       },
     },
-    // Flyouts, dialogs and tooltips: one stroke (`SurfaceStrokeColorFlyoutBrush`), no top sheen.
+    // Flyouts, dialogs and tooltips: one stroke (`SurfaceStrokeColorFlyoutBrush`, `FLYOUT_STROKE`), no top
+    // sheen: a dark hairline, not the glass chrome's white one.
     overlay: {
-      glass: { level: 'regular' },
-      light: { border: GLASS_EDGE.light },
-      dark: { border: GLASS_EDGE.dark },
+      material: { blur: 'regular' },
+      light: { border: FLYOUT_STROKE.light },
+      dark: { border: FLYOUT_STROKE.dark },
     },
     modal: {
-      glass: { level: 'thick' },
-      light: { background: 'background', border: GLASS_EDGE.light },
-      dark: { background: 'background', border: GLASS_EDGE.dark },
+      material: { blur: 'thick' },
+      light: { background: 'background', border: FLYOUT_STROKE.light },
+      dark: { background: 'background', border: FLYOUT_STROKE.dark },
     },
     hint: {
-      glass: { level: 'regular' },
+      material: { blur: 'regular' },
       shadow: 'md',
-      light: { background: 'popover', border: GLASS_EDGE.light },
-      dark: { background: 'popover', border: GLASS_EDGE.dark },
+      light: { background: 'popover', border: FLYOUT_STROKE.light },
+      dark: { background: 'popover', border: FLYOUT_STROKE.dark },
     },
     glass: {
+      material: { blur: 'thin' },
       shadow: null,
-      light: {
-        background: 'popover',
-        border: GLASS_EDGE.light,
-        sheen: sheen.light,
-      },
-      dark: {
-        background: 'popover',
-        border: GLASS_EDGE.dark,
-        sheen: sheen.dark,
-      },
+      light: { sheen: sheen.light },
+      dark: { background: 'popover', sheen: sheen.dark },
     },
     primary: {
       shadow: null,
+      // WinUI's accent rims follow primary.
       light: {
         gradient: null,
-        border: 'oklch(0.52768 0.14982 252.341)',
-        borderBottom: 'oklch(0.34485 0.10621 252.962)',
+        border:
+          'oklch(from {primary} calc(l + 0.03621) calc(c - 0.00977) calc(h - 2.253))',
+        borderBottom:
+          'oklch(from {primary} calc(l - 0.14662) calc(c - 0.05338) calc(h - 1.632))',
       },
       dark: {
         gradient: null,
-        border: 'oklch(0.81732 0.11439 230)',
-        borderBottom: 'oklch(0.7208 0.10826 230.667)',
+        border:
+          'oklch(from {primary} calc(l + 0.01329) calc(c - 0.0076) calc(h - 0.822))',
+        borderBottom:
+          'oklch(from {primary} calc(l - 0.08323) calc(c - 0.01373) calc(h - 0.155))',
       },
     },
   },
@@ -248,13 +266,16 @@ export const winui = defineTheme({
       },
       primary: {
         opacity: 1,
+        // AccentFillColorTertiary / TextOnAccentFillColorSecondary follow primary.
         background: {
-          light: 'oklch(0.5773 0.13223 250.006)',
-          dark: 'oklch(0.70029 0.10192 230.522)',
+          light:
+            'oklch(from {primary} calc(l + 0.08583) calc(c - 0.02736) calc(h - 4.588))',
+          dark: 'oklch(from {primary} calc(l - 0.10374) calc(c - 0.02007) calc(h - 0.3))',
         },
         foreground: {
-          light: 'oklch(0.87245 0.03754 247.003)',
-          dark: 'oklch(0.42706 0.05878 229.834)',
+          light:
+            'oklch(from {primary} calc(l + 0.38098) calc(c - 0.12205) calc(h - 7.591))',
+          dark: 'oklch(from {primary} calc(l - 0.37697) calc(c - 0.06321) calc(h - 0.988))',
         },
       },
     },
@@ -283,10 +304,14 @@ export const winui = defineTheme({
     passive: { pressedOpacity: 1 },
   },
   motion: {
-    state: { duration: 83, easing: 'decelerate' },
+    // WinUI 3 / Fluent motion: duration Faster 83ms, Fast 167ms, Normal 250ms, Slow 333ms,
+    // Slower 500ms; curves decelerate and point-to-point.
+    // Source: learn.microsoft.com/windows/apps/design/motion/timing-and-easing.
+    instant: { duration: 83, easing: 'decelerate' },
     fast: { duration: 167, easing: 'point-to-point' },
-    default: { duration: 250, easing: 'decelerate' },
+    base: { duration: 250, easing: 'decelerate' },
     slow: { duration: 333, easing: 'decelerate' },
+    slower: { duration: 500, easing: 'decelerate' },
     // zeta = damping / (2 * sqrt(stiffness * mass)) stays at or above 1: no overshoot.
     spring: { stiffness: 500, damping: 46 },
     springs: {
@@ -299,6 +324,10 @@ export const winui = defineTheme({
       dialogEnter: { fromScale: 1.05, spring: 'bouncy' },
       indicatorGlide: { spring: 'snappy' },
       reveal: { spring: 'smooth' },
+      spin: { duration: 1200, easing: 'linear' },
+      pulse: { duration: 1600, easing: 'in-out-cubic' },
+      sweep: { duration: 1200, easing: 'in-out-cubic' },
+      shake: { duration: 380, easing: 'out-cubic' },
       themeSwitch: { duration: 167 },
     },
   },
@@ -314,6 +343,18 @@ export const winui = defineTheme({
       trigger: 'button',
       // TextBox: ControlFillColorDefault, Secondary under the pointer, InputActive with the keys.
       face: controlFill,
+      // ControlFillColorSecondary: light `#F9F9F980` (white at 50%), dark `#FFFFFF0F`;
+      // ControlFillColorTertiary under the pointer: light `#F9F9F98C`, dark `#FFFFFF12`.
+      soft: {
+        face: {
+          light: 'oklch(0.984 0 0 / 0.502)',
+          dark: 'oklch(1 0 0 / 0.059)',
+        },
+        hover: {
+          light: 'oklch(0.984 0 0 / 0.549)',
+          dark: 'oklch(1 0 0 / 0.071)',
+        },
+      },
       // TextBox draws no inner shadow.
       shade: 'none',
       hover: {
@@ -406,16 +447,17 @@ export const winui = defineTheme({
     list: {
       item: {
         // WinUI's ListViewItemBackgroundSelected is SubtleFillColorSecondary (`subtleFill`).
-        // Its 3px accent selection pill is a separate presenter visual, not this fill slot (left
-        // undone). The transient highlight uses a stepped neutral state layer so it differs from
-        // the selected fill; pointer-over keeps the same subtle fill as WinUI's list item.
+        // The selected row's 3px accent pill is the picker row's own mark. The transient highlight
+        // uses a stepped neutral state layer so it differs from the selected fill; pointer-over
+        // keeps the same subtle fill as WinUI's list item.
         // https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml
         highlight: { color: 'foreground', alpha: 0.08 },
         selected: subtleFill,
         hover: subtleFill,
-        edge: 'none',
+        selectedMark: 'pill',
+        rowHeight: { pointer: { title: 36 } },
       },
-      option: { highlight: { color: 'foreground', alpha: 0.08 }, edge: 'none' },
+      option: { highlight: { color: 'foreground', alpha: 0.08 } },
     },
     tabs: {
       // WinUI's strip keeps the base's well face and its inset shade: only the gallery's strip

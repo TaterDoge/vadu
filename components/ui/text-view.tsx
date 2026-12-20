@@ -12,15 +12,13 @@ import {
   type TextViewRef,
 } from 'nsh/base';
 
-/** A node a document draws through `renderCustom`, from `nsh/base`. */
-export type { TextViewCustomNode } from 'nsh/base';
-
 import {
   joinClass,
   mergeClasses,
   selectionClass,
   strokeWidthClass,
 } from '../../lib/ui/look';
+import { loopMotionStyle } from '../../lib/ui/motion';
 import { stroke } from '../../lib/ui/theme';
 import { partTestID } from '../../lib/ui/utils';
 
@@ -38,6 +36,9 @@ export type { TextViewClasses };
 
 /** An image of a document (`renderImage`, `onImagePress`), from `nsh/base`. */
 export type { TextViewImage };
+
+/** A node a document draws through `renderCustom`, from `nsh/base`. */
+export type { TextViewCustomNode } from 'nsh/base';
 
 /** A text view's ref, from `nsh/base`. */
 export type { TextViewRef };
@@ -80,8 +81,14 @@ export type TextViewCaretProps = ViewProps;
  * (a reply that has not started).
  */
 export function TextViewCaret(props: TextViewCaretProps) {
-  const [, rest] = split(props, ['class']);
-  return <View {...rest} class={joinClass(textViewCaretClass, props.class)} />;
+  const [, rest] = split(props, ['class', 'style']);
+  return (
+    <View
+      {...rest}
+      class={joinClass(textViewCaretClass, props.class)}
+      style={[loopMotionStyle('pulse'), props.style ?? null]}
+    />
+  );
 }
 
 // Private helpers & looks
@@ -111,5 +118,4 @@ const textViewClasses: TextViewClasses = {
 /** A streaming `TextView`'s caret: a primary-colored block a line high that pulses, standing still
  * (the block itself, no pulse) when the user asks for less motion. Its corner is its own small
  * fixed geometry (an 8-point-wide block), not a theme tier. */
-const textViewCaretClass =
-  'ml-0.5 h-4 w-2 animate-pulse rounded-[4px] bg-primary-ink motion-reduce:animate-none';
+const textViewCaretClass = 'ml-0.5 h-4 w-2 rounded-[4px] bg-primary-ink';

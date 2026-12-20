@@ -24,6 +24,7 @@ const elevation = {
 export const material = defineTheme({
   id: 'material',
   label: 'Material',
+  accent: 'system',
   extends: base,
   tokens: {
     radius: { control: 4, modal: 28, curve: 'circular' },
@@ -114,11 +115,13 @@ export const material = defineTheme({
     chrome: {
       light: {
         background: 'oklch(0.96728 0.01181 313.217)',
-        border: 'transparent',
+        border: null,
+        borderBottom: null,
       },
       dark: {
         background: 'oklch(0.22652 0.00999 303.714)',
-        border: 'transparent',
+        border: null,
+        borderBottom: null,
       },
     },
     inset: { background: 'popover', border: 'muted-foreground', shadow: null },
@@ -167,7 +170,7 @@ export const material = defineTheme({
       },
     },
     glass: {
-      glass: null,
+      material: null,
       shadow: 'lg',
       elevation: 3,
       dark: {
@@ -231,10 +234,14 @@ export const material = defineTheme({
     passive: { restOpacity: 0.38, pressedOpacity: 1 },
   },
   motion: {
-    state: { duration: 100, easing: 'standard' },
+    // Material 3 motion tokens: duration short2 100, short3 150, medium1 250, medium4 400, long2 500;
+    // easing standard cubic-bezier(0.2, 0, 0, 1), emphasized-decelerate cubic-bezier(0.05, 0.7, 0.1, 1).
+    // Source: m3.material.io/styles/motion/easing-and-duration/tokens-specs.
+    instant: { duration: 100, easing: 'standard' },
     fast: { duration: 150, easing: 'standard' },
-    default: { duration: 250, easing: 'standard' },
+    base: { duration: 250, easing: 'standard' },
     slow: { duration: 400, easing: 'emphasized-decelerate' },
+    slower: { duration: 500, easing: 'emphasized-decelerate' },
     spring: { stiffness: 380, damping: 32 },
     springs: {
       snappy: { stiffness: 520, damping: 32 },
@@ -251,6 +258,10 @@ export const material = defineTheme({
       },
       indicatorGlide: { spring: 'snappy' },
       reveal: { spring: 'smooth' },
+      spin: { duration: 1000, easing: 'linear' },
+      pulse: { duration: 1600, easing: 'in-out-cubic' },
+      sweep: { duration: 1000, easing: 'in-out-cubic' },
+      shake: { duration: 300, easing: 'out-cubic' },
       themeSwitch: { kind: 'radial-wipe', duration: 320 },
     },
   },
@@ -269,7 +280,12 @@ export const material = defineTheme({
       field: { corner: 8, face: 'none', edge: 'border' },
     },
     field: {
+      // M3 exposed dropdown / picker triggers rest as the outlined button (transparent container,
+      // 1dp Outline edge, 4 corner); plain inputs keep the field recipe.
+      trigger: 'button',
       face: 'muted',
+      // M3's secondary container as the soft fill; hover steps to the neutral surface container.
+      soft: { face: 'secondary', hover: 'muted' },
       edge: { sides: false, bottom: 'muted-foreground' },
       hover: { edge: 'muted-foreground' },
       focus: { line: true, width: 2 },
@@ -334,11 +350,15 @@ export const material = defineTheme({
         // Material 3 focus/hover state layer on the foreground, over the selected container.
         // https://github.com/material-components/material-web/blob/main/docs/theming/color.md
         highlight: { color: 'foreground', alpha: 0.08 },
-        // Material 3's selected list item is the secondary container (`secondary`).
-        selected: 'secondary',
-        edge: 'none',
+        // The neutral surface container (`muted`): Material 3 paints a selected item in the
+        // secondary container, but its `secondary` and `accent` are tinted, and a library's
+        // default selection is the neutral grey; an app that wants the container sets it on the row.
+        selected: 'muted',
+        // Pointer-over is Material 3's hover state layer, as the highlight; the inherited `accent`
+        // here would be the tinted secondary container.
+        hover: { color: 'foreground', alpha: 0.08 },
       },
-      option: { highlight: { color: 'foreground', alpha: 0.08 }, edge: 'none' },
+      option: { highlight: { color: 'foreground', alpha: 0.08 } },
     },
     tabs: {
       // Material's strip keeps the base's edge and inset shade (its face is bare), and the selected

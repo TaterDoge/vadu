@@ -11,6 +11,7 @@ import {
   currentWindow,
   isAvailable,
   type ResizeEdge,
+  titleBar,
   type WindowControl,
   type WindowRef,
 } from 'nsh/desktop';
@@ -25,18 +26,15 @@ import {
   motion,
   stroke,
   surface,
+  surfaceBorderBottom,
   tints,
   windowChrome,
 } from '../../lib/ui/theme';
 
-/** How tall a title bar is when the window reports no height of its own. */
+/** How tall a title bar is at least; a window whose system title bar is taller (Windows' caption
+ * buttons fill the height `nsh.json` gives `titleBar.height`) grows the bar to that height, so its
+ * bottom edge stays clear of the caption buttons. */
 export const TITLE_BAR_HEIGHT = 40;
-
-/** The side of a traffic light: the window controls' own geometry, private to this bar. */
-const TRAFFIC_LIGHT = 12;
-
-/** How wide a caption button is: the bar's height, a little wider; private to this bar. */
-const CAPTION_BUTTON = 46;
 
 /** A window's controls as the platform draws them: `traffic-lights`, macOS's three discs at the
  * leading end of the bar; `caption`, Windows' and Linux's cells at its trailing end. */
@@ -173,6 +171,12 @@ export function WindowResizeEdges() {
 
 // Private helpers & looks
 
+/** The side of a traffic light: the window controls' own geometry, private to this bar. */
+const TRAFFIC_LIGHT = 12;
+
+/** How wide a caption button is: the bar's height, a little wider; private to this bar. */
+const CAPTION_BUTTON = 46;
+
 /** The gap between two traffic lights. */
 const lightGap = 8;
 
@@ -291,14 +295,18 @@ function activeWindow(): WindowRef | null {
  * system's window controls.
  */
 const titleBarLook: TitleBarLook = {
-  root: (): ViewStyle => ({
-    minHeight: TITLE_BAR_HEIGHT,
-    flexShrink: 0,
-    alignItems: 'stretch',
-    backgroundColor: surface('inset').style.backgroundColor,
-    borderBottomWidth: stroke.hairline,
-    borderBottomColor: colors.line,
-  }),
+  root: (): ViewStyle => {
+    const edge = surfaceBorderBottom('chrome');
+    return {
+      minHeight: Math.max(TITLE_BAR_HEIGHT, titleBar().height),
+      flexShrink: 0,
+      alignItems: 'stretch',
+      backgroundColor: surface('inset').style.backgroundColor,
+      ...(edge === null
+        ? {}
+        : { borderBottomWidth: stroke.hairline, borderBottomColor: edge }),
+    };
+  },
   content: (): ViewStyle => ({
     flex: 1,
     flexDirection: 'row',
@@ -306,10 +314,12 @@ const titleBarLook: TitleBarLook = {
     gap: 8,
     paddingHorizontal: barPad,
   }),
-  controls: (variant: WindowControlsVariant): ViewStyle =>
-    variant === 'caption'
-      ? { flexDirection: 'row', alignSelf: 'stretch' }
-      : { flexDirection: 'row', alignItems: 'center', gap: lightGap },
+  controls: (variant: WindowControlsVariant): ViewStyle => ({
+    flexDirection: 'row',
+    ...(variant === 'caption'
+      ? { alignSelf: 'stretch' }
+      : { alignItems: 'center', gap: lightGap }),
+  }),
   light: (control: WindowControl, active: boolean): ViewStyle => ({
     width: TRAFFIC_LIGHT,
     height: TRAFFIC_LIGHT,
@@ -322,13 +332,13 @@ const titleBarLook: TitleBarLook = {
     transitionProperty: reduceMotion()
       ? 'none'
       : 'background-color, border-color',
-    ...cssMotion(motion.state),
+    ...cssMotion(motion.instant),
   }),
   glyph: (): ViewStyle => ({
     alignItems: 'center',
     justifyContent: 'center',
     transitionProperty: reduceMotion() ? 'none' : 'opacity',
-    ...cssMotion(motion.state),
+    ...cssMotion(motion.instant),
   }),
   cell: (): ViewStyle => ({
     width: CAPTION_BUTTON,
@@ -336,7 +346,7 @@ const titleBarLook: TitleBarLook = {
     alignItems: 'center',
     justifyContent: 'center',
     transitionProperty: reduceMotion() ? 'none' : 'background-color',
-    ...cssMotion(motion.state),
+    ...cssMotion(motion.instant),
   }),
   resize: (edge: ResizeEdge): ViewStyle => ({
     position: 'absolute',

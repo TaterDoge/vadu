@@ -56,7 +56,7 @@ function ThemeFixture() {
             scheme: colorScheme(),
             theme: currentTheme(),
             background: token('background'),
-            buttonCorner: buttonCorner('default'),
+            buttonCorner: buttonCorner('md'),
             modalRadius: shape.modal,
             glassOverlay: surfaceIsTranslucent('overlay'),
             primary: token('primary'),

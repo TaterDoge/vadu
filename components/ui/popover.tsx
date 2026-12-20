@@ -2,7 +2,14 @@
 // a hover card and a color picker.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, StyleProp, TextProps, ViewProps, ViewStyle } from 'nsh';
+import type {
+  JSX,
+  StyleProp,
+  TextProps,
+  ViewProps,
+  ViewRef,
+  ViewStyle,
+} from 'nsh';
 import { context, split, View } from 'nsh';
 import {
   type OpenChangeReason,
@@ -10,9 +17,11 @@ import {
   type PopoverProps as BasePopoverProps,
 } from 'nsh/base';
 
+import { layerMaterial } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
   PopIn,
+  popInStyles,
   popoverSurface,
   type PopupPositioning,
 } from '../../lib/ui/popup';
@@ -24,6 +33,7 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
+import { control, rounded } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 import {
   type ButtonProps,
@@ -73,6 +83,9 @@ export type PopoverContentProps = Omit<
   | 'margin'
 > &
   PopupPositioning & {
+    /** The element the panel hangs on, when it is not the trigger (a toolbar button, a search
+     * field, any view with a ref); same root, mounted while open. */
+    anchor?: ViewRef | null;
     /** A line or two: 12 points of padding and 4 between rows. */
     compact?: boolean;
     /** The panel's width; unset, as wide as its content. */
@@ -87,21 +100,21 @@ export type PopoverContentProps = Omit<
   };
 
 /**
- * What opens the popover: a button drawn by the trigger (a string is its label, `size="icon"` a
- * square one), or any other single element as the trigger itself (its press, focus, hover and
- * open state land on it, no view in between). An element child keeps its own look and press, so
- * the button props (`variant`, `size`, `icon`, `pending`, `disabled`, `expanded`) do not reach it;
- * `class`, `classList`, `style`, `testID` and the accessibility props stay on it as given.
+ * What opens the popover: a button drawn by the trigger (a string is its label, and an `icon`
+ * with no children a square icon button), or any other single element as the trigger itself (its
+ * press, focus, hover and open state land on it, no view in between). An element child keeps its
+ * own look and press, so the button props (`variant`, `size`, `icon`, `pending`, `disabled`,
+ * `expanded`) do not reach it; `class`, `classList`, `style`, `testID` and the accessibility
+ * props stay on it as given.
  */
 export type PopoverTriggerProps = Omit<ButtonProps, 'children' | 'size'> & {
-  /** `icon`: a square `Button`, its width the default button's height, from `icon` (or an
-   * element child) and named by `accessibilityLabel` or a string child; `sm` … `lg`: a `Button`,
-   * its string child the label. Default `default`.
-   * @default "default"
+  /** The button's size, for its string child or its icon-only square (`sm` … `lg` match
+   * `IconButton`'s heights). Default `md`.
+   * @default "md"
    */
-  size?: ButtonSize | 'icon';
-  /** A string is the button's label (or, at `size="icon"`, its name); any other single element
-   * is the trigger itself. */
+  size?: ButtonSize;
+  /** A string is the button's label (or, for an icon with no children, `accessibilityLabel`
+   * names it); any other single element is the trigger itself. */
   children?: string | JSX.Element;
 };
 
@@ -139,7 +152,7 @@ export function Popover(props: PopoverProps) {
         setDisabled: (read) => {
           disabledTrigger.read = read;
         },
-        // Read when the content is placed: a delay the app changes follows without a new root.
+        // Read when the content is placed: a callback the app changes follows without a new root.
         get onOpen() {
           return props.onOpen;
         },
@@ -190,7 +203,6 @@ export function PopoverContent(props: PopoverContentProps) {
     lookClasses(popoverSurface({ compact: props.compact, width: props.width }));
   const panel = () => (
     <PopIn
-      side={side()}
       testID={props.testID}
       class={joinClass(look().class, props.class)}
       classList={props.classList}
@@ -219,6 +231,14 @@ export function PopoverContent(props: PopoverContentProps) {
       onOpen={ctx.onOpen}
       onClose={ctx.onClose}
       onCancel={ctx.onCancel}
+      popupMacos={props.popupMacos ?? layerMaterial('popover').popupMacos}
+      popupWindows={props.popupWindows ?? layerMaterial('popover').popupWindows}
+      popupStyle={{
+        ...rounded(control('popup').corner),
+        ...popInStyles(side()).style,
+      }}
+      popupStartingStyle={popInStyles(side()).starting}
+      popupEndingStyle={popInStyles(side()).ending}
     >
       {panel}
     </BasePopover>

@@ -67,12 +67,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
           width={width()}
           onPosition={({ available }) => availableHeight.set(available.height)}
           // 用原生弹层报告的空间限制列表，避免盖住触发按钮。
-          popupStyle={{
-            maxHeight: Math.min(
-              popupMaxHeight,
-              availableHeight() ?? popupMaxHeight,
-            ),
-          }}
+          popupClass={`max-h-[${Math.min(popupMaxHeight, availableHeight() ?? popupMaxHeight)}px]`}
           style={{ padding: 0, flexShrink: 1, minHeight: 0 }}
         >
           {/* 立即卸载列表，避免它在弹层关闭后继续接管回车。 */}

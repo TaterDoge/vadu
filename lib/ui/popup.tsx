@@ -2,12 +2,13 @@
 // list, and the mark of a checkable menu item and the scrim behind what is modal.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, MotionSpec, StyleProp, TextStyle, ViewStyle } from 'nsh';
-import { createMotion, platform, reduceMotion, View } from 'nsh';
+import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
+import { horizontalSizeClass, platform, reduceMotion, View } from 'nsh';
 
 import { CheckMark } from './icons';
+import { layerFrameLook, layerMaterial } from './layer';
 import { joinClass, lookClasses } from './look';
-import { createBlurEnter, motionClass } from './motion';
+import { motionClass, presetFrameStyles } from './motion';
 import { SurfaceFrame } from './surface';
 import {
   colors,
@@ -18,15 +19,40 @@ import {
   rounded,
   shape,
   stroke,
-  surface,
-  surfaceBody,
   surfaceBorderWidth,
   terminal,
   TERMINAL_COLUMN,
 } from './theme';
+import { pointer } from './utils';
+
+/** How a menu, list or picker presents itself: `nsh/base`'s `presentation`. */
+export type MenuPresentation = 'auto' | 'popover' | 'sheet';
+
+/**
+ * Whether a popup is presented at its trigger, as `nsh/base` presents it: on the desktops, and
+ * on an iPad while its window is regular in width (UIKit's horizontal size class); a sheet
+ * elsewhere. Read it in a getter or a binding: an iPad's window can be resized across it.
+ */
+export function menuIsPopup(): boolean {
+  return (
+    pointer ||
+    (platform.os === 'ios' &&
+      platform.idiom === 'pad' &&
+      !platform.catalyst &&
+      horizontalSizeClass() === 'regular')
+  );
+}
+
+/** Whether a popup with this `presentation` is a popup at its trigger: an explicit choice wins,
+ * `"auto"` asks `menuIsPopup`. */
+export function menuPresentsPopup(presentation?: MenuPresentation): boolean {
+  return (
+    presentation === 'popover' || (presentation !== 'sheet' && menuIsPopup())
+  );
+}
 
 /** A look drawn as classes and the style that is left: what `lookClasses` returns for a text. */
-export interface DialogTextLook {
+interface DialogTextLook {
   /** The ink, as a class. */
   class: string;
   /** The type and the layout. */
@@ -86,11 +112,15 @@ export interface PopupPositioning {
 /** How far a popup slides out of its trigger's edge as it comes in when the theme preset specifies no offset. */
 const ENTER_DISTANCE = 4;
 
+/** How far a popup slides in: the preset's offset, else `ENTER_DISTANCE`. */
+const popInDistance = (fromY: number, distance?: number): number =>
+  distance ?? (fromY !== 0 ? Math.abs(fromY) : ENTER_DISTANCE);
+
 /** The dot of a choice in a menu, and the corners that make it round: 6 points across. */
 const DOT = 6;
 
 /** Options of `popupSurface`. */
-export interface PopupSurfaceOptions {
+interface PopupSurfaceOptions {
   /**
    * Draw the overlay's elevation: its shadow and Android elevation. Default `true`; `false` for a
    * palette laid inline on a page, whose shadow belongs to the container that floats it.
@@ -106,35 +136,30 @@ export interface PopupSurfaceOptions {
  * box there is its line or its fill. `{ elevation: false }` leaves the shadow
  * and Android elevation to the container that floats it.
  *
- * Style only: the host takes it as a style (a base-owned popup box or a
- * `SurfaceFrame` look), so platform material props stay out of popup hosts.
+ * Style only: callers that float a host reading `layerMaterial("popover")` pass
+ * its style and spread its platform props separately; inline hosts take this style.
  */
 export function popupSurface(o?: PopupSurfaceOptions): ViewStyle {
-  const overlay =
-    o?.elevation === false
-      ? surfaceBody('overlay', { host: 'popup' })
-      : surface('overlay', { host: 'popup' });
+  const overlay = layerMaterial('popover', o).style;
   // A terminal draws a popup as its line alone, over no fill of its own.
   if (terminal) {
     return {
       ...rounded(control('popup').corner),
       borderWidth: stroke.hairline,
       padding: POPUP_PAD,
-      borderColor: overlay.style.borderColor as string | undefined,
+      borderColor: overlay.borderColor as string | undefined,
     };
   }
   return {
     ...rounded(control('popup').corner),
-    borderWidth: surfaceBorderWidth(
-      overlay.style.borderColor as string | undefined,
-    ),
+    borderWidth: surfaceBorderWidth(overlay.borderColor as string | undefined),
     padding: POPUP_PAD,
-    ...overlay.style,
+    ...overlay,
   };
 }
 
 /** Options of `popoverSurface`. */
-export interface PopoverSurfaceOptions {
+interface PopoverSurfaceOptions {
   /** Its width; unset, as wide as its content. */
   width?: number;
   /** A small note (a line or two): 12 points of padding, its rows 4 apart. */
@@ -143,7 +168,7 @@ export interface PopoverSurfaceOptions {
 
 /**
  * A popover's surface (`PopoverContent`'s and `HoverCardContent`'s panel, and a color picker's):
- * the popup surface every menu shares (`popupSurface`: `surface("overlay")`'s fill, edge and soft
+ * the popup surface every menu shares (`popupSurface`: `layerMaterial("popover")`'s fill, edge and soft
  * shadow, 10-point corners), 14 points of padding with a pointer and 16 on a touch screen, its
  * rows 12 apart; `compact` narrows it to 12 and 4.
  */
@@ -203,12 +228,11 @@ export function listPadding(): ViewStyle {
   };
 }
 
-/** The grabber's geometry: one 36×5 pill in every theme, the platforms' common size (M3's drag
+/** The grabber's width: one 36×5 pill in every theme, the platforms' common size (M3's drag
  * handle is 32×4; theme contract v2 keeps one grabber rather than a per-theme table). */
-/** The grabber pill's width in points. */
-export const SHEET_GRABBER_WIDTH = 36;
+const SHEET_GRABBER_WIDTH = 36;
 /** The grabber pill's height in points: one 5-point pill in every theme. */
-export const SHEET_GRABBER_HEIGHT = 5;
+const SHEET_GRABBER_HEIGHT = 5;
 
 /** A bottom sheet's grabber: a pill centered at its top edge in the theme's border color. */
 export function sheetGrabber(): ViewStyle {
@@ -254,74 +278,37 @@ const origins: Record<PopupSide, string> = {
 };
 
 /**
- * How a popup comes in, driven by the active theme's `popoverEnter` preset (duration, easing,
- * optional spring, and scale) while sliding `distance` points out of its trigger's edge. Reduced
- * motion lands it at once.
- */
-/** A popup's initial scale, or none on Windows: the Windows host sizes a popup's window to its
- * drawn area every frame (12 points of motion room); a tall popup's scale changes that area past
- * the room, so the card resizes once. Fade and slide stay inside it. */
-function popupFromScale(fromScale: number): number {
-  return platform.os === 'windows' ? 1 : fromScale;
-}
-
-function popIn(side: PopupSide = 'bottom', distance?: number): MotionSpec {
-  const preset = motion.preset('popoverEnter');
-  const resolved =
-    distance ?? (preset.fromY !== 0 ? Math.abs(preset.fromY) : ENTER_DISTANCE);
-  return motion.enterSpec('popoverEnter', {
-    side,
-    distance: resolved,
-    fromScale: popupFromScale(preset.fromScale),
-  });
-}
-
-/**
- * `popIn` on a popup's own box, which `nsh/base` makes on each opening (a `Menu`'s and its
- * submenus', whose surface is that box so it stays put around the items scrolling in it): `style`
- * the theme's `popoverEnter` transition and edge origin, `starting` its first frame's look from
- * the theme's `fromScale`, `fromBlur` and `distance`. Reduced motion, and a terminal, land it at
- * once.
+ * A popup's enter and leave on its own box, which `nsh/base` makes on each opening: `style` runs
+ * the active theme's `popoverEnter` transition and edge origin, `starting` is the entrance's first
+ * frame (from `motion.enterSpec`), and `ending` is the exit's look with the exit timing (from
+ * `motion.exitSpec`: one role faster, accelerating curve, no spring). Because they are CSS
+ * transitions over the theme's presets, closing mid-entrance reverses from where the box is.
+ * Reduced motion, and a terminal, land it at once.
  */
 export function popInStyles(
   side: PopupSide = 'bottom',
   distance?: number,
-): { style: ViewStyle; starting?: ViewStyle } {
+): { style: ViewStyle; starting?: ViewStyle; ending?: ViewStyle } {
   if (terminal || reduceMotion()) return { style: {} };
   const preset = motion.preset('popoverEnter');
-  const resolved =
-    distance ?? (preset.fromY !== 0 ? Math.abs(preset.fromY) : ENTER_DISTANCE);
-  const away = side === 'top' || side === 'left' ? resolved : -resolved;
-  const slide =
-    side === 'top' || side === 'bottom'
-      ? { translateY: away }
-      : { translateX: away };
-  const blurred = preset.fromBlur > 0;
+  const resolved = popInDistance(preset.fromY, distance);
+  const frames = presetFrameStyles('popoverEnter', {
+    side,
+    distance: resolved,
+    fromScale: preset.fromScale,
+  });
   return {
-    style: {
-      transformOrigin: origins[side],
-      ...motion.transition(
-        blurred ? 'opacity, transform, filter' : 'opacity, transform',
-        preset.role,
-        preset.spring,
-      ),
-    },
-    starting: {
-      opacity: 0,
-      transform: [{ scale: popupFromScale(preset.fromScale) }, slide],
-      ...(blurred ? { filter: `blur(${preset.fromBlur}px)` } : {}),
-    },
+    ...frames,
+    style: { transformOrigin: origins[side], ...frames.style },
   };
 }
 
 /**
- * A popup's surface that comes in with `popIn` each time it is made: the
- * content of a `Popover`, which makes it on every opening. The look is `class` and `style` (the popup's own box keeps
- * none, so the shadow stays in register with the moving panel); `side` is
- * the trigger's side it opens on.
+ * A popup's surface for a `Popover`, `HoverCard` and color picker: the look is `class` and `style`
+ * on the overlay surface. Its enter and leave are `popInStyles` on the base popup's own box, so
+ * the panel and its shadow move together.
  */
 export function PopIn(props: {
-  side?: PopupSide;
   class?: string;
   /** Tailwind classes toggled on the surface. */
   classList?: Record<string, boolean | null | undefined>;
@@ -329,23 +316,15 @@ export function PopIn(props: {
   testID?: string;
   children: JSX.Element;
 }) {
-  const m = createMotion({ enter: popIn(props.side) });
-  const blur = createBlurEnter('popoverEnter');
-  blur.play();
   const base = lookClasses(popupSurface());
   // The frame follows the popup host's overlay surface across theme switches.
   return (
     <SurfaceFrame
-      look={surface('overlay', { host: 'popup' })}
+      look={layerFrameLook('popover')}
       testID={props.testID}
       class={joinClass(base.class, props.class)}
       classList={props.classList}
-      style={[
-        base.rest,
-        props.style ?? null,
-        { transformOrigin: origins[props.side ?? 'bottom'], ...m.style },
-        blur.style,
-      ]}
+      style={[base.rest, props.style ?? null]}
     >
       {props.children}
     </SurfaceFrame>
@@ -358,11 +337,11 @@ export const menuIndicator = 'group';
 
 /**
  * A mark's classes: it fades and grows in from 75 % as the item around it is checked and goes the
- * same way, over the theme's `motion.state` (at once with reduced motion); its `group-checked:`
+ * same way, over the theme's `motion.instant` (at once with reduced motion); its `group-checked:`
  * classes follow the indicator part around it (`menuIndicator`).
  */
 function menuMarkClass(): string {
-  return `scale-75 items-center justify-center opacity-0 ${motionClass('all')} group-checked:scale-100 group-checked:opacity-100`;
+  return `scale-75 items-center justify-center opacity-0 ${motionClass(['opacity', 'transform'])} group-checked:scale-100 group-checked:opacity-100`;
 }
 
 /**

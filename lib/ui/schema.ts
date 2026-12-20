@@ -6,18 +6,26 @@
  * 2. `metrics`  — pointer/touch dimensions, icon sizes, strokes, and per-role font weight/tracking
  * 3. `surfaces` — 9 semantic surface layers + per-appearance elevation scales (no finish-fields allowlist)
  * 4. `feedback` & `motion` — unified hover/press/focus/disabled feedback primitives and motion timings/presets
- * 5. `controls` — 18 sparse control slots with numerical/degenerate defaults (no theme-ID branches)
+ * 5. `controls` — 19 sparse control slots with numerical/degenerate defaults (no theme-ID branches)
  *
  * L1 `ThemeParadigm` (`paradigm.ts`) is an authoring shorthand. `defineTheme` expands it into these
  * L2 fields and does not store `paradigm` on the resolved `ThemeSpec`.
  */
 
+import type { BackdropMaterial } from 'nsh';
+
+import {
+  isMaterialRecipe,
+  isPairedPreset,
+  MATERIAL_PRESETS,
+} from './materials';
 import { mergeSpec } from './merge-spec';
 import {
   expandParadigm,
   type ParadigmPatch,
   type ThemeParadigm,
 } from './paradigm';
+import { applySeeds, type ThemeSeeds } from './seeds';
 
 /** Both appearances. */
 export type Mode = 'light' | 'dark';
@@ -120,7 +128,11 @@ export interface CorePalette {
   readonly 'accent-foreground'?: string;
 }
 
-/** Reference to a color inside theme recipes. */
+/**
+ * Reference to a color inside theme recipes. A color derived from a role is written as a relative
+ * expression, not a literal: `oklch(from {token} <L> <C> <H> [/ <A>])`, where each channel is a
+ * keyword (`l`, `c`, `h`; `alpha` for alpha), a number, or `calc(<keyword> +|-|* <number>)`.
+ */
 export type ColorExpr =
   | AnyColorKey
   | (string & {})
@@ -159,8 +171,11 @@ export type ShadowPart = keyof ElevationScale;
 export type ShadowExpr =
   ShadowPart | readonly ShadowPart[] | (string & {}) | null;
 
-/** A glass depth: how strong the blur and tint are. `clear` is only valid on the `glass` role. */
-export type GlassLevel = 'thin' | 'regular' | 'thick' | 'clear';
+/** NSH `glassEffect`'s non-`none` values (without `interactive`). */
+export type GlassEffectName = 'regular' | 'clear';
+
+/** NSH iOS `BackdropMaterial`, as it is. */
+export type BlurMaterial = BackdropMaterial;
 
 /** One inner-light layer: an inset `boxShadow` (`inset <x> <y> <blur> <spread> <color>`). */
 export interface SheenSpec {
@@ -171,12 +186,41 @@ export interface SheenSpec {
   readonly color: ColorExpr;
 }
 
-/** Transitional glass on a surface: a depth and an optional tint colour. */
-export interface GlassSpec {
-  readonly level: GlassLevel;
-  /** Optional tint colour; defaults to the role's own fill. */
-  readonly tint?: ColorExpr;
+/** One CSS material recipe: what a preset draws where the system material is not used. */
+export interface MaterialRecipe {
+  /** Background colour, alpha included. */
+  readonly fill?: ColorExpr;
+  /** `backgroundImage`, drawn over `fill` (CSS gradient list). */
+  readonly gradient?: string;
+  /** Backdrop blur radius in points; 0 draws no blur. */
+  readonly blur: number;
+  /** Backdrop saturation multiplier; omitted draws none. */
+  readonly saturate?: number;
+  /** 1px border colour. */
+  readonly edge?: ColorExpr;
+  /** Inset highlights. */
+  readonly sheen?: readonly SheenSpec[];
+  /** Text colour on the material; omitted keeps the role's ink. */
+  readonly ink?: ColorExpr;
 }
+
+/** A material preset, either one recipe for both appearances or one per appearance. */
+export type MaterialPreset =
+  | MaterialRecipe
+  | { readonly light: MaterialRecipe; readonly dark: MaterialRecipe };
+
+/**
+ * The material a surface draws: the system material first, with a CSS fallback preset derived
+ * from `glass` and `blur` (`fallbackOf`).
+ */
+export type MaterialSpec = {
+  /** Platforms with Liquid Glass draw system glass; omitted draws no glass. */
+  readonly glass?: GlassEffectName;
+  /** The blur tier; the system material's thickness and the CSS fallback. */
+  readonly blur: BlurMaterial;
+  /** Native tint; omitted lets the system material tint itself. */
+  readonly tint?: ColorExpr;
+};
 
 /** One colour stop of a gradient fill; `at` is a fraction of the gradient line, or a `[start, end]` pair in points. */
 export interface GradientStop {
@@ -225,8 +269,8 @@ export interface SurfaceLayer {
   readonly shadow?: ShadowExpr;
   /** Inner light layers, drawn as inset `boxShadow` before the layer's own shadow. */
   readonly sheen?: readonly SheenSpec[];
-  /** Glass on this surface (`chrome`, `overlay`, `modal`, `hint`, `glass`). */
-  readonly glass?: GlassSpec | null;
+  /** Material on this surface (`chrome`, `overlay`, `modal`, `hint`, `glass`). */
+  readonly material?: MaterialSpec | null;
   /** Android elevation (points). */
   readonly elevation?: number | null;
 }
@@ -236,24 +280,15 @@ export interface SurfaceSpec extends SurfaceLayer {
   readonly dark?: Partial<SurfaceLayer>;
 }
 
-/** The roles that may carry glass. */
+/** The roles that may carry material. */
 export type GlassRole = 'chrome' | 'overlay' | 'modal' | 'hint' | 'glass';
 
-type GlassLevelFor<R extends SurfaceRole> = R extends 'glass'
-  ? GlassLevel
-  : Exclude<GlassLevel, 'clear'>;
-
-type SurfaceLayerFor<R extends SurfaceRole> = Omit<SurfaceLayer, 'glass'> &
+type SurfaceLayerFor<R extends SurfaceRole> = Omit<SurfaceLayer, 'material'> &
   (R extends GlassRole
-    ? {
-        readonly glass?: {
-          readonly level: GlassLevelFor<R>;
-          readonly tint?: ColorExpr;
-        } | null;
-      }
-    : { readonly glass?: never });
+    ? { readonly material?: MaterialSpec | null }
+    : { readonly material?: never });
 
-/** A surface role's spec: glass only on the roles that allow it, and `clear` only on `glass`. */
+/** A surface role's spec: material only on the roles that allow it. */
 export type RoleSurfaceSpec<R extends SurfaceRole> = SurfaceLayerFor<R> & {
   readonly light?: Partial<SurfaceLayerFor<R>>;
   readonly dark?: Partial<SurfaceLayerFor<R>>;
@@ -281,6 +316,7 @@ export interface TypographyMetric {
 }
 
 export type EasingName =
+  | 'linear'
   | 'out-cubic'
   | 'in-cubic'
   | 'in-out-cubic'
@@ -398,6 +434,8 @@ export interface FeedbackSpec {
     readonly style: 'halo' | 'outline' | 'double';
     readonly width: number;
     readonly offset: number;
+    /** Alpha of a `halo` ring (0..1), default 0.3; `outline` and `double` rings are solid. */
+    readonly haloOpacity?: number;
     /** Inner separator line for `"double"` focus rings. */
     readonly innerColor?: ModeOrFlat<ColorExpr>;
   };
@@ -431,25 +469,32 @@ export interface MotionSpringSpec {
 export type SpringRole = 'snappy' | 'smooth' | 'bouncy';
 
 /**
- * One spring per role. A missing role falls back to `motion.spring`.
- * The object itself is not atomic, so a patch can replace a single role.
+ * One spring per role. A missing (or `null`) role falls back to `motion.spring`.
+ * The object itself is not atomic, so a patch can replace or clear a single role.
  */
 export interface MotionSpringsSpec {
-  readonly snappy?: MotionSpringSpec;
-  readonly smooth?: MotionSpringSpec;
-  readonly bouncy?: MotionSpringSpec;
+  readonly snappy?: MotionSpringSpec | null;
+  readonly smooth?: MotionSpringSpec | null;
+  readonly bouncy?: MotionSpringSpec | null;
 }
 
 /** Built-in transition style used when switching themes at runtime (`selectTheme`). */
 export type ThemeSwitchKind = 'none' | 'fade' | 'dissolve' | 'radial-wipe';
 
 export interface MotionSpec {
-  readonly state: TimingSpec;
+  /** Instant state color and opacity feedback: the quickest step. */
+  readonly instant: TimingSpec;
+  /** Press and control state feedback. */
   readonly fast: TimingSpec;
-  readonly default: TimingSpec;
+  /** Entering surfaces, menus and dialogs; moving into place. */
+  readonly base: TimingSpec;
+  /** Reveals, menus and dialogs playing in. */
   readonly slow: TimingSpec;
-  readonly spring?: MotionSpringSpec;
-  /** Named springs. Each role replaces as a whole (`MotionSpringSpec` is atomic). */
+  /** Large surfaces and theme washes. */
+  readonly slower: TimingSpec;
+  /** Base spring. `null` clears one inherited from the extended theme. */
+  readonly spring?: MotionSpringSpec | null;
+  /** Named springs. Each role replaces as a whole (`MotionSpringSpec` is atomic); `null` clears that role. */
   readonly springs?: MotionSpringsSpec;
   readonly presets: {
     readonly popoverEnter: {
@@ -457,10 +502,8 @@ export interface MotionSpec {
       readonly fromY: number;
       /** Backdrop blur the surface enters from, in points. */
       readonly fromBlur?: number;
-      /** Exit pace: `state` reuses the enter timing, `fast` leaves at the fast one. */
-      readonly exitTiming?: 'state' | 'fast';
-      readonly timing: 'fast' | 'default';
-      /** `true` uses `motion.spring`; a role uses `motion.springs`. */
+      readonly timing: 'fast' | 'base';
+      /** `true` uses `motion.spring`; a role uses `motion.springs`; `false` clears an inherited spring. */
       readonly spring?: boolean | SpringRole;
     };
     readonly dialogEnter: {
@@ -468,26 +511,34 @@ export interface MotionSpec {
       readonly fromY: number;
       /** Backdrop blur the surface enters from, in points. */
       readonly fromBlur?: number;
-      /** Exit pace: `state` reuses the enter timing, `fast` leaves at the fast one. */
-      readonly exitTiming?: 'state' | 'fast';
-      readonly timing: 'fast' | 'default' | 'slow';
-      /** `true` uses `motion.spring`; a role uses `motion.springs`. */
+      readonly timing: 'fast' | 'base' | 'slow';
+      /** `true` uses `motion.spring`; a role uses `motion.springs`; `false` clears an inherited spring. */
       readonly spring?: boolean | SpringRole;
     };
     readonly indicatorGlide: {
-      readonly timing: 'fast' | 'default';
-      /** `true` uses `motion.spring`; a role uses `motion.springs`. */
+      readonly timing: 'fast' | 'base';
+      /** `true` uses `motion.spring`; a role uses `motion.springs`; `false` clears an inherited spring. */
       readonly spring?: boolean | SpringRole;
     };
     /** Panel reveal (`Accordion` / `Collapsible`). Omitted themes keep the host default. */
     readonly reveal?: {
+      /** `false` clears an inherited spring. */
       readonly spring?: boolean | SpringRole;
     };
-    /** Press feedback. Omitted timing falls back to `motion.state`; omitted spring keeps the CSS transition. */
+    /** Press feedback. Omitted timing falls back to `motion.instant`; omitted spring keeps the CSS transition. */
     readonly press?: {
       readonly timing?: TimingSpec;
+      /** `false` clears an inherited spring. */
       readonly spring?: boolean | SpringRole;
     };
+    /** Looping spinner rotation. */
+    readonly spin: TimingSpec;
+    /** Looping pulse (skeletons, pending titles, streaming carets). */
+    readonly pulse: TimingSpec;
+    /** Indeterminate bar sweep, back and forth across the track. */
+    readonly sweep: TimingSpec;
+    /** Attention shake for rejected input. */
+    readonly shake: TimingSpec;
     readonly themeSwitch: {
       readonly kind: ThemeSwitchKind;
       readonly duration: number;
@@ -567,6 +618,12 @@ export interface ControlsSpec {
     readonly trigger: 'field' | 'button';
     /** The field's face at rest. */
     readonly face: ModeOrFlat<ColorExpr>;
+    /** The `soft` variant's resting face; it draws no resting edge. */
+    readonly soft: {
+      readonly face: ModeOrFlat<ColorExpr>;
+      /** The face under the pointer; omitted or `"none"` keeps the resting face. */
+      readonly hover?: ModeOrFlat<ColorExpr | 'none'>;
+    };
     /** The face and edge under the pointer; `"none"` keeps the resting one. */
     readonly hover: {
       readonly face: ModeOrFlat<ColorExpr | 'none'>;
@@ -582,7 +639,12 @@ export interface ControlsSpec {
     readonly focus: {
       readonly line: boolean;
       readonly width: number;
-      readonly color: 'primary-ink' | 'ring';
+      /**
+       * How the edge shows the keys, always in `primary-ink` (`destructive` while invalid):
+       * `"edge"`, the edge and an outline two control strokes wide; `"ring"`, the theme's focus ring
+       * (`feedback.focus`). A `line` field draws its bottom line instead.
+       */
+      readonly shape: 'edge' | 'ring';
       /** The face while the field has the keys; `"none"` keeps the resting one. */
       readonly face: ModeOrFlat<ColorExpr | 'none'>;
     };
@@ -607,9 +669,9 @@ export interface ControlsSpec {
   /**
    * The ring a checked radio, a progress step and a slider thumb leave between their container and
    * one shared dot, at rest, under the pointer and while pressed. Each host draws the dot as
-   * `container - 2 * inset`: a radio and a progress step from `choice.size`, a slider from
-   * `slider.thumb.size`. Shared by the controls that draw it, like `track` is shared by slider and
-   * progress.
+   * `container - 2 * inset`: a radio from `choice.box`, a progress step from `choice.size`, a
+   * slider from `slider.thumb.size`. Shared by the controls that draw it, like `track` is shared
+   * by slider and progress.
    */
   readonly dot: {
     /** The ring at rest, in points. */
@@ -740,6 +802,13 @@ export interface ControlsSpec {
       /** Pointer-over row. Defaults to `accent`; a theme may set another wash. */
       readonly hover: ModeOrFlat<ColorExpr>;
       readonly edge: ColorExpr | 'none';
+      /** How a chosen row marks itself: a trailing check, or a leading 3×16 accent pill. */
+      readonly selectedMark: 'check' | 'pill';
+      /** A row's least height, alone (`title`) and with a second line (`detail`), per input tier. */
+      readonly rowHeight: Tiered<{
+        readonly title: number;
+        readonly detail: number;
+      }>;
     };
     /** Transient popup option rows (Select, Combobox, Command): the focused row's wash and edge. */
     readonly option: {
@@ -751,7 +820,7 @@ export interface ControlsSpec {
     readonly track: TrackSpec;
     /** The selected tab's label weight (UISegmentedControl's selected title is semibold); omitted, the `label` weight. */
     readonly selectedWeight?: TieredOrFlat<number>;
-    /** The selected tab's indicator: a face with its edge, shadow and material, as a surface states them. */
+    /** The selected tab's indicator: a face with its edge, shadow and glass, as a surface states them. */
     readonly indicator: SurfaceSpec;
   };
   /** The track a toolbar or a `ToggleGroup` sits in. */
@@ -776,9 +845,34 @@ export interface ThemeMeta {
   readonly scaleCitations?: Readonly<Record<string, string>>;
 }
 
+/** Where the theme's primary colour comes from: its own palette or the platform's system accent. */
+export type AccentSource = 'theme' | 'system';
+
+/** The window material a theme asks for, as `nsh.json`'s `window.backdrop` names it. */
+export type WindowBackdrop = 'none' | 'window' | 'sidebar' | 'popover' | 'hud';
+
+/** A theme's window material. */
+export interface WindowSpec {
+  readonly backdrop: WindowBackdrop;
+  /** The content pane's own layer over the window material; omitted, the pane stays opaque. */
+  readonly content?: WindowContentSpec;
+}
+
+/** The pane layer a theme draws over its window material, under the content. */
+export interface WindowContentSpec {
+  /** The pane's face: a thin fill over the window material. */
+  readonly face: ModeOrFlat<ColorExpr>;
+  /** The pane's top-left corner; omitted, it is square. */
+  readonly corner?: SlotCorner;
+  /** The pane's top and left edge; `"none"` draws none. */
+  readonly edge?: ModeOrFlat<ColorExpr> | 'none';
+}
+
 export interface ThemeSpec {
   readonly id: string;
   readonly label: string;
+  /** Primary colour source; omitted means its own palette (`"theme"`). */
+  readonly accent?: AccentSource;
   readonly tokens: TokensSpec;
   readonly metrics: MetricsSpec;
   readonly elevation: Appearance<ElevationScale>;
@@ -786,6 +880,10 @@ export interface ThemeSpec {
   readonly feedback: FeedbackSpec;
   readonly motion: MotionSpec;
   readonly controls: ControlsSpec;
+  /** The window material this theme draws its chrome over. Omitted means no content effect. */
+  readonly window?: WindowSpec;
+  /** Recipes that replace built-in fallback presets (`clear`, `frosted`, `satin`, `liquid`) by name. */
+  readonly materials?: Record<string, MaterialPreset>;
   readonly meta?: ThemeMeta;
 }
 
@@ -801,11 +899,13 @@ export type DeepPartial<T> = T extends readonly unknown[]
           | { readonly duration: number; readonly easing: string }
           | MotionSpringSpec
       ? T
-      : T extends { readonly level: GlassLevel }
+      : T extends MaterialPreset
         ? T
-        : T extends object
-          ? { readonly [K in keyof T]?: DeepPartial<T[K]> }
-          : T;
+        : T extends MaterialSpec
+          ? T
+          : T extends object
+            ? { readonly [K in keyof T]?: DeepPartial<T[K]> }
+            : T;
 
 export interface ThemePatch extends Omit<
   DeepPartial<ThemeSpec>,
@@ -819,6 +919,11 @@ export interface ThemePatch extends Omit<
    * Stripped from the resolved `ThemeSpec`.
    */
   readonly paradigm?: ThemeParadigm;
+  /**
+   * Continuous knobs (radius, control height, duration) derived from `extends` after `paradigm`
+   * and before this patch's own L2 fields, which win. Stripped from the resolved `ThemeSpec`.
+   */
+  readonly seeds?: ThemeSeeds;
   readonly meta?: ThemeMeta;
 }
 
@@ -836,9 +941,9 @@ export interface NshThemeFile {
 export interface AppTheme {
   readonly id: string;
   readonly label: string;
-  /** Compiled `theme.json` for NSH `setTheme` (shared radii and fonts, plus 32 colors per appearance). */
+  /** Compiled `theme.json` for NSH `setTheme` (shared radii and fonts, plus 28 colors per appearance). */
   readonly theme: NshThemeFile;
-  /** Resolved semantic spec (`tokens` + `metrics` + `surfaces` + `feedback` + `motion` + `controls`). */
+  /** Resolved semantic spec (`tokens` + `metrics` + `elevation` + `surfaces` + `feedback` + `motion` + `controls`). */
   readonly spec: ThemeSpec;
 }
 
@@ -968,6 +1073,7 @@ export const EASING_BEZIERS: Record<
   EasingName,
   readonly [number, number, number, number]
 > = {
+  linear: [0, 0, 1, 1],
   'out-cubic': [0.333333, 1, 0.666667, 1],
   'in-cubic': [0.333333, 0, 0.666667, 0],
   'in-out-cubic': [0.65, 0, 0.35, 1],
@@ -995,10 +1101,11 @@ function withParadigm(base: ThemeSpec, patch: ParadigmPatch): ThemeSpec {
 }
 
 /**
- * Merge a sparse token patch onto its parent. A patch that states a palette (`light` or `dark`)
- * replaces the parent's derived colours with its own: `tints` are not inherited then, because
- * they are computed for the new palette and have to be stated with it. A patch that states no
- * palette keeps the parent's `tints`.
+ * Merge a sparse token patch onto its parent. For each appearance whose palette the patch states
+ * (`light` or `dark`), inherited derived foregrounds the patch does not declare are cleared so
+ * they fall back to the new palette; the other appearance is untouched. `tints` are not inherited
+ * when a palette is stated, because they are computed for it and have to be stated with it; a
+ * patch that states no palette keeps the parent's `tints`.
  */
 function mergeTokens(
   base: TokensSpec,
@@ -1006,20 +1113,39 @@ function mergeTokens(
 ): TokensSpec {
   const merged = mergeSpec(base, patch);
   if (!patch?.light && !patch?.dark) return merged;
-  const clearInheritedInk = (
+  const clearUndeclaredInk = (
     basePalette: CorePalette,
-    patchPalette?: { readonly 'primary-ink'?: string },
+    patchPalette?: DeepPartial<CorePalette>,
   ) => {
-    if (patchPalette && 'primary-ink' in patchPalette) return basePalette;
-    const { 'primary-ink': _inherited, ...out } = basePalette;
-    return out;
+    if (!patchPalette) return basePalette;
+    const out: Record<string, unknown> = { ...basePalette };
+    for (const key of ['primary-ink', ...PAIRED_FOREGROUNDS] as const) {
+      if (patchPalette[key] === undefined) delete out[key];
+    }
+    return out as unknown as CorePalette;
   };
   return {
     ...merged,
-    light: clearInheritedInk(merged.light, patch.light),
-    dark: clearInheritedInk(merged.dark, patch.dark),
+    light: clearUndeclaredInk(merged.light, patch.light),
+    dark: clearUndeclaredInk(merged.dark, patch.dark),
     tints: patch.tints,
   };
+}
+
+/** A spec's `materials` only override the four built-in fallback presets, each with a valid recipe. */
+function validateMaterialReferences(spec: ThemeSpec): void {
+  for (const [name, preset] of Object.entries(spec.materials ?? {})) {
+    if (!(name in MATERIAL_PRESETS)) {
+      throw new Error(
+        `theme(${spec.id}): unknown material preset "${name}"; a theme overrides only ${Object.keys(MATERIAL_PRESETS).join(', ')}`,
+      );
+    }
+    if (!isMaterialRecipe(preset) && !isPairedPreset(preset)) {
+      throw new Error(
+        `theme(${spec.id}): material preset "${name}" is not a recipe`,
+      );
+    }
+  }
 }
 
 /** Source patch of each theme built with `extends`, for tooling (`themePatch`). */
@@ -1027,31 +1153,42 @@ const patches = new WeakMap<AppTheme, ThemePatch>();
 
 /**
  * Create a complete `ThemeSpec` and runtime `AppTheme` from either a full `ThemeSpec` or a sparse
- * patch extending another theme. When `paradigm` is set, the merge order is the extended theme,
- * then `expandParadigm`, then the patch's own L2 fields. Omitting `paradigm` keeps the previous merge.
+ * patch extending another theme. For a patch the merge order is the extended theme, then
+ * `expandParadigm` when `paradigm` is set, then the `seeds` derivation, then the patch's own L2
+ * fields. Omitting both keeps the previous merge.
  */
 export function defineTheme(input: ThemeSpec | ThemePatch): AppTheme {
-  const base =
-    'extends' in input
-      ? input.paradigm
-        ? withParadigm(input.extends, expandParadigm(input.paradigm))
-        : input.extends
-      : undefined;
-  const spec: ThemeSpec =
-    base !== undefined && 'extends' in input
-      ? {
-          id: input.id,
-          label: input.label,
-          tokens: mergeTokens(base.tokens, input.tokens),
-          metrics: mergeSpec(base.metrics, input.metrics),
-          elevation: mergeSpec(base.elevation, input.elevation),
-          surfaces: mergeSpec(base.surfaces, input.surfaces),
-          feedback: mergeSpec(base.feedback, input.feedback),
-          motion: mergeSpec(base.motion, input.motion),
-          controls: mergeSpec(base.controls, input.controls),
-          meta: input.meta,
-        }
-      : (input as ThemeSpec);
+  let spec: ThemeSpec;
+  if ('extends' in input) {
+    const base = patchBase(input);
+    const materials = mergeSpec(base.materials ?? {}, input.materials);
+    const window = mergeSpec(base.window, input.window);
+    spec = {
+      id: input.id,
+      label: input.label,
+      // An app that states its own primary has chosen its colour: it stops following the system
+      // accent unless it asks for it again.
+      accent:
+        input.accent ??
+        (input.tokens?.light?.primary !== undefined ||
+        input.tokens?.dark?.primary !== undefined
+          ? 'theme'
+          : base.accent),
+      tokens: mergeTokens(base.tokens, input.tokens),
+      metrics: mergeSpec(base.metrics, input.metrics),
+      elevation: mergeSpec(base.elevation, input.elevation),
+      surfaces: mergeSpec(base.surfaces, input.surfaces),
+      feedback: mergeSpec(base.feedback, input.feedback),
+      motion: mergeSpec(base.motion, input.motion),
+      controls: mergeSpec(base.controls, input.controls),
+      ...(window !== undefined ? { window } : {}),
+      ...(Object.keys(materials).length > 0 ? { materials } : {}),
+      meta: input.meta,
+    };
+  } else {
+    spec = input;
+  }
+  validateMaterialReferences(spec);
   const theme: AppTheme = {
     id: spec.id,
     label: spec.label,
@@ -1067,11 +1204,16 @@ export function themePatch(theme: AppTheme): ThemePatch | undefined {
   return patches.get(theme);
 }
 
-/** What a theme's patch overrides: its parent spec after any paradigm expansion. */
+/** What a theme's patch overrides: its parent spec after paradigm expansion and seeds. */
 export function inheritedSpec(theme: AppTheme): ThemeSpec | undefined {
   const patch = patches.get(theme);
-  if (patch === undefined) return undefined;
-  return patch.paradigm
+  return patch === undefined ? undefined : patchBase(patch);
+}
+
+/** The spec a patch starts from: `extends`, expanded by `paradigm`, then adjusted by `seeds`. */
+function patchBase(patch: ThemePatch): ThemeSpec {
+  const expanded = patch.paradigm
     ? withParadigm(patch.extends, expandParadigm(patch.paradigm))
     : patch.extends;
+  return applySeeds(expanded, patch.seeds);
 }

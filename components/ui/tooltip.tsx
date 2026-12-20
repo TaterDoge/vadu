@@ -10,8 +10,10 @@ import {
   type TooltipProps as BaseTooltipProps,
 } from 'nsh/base';
 
+import { layerMaterial } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
+  popInStyles,
   type PopupAlign,
   type PopupPositioning,
   type PopupSide,
@@ -24,8 +26,12 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { hostMaterial } from '../../lib/ui/surface';
-import { alpha, font, surface, surfaceBorderWidth } from '../../lib/ui/theme';
+import {
+  alpha,
+  font,
+  layerSurface,
+  surfaceBorderWidth,
+} from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 import { Button, type ButtonProps } from './button';
 
@@ -210,20 +216,20 @@ export function TooltipTrigger(props: TooltipTriggerProps) {
   const ctx = useTooltip();
   // The trigger is an element, as an app hands one to `nsh/base` (a `tooltip` on the view, the
   // shape upstream's demos use): built once, here, and placed by the anchor without building it
-  // again on every layout. The kind is read once, here — it picks the host, and never changes; a
-  // string child is read where it is drawn (the `Button`'s own read, through the spread's getter,
-  // so a child that reads a signal stays live), and an element is handed as it is.
-  const kids = props.children;
+  // again on every layout. The kind is read where the trigger draws it, so a string child and an
+  // element switch hosts live; a string child is read where it is drawn (the `Button`'s own read,
+  // through the spread's getter, so a child that reads a signal stays live), and an element is
+  // handed as it is.
+  // children-lint: a string trigger and its kind; the host is re-read when it changes.
+  const readKids = () => props.children;
   ctx.trigger.set(
-    typeof kids === 'string' ? (
+    <If when={typeof readKids() === 'string'} else={readKids() ?? <View />}>
       <Button
         {...props}
         variant={props.variant ?? 'secondary'}
         disabled={props.disabled}
       />
-    ) : (
-      (kids ?? <View />)
-    ),
+    </If>,
   );
   return null;
 }
@@ -287,7 +293,7 @@ interface TooltipLookOptions {
 
 /**
  * A tooltip's bubble (`class` and `style`, on the view inside `nsh/base`'s `Tooltip`):
- * the theme's hint surface (`surface("hint")`), its face, shadow, edge and backdrop blur.
+ * the tooltip layer (`layerSurface("tooltip")`), its face, shadow, edge and backdrop blur.
  * One line: a row 8 points apart, 8 by 4 points of padding,
  * the theme's control corners (`radius-md`); `rich`: a column, 10 points of padding, the
  * theme's container corners (`radius-lg`).
@@ -311,7 +317,7 @@ function tooltipLook(o: TooltipLookOptions | undefined, material: ViewStyle) {
     borderWidth: surfaceBorderWidth(
       typeof edge === 'string' ? edge : undefined,
     ),
-    color: surface('hint').ink,
+    color: layerSurface('tooltip').ink,
   });
   return {
     class: joinClass(
@@ -351,7 +357,8 @@ function tooltipTitle(): TextStyle {
  */
 function noteInk(): string {
   // A note keeps 72% of the hint ink: a share of the ink it sits on, not a colour of its own.
-  return lookClasses({ color: alpha(surface('hint').ink, noteShare) }).class;
+  return lookClasses({ color: alpha(layerSurface('tooltip').ink, noteShare) })
+    .class;
 }
 
 /** A shortcut's and a note's ink: the hint ink at 72%. */
@@ -382,10 +389,6 @@ function useTooltip() {
   return ctx;
 }
 
-/**
- * The bubble itself: `tooltipLook`'s classes, then a `rich` heading, the label (a string is the
- * bubble's text), a shortcut muted after it, and the children (`rich`'s rows) as they are.
- */
 /** The bubble's own props: the content's, plus the base placement `AnchorBubble` maps a side onto. */
 type BubbleProps = TooltipContentProps & {
   placement?: BaseTooltipProps['placement'];
@@ -393,6 +396,10 @@ type BubbleProps = TooltipContentProps & {
   margin?: number;
 };
 
+/**
+ * The bubble itself: `tooltipLook`'s classes, then a `rich` heading, the label (a string is the
+ * bubble's text), a shortcut muted after it, and the children (`rich`'s rows) as they are.
+ */
 function Bubble(props: BubbleProps) {
   const [, rest] = split(props, [
     'children',
@@ -403,22 +410,35 @@ function Bubble(props: BubbleProps) {
     'side',
     'sideOffset',
     'collisionPadding',
+    'align',
+    'style',
+    'placement',
+    'offset',
+    'margin',
   ]);
-  const material = computed(() => hostMaterial(surface('hint')));
+  const material = computed(() => layerMaterial('tooltip'));
   const look = computed(() =>
     tooltipLook({ rich: props.rich }, material().style),
   );
+  const placement = () => props.placement ?? props.side ?? 'top';
   return (
     <BaseTooltip
-      {...material().props}
+      {...(material().popupMacos ? { macos: material().popupMacos } : {})}
+      {...(material().popupWindows ? { windows: material().popupWindows } : {})}
       {...rest}
       // The same props mean the same thing here and in the parts: the parts' names, or the base's.
-      placement={props.placement ?? props.side ?? 'top'}
+      placement={placement()}
       align={props.align ?? 'center'}
       offset={props.offset ?? props.sideOffset}
       margin={props.margin ?? props.collisionPadding}
       class={joinClass(look().class, props.class)}
-      style={[look().style, props.style ?? null]}
+      style={[
+        look().style,
+        props.style ?? null,
+        popInStyles(placement()).style,
+      ]}
+      startingStyle={popInStyles(placement()).starting}
+      endingStyle={popInStyles(placement()).ending}
     >
       {props.title !== undefined ? (
         <AsText style={tooltipTitle()}>{props.title}</AsText>

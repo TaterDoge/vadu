@@ -1,5 +1,5 @@
 /**
- * The 14 control recipes, resolved from the active spec by a typed resolver per slot.
+ * The 19 control recipes, resolved from the active spec by a typed resolver per slot.
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
@@ -213,6 +213,7 @@ const RESOLVERS: ResolverMap = {
         face: outFace?.color ?? null,
         resolvedFace: outFace,
         edge: edgeStyle(outEdge),
+        style: { ...(outFace?.style ?? {}), ...edgeStyle(outEdge) },
       },
       outlineEdge: outEdge.borderColor,
       destructive: {
@@ -255,13 +256,15 @@ const RESOLVERS: ResolverMap = {
       bottomColor,
       bottomClass: edgeClass(bottomColor, 'bottom'),
       face: resolveColor(f.face) ?? colors.card,
+      softFace: resolveColor(f.soft.face) ?? colors.card,
+      softHoverFace: resolveColor(f.soft.hover),
       hoverFace: resolveColor(f.hover.face),
       hoverEdge: resolveColor(f.hover.edge),
       focusFace: resolveColor(f.focus.face),
       shadow: f.shade === 'none' ? 'none' : (surfaceShadow(f.shade) ?? 'none'),
       focusLine: f.focus.line,
       focusWidth: f.focus.width,
-      focusUsesRing: f.focus.color === 'ring',
+      focusRing: f.focus.shape === 'ring',
     };
   },
   choice(c) {
@@ -477,6 +480,7 @@ const RESOLVERS: ResolverMap = {
     const edgeFill = edge === 'none' ? null : paintClass(edge, 'border');
     const edgeCls = edgeFill === null ? null : `focus:${edgeFill}`;
     const hover = resolveColor(c.list.item.hover) ?? colors.accent;
+    const rowHeight = readTiered(c.list.item.rowHeight);
     const optionHighlight = c.list.option.highlight;
     const optionBgCls = paintClass(optionHighlight, 'bg', 'focus');
     const optionEdge = c.list.option.edge;
@@ -499,7 +503,10 @@ const RESOLVERS: ResolverMap = {
       hover,
       highlightInk:
         pairedInk(resolveColor(highlight), 'accent') ?? colors.foreground,
-      selectedInk: colors.foreground,
+      selectedInk:
+        pairedInk(resolveColor(selected), 'accent') ?? colors.foreground,
+      selectedMark: c.list.item.selectedMark,
+      rowHeight,
       option: {
         highlightClass: (withEdge = true) =>
           (withEdge && optionEdgeCls ? `${optionEdgeCls} ` : '') + optionBgCls,
@@ -531,7 +538,7 @@ const RESOLVERS: ResolverMap = {
 
 export interface ResolvedControlMap {
   button: {
-    readonly corner: (size: 'sm' | 'default' | 'lg') => number;
+    readonly corner: (size: 'sm' | 'md' | 'lg') => number;
     readonly shadow: ViewStyle['boxShadow'];
     readonly pressed: {
       readonly style: ViewStyle;
@@ -550,11 +557,13 @@ export interface ResolvedControlMap {
       readonly ink: string;
       readonly face: ResolvedFace | null;
     };
-    /** The outline button's own face (`null` bare), full resolved face, and its whole edge, bevel included. */
+    /** The outline button's own face (`null` bare), full resolved face, its whole edge (bevel included), and its resting paint. */
     readonly outline: {
       readonly face: string | null;
       readonly resolvedFace: ResolvedFace | null;
       readonly edge: ViewStyle;
+      /** The resolved face's paint (fill, shadow, sheen) under the outline edge. */
+      readonly style: ViewStyle;
     };
     /** The outline edge's side color, for a rule or a frame drawn beside outline buttons. */
     readonly outlineEdge: string;
@@ -584,6 +593,10 @@ export interface ResolvedControlMap {
     readonly bottomColor: string;
     readonly bottomClass: string;
     readonly face: string;
+    /** The resting face of the `soft` variant. */
+    readonly softFace: string;
+    /** The `soft` variant's face under the pointer; `null` keeps `softFace`. */
+    readonly softHoverFace: string | null;
     /** The face under the pointer and with the keys; `null` keeps `face`. */
     readonly hoverFace: string | null;
     /** The edge under the pointer; `null` draws none. */
@@ -593,7 +606,8 @@ export interface ResolvedControlMap {
     readonly shadow: ViewStyle['boxShadow'];
     readonly focusLine: boolean;
     readonly focusWidth: number;
-    readonly focusUsesRing: boolean;
+    /** The keys show as the theme's focus ring (in `primary-ink`), not the two-stroke edge. */
+    readonly focusRing: boolean;
   };
   choice: {
     readonly size: number;
@@ -617,7 +631,7 @@ export interface ResolvedControlMap {
     readonly pressed: number;
     /**
      * The dot a host of this container draws: the container less twice each ring, in each state.
-     * A radio and a progress step pass `choice.size`; a slider passes its thumb's size.
+     * A radio passes `choice.box`, a progress step `choice.size`, a slider its thumb's size.
      */
     readonly dot: (container: number) => {
       readonly size: number;
@@ -738,6 +752,10 @@ export interface ResolvedControlMap {
      * itself, else the text's own ink (a tint or a wash of another colour names no pair).
      */
     readonly selectedInk: string;
+    /** How a chosen row marks itself. */
+    readonly selectedMark: 'check' | 'pill';
+    /** A popup row's least height, alone and with a second line. */
+    readonly rowHeight: { readonly title: number; readonly detail: number };
     /** Transient popup option rows (Select, Combobox, Command): the focused row's wash and edge. */
     readonly option: {
       readonly highlightClass: (withEdge?: boolean) => string;

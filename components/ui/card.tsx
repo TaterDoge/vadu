@@ -64,13 +64,12 @@ export type CardFooterProps = ViewProps;
 /** A card's surface: the theme's card face, with its material where the theme gives one. */
 export function Card(props: CardProps) {
   const [, rest] = split(props, ['style', 'hoverStyle', 'children']);
-  const look = cardLook;
   // The frame follows `surface("card")` across theme switches and keeps its children where they
   // are (`SurfaceFrame`).
   // The card's ground, edge and corners are classes: `cardSurface` reads the theme's card face,
   // the app's `class` comes after it (and `SurfaceFrame` reads its corner from that class for the
   // material).
-  const skin = () => lookClasses(look.card);
+  const skin = () => lookClasses(cardLook.card);
   return (
     <SurfaceFrame
       {...rest}
@@ -184,10 +183,13 @@ export function CardFooter(props: CardFooterProps) {
 const pad = () => density.pad;
 const gap = () => density.gap + 4;
 
+/** The room either side of a card's rows, none in a terminal (its text sits at the edge). */
+const sidePad = () => (terminal ? 0 : pad());
+
 /** The space between a card's title, description and action. */
 const headGap = 6;
 
-/** A card's seven parts as the styles they wear: spread each one. */
+/** A card's surface, parts and action chrome as the styles they wear: spread each one. */
 interface CardLook {
   /** The surface: the card's fill, a hairline edge, the density's corners, clipped. */
   readonly card: ViewStyle;
@@ -239,7 +241,7 @@ const cardLook: CardLook = {
       alignItems: 'start',
       columnGap: 12,
       rowGap: headGap,
-      paddingHorizontal: terminal ? 0 : pad(),
+      paddingHorizontal: sidePad(),
     };
   },
   get title(): TextStyle {
@@ -273,7 +275,7 @@ const cardLook: CardLook = {
   },
   get content(): ViewStyle {
     return {
-      paddingHorizontal: terminal ? 0 : pad(),
+      paddingHorizontal: sidePad(),
       ...(terminal ? {} : { gap: gap() }),
       flexDirection: 'column',
     };
@@ -284,7 +286,7 @@ const cardLook: CardLook = {
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: 8,
-      paddingHorizontal: terminal ? 0 : pad(),
+      paddingHorizontal: sidePad(),
     };
   },
 };

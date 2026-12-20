@@ -2,14 +2,14 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
-import { reduceMotion, split } from 'nsh';
+import { reduceMotion, split, View } from 'nsh';
 import {
   Switch as BaseSwitch,
   type SwitchProps as BaseSwitchProps,
 } from 'nsh/base';
 
 import { choiceInvalidFocus } from '../../lib/ui/choice';
-import { disabledFade } from '../../lib/ui/feedback';
+import { disabledFadeClass } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
@@ -38,17 +38,20 @@ import {
 import { AsText, type Live, read } from '../../lib/ui/utils';
 
 /**
- * A switch's size: `default` draws the theme's standard thumb and track, `sm` draws the compact
- * ones in `switch.small.*` (desktop vs touch scales come from the active input `tier`).
+ * A switch's size: `sm` draws the compact thumb and track (`smallWidth`, `smallHeight`,
+ * `thumbSmallWidth`, `thumbSmallHeight`), `md` the theme's standard ones, and `lg` one step
+ * above (the md-to-sm difference continued symmetrically; themes state no large switch).
+ * Desktop vs touch scales come from the active input `tier`.
  */
-export type SwitchSize = 'sm' | 'default';
+export type SwitchSize = 'sm' | 'md' | 'lg';
 
-/** Why a switch changed: a press on the switch or on its label. */
+/** Why a switch changed: a press on its label. */
 export type SwitchChangeReason = 'itemPress';
 
 /**
- * `nsh/base`'s Switch in the look of `switchLook`. Every base prop passes through; `trackClass`,
- * `trackStyle` and `thumbStyle` go over the look's. A string child is the label.
+ * `nsh/base`'s Switch in the look of `switchLook`. Every base prop passes through; `trackClass` and
+ * `trackStyle` go over the track's, and `thumbClass` and `thumbStyle` over the thumb's face inside
+ * its travel. A string child is the label.
  */
 export type SwitchProps = Omit<
   BaseSwitchProps,
@@ -56,12 +59,17 @@ export type SwitchProps = Omit<
 > & {
   /** The id a `Label htmlFor` or a `FieldLabel` uses to activate this switch. */
   id?: string;
-  /** Compact (`sm`) or standard (`default`) geometry across both pointer and touch tiers.
-   * @default "default"
+  /** Compact (`sm`), standard (`md`), or large (`lg`) geometry across both pointer and touch
+   * tiers. `lg` continues the md-to-sm step symmetrically (no theme states a large switch).
+   * @default "md"
    */
   size?: SwitchSize;
   /** A string is the label; anything else is drawn as given. */
   children?: string | JSX.Element;
+  /** Content inside the thumb, drawn in its ink and carried with it as the switch changes. A
+   * string is drawn as text; anything else is drawn as given, with the switch's `group-*` state
+   * available for styling. */
+  thumbContent?: string | JSX.Element;
   /** On (controlled). Leave it out and the switch keeps its own state, from `defaultChecked`. */
   checked?: boolean;
   /** On at first, while `checked` is not set.
@@ -100,6 +108,7 @@ export function Switch(props: SwitchProps) {
     'defaultChecked',
     'onCheckedChange',
     'children',
+    'thumbContent',
     'trackClass',
     'trackStyle',
     'thumbClass',
@@ -109,7 +118,7 @@ export function Switch(props: SwitchProps) {
     'disabledStyle',
     'accessibilityLabel',
   ]);
-  const size = () => props.size ?? 'default';
+  const size = () => props.size ?? 'md';
   const field = joinFieldState({
     invalid: () => !!props.invalid,
     disabled: () => !!props.disabled,
@@ -133,7 +142,7 @@ export function Switch(props: SwitchProps) {
   const change: NonNullable<BaseSwitchProps['onChange']> = (event) => {
     report(event.checked, baseChange());
   };
-  const control = useFieldControl(props, {
+  const fieldControl = useFieldControl(props, {
     press: () =>
       report(!checked(), { reason: 'itemPress', source: inputSource() }),
   });
@@ -153,7 +162,7 @@ export function Switch(props: SwitchProps) {
         const alone = kids == null;
         const ring = () =>
           choiceInvalidFocus(
-            field.invalid(),
+            field.invalid() && !field.disabled(),
             alone ? switchFocusStyle(size()) : feedback.focusRing(),
           );
         return (
@@ -165,17 +174,29 @@ export function Switch(props: SwitchProps) {
                 'group',
                 inkClass(colors.foreground),
                 lookClasses(ring(), 'focus-visible').class,
-                lookClasses(look.disabledStyle, 'disabled').class,
+                disabledFadeClass(),
               ]
                 .filter(Boolean)
                 .join(' '),
               props.class,
             )}
+            thumb={
+              <View class={look.thumbXClass} style={look.thumbXStyle}>
+                <View
+                  class={joinClass(look.thumbFaceClass, props.thumbClass)}
+                  style={[look.thumbFaceStyle, props.thumbStyle ?? null]}
+                >
+                  {props.thumbContent == null ? null : (
+                    <AsText>{props.thumbContent}</AsText>
+                  )}
+                </View>
+              </View>
+            }
             checked={checked()}
             onChange={change}
             disabled={field.disabled()}
-            accessibilityLabel={control.label()}
-            accessibilityDescribedBy={control.describedBy()}
+            accessibilityLabel={fieldControl.label()}
+            accessibilityDescribedBy={fieldControl.describedBy()}
             hitSlop={
               props.hitSlop ?? (alone ? switchHitSlop(size()) : undefined)
             }
@@ -186,8 +207,8 @@ export function Switch(props: SwitchProps) {
             disabledStyle={props.disabledStyle ?? null}
             trackClass={joinClass(look.trackClass, props.trackClass)}
             trackStyle={[look.trackStyle, props.trackStyle ?? null]}
-            thumbClass={joinClass(look.thumbClass, props.thumbClass)}
-            thumbStyle={[look.thumbStyle, props.thumbStyle ?? null]}
+            thumbClass={look.thumbClass}
+            thumbStyle={look.thumbStyle}
           >
             {alone ? null : <AsText>{kids}</AsText>}
           </BaseSwitch>
@@ -247,7 +268,7 @@ function switchSlop(
 
 /** Options accepted by {@link switchLook}. */
 interface SwitchLookOptions {
-  /** Switch size (`default` or `sm`, reactive or static). */
+  /** Switch size (`sm`, `md` or `lg`, reactive or static). */
   size?: Live<SwitchSize | undefined>;
   /** Whether the switch is disabled (either a boolean or reactive getter). */
   disabled?: Live<boolean>;
@@ -266,11 +287,15 @@ interface SwitchLook {
   /** Mirrors the track right to left, so the thumb rests at the start there. */
   readonly trackClass: string;
   readonly trackStyle: ViewStyle;
+  /** The thumb's outer box: where it sits and travels. Its layers read the switch's `group`. */
   readonly thumbClass: string;
   readonly thumbStyle: ViewStyle;
-  /** Root disabled opacity when the theme dims rather than replacing the disabled surface
-   * (`feedback.disabled`). */
-  readonly disabledStyle: ViewStyle;
+  /** The thumb's width feedback layer, inside the travel. */
+  readonly thumbXClass: string;
+  readonly thumbXStyle: ViewStyle;
+  /** The thumb's height, press-opacity and paint layer, carrying its content. */
+  readonly thumbFaceClass: string;
+  readonly thumbFaceStyle: ViewStyle;
 }
 
 /** A switch's geometry with every number its states need, resolved for this tier. */
@@ -291,20 +316,40 @@ interface ResolvedSwitchGeometry extends SwitchGeometry {
 /**
  * The track and thumb of a size: the theme's `switch` recipe at this tier, or the terminal's own —
  * a shell's switch is its grid's, whatever the theme says. A small switch scales the thumb's press
- * by the thumb's own shrink, so a theme whose small thumb is its thumb keeps its feedback.
+ * by the thumb's own shrink, so a theme whose small thumb is its thumb keeps its feedback. `lg`
+ * continues the md-to-sm difference symmetrically for width, height and thumb, because the
+ * recipe has no large step; the thumb feedback ratios then scale with its thumb.
  */
 function geometry(size: SwitchSize): ResolvedSwitchGeometry {
   if (terminal) return terminalGeometry();
   const look = control('switch');
   const small = size === 'sm';
-  const thumb = small ? look.thumbSmallWidth : look.thumbWidth;
-  const thumbHeight = small ? look.thumbSmallHeight : look.thumbHeight;
+  const large = size === 'lg';
+  const step = (base: number, compact: number) => base + (base - compact);
+  const thumb = small
+    ? look.thumbSmallWidth
+    : large
+      ? step(look.thumbWidth, look.thumbSmallWidth)
+      : look.thumbWidth;
+  const thumbHeight = small
+    ? look.thumbSmallHeight
+    : large
+      ? step(look.thumbHeight, look.thumbSmallHeight)
+      : look.thumbHeight;
   const ratioW = thumb / look.thumbWidth;
   const ratioH = thumbHeight / look.thumbHeight;
   const border = look.edge.off;
-  const height = small ? look.smallHeight : look.height;
+  const height = small
+    ? look.smallHeight
+    : large
+      ? step(look.height, look.smallHeight)
+      : look.height;
   return {
-    width: small ? look.smallWidth : look.width,
+    width: small
+      ? look.smallWidth
+      : large
+        ? step(look.width, look.smallWidth)
+        : look.width,
     height,
     border,
     inset: Math.max(0, (height - thumbHeight) / 2 - border),
@@ -342,11 +387,17 @@ function thumbLook(on: boolean): ViewStyle {
 }
 
 /**
- * The thumb's feedback, as classes: the thumb's box never takes a new size, so the open state, the
- * pointer over the switch and a press scale it about its centre — built from the geometry, so a
- * family that brings a recipe and the library's circle take the same path. A size the theme leaves
- * at rest writes no class. A held thumb may also turn clear (`pressOpacity`), the lift of a
- * Liquid Glass thumb.
+ * The thumb's feedback, as classes on two nested layers: the thumb's box never takes a new size, so
+ * the open state, the pointer over the switch and a press scale it about its centre — built from the
+ * geometry, so a family that brings a recipe and the library's circle take the same path. A size the
+ * theme leaves at rest writes no class. A held thumb may also turn clear (`pressOpacity`), the lift
+ * of a Liquid Glass thumb.
+ *
+ * Width and height scales live on separate layers because NSH only interpolates a transform whose
+ * component kinds match on both ends: a checked `translate` jumps if a hover or press `scale` shares
+ * its transition, and dropping a `scale-x` for a `scale-y` (or the reverse) jumps too. Each layer
+ * changes only one kind, so every transition carries it smoothly.
+ *
  * A press never moves the thumb off its place: on a desktop the press's `active:` ends a frame or
  * more before the new value arrives, so a thumb that reached toward the track's centre would spring
  * back before it travels — a stall. A grow about the centre leaves the travel one glide.
@@ -354,49 +405,62 @@ function thumbLook(on: boolean): ViewStyle {
 function thumbFeedbackClasses(
   g: ResolvedSwitchGeometry,
   disabled: boolean,
-): string[] {
-  /** A size as a scale of the thumb's box, to four places (a whole number of points fits). */
-  const of = (size: number) => Number((size / g.thumb).toFixed(4));
-  /** A height as a scale of the thumb's box. */
-  const ofH = (size: number) => Number((size / g.thumbHeight).toFixed(4));
-  /** Both axes together as `scale`, apart as `scale-x` and `scale-y`; none at rest. */
-  const scale = (w: number, h: number): string[] =>
-    of(w) === 1 && ofH(h) === 1
+): { x: string[]; y: string[]; opacity: string[] } {
+  /** A size as a scale of its axis's rest size, to four places (whole points fit). */
+  const of = (size: number, rest: number) => Number((size / rest).toFixed(4));
+  const axis = (
+    variant: string,
+    name: 'x' | 'y',
+    size: number,
+    rest: number,
+  ): string | null => {
+    const scale = of(size, rest);
+    return scale === 1 ? null : `${variant}:scale-${name}-[${scale}]`;
+  };
+  const x = [
+    axis('group-checked', 'x', g.onThumbWidth, g.thumb),
+    ...(disabled
       ? []
-      : of(w) === ofH(h)
-        ? [`scale-[${of(w)}]`]
-        : [`scale-x-[${of(w)}]`, `scale-y-[${ofH(h)}]`];
-  const under = (variant: string, utilities: string[]): string[] =>
-    utilities.map((utility) => `${variant}:${utility}`);
-  const live = disabled
-    ? []
-    : [
-        ...under('group-hover', scale(g.thumbHoverWidth, g.thumbHoverHeight)),
-        ...under('active', scale(g.thumbPressWidth, g.thumbPressHeight)),
-        ...(g.thumbPressOpacity === 1
-          ? []
-          : [`active:opacity-[${g.thumbPressOpacity}]`]),
-      ];
-  return [...under('checked', scale(g.onThumbWidth, g.onThumbHeight)), ...live];
+      : [
+          axis('group-hover', 'x', g.thumbHoverWidth, g.thumb),
+          axis('group-active', 'x', g.thumbPressWidth, g.thumb),
+        ]),
+  ];
+  const y = [
+    axis('group-checked', 'y', g.onThumbHeight, g.thumbHeight),
+    ...(disabled
+      ? []
+      : [
+          axis('group-hover', 'y', g.thumbHoverHeight, g.thumbHeight),
+          axis('group-active', 'y', g.thumbPressHeight, g.thumbHeight),
+        ]),
+  ];
+  return {
+    x: x.filter((name): name is string => name !== null),
+    y: y.filter((name): name is string => name !== null),
+    opacity:
+      disabled || g.thumbPressOpacity === 1
+        ? []
+        : [`group-active:opacity-[${g.thumbPressOpacity}]`],
+  };
 }
 
 /**
- * NSH Gallery's switch, as the props of `Switch`'s parts (spread them:
- * `<Switch {...switchLook(() => on())}>`): track, thumb geometry, border, and
- * hover/press thumb feedback come from the theme's `switch.*` slots (`geometry`). `on` is the
- * value the app owns: the thumb follows it, from a press or from elsewhere.
+ * The switch's look: track and thumb geometry, border, and hover/press thumb feedback from the
+ * theme's `switch` recipe (`geometry`). `on` is the value the switch shows: the thumb follows it,
+ * from a press or from elsewhere.
  *
  * The thumb's box stays one size; its travel and its hover/press growth are CSS classes, so a
- * timing role in the theme paces them and no layout property moves. NSH animates a
- * view's translate and scale as one transform, so one transition carries both: `motion.fast`.
+ * timing role in the theme paces them and no layout property moves. Travel, width scale and height
+ * scale sit on nested layers so each transition carries matching transform kinds only.
  */
 function switchLook(
   on: () => boolean,
-  sizeOrOptions: SwitchSize | SwitchLookOptions = 'default',
+  sizeOrOptions: SwitchSize | SwitchLookOptions = 'md',
 ): SwitchLook {
   const options: SwitchLookOptions =
     typeof sizeOrOptions === 'string' ? { size: sizeOrOptions } : sizeOrOptions;
-  const resolveSize = (): SwitchSize => read(options.size) ?? 'default';
+  const resolveSize = (): SwitchSize => read(options.size) ?? 'md';
   const isDisabled = () => !!read(options.disabled);
   const disabledSurface = options.disabledSurface ?? true;
   /** What this switch is now: its geometry, value, look and the states that carry no variant. */
@@ -407,7 +471,7 @@ function switchLook(
     const offSurface = disabledSurface && isDisabled() && off.replaceFace;
     // A switch has no invalid variant: its edge turns while invalid, and an open one stays
     // destructive rather than taking its checked edge.
-    const invalid = !!read(options.invalid) && !offSurface;
+    const invalid = !!read(options.invalid) && !isDisabled();
     return { g, checked, off, offSurface, invalid };
   };
 
@@ -470,6 +534,7 @@ function switchLook(
           : checked
             ? surfaceShadow('primary')
             : surfaceShadow('inset'),
+        // motion: box-shadow is elevation and eases with the track's fill and edge.
         transitionProperty: reduceMotion()
           ? 'none'
           : 'background-color, border-color, box-shadow',
@@ -477,14 +542,51 @@ function switchLook(
       };
     },
     get thumbClass(): string {
+      const { g } = face();
+      return `checked:translate-x-[${thumbTravel(g)}px]`;
+    },
+    get thumbStyle(): ViewStyle {
+      const { g, checked, offSurface } = face();
+      const border = offSurface ? g.border : checked ? g.onBorder : g.border;
+      const pad = thumbOffset(g, border);
+      return {
+        ...lookClasses({
+          position: 'absolute',
+          left: pad,
+          top: pad,
+          width: g.thumb,
+          height: g.thumbHeight,
+        }).rest,
+        transitionProperty: reduceMotion() ? 'none' : 'transform',
+        // motion: the platform theme glides its indicator on a spring; reduced motion drops it.
+        ...cssMotion(
+          motion.indicatorGlide.timing,
+          motion.indicatorGlide.spring,
+        ),
+      };
+    },
+    get thumbXClass(): string {
+      const { g } = face();
+      return thumbFeedbackClasses(g, isDisabled()).x.join(' ');
+    },
+    get thumbXStyle(): ViewStyle {
+      return {
+        width: '100%',
+        height: '100%',
+        transitionProperty: reduceMotion() ? 'none' : 'transform',
+        ...cssMotion(
+          motion.indicatorGlide.timing,
+          motion.indicatorGlide.spring,
+        ),
+      };
+    },
+    get thumbFaceClass(): string {
       const { g, offSurface } = face();
-      const travel = thumbTravel(g);
-      const classes = [
-        `checked:translate-x-[${travel}px]`,
-        ...thumbFeedbackClasses(g, isDisabled()),
-      ];
+      const states = thumbFeedbackClasses(g, isDisabled());
       const off = thumbLook(false);
-      classes.push(
+      const classes = [
+        ...states.y,
+        ...states.opacity,
         lookClasses({
           borderRadius: Math.min(g.thumb, g.thumbHeight) / 2,
           backgroundColor: off.backgroundColor,
@@ -495,7 +597,7 @@ function switchLook(
               ? stroke.control
               : 0,
         }).class,
-      );
+      ];
       if (!offSurface) {
         const on = thumbLook(true);
         classes.push(
@@ -508,7 +610,7 @@ function switchLook(
                   ? stroke.control
                   : 0,
             },
-            'checked',
+            'group-checked',
           ).class,
         );
       }
@@ -519,26 +621,19 @@ function switchLook(
               backgroundColor: feedback.disabled.ink,
               borderColor: 'transparent',
             },
-            'disabled',
+            'group-disabled',
           ).class,
         );
       return classes.filter(Boolean).join(' ');
     },
-    get thumbStyle(): ViewStyle {
-      const { g, checked, offSurface } = face();
-      const border = offSurface ? g.border : checked ? g.onBorder : g.border;
-      const pad = thumbOffset(g, border);
+    get thumbFaceStyle(): ViewStyle {
+      const { checked, offSurface } = face();
       const thumb = offSurface
         ? ({ boxShadow: 'none', backgroundImage: 'none' } as ViewStyle)
         : thumbLook(checked);
       return {
-        ...lookClasses({
-          position: 'absolute',
-          left: pad,
-          top: pad,
-          width: g.thumb,
-          height: g.thumbHeight,
-        }).rest,
+        width: '100%',
+        height: '100%',
         backgroundImage: thumb.backgroundImage,
         boxShadow: thumb.boxShadow,
         transitionProperty: reduceMotion() ? 'none' : 'transform, opacity',
@@ -548,14 +643,11 @@ function switchLook(
         ),
       };
     },
-    get disabledStyle(): ViewStyle {
-      return disabledFade();
-    },
   };
 }
 
 /** Capsule focus ring matching the switch track (for a standalone switch). */
-function switchFocusStyle(size: SwitchSize = 'default'): ViewStyle {
+function switchFocusStyle(size: SwitchSize = 'md'): ViewStyle {
   return { borderRadius: geometry(size).height / 2, ...feedback.focusRing() };
 }
 
@@ -567,7 +659,7 @@ function switchFocusStyle(size: SwitchSize = 'default'): ViewStyle {
  * to it, which take presses before it where they overlap.
  */
 function switchHitSlop(
-  size: SwitchSize = 'default',
+  size: SwitchSize = 'md',
 ): { top: number; bottom: number; left: number; right: number } | undefined {
   const hit = hitTarget();
   return terminal || hit <= 0 ? undefined : switchSlop(geometry(size), hit);

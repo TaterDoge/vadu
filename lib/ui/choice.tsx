@@ -1,17 +1,23 @@
-import type { AnimatedValue, ViewStyle } from 'nsh';
+// What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+
+import type { ViewStyle } from 'nsh';
 import { reduceMotion, View } from 'nsh';
 
-// What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
-import { disabledStyle } from './feedback';
+import { disabledClass } from './feedback';
 import { Check, Icon, type IconNode, Minus } from './icons';
 import { lookClasses } from './look';
-import { compactSinkClass, cssMotion, motionClass, pressSink } from './motion';
+import {
+  compactSinkClass,
+  cssMotion,
+  motionClass,
+  pressSink,
+  Swap,
+} from './motion';
 import {
   colors,
   control,
   feedback,
-  follow,
   metrics,
   motion,
   rounded,
@@ -27,7 +33,7 @@ import type { ResolvedControlMap } from './theme';
 import { type Live, read } from './utils';
 
 /** A choice control resolved recipe (`control("choice")`). */
-export type ChoiceLook = ResolvedControlMap['choice'];
+type ChoiceLook = ResolvedControlMap['choice'];
 
 /**
  * The choice resting recipe, read where the control is drawn so it follows `selectTheme`.
@@ -62,7 +68,7 @@ export const choiceWell = (o?: {
 /**
  * The press feedback of a box or a ring: it sinks to the theme's `press.compactScale` while its
  * row is pressed (the row is the `group`: give it `class="group"`), and eases back over
- * `motion.presets.press.timing` (falling back to `motion.state`); still with reduced motion, and
+ * `motion.presets.press.timing` (falling back to `motion.instant`); still with reduced motion, and
  * still at all on a theme that draws no press.
  */
 export const choiceSink = (): string =>
@@ -90,18 +96,27 @@ export function choiceFaceStyle(
 }
 
 /**
- * A choice control's size: what a checkbox's box or a radio's ring is drawn at, `sm` 0.8,
- * `default` 1, `lg` 1.25 times the page's control size. The look takes the number
- * (`ChoiceOptions.scale`); this is the shell's word for it.
+ * A choice control's size tier: `sm` one even step below the theme's `md` box or ring,
+ * `md` at it, and `lg` one step above. The look takes the scale (`ChoiceOptions.scale`);
+ * this is the shell's word for it.
  */
-export type ChoiceSize = 'sm' | 'default' | 'lg';
+export type ChoiceSize = 'sm' | 'md' | 'lg';
 
-/** What a `ChoiceSize` multiplies the page's control size by: 0.8, 1, 1.25. */
+/** The scale values a `ChoiceSize` carries (0.8, 1, 1.25); `choiceStep` turns them into even geometry steps. */
 export const choiceScales: Record<ChoiceSize, number> = {
   sm: 0.8,
-  default: 1,
+  md: 1,
   lg: 1.25,
 };
+
+/**
+ * A choice's size step: `sm` -1, `md` 0, `lg` 1. Sizes step in even amounts from the
+ * theme's `md` (4 on a box or ring, 2 on a check or dot), so every step keeps the `md`
+ * geometry and stays on the pixel grid.
+ */
+export function choiceStep(scale = 1): number {
+  return scale < 1 ? -1 : scale > 1 ? 1 : 0;
+}
 
 /** A choice's ring in the danger tone while it is rejected. */
 export function choiceInvalidFocus(
@@ -117,7 +132,7 @@ export function choiceInvalidFocus(
 }
 
 /** Options of `choiceTileLook`: the card's disabled state, rejection and extra style. */
-export interface ChoiceTileOptions {
+interface ChoiceTileOptions {
   /** No hover and no press; dimmed to half. Pass the same value to the control's `disabled`. */
   disabled?: Live<boolean | undefined>;
   /** Rejected by the app: the card's edge and focus ring take the danger tone. */
@@ -128,7 +143,7 @@ export interface ChoiceTileOptions {
 
 /** The props `choiceTileLook` gives a choice card: its fill, edge, corner, ink and disabled opacity
  * as classes (so an app's `class` restyles them), and the rest as style. */
-export interface ChoiceTileLook {
+interface ChoiceTileLook {
   readonly class: string;
   readonly style: ViewStyle | undefined;
   readonly hoverStyle: ViewStyle | undefined;
@@ -141,8 +156,8 @@ export type CheckboxMarkKind = 'check' | 'dash' | null;
 
 /** Options of `checkboxLook` and `CheckboxMark`; a radio's ring takes the same `scale` and `disabled`. */
 export interface ChoiceOptions {
-  /** Times the page's size (`controlSize.control`): 0.8, 1 or 1.25 (`ChoiceSize`'s `sm`,
-   * `default`, `lg`). A function is read where the look is applied. */
+  /** The size scale (`ChoiceSize`'s `sm` 0.8, `md` 1, `lg` 1.25), read into even steps
+   * from the theme's `md` box. A function is read where the look is applied. */
   scale?: Live<number>;
   /** A round box (a task's, as reminders draw it). A function is read where the look is applied. */
   round?: Live<boolean>;
@@ -155,13 +170,17 @@ export interface ChoiceOptions {
   invalid?: Live<boolean>;
 }
 
-/** A box's or ring's size: `scale` times the page's; one row high in the
- * terminal, where it is a glyph three Cells wide. */
-export const choiceDims = (scale = 1) => ({
-  control: Math.round(control('choice').box * scale),
-  height: terminal ? TERMINAL_ROW : Math.round(control('choice').box * scale),
-  check: Math.round((terminal ? 12 : metrics.icon.sm) * scale),
-});
+/** A box's or ring's size: the theme's `md` box plus one even 4-point step per size; one row
+ * high in the terminal, where it is a glyph three Cells wide. */
+export const choiceDims = (scale = 1) => {
+  const step = choiceStep(scale);
+  const box = Math.max(0, control('choice').box + 4 * step);
+  return {
+    control: box,
+    height: terminal ? TERMINAL_ROW : box,
+    check: Math.max(0, (terminal ? 12 : metrics.icon.sm) + 2 * step),
+  };
+};
 
 /**
  * The hit slop of a box or ring that stands alone (no label beside it), so a finger gets the
@@ -172,27 +191,14 @@ export const choiceDims = (scale = 1) => ({
 export const choiceHitSlop = (scale = 1): number | undefined =>
   feedback.touchSlop(choiceDims(scale).control);
 
-/** A layer over the whole of its parent, its content centered: layers that cross over in place. */
-const centered = {
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  alignItems: 'center',
-  justifyContent: 'center',
-} as const;
-
 /** The stroke of a checkbox's check and dash (about 2 points at the desktop
  * size): the bold pen of every check that marks something done. */
 const MARK_WEIGHT = 3.84;
 
 /**
  * What a checkbox's box shows (its `indicator`): citrus with a check or a
- * dash, drawn with the same bold pen. Each part follows the value on a
- * timing of its own (`motion.fast`) and grows in from 75%, so a check
- * turning into a dash crosses over on a fill that stays; at once with
- * reduced motion.
+ * dash, drawn with the same bold pen. The glyphs cross over through `Swap`:
+ * opacity with a slight scale, over `motion.fast`, at once with reduced motion.
  */
 export function CheckboxMark(
   props: { mark: CheckboxMarkKind; testID?: string } & ChoiceOptions,
@@ -201,42 +207,22 @@ export function CheckboxMark(
   const d = () => choiceDims(read(props.scale));
   const innerW = () => d().control - 2 * look().edge.width;
   const innerH = () => d().height - 2 * look().edge.width;
-  // Each part stays mounted while it fades out (unmounting it on the value
-  // showed only the fade in).
-  const check = follow(() => (props.mark === 'check' ? 1 : 0));
-  const dash = follow(() => (props.mark === 'dash' ? 1 : 0));
-  /** A mark: centered in the box, growing a little as it fades in. */
-  const glyph = (amount: AnimatedValue, icon: IconNode) => (
-    <View
-      style={{
-        ...centered,
-        pointerEvents: 'none',
-        opacity: amount,
-        transform: [
-          {
-            scale: amount.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.75, 1],
-            }),
-          },
-        ],
-      }}
-    >
-      <Icon
-        icon={icon}
-        size={d().check}
-        tint={surface('primary').ink}
-        weight={MARK_WEIGHT}
-      />
-    </View>
+  const glyph = (icon: IconNode) => (
+    <Icon
+      icon={icon}
+      size={d().check}
+      tint={surface('primary').ink}
+      weight={MARK_WEIGHT}
+    />
   );
-  // One view as large as the box inside its border holds the layers: the
-  // slot's content sits in a holder view sized to it, so layers placed only
-  // absolutely made it 0 × 0 and the fill a speck at the box's middle.
   return (
     <View testID={props.testID} style={{ width: innerW(), height: innerH() }}>
-      {glyph(check, Check)}
-      {glyph(dash, Minus)}
+      <Swap
+        testID={props.testID === undefined ? undefined : `${props.testID}-swap`}
+        value={props.mark}
+        items={{ check: glyph(Check), dash: glyph(Minus), null: null }}
+        style={{ width: innerW(), height: innerH() }}
+      />
     </View>
   );
 }
@@ -262,7 +248,7 @@ export function choiceTileLook(
     const timed =
       glide.spring && !reduceMotion()
         ? cssMotion(glide.timing, glide.spring)
-        : cssMotion(motion.state);
+        : cssMotion(motion.instant);
     return {
       flex: 1,
       minWidth: 0,
@@ -270,13 +256,16 @@ export function choiceTileLook(
       paddingTop: 14,
       ...rounded(shape.control),
       borderWidth: stroke.control,
-      borderColor: read(o?.invalid)
-        ? colors.destructive
-        : on
-          ? colors.primaryInk
-          : colors.border,
+      borderColor:
+        !read(o?.disabled) && read(o?.invalid)
+          ? colors.destructive
+          : on
+            ? colors.primaryInk
+            : colors.border,
       backgroundColor: on ? tints.primary : colors.secondary,
       boxShadow: on ? 'none' : surfaceShadow('raised'),
+      // motion: box-shadow is elevation, and the platform's indicator glide is a spring;
+      // reduced motion falls back to an instant change.
       transitionProperty: reduceMotion()
         ? 'none'
         : 'transform, border-color, background-color, box-shadow',
@@ -285,8 +274,11 @@ export function choiceTileLook(
     };
   };
   const ring = (): ViewStyle =>
-    choiceInvalidFocus(!!read(o?.invalid), feedback.focusRing());
-  const disabled = (): string => lookClasses(disabledStyle(), 'disabled').class;
+    choiceInvalidFocus(
+      !read(o?.disabled) && !!read(o?.invalid),
+      feedback.focusRing(),
+    );
+  const disabled = (): string => disabledClass();
   const hover = (): ViewStyle | undefined =>
     read(o?.disabled) || lit()
       ? undefined

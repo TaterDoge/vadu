@@ -3,7 +3,6 @@ import { base } from '../lib/ui/base';
  * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v7
  * override over `base` (`docs/theme.md`).
  */
-import { GLASS_EDGE } from '../lib/ui/materials';
 import { defineTheme } from '../lib/ui/schema';
 
 /**
@@ -16,6 +15,8 @@ const APPLE_ACCENT_INK =
 export const apple = defineTheme({
   id: 'apple',
   label: 'Apple',
+  accent: 'system',
+  window: { backdrop: 'sidebar' },
   extends: base,
   tokens: {
     radius: { modal: 16 },
@@ -26,7 +27,7 @@ export const apple = defineTheme({
       popover: 'oklch(1 0 0)',
       muted: 'oklch(0.93459 0.00268 286.348)',
       foreground: 'oklch(0 0 0)',
-      'muted-foreground': 'oklch(0.6347 0.0059 286.23)',
+      'muted-foreground': 'oklch(0.53 0.0059 286.23)',
       primary: 'oklch(0.60276 0.21771 257.424)',
       'primary-foreground': 'oklch(1 0 0)',
       secondary: 'oklch(0.95241 0.00133 286.375)',
@@ -94,14 +95,16 @@ export const apple = defineTheme({
   surfaces: {
     card: { shadow: null },
     chrome: {
-      glass: { level: 'regular' },
+      material: { blur: 'regular' },
       light: {
         background: 'oklch(0.96257 0.00665 286.274)',
-        border: GLASS_EDGE.light,
+        border: 'oklch(0 0 0 / 0.1)',
+        borderBottom: null,
       },
       dark: {
         background: 'oklch(0.22728 0.00382 286.092)',
-        border: GLASS_EDGE.dark,
+        border: 'oklch(1 0 0 / 0.1)',
+        borderBottom: null,
       },
     },
     inset: {
@@ -110,28 +113,39 @@ export const apple = defineTheme({
       light: { background: 'oklch(0.96257 0.00665 286.274)' },
       dark: { background: 'oklch(0.29471 0.00718 285.951)' },
     },
+    // NSPopUpButton / NSButton (rounded bezel): white face in light with a hairline edge and a small
+    // drop shadow; a lighter grey lift in dark with a top highlight and no cast shadow. The edge
+    // comes from `controls.button.outline.edge` where the border stays transparent.
     raised: {
-      light: { border: 'transparent' },
-      dark: { border: 'transparent' },
+      light: {
+        background: 'oklch(1 0 0)',
+        border: 'transparent',
+        shadow: '0 0.5px 1px oklch(0 0 0 / 0.12)',
+      },
+      dark: {
+        background: 'oklch(0.36 0.004 286.1)',
+        border: 'transparent',
+        shadow: null,
+        sheen: [{ y: 1, blur: 0, color: { color: 'foreground', alpha: 0.08 } }],
+      },
     },
-    // Reading panels (menus, popovers, dialogs, tooltips) are glass on the allowed roles; the fill
-    // is opaque and the runtime tints it by the glass level.
+    // Reading panels (menus, popovers, dialogs, tooltips) draw the system material; where the ladder
+    // falls back to CSS they draw the preset derived from their blur tier.
     overlay: {
-      glass: { level: 'regular' },
+      material: { blur: 'regular' },
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
     modal: {
-      glass: { level: 'thick' },
+      material: { blur: 'thick' },
       light: { border: 'transparent' },
       dark: { background: 'popover', border: 'transparent' },
     },
     hint: {
-      glass: { level: 'regular' },
+      material: { blur: 'regular' },
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
-    glass: {},
     primary: {
       shadow: null,
       light: { gradient: null, border: 'transparent' },
@@ -151,6 +165,9 @@ export const apple = defineTheme({
           border: 'transparent',
         },
       },
+    },
+    focus: {
+      haloOpacity: 0.5,
     },
     press: {
       stretch: 0.12,
@@ -173,6 +190,8 @@ export const apple = defineTheme({
     },
   },
   motion: {
+    // Apple keeps the shared NSH guide timing roles (120/180/240/360/500, out-cubic) and refines
+    // continuous spring motion through its own springs and presets (Apple HIG Motion).
     spring: { stiffness: 360, damping: 30 },
     springs: {
       snappy: { stiffness: 520, damping: 34 },
@@ -185,6 +204,10 @@ export const apple = defineTheme({
       indicatorGlide: { spring: 'snappy' },
       reveal: { spring: 'smooth' },
       press: { spring: 'snappy' },
+      spin: { duration: 900, easing: 'linear' },
+      pulse: { duration: 1800, easing: 'in-out-cubic' },
+      sweep: { duration: 900, easing: 'in-out-cubic' },
+      shake: { duration: 350, easing: 'out-cubic' },
       themeSwitch: { kind: 'dissolve', duration: 240 },
     },
   },
@@ -197,6 +220,10 @@ export const apple = defineTheme({
       },
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
       pressed: { face: 'primary', ink: 'primary-foreground' },
+      outline: {
+        face: { surface: 'raised' },
+        edge: { color: 'foreground', alpha: 0.14 },
+      },
       secondary: { face: 'secondary', edge: 'none' },
       destructive: { edge: 'none' },
       shade: 'none',
@@ -204,12 +231,25 @@ export const apple = defineTheme({
     badge: { corner: 'full', field: { corner: 'full' } },
     field: {
       face: { dark: 'secondary' },
+      // macOS search-field quaternary fill: black 5% light, white 10% dark; hover deepens a step.
+      soft: {
+        face: {
+          light: { color: 'foreground', alpha: 0.05 },
+          dark: { color: 'foreground', alpha: 0.1 },
+        },
+        hover: {
+          light: { color: 'foreground', alpha: 0.07 },
+          dark: { color: 'foreground', alpha: 0.14 },
+        },
+      },
       edge: {
         color: { light: 'border', dark: 'input' },
         bottom: { light: 'border', dark: 'input' },
       },
-      hover: { edge: 'muted-foreground' },
-      focus: { color: 'ring' },
+      // System fields deepen with a soft grey step, not the near-black muted ink; foreground
+      // at 30% works over both light and dark resting edges.
+      hover: { edge: { color: 'foreground', alpha: 0.3 } },
+      focus: { shape: 'ring' },
     },
     choice: {
       corner: { pointer: 4 },
@@ -260,12 +300,10 @@ export const apple = defineTheme({
     },
     progress: { height: 8 },
     spinner: { trackOpacity: 0 },
-    // AppKit source-list selection is the emphasized accent selection when the list has focus; the
-    // inherited `selected` primary tint takes that choice rather than
-    // unemphasizedSelectedContentBackgroundColor.
+    // The inherited `selected` is the neutral grey, AppKit's unemphasizedSelectedContentBackgroundColor;
+    // an app that wants the emphasized accent selection sets it on the row.
     list: {
-      item: { edge: 'none' },
-      option: { highlight: 'accent', edge: 'none' },
+      option: { highlight: 'accent' },
     },
     // UISegmentedControl / NSSegmentedControl: the track is `tertiarySystemFill` (rgb 118 118 128 at
     // 12% light, 24% dark) with no edge, so it reads on any ground; the selected segment is white in
@@ -303,7 +341,7 @@ export const apple = defineTheme({
     overview:
       'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and platform glass on the chrome, reading panels and glass layer: platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, and CSS blur or opaque fills elsewhere.',
     elevationNote:
-      'Apple glass: `chrome`, `overlay` and `hint` use `regular`, `modal` uses `thick`, and `glass` uses `regular` (system glass on macOS 26+ and iOS 26+). All roles keep an opaque fill; the runtime tints it at the level alpha over the platform backdrop or CSS blur, and draws the opaque fill where glass is unavailable. Reading panels carry no refraction. Motion uses snappy, smooth, and bouncy springs.',
+      'Apple glass is system first: `chrome`, `overlay` and `hint` use `regular` (CSS fallback `frosted`), `modal` uses `thick` (CSS fallback `satin`), and `glass` uses system `regular` with `glass: "regular"` (CSS fallback `liquid`). Native views draw no fill unless a tint is given, macOS chrome blends behind the window, and the CSS path draws the derived fallback preset. Motion uses snappy, smooth, and bouncy springs.',
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
       'Spread `hostMaterial(surface(role)).props` on views that draw glass.',
@@ -326,17 +364,7 @@ export const apple = defineTheme({
       },
       {
         fg: 'muted-foreground',
-        bg: 'background',
-        source: 'Apple secondaryLabel (#3C3C43 at 60%)',
-      },
-      {
-        fg: 'muted-foreground',
         bg: 'muted',
-        source: 'Apple secondaryLabel (#3C3C43 at 60%)',
-      },
-      {
-        fg: 'muted-foreground',
-        bg: 'card',
         source: 'Apple secondaryLabel (#3C3C43 at 60%)',
       },
       {

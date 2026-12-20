@@ -10,14 +10,12 @@ import {
   type SliderValue as BaseSliderValue,
 } from 'nsh/base';
 
-/** A slider's value: one number, or a range's two (`value`, `onValueChange`), from `nsh/base`. */
-export type SliderNumbers = BaseSliderValue;
-
 import { disabledClass, focusRingClass } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
-import { selectionHaptic } from '../../lib/ui/haptics';
+import { impactHaptic, selectionHaptic } from '../../lib/ui/haptics';
 import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
+import { tabularNumerals } from '../../lib/ui/numerals';
 import {
   baseChange,
   type ChangeDetails,
@@ -34,6 +32,9 @@ import {
   stroke,
   tier,
 } from '../../lib/ui/theme';
+
+/** A slider's value: one number, or a range's two (`value`, `onValueChange`), from `nsh/base`. */
+export type SliderNumbers = BaseSliderValue;
 
 /**
  * `nsh/base`'s Slider on the theme's slider recipe, with `sliderFill` for a run of your own.
@@ -121,24 +122,37 @@ export function Slider<Value extends SliderNumbers = SliderNumbers>(
       props.onValueChange?.(value as Value, details),
   });
   const lastIndices = signal<number[]>(indices(baseline()));
+  const min = () => props.min ?? 0;
+  const max = () => props.max ?? 100;
+  const atEnd = (value: SliderNumbers): boolean =>
+    Array.isArray(value)
+      ? value[0] <= min() || value[value.length - 1] >= max()
+      : value <= min() || value >= max();
+  const lastAtEnd = signal(atEnd(baseline()));
   // A value the app sets itself, at any time, is only a new baseline: no feedback for it.
   effect(() => {
     lastIndices.set(indices(baseline()));
+    lastAtEnd.set(atEnd(baseline()));
   });
   // One tick per step the user crosses; a free slider has no steps, so it ticks when the
   // user's change ends instead of on every pointer move.
   const change: NonNullable<BaseSliderProps['onChange']> = (event) => {
-    if (!field.disabled() && step() !== 0) {
-      const next = indices(event.value);
-      let crossed = 0;
-      for (let i = 0; i < next.length; i++) {
-        crossed = Math.max(
-          crossed,
-          Math.abs(next[i] - (lastIndices()[i] ?? next[i])),
-        );
+    if (!field.disabled()) {
+      if (step() !== 0) {
+        const next = indices(event.value);
+        let crossed = 0;
+        for (let i = 0; i < next.length; i++) {
+          crossed = Math.max(
+            crossed,
+            Math.abs(next[i] - (lastIndices()[i] ?? next[i])),
+          );
+        }
+        if (props.value == null) lastIndices.set(next);
+        for (let i = 0; i < crossed; i++) selectionHaptic();
       }
-      if (props.value == null) lastIndices.set(next);
-      for (let i = 0; i < crossed; i++) selectionHaptic();
+      const end = atEnd(event.value);
+      if (end && !lastAtEnd()) impactHaptic('light');
+      if (props.value == null) lastAtEnd.set(end);
     }
     slider.setValue(event.value, baseChange());
   };
@@ -216,7 +230,7 @@ export function SliderValue(props: {
   const column = () =>
     `${
       ctx?.vertical()
-        ? `text-center font-mono text-[${font.size('caption')}px] leading-none`
+        ? `text-center font-mono text-[${font.size('caption')}px] leading-none ${tabularNumerals}`
         : sliderValueClass()
     } ${sliderValueInk()}`;
   return (
@@ -257,7 +271,7 @@ interface SliderLookOptions {
  * groove from the shared `track` (thickness, band, fill and edge).
  */
 function sliderLook(o: SliderLookOptions) {
-  const fade = () => motionClass('all');
+  const fade = () => motionClass(['opacity', 'transform']);
 
   /**
    * The thumb's own paint: its fill, edge and radius as classes (`thumbClass`), its size and its
@@ -442,7 +456,7 @@ export function sliderFill(
 /** The value column's label (`<Text class={sliderValueClass()}>`): 42 points, right aligned,
  * monospaced, the caption role's size, its line as tall as its type so it centers on the track. */
 const sliderValueClass = () =>
-  `w-[42px] text-right font-mono text-[${font.size('caption')}px] leading-none`;
+  `w-[42px] text-right font-mono text-[${font.size('caption')}px] leading-none ${tabularNumerals}`;
 
 /** The value label's ink: the soft text color, at the theme's `feedback.passive.valueOpacity`. */
 const sliderValueInk = () =>

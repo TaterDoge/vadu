@@ -64,6 +64,8 @@ export interface FocusRingValues {
   width: number;
   /** How far outside the node the ring sits, in points (negative draws it inside). */
   offset: number;
+  /** Alpha of a `halo` ring; the active theme's when omitted. */
+  haloOpacity?: number;
 }
 
 /** Options of `feedback.focusRing`. */
@@ -206,10 +208,11 @@ export const feedback = {
     // Inside the node the ring is its own width away from the edge, negated; otherwise the
     // caller's offset, then the theme's.
     const offset = o?.inset ? -f.width : (o?.offset ?? f.offset);
+    const haloOpacity = f.haloOpacity ?? stated.haloOpacity ?? HALO_ALPHA;
     const base: ViewStyle = {
       outlineStyle: 'solid',
       outlineWidth: f.width,
-      outlineColor: f.style === 'halo' ? alpha(ring, HALO_ALPHA) : ring,
+      outlineColor: f.style === 'halo' ? alpha(ring, haloOpacity) : ring,
       outlineOffset: offset,
     };
     if (f.style === 'halo') return { borderColor: ring, ...base };

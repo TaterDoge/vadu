@@ -1137,6 +1137,7 @@ test('语言列表可搜索，朗读服务没有该语言时禁用朗读', async
   await app.type(search, '阿塞拜疆');
   await app.keyboard.press('enter');
   expect(app.shows(`${target} >> text:阿塞拜疆语`)).toBe(true);
+  await app.waitUntil(() => !app.shows(`${target}-popover`));
   expect(app.shows(search)).toBe(false);
 
   await app.press(target);
@@ -1227,7 +1228,7 @@ test('语言列表打开、切换和收起均不改变浮窗大小或位置', as
   await app.press(source);
   expect(app.shows(`${source}-popover`)).toBe(true);
   await app.press(trigger);
-  expect(app.shows(`${source}-popover`)).toBe(false);
+  await app.waitUntil(() => !app.shows(`${source}-popover`));
   expect(app.shows(popup)).toBe(true);
   expect(window.state()?.bounds).toEqual(bounds);
   await app.press('label:固定窗口');

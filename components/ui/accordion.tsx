@@ -33,15 +33,7 @@ import {
 import { motion } from '../../lib/ui/theme';
 import { partTestID } from '../../lib/ui/utils';
 
-/** The accordion's open values, read by its triggers (their rows are open while listed). */
-const AccordionValueContext = context<{
-  value: () => readonly string[];
-} | null>(null);
-
-/** The item's value in its accordion, read by its trigger. */
-const AccordionItemValueContext = context<string | null>(null);
-
-/** Why an accordion's open items changed: a trigger was pressed or activated. */
+/** Why an accordion's open items changed: a trigger was pressed or activated by a key. */
 export type AccordionChangeReason = 'triggerPress';
 
 /** `nsh/base`'s Accordion, with its own value while the app leaves `value` out. */
@@ -163,32 +155,34 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
         ? accordion.value().includes(itemValue)
         : false,
   });
-  // Read once, here in the body: a string is a `RowLabel` (it takes the room left), anything else
-  // keeps its own width. Each branch below builds its own row from these parts.
-  const kids = props.children;
-  const parts = Array.isArray(kids) ? kids : [kids];
-  const row = () => (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexGrow: 1,
-        gap: controlSize.gap,
-      }}
-    >
-      <Each of={parts} key="index">
-        {(part) => {
-          const child = part();
-          return typeof child === 'string' ? (
-            <RowLabel label={child} />
-          ) : (
-            <If when={child != null}>{child}</If>
-          );
+  // children-lint: a string label and its kind; each part is re-read when it changes.
+  const readKids = () => props.children;
+  const row = () => {
+    const kids = readKids();
+    const parts = Array.isArray(kids) ? kids : [kids];
+    return (
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexGrow: 1,
+          gap: controlSize.gap,
         }}
-      </Each>
-      <DisclosureChevron accordion />
-    </View>
-  );
+      >
+        <Each of={parts} key="index">
+          {(part) => {
+            const child = part();
+            return typeof child === 'string' ? (
+              <RowLabel label={child} />
+            ) : (
+              <If when={child != null}>{child}</If>
+            );
+          }}
+        </Each>
+        <DisclosureChevron accordion />
+      </View>
+    );
+  };
   // The look's states are read here, where the row is drawn, not gathered in the body: its row
   // height is the theme's (`listRow`), so the row follows a theme chosen after it was mounted.
   //
@@ -207,7 +201,7 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
         look.focusVisibleStyle,
         props.focusVisibleStyle ?? null,
       ]}
-      disabledStyle={[look.disabledStyle ?? null, props.disabledStyle ?? null]}
+      disabledStyle={props.disabledStyle ?? null}
     >
       <RowDivider row={look.row} testID={partTestID(props.testID, 'divider')} />
       {row()}
@@ -225,6 +219,7 @@ export function AccordionPanel(props: AccordionPanelProps) {
     'start',
     'end',
   ]);
+  // motion: nsh/base reveals the panel's height on a spring; height is not a transform.
   return (
     <BaseAccordionPanel
       {...rest}
@@ -238,3 +233,13 @@ export function AccordionPanel(props: AccordionPanelProps) {
     </BaseAccordionPanel>
   );
 }
+
+// Private
+
+/** The accordion's open values, read by its triggers (their rows are open while listed). */
+const AccordionValueContext = context<{
+  value: () => readonly string[];
+} | null>(null);
+
+/** The item's value in its accordion, read by its trigger. */
+const AccordionItemValueContext = context<string | null>(null);

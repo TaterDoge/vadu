@@ -5,17 +5,22 @@ import type { ViewProps, ViewStyle } from 'nsh';
 import { reduceMotion, split, View } from 'nsh';
 
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import { alpha, control, iconSize } from '../../lib/ui/theme';
+import {
+  alpha,
+  control,
+  iconSize,
+  motion as themeMotion,
+} from '../../lib/ui/theme';
 
 /** A spinner's size, on the theme's icon tiers: the ring's diameter is `iconSize`'s `sm`, `md` or
  * `lg` (12 / 16 / 20 points with a pointer, 16 / 20 / 24 on a touch screen). */
-export type SpinnerSize = 'sm' | 'default' | 'lg';
+export type SpinnerSize = 'sm' | 'md' | 'lg';
 
 /** A spinner's props: its size and tint, plus every view prop (`style`, `class`, `testID`, the accessibility ones), spread on the ring. */
 export type SpinnerProps = Omit<ViewProps, 'children'> & {
-  /** The theme's icon tier (default `default`): `sm` 12, `default` 16, `lg` 20 points with a
+  /** The theme's icon tier (default `md`): `sm` 12, `md` 16, `lg` 20 points with a
    * pointer (16 / 20 / 24 on a touch screen).
-   * @default "default"
+   * @default "md"
    */
   size?: SpinnerSize;
   /** The ring's diameter in points, for a place that needs an exact size over the scale's. */
@@ -40,6 +45,8 @@ export function Spinner(props: SpinnerProps) {
     'class',
     'classList',
     'style',
+    'accessibilityLiveRegion',
+    'accessibilityState',
   ]);
   const diameter = () =>
     props.diameter ??
@@ -55,6 +62,8 @@ export function Spinner(props: SpinnerProps) {
   return (
     <View
       {...rest}
+      accessibilityLiveRegion={props.accessibilityLiveRegion ?? 'polite'}
+      accessibilityState={{ busy: true, ...props.accessibilityState }}
       class={joinClass(look().class, props.class)}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
@@ -71,13 +80,9 @@ const MIN_STROKE = 1.5;
  * most, so a smaller ring thins down to `MIN_STROKE` and no further. */
 const STROKE_SHARE = 8;
 
-/** One turn, in milliseconds: fast enough to read as work going on, slow enough not to blur. */
-const TURN_MS = 800;
-
 /** The color of the ring behind the arc: the tone at the `spinner` recipe's `trackOpacity`,
  * transparent where the theme draws no ring. */
 function grooveColor(tint: string): string {
-  // The theme states this opacity: `control("spinner").trackOpacity`.
   const opacity = control('spinner').trackOpacity;
   return opacity <= 0 ? 'transparent' : alpha(tint, opacity);
 }
@@ -96,8 +101,8 @@ function spinnerRing(
     borderColor: grooveColor(tint),
     borderTopColor: tint,
     animationName: reduceMotion() ? undefined : 'spin',
-    animationDuration: TURN_MS,
-    animationTimingFunction: 'linear',
+    animationDuration: themeMotion.spin.duration,
+    animationTimingFunction: themeMotion.spin.cssTimingFunction ?? 'linear',
     animationIterationCount: 'infinite',
   };
 }

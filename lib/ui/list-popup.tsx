@@ -6,8 +6,9 @@ import { Text, View } from 'nsh';
 import type { SelectEntry, SelectGroup } from 'nsh/base';
 
 import { disabledClass, fillInkClass, pressedClass } from './feedback';
-import { fieldSize } from './field-look';
+import { type FieldSize, fieldSize } from './field-look';
 import { Check, ChevronRight, Icon, X } from './icons';
+import { layerMaterial } from './layer';
 import {
   inkClass,
   joinClass,
@@ -16,11 +17,14 @@ import {
   weightClass,
 } from './look';
 import { motionClass } from './motion';
+import { tabularNumerals } from './numerals';
 import {
   backdrop,
   itemRadius,
   itemSpacing,
   listPadding,
+  type MenuPresentation,
+  menuPresentsPopup,
   popInStyles,
   popupSurface,
   rowVerticalPad,
@@ -35,15 +39,15 @@ import {
   rounded,
   shape,
   stroke,
-  surface,
   surfaceBorderWidth,
   terminal,
 } from './theme';
-import type { Live } from './utils';
-import { pointer, read } from './utils';
+import { type Live, pointer, read } from './utils';
 
 /** Options of `listPopup` and `listPopupProps`. */
-export interface ListboxPopupOptions {
+interface ListboxPopupOptions {
+  /** How the list presents itself; `"auto"` follows the platform and the window. */
+  presentation?: MenuPresentation;
   /** With a pointer, at least this wide (the titles whole); a sheet spans the window anyway. */
   minWidth?: number;
   /** The room around what the popup holds, in place of a list's (`listPadding`): a calendar's. */
@@ -57,15 +61,14 @@ export interface ListboxPopupOptions {
 /**
  * The list's surface: with a pointer a popup at the trigger that extends
  * it (the floating finish every popup wears, the theme's container corners, the
- * list's padding: `listPadding`) and comes in as a menu does (`popInStyles`: a fade,
- * 96% to full size, 4 points of slide, 150 ms); on a touch screen a sheet
+ * list's padding: `listPadding`) and comes in as a menu does (`popInStyles`: the theme's
+ * `popoverEnter` preset); on a touch screen a sheet
  * at the bottom, its top corners rounded, at most 70% of the window high,
  * which slides up on its own. Not the raised finish: that is a control's,
- * and a theme may make it a tint over what is behind it (Solid Glass),
- * which a list floating over the page cannot be.
+ * and a theme may make it a tint over what is behind it, which a list floating over the page cannot be.
  */
 export function listPopup(o?: ListboxPopupOptions): ViewStyle {
-  if (pointer) {
+  if (menuPresentsPopup(o?.presentation)) {
     return {
       ...popupSurface(),
       ...(o?.padding === undefined ? listPadding() : { padding: o.padding }),
@@ -73,7 +76,7 @@ export function listPopup(o?: ListboxPopupOptions): ViewStyle {
       ...popInStyles().style,
     };
   }
-  const modal = surface('modal', { host: 'popup' }).style;
+  const modal = layerMaterial('modal').style;
   return {
     ...modal,
     borderTopWidth: surfaceBorderWidth(modal.borderColor as string | undefined),
@@ -91,8 +94,17 @@ export function listPopup(o?: ListboxPopupOptions): ViewStyle {
 }
 
 /** The list's popup in its first frame (its `popupStartingStyle`), from which `listPopup`'s transition brings it in; none on a touch screen. */
-export function listPopupStarting(): ViewStyle | undefined {
-  return pointer ? popInStyles().starting : undefined;
+export function listPopupStarting(
+  o?: ListboxPopupOptions,
+): ViewStyle | undefined {
+  return menuPresentsPopup(o?.presentation)
+    ? popInStyles().starting
+    : undefined;
+}
+
+/** The list's popup while it leaves (its `popupEndingStyle`), with the theme's exit timing; none on a touch screen. */
+export function listPopupEnding(): ViewStyle | undefined {
+  return pointer ? popInStyles().ending : undefined;
 }
 
 /**
@@ -106,18 +118,34 @@ export function listPopupStarting(): ViewStyle | undefined {
  * The row's ink is the ink of the face it lies on: the popup's with a pointer (`popover-foreground`),
  * the card's where a touch screen turns the list into a sheet.
  */
-const optionBase = () =>
-  `group ${strokeWidthClass('all', stroke.hairline)} border-transparent ${pointer ? 'text-popover-foreground' : 'text-card-foreground'} ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
+const optionBase = (o?: ListboxPopupOptions) =>
+  `group ${strokeWidthClass('all', stroke.hairline)} border-transparent ${menuPresentsPopup(o?.presentation) ? 'text-popover-foreground' : 'text-card-foreground'} ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
 
 /**
  * What a select's or combobox's list takes besides its items (spread it):
  * 4 points from the trigger, 8 from the window's edges, the popup or sheet,
  * the scrim behind a sheet, the rows' look and corners (`itemRadius`).
  */
+/** The material of a list popup: the popup on a pointer, the sheet's modal surface on touch. */
+export function listPopupMaterial(o?: ListboxPopupOptions) {
+  return layerMaterial(
+    menuPresentsPopup(o?.presentation) ? 'popover' : 'modal',
+  );
+}
+/**
+ * Base listbox popup props for selects and comboboxes: placement, the popup material
+ * from `listPopupMaterial()`, rows, and the empty state.
+ */
 export function listPopupProps(o?: ListboxPopupOptions) {
   return {
     offset: 4,
     margin: 8,
+    get popupMacos() {
+      return listPopupMaterial(o).popupMacos;
+    },
+    get popupWindows() {
+      return listPopupMaterial(o).popupWindows;
+    },
     get popupClass(): string {
       return lookClasses(listPopup(o)).class;
     },
@@ -125,7 +153,10 @@ export function listPopupProps(o?: ListboxPopupOptions) {
       return lookClasses(listPopup(o)).rest ?? {};
     },
     get popupStartingStyle() {
-      return listPopupStarting();
+      return listPopupStarting(o);
+    },
+    get popupEndingStyle() {
+      return listPopupEnding();
     },
     get backdropClass(): string {
       return lookClasses(backdrop()).class;
@@ -137,8 +168,8 @@ export function listPopupProps(o?: ListboxPopupOptions) {
       const option = control('list').option;
       const row =
         read(o?.highlight) === false
-          ? optionBase()
-          : `${optionBase()} ${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')}`;
+          ? optionBase(o)
+          : `${optionBase(o)} ${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')}`;
       return `${row} ${lookClasses(rounded(itemRadius())).class}`;
     },
     get itemStyle(): ViewStyle {
@@ -189,9 +220,11 @@ export const clearInset = (): number =>
   controlSize.clear / 2;
 
 /** Options of `clearButtonLook`. */
-export interface ClearButtonOptions {
+interface ClearButtonOptions {
   /** Over a `Picker`'s end, where its chevron was (a select's, a date picker's); in the row otherwise (a combobox's). */
   over?: boolean;
+  /** The field's step whose height centers the button over its end. */
+  size?: FieldSize;
 }
 
 /**
@@ -209,7 +242,7 @@ export function clearButtonLook(o?: ClearButtonOptions) {
         : o?.over
           ? {
               position: 'absolute',
-              top: (fieldSize.height - controlSize.clear) / 2,
+              top: (fieldSize(o?.size).height - controlSize.clear) / 2,
               end: clearInset(),
               width: controlSize.clear,
               height: controlSize.clear,
@@ -230,22 +263,12 @@ export function clearButtonLook(o?: ClearButtonOptions) {
   };
 }
 
-/** A row's least height: the title alone, and with a line under it; compact with a pointer (shadcn's
- * `SelectItem`, `py-1.5` around a 20-point line), a finger's target on a touch screen. A row grows
- * past it when its content (`detail`) needs the room, with `rowVerticalPad` around it.
- *
- * density: 32 with a pointer is shadcn's `SelectItem` (`py-1.5` around a 20-point line), 44 on
- * touch is a finger's target; the `detail` heights add the second line. No `metrics.height` step is
- * 32/44 or 40/52. */
-const rowHeights = {
-  pointer: { title: 32, detail: 40 },
-  touch: { title: 44, detail: 52 },
-} as const;
-
 /**
- * A row's content (`renderItem`): the title with a check while chosen
- * (`group-selected:`), without a weight change; `lead` before it (a flag, a dot, a face, an
- * icon), `detail` under it, `note` after it.
+ * A row's content (`renderItem`): the title with its chosen mark (`group-selected:`), without a
+ * weight change; `lead` before it (a flag, a dot, a face, an icon), `detail` under it, `note`
+ * after it. The least height and the chosen mark come from `controls.list.item` the theme's
+ * `rowHeight` and `selectedMark` — so a theme can use a leading pill and its own pointer height
+ * without components branching on the trigger's look.
  */
 export function OptionRow(props: {
   item: SelectEntry;
@@ -253,15 +276,15 @@ export function OptionRow(props: {
   lead?: JSX.Element;
   detail?: string;
 }) {
+  const list = control('list');
   return (
     <View
       style={{
+        position: 'relative',
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        minHeight: (pointer ? rowHeights.pointer : rowHeights.touch)[
-          props.detail ? 'detail' : 'title'
-        ],
+        minHeight: list.rowHeight[props.detail ? 'detail' : 'title'],
         paddingVertical: rowVerticalPad(),
         // With the popup's inset, the trigger's text inset (`triggerPadding`): a select's chosen row lies over the trigger, title on title.
         paddingHorizontal: itemSpacing.pad,
@@ -289,21 +312,42 @@ export function OptionRow(props: {
       </View>
       <If when={props.note}>
         <Text
-          class="text-muted-foreground"
+          class={joinClass('text-muted-foreground', tabularNumerals)}
           style={{
             fontSize: font.size('detail'),
-            fontVariant: ['tabular-nums'],
           }}
         >
           {props.note}
         </Text>
       </If>
-      <View
-        class="group-selected:flex hidden"
-        style={{ width: 16, alignItems: 'center' }}
-      >
-        <Icon icon={Check} size={14} tint={colors.primaryInk} />
-      </View>
+      {list.selectedMark === 'pill' ? (
+        <View
+          class="group-selected:flex hidden"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            start: 0,
+            alignItems: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: 3,
+              height: 16,
+              borderRadius: 2,
+              backgroundColor: colors.primary,
+            }}
+          />
+        </View>
+      ) : (
+        <View
+          class="group-selected:flex hidden"
+          style={{ width: 16, alignItems: 'center' }}
+        >
+          <Icon icon={Check} size={14} tint={colors.primaryInk} />
+        </View>
+      )}
     </View>
   );
 }

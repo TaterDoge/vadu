@@ -6,6 +6,7 @@
  */
 
 export type {
+  AccentSource,
   AnyColorKey,
   AppTheme,
   ColorExpr,
@@ -13,9 +14,12 @@ export type {
   EdgeSpec,
   ElevationScale,
   FaceExpr,
-  GlassLevel,
+  GlassEffectName,
   GlassRole,
-  GlassSpec,
+  BlurMaterial,
+  MaterialPreset,
+  MaterialRecipe,
+  MaterialSpec,
   RoleSurfaceSpec,
   SheenSpec,
   GradientSpec,
@@ -34,6 +38,9 @@ export type {
   TimingSpec,
   ToneColorKey,
   TypeRole,
+  WindowBackdrop,
+  WindowContentSpec,
+  WindowSpec,
 } from './schema';
 
 export {
@@ -45,23 +52,33 @@ export { CAPSULE_RADIUS } from './corners';
 
 /** L1 axes. `defineTheme` expands them and does not store them on `ThemeSpec`. */
 export type {
-  ParadigmDensity,
-  ParadigmElevation,
-  ParadigmFeedback,
-  ParadigmMotion,
+  ParadigmBorder,
+  ParadigmBorderContrast,
+  ParadigmBounce,
+  ParadigmCorner,
+  ParadigmInteraction,
   ParadigmPatch,
-  ParadigmPhysics,
-  ParadigmShape,
-  ParadigmStroke,
+  ParadigmShadow,
+  ParadigmSize,
+  ParadigmSpeed,
   ThemeParadigm,
 } from './paradigm';
 export { expandParadigm } from './paradigm';
 export { MEDIA_GROUND, MEDIA_INK } from './media';
+export { MATERIAL_FALLBACK, MATERIAL_PRESETS, fallbackOf } from './materials';
+export {
+  resolveMaterialPreset,
+  rgbCss,
+  type ResolvedMaterialPreset,
+} from './material-resolve';
+
+export { LAYERS, type Layer, type LayerSpec } from './runtime/layers';
 
 export {
   activeSpec,
   activeTheme,
   currentTheme,
+  declareWindowBackdrop,
   isDark,
   selectTheme,
   terminal,
@@ -69,6 +86,7 @@ export {
   TERMINAL_GAP,
   TERMINAL_ROW,
   tier,
+  windowBackdrop,
 } from './runtime/state';
 
 export {
@@ -104,9 +122,14 @@ export {
   faceColor,
   fillStyle,
   insetEdge,
-  glassMode,
-  type GlassHost,
-  type GlassMode,
+  layerHost,
+  layerIsTranslucent,
+  layerRole,
+  layerSurface,
+  layerSurfaceBody,
+  materialMode,
+  type MaterialHost,
+  type MaterialMode,
   outerEdge,
   type PlatformMaterialProps,
   type ResolvedFace,
@@ -114,11 +137,16 @@ export {
   resolveFaceExpr,
   surface,
   surfaceBody,
+  type LayerSurfaceOptions,
+  type SurfaceLayerName,
   type SurfaceOptions,
+  surfaceBorderBottom,
   surfaceBorderWidth,
   surfaceHasEdgeLine,
   surfaceIsTranslucent,
   surfaceShadow,
+  windowContentSurface,
+  type WindowContentSurfaceOptions,
 } from './runtime/surfaces';
 
 export { animate, follow, motion, type Timing } from './runtime/motion';

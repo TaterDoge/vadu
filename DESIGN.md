@@ -45,7 +45,7 @@ colors:
     secondary: '#33353b'
     accent: '#303339'
     border: '#31343a'
-    line: '#34373d'
+    line: '#2d3036'
     input: '#393c42'
     ring: '#5d636e'
     info: '#7ea8ff'
@@ -129,20 +129,24 @@ spacing:
     md: 16px
     lg: 20px
 motion:
-  fast:
-    duration: 150ms
+  instant:
+    duration: 120ms
     delay: 0ms
     timingFunction: 'cubic-bezier(0.333333, 1, 0.666667, 1)'
-  default:
-    duration: 250ms
+  fast:
+    duration: 180ms
+    delay: 0ms
+    timingFunction: 'cubic-bezier(0.333333, 1, 0.666667, 1)'
+  base:
+    duration: 240ms
     delay: 0ms
     timingFunction: 'cubic-bezier(0.333333, 1, 0.666667, 1)'
   slow:
-    duration: 350ms
+    duration: 360ms
     delay: 0ms
     timingFunction: 'cubic-bezier(0.333333, 1, 0.666667, 1)'
-  state:
-    duration: 120ms
+  slower:
+    duration: 500ms
     delay: 0ms
     timingFunction: 'cubic-bezier(0.333333, 1, 0.666667, 1)'
 components:
@@ -211,7 +215,7 @@ NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04
 - **`secondary`**: light `#f3f4f7`, dark `#33353b`
 - **`accent`**: light `#e8eaec`, dark `#303339`
 - **`border`**: light `#cacbcd`, dark `#31343a`
-- **`line`**: light `#dadadd`, dark `#34373d`
+- **`line`**: light `#dadadd`, dark `#2d3036`
 - **`input`**: light `#c1c2c4`, dark `#393c42`
 - **`ring`**: light `#a3a8b2`, dark `#5d636e`
 - **`info`**: light `#3d63d1`, dark `#7ea8ff`
@@ -254,7 +258,7 @@ Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline bor
 
 ## Motion & Micro-interaction
 
-- Press scale: `0.97`, state transition: 120ms `out-cubic`, theme switch: `fade` (200ms).
+- Press scale: `0.97`, instant transition: 120ms `out-cubic`, theme switch: `fade` (200ms).
 
 ## Voice & Content Strategy
 

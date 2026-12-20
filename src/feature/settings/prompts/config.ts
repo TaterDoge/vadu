@@ -18,7 +18,6 @@ export type TranslationPromptSettings = {
 export const promptNameLimit = 80;
 export const promptTextLimit = 4_000;
 export const customPromptLimit = 50;
-export const promptJsonLimit = 2_500_000;
 export const standardPromptId = 'standard';
 export const originalMessage = '{{input}}';
 

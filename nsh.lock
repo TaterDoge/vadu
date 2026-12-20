@@ -2,6 +2,12 @@
   "version": 2,
   "packages": [
     {
+      "name": "vadu-backup",
+      "version": "0.1.0",
+      "path": "ext/vadu-backup",
+      "module": "vadu-backup"
+    },
+    {
       "name": "vadu-language",
       "version": "0.1.0",
       "path": "ext/vadu-language",
@@ -24,12 +30,6 @@
       "version": "0.1.0",
       "path": "ext/vadu-pointer",
       "module": "vadu-pointer"
-    },
-    {
-      "name": "vadu-prompt-export",
-      "version": "0.1.0",
-      "path": "ext/vadu-prompt-export",
-      "module": "vadu-prompt-export"
     }
   ]
 }

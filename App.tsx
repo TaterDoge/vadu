@@ -1,4 +1,4 @@
-import { cleanup, mount, UrlScheme } from 'nsh';
+import { cleanup, mount, platform, UrlScheme } from 'nsh';
 import { Application, Window } from 'nsh/desktop';
 
 import { setupDock } from './src/app/dock';
@@ -18,6 +18,7 @@ import { translateWindowId } from './src/windows/translate/translate-window-stor
 import { translateFromUrl } from './src/windows/translate/url';
 
 const linkReopenDelay = 100;
+const macOS = platform.os === 'macos';
 
 function App() {
   Application.setQuitMode('explicit');
@@ -61,13 +62,15 @@ function App() {
   setupShortcuts(settings);
   setupSelectionTranslation();
 
+  // macOS 上保留隐藏的原生标题栏，让文件面板附在设置窗口上，关闭时焦点回到父窗。
   return (
     <Window
       id="main"
       level="floating"
       open={settingsOpen()}
       defaultSize={{ width: 960, height: 620 }}
-      frame="none"
+      frame={macOS ? 'default' : 'none'}
+      titleBar={macOS ? { style: 'hidden', controls: 'app' } : undefined}
       transparent
       closeOnPress={false}
       onClosePress={hideSettings}

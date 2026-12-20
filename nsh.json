@@ -13,7 +13,7 @@
         {
           "host": "*",
           "schemes": ["http", "https"],
-          "methods": ["GET", "POST"]
+          "methods": ["GET", "POST", "PUT"]
         }
       ]
     },
@@ -55,6 +55,7 @@
     }
   },
   "dependencies": {
+    "vadu-backup": { "path": "ext/vadu-backup" },
     "vadu-language": {
       "path": "ext/vadu-language"
     },
@@ -66,9 +67,6 @@
     },
     "vadu-pointer": {
       "path": "ext/vadu-pointer"
-    },
-    "vadu-prompt-export": {
-      "path": "ext/vadu-prompt-export"
     }
   }
 }

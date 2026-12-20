@@ -33,22 +33,19 @@ export function promptCommands({
     return index;
   }
 
-  function append(drafts: PromptDraft[]) {
-    return change(({ custom }) => {
-      if (custom.length + drafts.length > customPromptLimit) {
+  function save(draft: PromptDraft, id: string | null = null) {
+    const prompt = decodePromptDraft(draft);
+    return change((list) => {
+      if (id !== null) {
+        list.custom[customIndex(list, id)] = { id, ...prompt };
+        return;
+      }
+      if (list.custom.length >= customPromptLimit) {
         throw invalidConfig(
           `最多可保存 ${customPromptLimit} 条自定义${noun}。`,
         );
       }
-      custom.push(...drafts.map((draft) => ({ id: randomUUID(), ...draft })));
-    });
-  }
-
-  function save(draft: PromptDraft, id: string | null = null) {
-    const prompt = decodePromptDraft(draft);
-    if (id === null) return append([prompt]);
-    return change((list) => {
-      list.custom[customIndex(list, id)] = { id, ...prompt };
+      list.custom.push({ id: randomUUID(), ...prompt });
     });
   }
 
@@ -71,5 +68,5 @@ export function promptCommands({
     });
   }
 
-  return { save, select, remove, append };
+  return { save, select, remove };
 }

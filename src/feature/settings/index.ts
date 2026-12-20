@@ -1,4 +1,5 @@
 import { setAppearance } from './appearance/commands';
+import { createBackup, prepareRestore } from './backup/commands';
 import {
   removeDictionaryPrompt,
   saveDictionaryPrompt,
@@ -7,7 +8,6 @@ import {
 } from './dictionary/commands';
 import { setGeneral } from './general/commands';
 import {
-  importTranslationPrompts,
   removeTranslationPrompt,
   saveTranslationPrompt,
   selectTranslationPrompt,
@@ -49,6 +49,8 @@ export type { AppSettings } from './store';
 export { SettingsError, settingsErrorMessage } from './validation';
 
 export const Settings = {
+  createBackup,
+  prepareRestore,
   load: loadSettings,
   read: readSettings,
   current: currentSettings,
@@ -62,7 +64,6 @@ export const Settings = {
   saveTranslationPrompt,
   selectTranslationPrompt,
   removeTranslationPrompt,
-  importTranslationPrompts,
   saveDictionaryPrompt,
   selectDictionaryPrompt,
   removeDictionaryPrompt,

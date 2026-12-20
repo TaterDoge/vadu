@@ -1,6 +1,14 @@
 # Vadu
 
+[English](README.en.md) · [下载测试版](https://github.com/TaterDoge/vadu/releases) · [安装与更新](docs/installation.md) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/TaterDoge/vadu/issues)
+
 Vadu 是基于 NSH 的桌面翻译应用。你可以在浮窗里输入原文、在其他应用中划词，或框选屏幕上的文字。Vadu 会把同一段原文发给已启用、参与浮窗翻译且配置完整的服务商，在独立卡片中逐步显示各自的译文。
+
+## 下载与使用前须知
+
+首个测试版面向 macOS Apple Silicon 与 Windows x64，实际可下载版本以 Releases 的附件为准。初期构建未配置正式代码签名或 Apple 公证。macOS 支持划词翻译，截图 OCR 在本机执行。
+
+使用自己的模型服务商和 API Key。**密钥在本地明文保存**，翻译文字可能发送给多个服务商。请先阅读[隐私说明](docs/privacy.md)，安全问题请[私下报告](SECURITY.md)。
 
 ## 第一次翻译
 
@@ -96,3 +104,7 @@ nsh run
 ```
 
 [开发指南](docs/README.md) 包含检查、打包和原生验收步骤。[架构说明](docs/architecture.md) 介绍窗口、翻译任务、原生模块和存储。第三方组件及许可见 [NOTICE](NOTICE) 和 [许可证目录](assets/licenses/)。
+
+## 参与和许可
+
+欢迎[参与贡献](CONTRIBUTING.md)。Vadu 原创代码采用 [MIT 许可](LICENSE)，第三方组件详见[分发许可说明](docs/licenses.md)。

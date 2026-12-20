@@ -25,7 +25,7 @@ jobs:
             archive: nsh-windows-x86_64.zip
             sha256: 85f8fd4be215834b92863a0fe882bab6fd4a35873017730331e6d3f253d0b896
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -43,7 +43,9 @@ jobs:
           [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: .nsh/rust -> target
+          workspaces: |
+            .nsh/rust -> target
+            .nsh/rust-describe -> target
           key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', '.cargo/config.toml') }}
       - name: Install NSH
         env:
@@ -64,6 +66,7 @@ jobs:
       - run: nsh --version && rustc --version && bun install --frozen-lockfile
       - if: runner.os == 'macOS'
         run: bun fmt --check
+      - run: bun test scripts/release.test.mjs
       - run: nsh check
       - run: nsh test
       - name: Package

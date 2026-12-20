@@ -131,3 +131,9 @@ Lingua and its language models (Apache-2.0)
 https://github.com/pemistahl/lingua-rs
 Apache license text: assets/licenses/NSH-LICENSE-APACHE.txt
 RustO license text: assets/licenses/RustO-LICENSE.txt
+
+option-ext 0.2.0 (unmodified, MPL-2.0)
+Source code: https://crates.io/api/v1/crates/option-ext/0.2.0/download
+License: https://www.mozilla.org/MPL/2.0/
+Release archives include a Rust inventory and available license texts in
+assets/licenses/Rust-dependencies.txt.

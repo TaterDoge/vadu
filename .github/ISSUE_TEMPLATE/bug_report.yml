@@ -1,0 +1,48 @@
+name: 报告问题
+description: 提交可复现的功能或兼容性问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: '这里是公开页面。安全问题请[私下报告](https://github.com/TaterDoge/vadu/security/advisories/new)。'
+  - type: input
+    id: version
+    attributes:
+      label: Vadu 版本或提交号
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options: [macOS, Windows, 其他]
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统版本和处理器架构
+      placeholder: Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请用虚构的示例文字，注明涉及的功能和服务商协议。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果与实际表现
+      description: 可附脱敏后的截图或错误信息。
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: 隐私检查
+      options:
+        - label: 已移除密钥、账号、私人文本和其他敏感信息，未上传配置或存储文件。
+          required: true

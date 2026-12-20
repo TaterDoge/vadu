@@ -3,7 +3,7 @@ import { cleanup, effect, Text, untracked } from 'nsh';
 
 import { IconButton } from '@/components/ui/button';
 
-import type { TranslationSession } from '../translation-session';
+import type { TranslationSession } from '../../../app/translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
 
 export function Pronunciation(props: {

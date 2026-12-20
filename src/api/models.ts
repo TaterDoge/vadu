@@ -6,6 +6,7 @@ import {
   normalizeBaseUrl,
   type ProviderProfile,
 } from '../feature/settings/providers/config';
+import { completeModel } from './completion';
 import { type Connection, savedConnection } from './connection';
 import { ProviderRequestError, withProviderFetch } from './request';
 
@@ -51,20 +52,9 @@ export async function checkModel(
     throw new ProviderRequestError('INVALID_CONFIG', '请选择有效的模型 ID。');
   }
   const profile = await savedConnection(profileId, signal);
-  const { temperature, providerOptions } = profile;
-  await withProviderFetch(profile.headers, signal, (open, read) =>
-    Llm.complete(
-      profile,
-      {
-        model,
-        text: 'Reply with OK.',
-        preamble: null,
-        temperature,
-        providerOptions,
-      },
-      open,
-      read,
-      null,
-    ),
+  await completeModel(
+    profile,
+    { model, text: 'Reply with OK.', preamble: null },
+    signal,
   );
 }

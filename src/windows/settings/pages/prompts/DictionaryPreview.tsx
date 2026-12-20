@@ -5,14 +5,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import {
+  createTranslationSession,
+  type TranslationSession,
+} from '../../../../app/translation-session';
 import { DictionaryEntryView } from '../../../../components/DictionaryEntryView';
 import { getLanguage } from '../../../../feature/language/catalog';
 import { Settings } from '../../../../feature/settings';
 import type { PromptTemplate } from '../../../../feature/settings/prompts/config';
-import {
-  createTranslationSession,
-  type TranslationSession,
-} from '../../../translate/translation-session';
 import { DictionarySample, sampleWord } from './DictionarySample';
 import { trialModels, TrialModelSelect } from './TrialModelSelect';
 
@@ -45,8 +45,7 @@ export function DictionaryPreview(props: {
     const item = choice();
     const text = word().trim();
     if (!item || !text || pending() || props.busy) return;
-    const next = createTranslationSession(item.profile);
-    next.selectModel(item.model, () => undefined);
+    const next = createTranslationSession(item.profile, item.model);
     session.set(next);
     next.submit({
       action: 'dictionary',

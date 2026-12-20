@@ -2,22 +2,29 @@ import { randomUUID } from 'crypto';
 
 import { batch, signal } from 'nsh';
 
-import { createSentenceTask } from '../../api/sentence';
-import type { TranslationRequest } from '../../api/translation';
-import { Translation } from '../../api/translation-task';
-import type { DictionaryEntry } from '../../feature/dictionary/entry';
-import type { LanguageCode } from '../../feature/language/catalog';
-import { detectLanguage } from '../../feature/language/detection';
-import type { ProviderProfile } from '../../feature/settings/providers/config';
+import { createSentenceTask } from '../api/sentence';
+import type { TranslationRequest } from '../api/translation';
+import { Translation } from '../api/translation-task';
+import type { DictionaryEntry } from '../feature/dictionary/entry';
+import type { LanguageCode } from '../feature/language/catalog';
+import { detectLanguage } from '../feature/language/detection';
+import type { ProviderProfile } from '../feature/settings/providers/config';
 
 export type TranslationInput = Pick<
   TranslationRequest,
   'action' | 'dictionaryPrompt' | 'source' | 'target' | 'text'
 > & { speechLanguage?: LanguageCode };
 
-export function createTranslationSession(initialProfile: ProviderProfile) {
+export function createTranslationSession(
+  initialProfile: ProviderProfile,
+  initialModel?: string,
+) {
   const profile = signal(initialProfile);
-  const selectedModel = signal<string | null>(null);
+  const selectedModel = signal<string | null>(
+    initialModel && initialProfile.model.includes(initialModel)
+      ? initialModel
+      : null,
+  );
   // 会话会跨设置同步 effect 的重跑复用，直接读取信号以免保留旧值。
   const model = () => selectedModel() ?? profile().model[0];
   const unavailable = () => (model() ? '' : '请在设置中为此服务商保存模型。');

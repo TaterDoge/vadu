@@ -14,7 +14,7 @@
 | [本地判断](../src/feature/dictionary/lookup.ts)                        | 忽略首尾空白后检查正文换行和列表标记                                   | 保留结构判断。字符数、单词数、文字系统均不决定查词模式 |
 | [会话集合](../src/windows/translate/hooks/use-translation-sessions.ts) | `submit` 遍历可用会话，按 Profile 分别提交                             | 本批次的会话共享已确定的模式，仍分别管理模型和请求     |
 | [请求层](../src/api/translation.ts)                                    | `auto` 携带两种模板，`dictionary` 只生成词条，`translate` 生成流式译文 | 复用三种请求，新增独立的分类调用                       |
-| [单卡会话](../src/windows/translate/translation-session.ts)            | 每次提交分配 `requestId`，按事件更新卡片和朗读语种                     | 保留结果解析、单卡取消和语言绑定                       |
+| [单卡会话](../src/app/translation-session.ts)                          | 每次提交分配 `requestId`，按事件更新卡片和朗读语种                     | 保留结果解析、单卡取消和语言绑定                       |
 
 首期工具模型只判断模式。源语言识别、目标语言选择、OCR 整理、文本类型识别、自动选择提示词、术语提取和翻译质量检查均不属于本次分类，见[后续扩展场景](#8-后续扩展场景)。设置页的[模型试查](../src/windows/settings/pages/prompts/DictionaryPreview.tsx)始终使用草稿执行 `dictionary`，不调用工具模型。
 

@@ -3,12 +3,12 @@ import { batch, computed, effect, signal, untracked } from 'nsh';
 import { classify } from '../../../api/classify';
 import type { UtilityConnection } from '../../../api/connection';
 import { isValidTranslationText } from '../../../api/translation-task';
-import { Settings } from '../../../feature/settings';
 import {
   createTranslationSession,
   type TranslationInput,
   type TranslationSession,
-} from '../translation-session';
+} from '../../../app/translation-session';
+import { Settings } from '../../../feature/settings';
 import type { TranslationSpeech } from './use-translation-speech';
 
 function selectedUtility(): UtilityConnection | undefined {

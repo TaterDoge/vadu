@@ -595,6 +595,43 @@ test('复制词典模板后可直接编辑，删除当前模板恢复日常模�
   expect(savedDictionary(app).activeId).toBe(dailyDictionaryPromptId);
 });
 
+test('不同模板集合可使用相同 ID，删除未选中的词典模板保留当前选择和自动查词偏好', async () => {
+  const document = settingsDocument();
+  const shared = {
+    id: 'shared',
+    name: '共同名称',
+    systemPrompt: '',
+    prompt: '{{input}}',
+  };
+  const other = { ...shared, id: 'other', name: '保留模板' };
+  const prompts = { activeId: shared.id, custom: [shared] };
+  const dictionary = {
+    automatic: false,
+    activeId: other.id,
+    custom: [shared, other],
+  };
+  const app = await openDictionary({
+    storage: {
+      'vadu.config': JSON.stringify({
+        ...document,
+        settings: {
+          ...document.settings,
+          dictionary,
+          translationPrompts: prompts,
+          sentencePrompts: prompts,
+        },
+      }),
+    },
+  });
+  await app.press('label:编辑共同名称');
+  await app.press('id:prompt-delete');
+  await app.press('id:prompt-confirm-delete');
+  await app.waitUntil(() => savedDictionary(app).custom.length === 1);
+  expect(savedDictionary(app)).toEqual({ ...dictionary, custom: [other] });
+  expect(saved(app)).toEqual(prompts);
+  expect(savedSentence(app)).toEqual(prompts);
+});
+
 test('词典开关仅保存自动查词偏好', async () => {
   const app = await openDictionary();
   await app.press('id:dictionary-automatic');

@@ -34,10 +34,17 @@ nsh test
 | 全局热键、划词与外部链接               | [GlobalShortcuts](../tests/GlobalShortcuts.test.tsx)、[Selection](../tests/Selection.test.tsx)、[UrlScheme](../tests/UrlScheme.test.tsx) |
 | 结果卡、流式响应与取消                 | [TranslateWindow](../tests/TranslateWindow.test.tsx)、[TranslationTask](../tests/TranslationTask.test.tsx)                               |
 | 模式选择、结构化输出、词典会话和朗读   | [Dictionary](../tests/Dictionary.test.tsx)、[DictionaryEntry](../tests/DictionaryEntry.test.ts)                                          |
+| 长难句定位、单卡分析、悬停与模板试用   | [Sentence](../tests/Sentence.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                                                             |
 | 工具模型、共享分类、超时和取消         | [UtilityModel](../tests/UtilityModel.test.tsx)                                                                                           |
 | 冻结屏幕、裁切、识别与复制             | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                               |
 
 macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 语言选择框 --target macos --foreground` 验证语言搜索和点击原文后的焦点切换。运行 `nsh test tests/General.test.tsx --filter 程序坞 --target macos --foreground` 验证连续切换图标时设置窗口保持可见、切换后可用 ⌘W 关闭。
+
+运行 `nsh test tests/Sentence.test.tsx --target macos --filter 原生句法视图` 验证长难句标注。在设置的长难句本地示例中检查主干描线、从句标签淡入和连接词圈注，确认窄窗换行时线条仍对齐，开启减少动态效果后直接显示完整标注。运行 `nsh test tests/Sentence.test.tsx --target macos --filter 尾包未到` 验证模拟分段响应下的主干先显、从句追加和中途停止。将筛选词改为「尾包损坏」可验证截断后保留部分标注和主动重试。模型请求在无界面测试中使用模拟响应。
+
+运行 `nsh test tests/Sentence.test.tsx --filter 紧凑响应` 检查逐字符接收时每条标注能否独立发布。运行 `nsh test tests/Prompts.test.tsx --filter 分别计时` 验证试用耗时和中途显示。模拟时钟在 0.2 秒交付 JSON 开头，0.5 秒闭合首条标注，10.5 秒交付尾包。
+
+验证真实服务商时，在「设置 → 提示词 → 长难句分析」复制模板，选择模型并试用本地例句。记录首段文本、首条标注和总耗时，分开比较首次请求和同模型重复请求。若三项时间接近，可检查网关是否缓冲了整份响应。检查定语从句关联 `decision`、同位语从句关联 `concerns`，分词短语内有 `citing` 和 `concerns`，条件从句内有 `if`、`implemented` 和 `hastily`。省略还原不应进入朗读或复制的原文。
 
 ## 打包与原生验收
 

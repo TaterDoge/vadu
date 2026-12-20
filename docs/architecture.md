@@ -34,6 +34,20 @@
 
 停止一张结果卡只取消对应会话。清空原文、关闭窗口或卸载工作区会中止相关请求并丢弃迟到的响应。[窗口生命周期](../src/windows/translate/hooks/use-window-lifecycle.ts) 统一处理固定层级和失焦隐藏。翻译浮窗统一使用 NSH `panel`，唤起时显式调用 `focus()`。在 macOS 上，原应用保持激活时面板可独立获得键盘焦点。应用活跃且原生弹层交接焦点时保留浮窗。面板交还键盘焦点、焦点转到其他窗口或已激活的应用失活时，未固定的浮窗隐藏，清除未消费的提交并保留已启动的会话。流式请求中途失败时，已显示的译文仍保留在卡片中。
 
+## 长难句分析
+
+[结果卡片](../src/windows/translate/components/TranslateResult.tsx)只在普通翻译成功且原文满足单行长度限制时显示「分析原句」。每个翻译会话拥有一个独立的[分析任务](../src/api/sentence.ts)。用户点击时读取该会话已提交的原文和语言，向该卡片的服务商与模型发送 `sentence` 请求。它复用三种协议、连接校验和 Schema 降级逻辑，跳过工具分类。分析不占用普通翻译的等待状态，也不覆盖译文。
+
+任务用独立的 AbortController 标识当前请求。停止、重新提交、换模型、移除卡片、清空和关窗都会中止旧分析并忽略迟到结果。单纯收起卡片或隐藏窗口保留结果。截图、划词和外部输入沿用现有翻译入口，不会自动发起分析。
+
+[分析指令](../src/feature/sentence/messages.ts)要求模型先返回主干，再逐层拆解从句和非谓语短语。`annotations` 是二维字符串数组。普通成分只需角色和连续引文，如 `["subject","The pilots"]`。复杂成分按需补充结构、先行词、被动、省略还原和简短说明，如 `["attributive","who were rescued","clause","head=pilots"]`。模型无需生成 ID、父子引用、空字段或译文。三种协议和无 Schema 请求使用相同的输出格式。
+
+[流式解析器](../src/feature/sentence/stream.ts)扫描增量字符，每行闭合时单独校验。[原文定位](../src/feature/sentence/locate.ts)用原文词序和 UTF-16 范围定位，允许空白、大小写、引号和插入语逗号差异。重复引文可用 `#1`、`#2` 指定在全文中的出现序号，仍有歧义时跳过该行。先行词单独定位，缺失时不画箭头。[标注解析器](../src/feature/sentence/analysis.ts)用最小包围范围确定父项。外层短语匹配失败时，已定位的内部标注仍可显示。首条标注立即发布，同一帧内的后续更新合并，结束时直接交付最终结果。
+
+收尾时校验完整响应、各层词语覆盖和从句内部的谓语。返回内容截断时仅保留已验证的完整前缀。缺少成分或出现无效行时提示用户手动重试。无可用标注、停止、网络失败或超限时撤回预览。最多 96 条标注，累计输出上限为 65,536 个 UTF-16 码元。
+
+[句法视图](../src/components/SentenceAnalysisView.tsx)与[设置试用](../src/windows/settings/pages/prompts/SentencePreview.tsx)共用排版。只读 Editor 先显示原生下划线，坐标返回后 Canvas 为新增标注描线，每批最多 320 毫秒。按原文范围复用测量结果，标签、星号、窗口宽度或换行改变时重新测量。断句只替换边界空格。试用结果展示从任务启动到收到首段非空文本、解析出首条标注和整次完成的累计时间，包含请求准备和必要的 Schema 降级，计时不含最终绘制。耗时只保留在当前任务中。设置键 `settings.sentencePrompts` 独立保存模板选择和自定义指令，配置损坏时沿用原数据保护。
+
 ## 截图识别
 
 [OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧并裁切，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
@@ -47,14 +61,14 @@
 
 工具模型默认关闭，`settings.utilityModel` 只保存 `{ profileId, model }` 或 `null`。服务商总开关 `enabled` 控制两种用途，`translationEnabled` 默认开启，仅控制翻译卡片、引导就绪和词典试查。保存时若所选模型失效、服务商停用、被删除或更改地址和协议，同步清空工具引用。分类前重新核对工具引用、地址、协议和绑定的密钥。见[工具模型架构图](./utility-model-architecture.html)。
 
-界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词或词典模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
+界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词、词典模板或长难句模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
-| 位置                                 | 内容与生命周期                                                                                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词、词典设置 `dictionary` 和工具引用 `utilityModel`，`profiles` 保存服务商配置。 |
-| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。             |
-| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                         |
-| 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                  |
-| 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。           |
+| 位置                                 | 内容与生命周期                                                                                                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词、词典设置 `dictionary`、长难句模板 `sentencePrompts` 和工具引用 `utilityModel`，`profiles` 保存服务商配置。 |
+| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。                                           |
+| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                                                       |
+| 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                                                |
+| 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。                                         |
 
 应用 ID 决定数据目录。登录启动状态从系统登录项读取。macOS 程序坞图标由 `general.showDockIcon` 控制，默认显示。应用启动时恢复偏好，修改保存后立即切换 AppKit 激活策略。隐藏图标时，若应用在前台且有窗口持有键盘焦点，原生模块立即请求恢复激活，避免短暂失焦触发设置窗口自动隐藏。日志和错误报告应排除密钥、授权头、原文、译文和上游响应正文。磁盘恢复与网络断连的验证步骤见[开发指南](README.md)。

@@ -44,6 +44,11 @@ export const defaultDictionarySettings = {
   custom: [],
 };
 
+export const defaultSentencePrompts = {
+  activeId: 'sentence-analysis',
+  custom: [],
+};
+
 export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
   return {
     settings: {
@@ -54,6 +59,7 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
       utilityModel: null,
       translationPrompts: defaultTranslationPrompts,
       dictionary: defaultDictionarySettings,
+      sentencePrompts: defaultSentencePrompts,
     },
     profiles: [],
   };

@@ -1,6 +1,7 @@
 import { expect, open, test } from 'nsh/test';
 
 import { dictionarySchema } from '../src/feature/dictionary/entry';
+import { sampleAnalysis, sampleResponse } from '../src/feature/sentence/sample';
 import {
   builtinDictionaryPrompts,
   dailyDictionaryPromptId,
@@ -11,6 +12,13 @@ import {
   builtinPrompts,
   promptJsonLimit,
 } from '../src/feature/settings/prompts/config';
+import {
+  builtinSentencePrompts,
+  defaultSentencePrompts,
+  findSentencePrompt,
+  sentencePromptId,
+} from '../src/feature/settings/sentence/config';
+import { plainTranslationBody } from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
@@ -23,6 +31,28 @@ const message = 'id:prompt-message';
 const save = 'id:prompt-save';
 const dictionaryMode = 'id:prompts-mode-dictionary';
 const dictionaryAdd = 'id:dictionary-add';
+const sentenceMode = 'id:prompts-mode-sentence';
+const sentenceAdd = 'id:sentence-add';
+
+async function openSentence(options: Parameters<typeof open>[1] = {}) {
+  const app = await open('./fixtures/Windows.tsx', {
+    platform: 'macos',
+    width: 1060,
+    height: 760,
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+    ...options,
+  });
+  await app.waitFor(category);
+  await app.press(category);
+  await app.waitFor(sentenceMode);
+  await app.press(sentenceMode);
+  await app.waitFor(sentenceAdd);
+  return app;
+}
+
+function savedSentence(app: Awaited<ReturnType<typeof openPrompts>>) {
+  return JSON.parse(app.storage()['vadu.config']).settings.sentencePrompts;
+}
 
 async function openDictionary(options: Parameters<typeof open>[1] = {}) {
   const app = await openPrompts(options);
@@ -630,4 +660,258 @@ test('工具专用服务商不进入词典试查模型候选', async () => {
   expect(
     app.shows('id:dictionary-preview-model >> text:测试服务商 · first'),
   ).toBe(true);
+});
+
+test('长难句模板查找回退到内置模板', () => {
+  expect(findSentencePrompt(defaultSentencePrompts).name).toBe('长难句分析');
+  const custom = {
+    id: 'mine',
+    name: '我的长难句模板',
+    systemPrompt: '标注嵌套从句。',
+    prompt: '{{input}}',
+  };
+  expect(
+    findSentencePrompt({
+      ...defaultSentencePrompts,
+      activeId: 'mine',
+      custom: [custom],
+    }),
+  ).toEqual(custom);
+  expect(
+    findSentencePrompt({
+      ...defaultSentencePrompts,
+      activeId: 'missing',
+    }).id,
+  ).toBe(sentencePromptId);
+});
+
+test('长难句页签展示内置模板和本地示例，复制、使用和删除与翻译分开保存', async () => {
+  const app = await openSentence();
+  expect(savedSentence(app)).toEqual(defaultSentencePrompts);
+  expect(app.shows('id:sentence-sample')).toBe(true);
+  expect(app.shows('id:sentence-analysis')).toBe(true);
+  expect(
+    app.shows('id:prompt-' + sentencePromptId + ' >> text:长难句分析'),
+  ).toBe(true);
+  expect(app.shows('id:prompt-' + sentencePromptId + ' >> text:当前使用')).toBe(
+    true,
+  );
+
+  const original = builtinSentencePrompts[0];
+  await app.press('label:查看长难句分析');
+  expect(app.value(name)).toBe(original.name);
+  expect(app.value(system)).toBe(original.systemPrompt);
+  expect(app.value(system)).toContain('只做语法标注');
+  expect(app.enabled(system)).toBe(false);
+  expect(app.shows(save)).toBe(false);
+  expect(app.shows('id:sentence-preview')).toBe(true);
+  expect(app.shows('id:sentence-preview-model')).toBe(false);
+  expect(app.requests()).toHaveLength(0);
+
+  await app.press('id:prompt-duplicate');
+  expect(app.value(name)).toBe('长难句分析 副本');
+  await app.clear(system);
+  await app.type(system, '重点标注省略和倒装结构。');
+  await app.press(save);
+  await app.waitFor('label:编辑长难句分析 副本');
+  const copied = savedSentence(app).custom[0];
+  expect(copied).toMatchObject({
+    name: '长难句分析 副本',
+    systemPrompt: '重点标注省略和倒装结构。',
+    prompt: '{{input}}',
+  });
+  expect(saved(app).custom).toEqual([]);
+  expect(savedDictionary(app).custom).toEqual([]);
+  expect(savedSentence(app).activeId).toBe(sentencePromptId);
+
+  await app.press('label:使用长难句分析 副本');
+  await app.waitUntil(() => savedSentence(app).activeId === copied.id);
+  const reopened = await openSentence({ storage: app.storage() });
+  expect(reopened.shows('id:prompt-' + copied.id + ' >> text:当前使用')).toBe(
+    true,
+  );
+  await reopened.press('label:编辑长难句分析 副本');
+  await reopened.press('id:prompt-delete');
+  await reopened.press('id:prompt-confirm-delete');
+  await reopened.waitUntil(() => savedSentence(reopened).custom.length === 0);
+  expect(savedSentence(reopened).activeId).toBe(sentencePromptId);
+});
+
+test('用所选模型试用未保存的长难句模板，只发送原句和指令，修改后清除结果', async () => {
+  const storage = providerStorageWithKeys(
+    provider('unused', '其他服务商'),
+    provider('ready', '测试服务商', { model: ['first', 'second'] }),
+  );
+  const content = JSON.stringify(sampleResponse);
+  const app = await openSentence({
+    storage,
+    network: {
+      'POST https://example.com/v1/chat/completions': () => ({
+        headers: { 'content-type': 'text/event-stream' },
+        body:
+          'data: ' +
+          JSON.stringify({ choices: [{ delta: { content } }] }) +
+          '\n\ndata: [DONE]\n\n',
+      }),
+    },
+  });
+  await app.press(sentenceAdd);
+  await app.type(system, '重点标注省略。');
+  const run = 'id:sentence-preview-run';
+  const result = 'id:sentence-preview-result';
+  const text = 'id:sentence-preview-text';
+  expect(app.value(text)).toBe(sampleAnalysis.text);
+  expect(app.enabled(run)).toBe(false);
+  await app.press('id:sentence-preview-model');
+  await app.press('text:测试服务商 · second');
+  expect(app.enabled(run)).toBe(true);
+  await app.press(run);
+  await app.waitFor(result + ' >> id:sentence-analysis');
+  await app.waitFor('id:sentence-preview-timing');
+  expect(app.texts().join(' ')).toContain('首条标注');
+  let body = JSON.parse(app.requests()[0].body!);
+  expect(body.model).toBe('second');
+  expect(body.messages).toHaveLength(2);
+  expect(body.messages[0].content).toContain('重点标注省略。');
+  expect(body.messages[1].content).toBe(sampleAnalysis.text);
+  expect(body.response_format.json_schema.strict).toBe(true);
+
+  await app.clear(system);
+  await app.type(system, '只标注从句。');
+  await app.waitUntil(() => !app.shows(result));
+  expect(app.shows('id:sentence-preview-timing')).toBe(false);
+  await app.press(run);
+  await app.waitFor(result + ' >> id:sentence-analysis');
+  body = JSON.parse(app.requests()[1].body!);
+  expect(body.messages[0].content).toContain('只标注从句。');
+  expect(body.messages[1].content).toBe(sampleAnalysis.text);
+
+  await app.press('id:sentence-preview-model');
+  await app.press('text:测试服务商 · first');
+  await app.waitUntil(() => !app.shows(result));
+  await app.press(run);
+  await app.waitFor(result + ' >> id:sentence-analysis');
+  body = JSON.parse(app.requests()[2].body!);
+  expect(body.model).toBe('first');
+  expect(body.messages[1].content).toBe(sampleAnalysis.text);
+
+  await app.clear(text);
+  await app.type(text, 'The proposal could undermine public trust.');
+  await app.waitUntil(() => !app.shows(result));
+  expect(app.requests()).toHaveLength(3);
+  await app.press('id:prompt-cancel');
+  await app.press(sentenceAdd);
+  expect(app.value(text)).toBe(sampleAnalysis.text);
+  expect(app.shows(result)).toBe(false);
+  expect(app.storage()).toEqual(storage);
+});
+
+test('长难句试用分别计时，尾包延迟十秒时已能查看首条标注', async () => {
+  const content = JSON.stringify(sampleResponse);
+  const start = content.indexOf('[[') + 1;
+  const first = content.indexOf(']') + 1;
+  const chunk = (text: string) =>
+    plainTranslationBody(text).split('data: [DONE]')[0];
+  const app = await openSentence({
+    clock: {},
+    storage: providerStorageWithKeys(provider('ready', '测试服务商')),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: { 'content-type': 'text/event-stream' },
+        delay: 200,
+        body: chunk(content.slice(0, start)),
+        parts: [
+          { delay: 300, body: chunk(content.slice(start, first)) },
+          { delay: 10000, body: plainTranslationBody(content.slice(first)) },
+        ],
+      },
+    },
+  });
+  await app.press(sentenceAdd);
+  await app.press('id:sentence-preview-model');
+  await app.press('text:测试服务商 · demo-model');
+  await app.press('id:sentence-preview-run');
+  await app.waitUntil(() => app.requests().length === 1);
+  await app.clock!.runFor(300);
+  expect(app.shows('id:sentence-preview-result')).toBe(false);
+  await app.clock!.runFor(400);
+  await app.waitFor('id:sentence-preview-result >> id:sentence-marks');
+  expect(app.shows('label:停止试用')).toBe(true);
+  expect(app.shows('id:sentence-preview-timing')).toBe(false);
+  await app.clock!.runFor(10000);
+  await app.waitFor('id:sentence-preview-timing');
+  expect(app.texts().join(' ')).toContain(
+    '首段文本 0.20 秒 · 首条标注 0.50 秒 · 总计 10.50 秒',
+  );
+  expect(app.requests()).toHaveLength(1);
+});
+
+test('长难句试用可停止，失败提示随后续修改清除', async () => {
+  const storage = providerStorageWithKeys(provider('ready', '测试服务商'));
+  let failing = false;
+  const app = await openSentence({
+    storage,
+    network: {
+      'POST https://example.com/v1/chat/completions': () =>
+        failing
+          ? { status: 500, body: { error: { message: 'private detail' } } }
+          : {
+              headers: { 'content-type': 'text/event-stream' },
+              body:
+                'data: ' +
+                JSON.stringify({
+                  choices: [{ delta: { content: '{"annotations":[' } }],
+                }) +
+                '\n\n',
+              open: true,
+            },
+    },
+  });
+  await app.press(sentenceAdd);
+  await app.type(system, '重点标注省略。');
+  await app.press('id:sentence-preview-model');
+  await app.press('text:测试服务商 · demo-model');
+  await app.press('id:sentence-preview-run');
+  await app.waitFor('label:停止试用');
+  expect(app.shows('id:sentence-preview-result')).toBe(false);
+  await app.press('label:停止试用');
+  await app.waitUntil(() => !app.shows('label:停止试用'));
+  expect(app.enabled('id:sentence-preview-run')).toBe(true);
+
+  failing = true;
+  await app.press('id:sentence-preview-run');
+  await app.waitFor('text:服务商暂时不可用，请稍后重试。');
+  expect(app.texts().join(' ')).not.toContain('private detail');
+  await app.type(system, '换个要求。');
+  await app.waitUntil(() => !app.shows('text:服务商暂时不可用，请稍后重试。'));
+  expect(app.storage()).toEqual(storage);
+});
+
+test('关闭编辑器取消未完成的长难句试用', async () => {
+  const storage = providerStorageWithKeys(provider('ready', '测试服务商'));
+  const app = await openSentence({
+    storage,
+    network: {
+      'POST https://example.com/v1/chat/completions': () => ({
+        headers: { 'content-type': 'text/event-stream' },
+        body:
+          'data: ' +
+          JSON.stringify({
+            choices: [{ delta: { content: '{"annotations":[' } }],
+          }) +
+          '\n\n',
+        open: true,
+      }),
+    },
+  });
+  await app.press(sentenceAdd);
+  await app.press('id:sentence-preview-model');
+  await app.press('text:测试服务商 · demo-model');
+  await app.press('id:sentence-preview-run');
+  await app.waitFor('label:停止试用');
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows('id:prompt-sheet-header'));
+  expect(app.shows('label:停止试用')).toBe(false);
+  expect(app.shows('id:sentence-sample')).toBe(true);
+  expect(app.storage()).toEqual(storage);
 });

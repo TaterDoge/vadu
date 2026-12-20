@@ -878,6 +878,7 @@ test('未启用模型时也能检测选中的单个模型', async () => {
   const app = await openProviders({
     storage,
     height: 400,
+    clock: {},
     network: {
       [`${baseUrl}/models`]: {
         body: { data: [{ id: 'model-a' }, { id: 'model-b' }] },
@@ -891,6 +892,7 @@ test('未启用模型时也能检测选中的单个模型', async () => {
   await app.waitUntil(() => app.enabled(startCheck));
   expect(app.shows(`${checkDialog} >> label:检测所有模型`)).toBe(false);
   await app.press(checkSelect);
+  await app.waitFor('text:model-b');
   await app.press('text:model-b');
   await app.press(startCheck);
   await app.waitFor(`${checkDialog} >> text:模型 model-b 可以正常对话。`);

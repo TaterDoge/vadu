@@ -43,6 +43,7 @@ jobs:
           [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
       - uses: Swatinem/rust-cache@v2
         with:
+          cache-on-failure: true
           workspaces: |
             .nsh/rust -> target
             .nsh/rust-describe -> target

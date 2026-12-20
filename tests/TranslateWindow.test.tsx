@@ -1452,6 +1452,8 @@ test('Bing 朗读使用注册表里的音色名', async () => {
 test('停止 Bing 朗读会中止会话请求，迟到响应不会发起合成', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
+    // 由测试推进模拟网络延迟，避免构建机调度改变停止与响应的先后顺序。
+    clock: {},
     storage: speechStorage('bing'),
     network: { [bingPage]: { ...bingSession, delay: 200 } },
   });

@@ -429,6 +429,9 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   expect(app.shows('label:服务商搜索与筛选')).toBe(true);
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(true);
 
+  // 先关闭新增成功提示，避免通知遮挡后续操作。
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows(toast));
   await app.press('id:provider-enabled');
   await app.waitFor('label:新服务商，已停用');
   await app.press(filter);

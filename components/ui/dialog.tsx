@@ -1,9 +1,10 @@
-// A card dialog: the look (`dialogCard`, `dialogTitle`, `dialogText`) at the top, and the parts that
-// wear it below. `nsh/base`'s `Dialog` is the box; what this file adds is its card.
+// A card dialog: the parts that wear the look (`dialogCard`, `dialogTitle`, `dialogText`), then the
+// look below. `nsh/base`'s `Dialog` is the box; what this file adds is its card.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type {
   JSX,
+  ScrollingHostProps,
   Signal,
   StyleProp,
   TextProps,
@@ -13,7 +14,6 @@ import type {
 import {
   cleanup,
   context,
-  createMotion,
   effect,
   keyboardFrame,
   platform,
@@ -22,7 +22,6 @@ import {
   Scroll,
   signal,
   split,
-  untracked,
   View,
   windowSize,
 } from 'nsh';
@@ -31,8 +30,9 @@ import {
   type DialogProps as BaseDialogProps,
 } from 'nsh/base';
 
+import { isTopModalRoot, Layers, setModalRootOpen } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import { createBlurEnter } from '../../lib/ui/motion';
+import { cssMotion, presetFrameStyles } from '../../lib/ui/motion';
 import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
 import {
   type ChangeDetails,
@@ -41,19 +41,19 @@ import {
   type OpenState,
 } from '../../lib/ui/state';
 import {
+  BODY_BLEED,
   dialogPage,
-  hostMaterial,
   SurfaceFrame,
   titleBarInset,
 } from '../../lib/ui/surface';
 import {
   colors,
+  layerSurface,
   motion,
   type ResolvedSurface,
   rounded,
   shape,
   stroke,
-  surface,
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
@@ -93,7 +93,9 @@ export type DialogProps = {
  * a sheet rests at (`detents`, `detent`, `defaultDetent`, `onDetentChange`,
  * `largestUndimmedDetent`), its `grabber` and its `closeOnSwipe` are `Sheet`'s — a card in the
  * middle of the window rests nowhere and never follows a drag. `backdropStyle` goes over the look's.
- * `animation` defaults to `fade`, a card's.
+ * The card and its backdrop enter and leave on the theme's `dialogEnter` preset; `animation="none"`
+ * shows and hides them at once. The system's page (`systemPresentation` on a phone or tablet) comes
+ * in as `animation` says, `fade` unless set.
  *
  * The card is the theme's modal surface (its material included) inside the dialog's box: `boxStyle`
  * places and sizes the box, `style` and `class` go on the card, and a `backgroundColor` in `style`
@@ -123,9 +125,11 @@ export type DialogContentProps = Omit<
    * edge, with heights it rests at — is `Sheet`.
    */
   systemPresentation?: 'fullScreen';
-  /** The card's width, never wider than 90% of the window (default 360 with a pointer, 320 on a touch screen).
-   * @default 360
-   */
+  /** The first control takes the keyboard focus once the card is shown, on the desktops and the
+   * web (default: the base's, first focusable in the panel). Leave it unset on a phone. */
+  autoFocus?: boolean;
+  /** The card's width, never wider than 90% of the window. Default 360 with a pointer, 320 on a touch
+   * screen. */
   width?: number;
   /**
    * The body scrolls inside the card's height cap (default), between the header and the footer.
@@ -133,36 +137,44 @@ export type DialogContentProps = Omit<
    * gestures of its own (a lightbox's pinch and pan, an editor's canvas).
    */
   scroll?: boolean;
+  /** The fade at the scrolling edges of the body when there is more content beyond them: one
+   * length for both ends, or one per end. Default `0`, no fade.
+   * @default 0
+   */
+  fadingEdgeLength?: ScrollingHostProps['fadingEdgeLength'];
   /** Classes for the card, over its look's. */
   class?: string;
   /** The card's own style, over its look's (`boxStyle` places the box it sits in). */
   style?: StyleProp<ViewStyle>;
-  /** Where the card's box sits and how wide it is, over the shell's centering and its 90% cap. */
+  /** Where the card's box sits and how wide it is, over the shell's centering and its 90% cap.
+   * Numeric `height` and `maxHeight` are clamped to the box's viewport cap (the window inside the
+   * safe areas, 24 points clear of either edge, and above the software keyboard); non-numeric
+   * values and the other keys pass through as given. */
   boxStyle?: StyleProp<ViewStyle>;
   children?: JSX.Element;
 };
 
 /**
- * What opens the dialog: a `Button` the trigger draws (a string child is its label, `size="icon"` a
- * square one, `icon` the glyph in it), or any other single element as the trigger itself (its own
- * press, no view in between). An element child keeps its own look and press, so the button props
- * (`variant`, `size`, `icon`, `pending`, `disabled`, `expanded`) do not reach it; `class`,
- * `classList`, `style`, `testID` and the accessibility props stay on it as given.
+ * What opens the dialog: a `Button` the trigger draws (a string child is its label, `icon` its
+ * glyph, and an `icon` with no children a square icon button), or any other single element as the
+ * trigger itself (its own press, no view in between). An element child keeps its own look and
+ * press, so the button props (`variant`, `size`, `icon`, `pending`, `disabled`, `expanded`) do
+ * not reach it; `class`, `classList`, `style`, `testID` and the accessibility props stay on it
+ * as given.
  */
 export type DialogTriggerProps = Omit<ButtonProps, 'children' | 'size'> & {
-  /** `icon`: a square `Button`, its width the default button's height, from `icon` (or an element
-   * child) and named by `accessibilityLabel` or a string child; `sm` … `lg`: a `Button`, its
-   * string child the label. Default `default`.
-   * @default "default"
+  /** The button's size, for its string child or its icon-only square (`sm` … `lg` match
+   * `IconButton`'s heights). Default `md`.
+   * @default "md"
    */
-  size?: ButtonSize | 'icon';
-  /** A string is the button's label (or, at `size="icon"`, its name); any other single element
-   * is the trigger itself. */
+  size?: ButtonSize;
+  /** A string is the button's label (or, for an icon with no children, `accessibilityLabel`
+   * names it); any other single element is the trigger itself. */
   children?: string | JSX.Element;
 };
 
-/** What closes the dialog: as `DialogTrigger` (`size="icon"` closes it with a glyph); `onPress`
- * runs before it closes. */
+/** What closes the dialog: as `DialogTrigger` (an `icon` with no children closes it with a
+ * square button); `onPress` runs before it closes. */
 export type DialogCloseProps = DialogTriggerProps & {
   /** Runs before the dialog closes. */
   onPress?: () => void;
@@ -188,8 +200,8 @@ export type DialogDescriptionProps = Omit<TextProps, 'children'> & {
 
 /** The heading block of the card, above the body: a title and its description, and an action. */
 export type DialogHeaderProps = Omit<ViewProps, 'children'> & {
-  /** Drawn at the heading's trailing edge, level with the title: a `DialogClose` at `size="icon"`,
-   * a switch. */
+  /** Drawn at the heading's trailing edge, level with the title: a `DialogClose` with an `icon`
+   * and no children, a switch. */
   action?: JSX.Element;
   children?: JSX.Element;
 };
@@ -276,27 +288,81 @@ export function DialogContent(props: DialogContentProps) {
     'backdropStyle',
     'animation',
     'scroll',
+    'fadingEdgeLength',
     'class',
   ]);
   // The system presents it itself as a page on a phone or a tablet, when `systemPresentation` says
   // which; anywhere else (a desktop, or with none set) the card stands.
   const presented = () =>
     props.systemPresentation !== undefined && !platform.desktop;
-  // The card's own entrance, played on each opening.
-  const entrance = createMotion();
-  const blur = createBlurEnter('dialogEnter');
-  effect(() => {
-    if (!ctx.open()) return;
-    untracked(() => {
-      if (terminal || reduceMotion()) return;
-      const preset = motion.preset('dialogEnter');
-      entrance.opacity.set(0);
-      entrance.scale.set(preset.fromScale);
-      entrance.translateY.set(preset.fromY);
-      void entrance.play(motion.enterSpec('dialogEnter'));
-      blur.play();
-    });
+  // The card enters and leaves over the theme's `dialogEnter` preset, held mounted through its CSS
+  // exit so closing mid-entrance reverses it from the current opacity/transform.
+  const phase = signal<'closed' | 'starting' | 'open' | 'ending'>('closed');
+  const instant = () =>
+    props.animation === 'none' || presented() || terminal || reduceMotion();
+  const root = {};
+  let openSeen = false;
+  let enterFrame: number | undefined;
+  let exitTimer: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => {
+    cancelAnimationFrame(enterFrame);
+    clearTimeout(exitTimer);
+    setModalRootOpen(root, false);
   });
+  effect(() => {
+    setModalRootOpen(root, phase() !== 'closed');
+  });
+  effect(() => {
+    const open = ctx.open();
+    if (open === openSeen) return;
+    openSeen = open;
+    cancelAnimationFrame(enterFrame);
+    enterFrame = undefined;
+    clearTimeout(exitTimer);
+    exitTimer = undefined;
+    if (open) {
+      if (instant()) {
+        phase.set('open');
+        return;
+      }
+      phase.set('starting');
+      enterFrame = requestAnimationFrame(() => {
+        enterFrame = requestAnimationFrame(() => {
+          enterFrame = undefined;
+          if (phase() === 'starting') phase.set('open');
+        });
+      });
+      return;
+    }
+    if (instant() || (phase() !== 'starting' && phase() !== 'open')) {
+      phase.set('closed');
+      return;
+    }
+    phase.set('ending');
+    const exit = motion.exitSpec('dialogEnter');
+    exitTimer = setTimeout(() => {
+      exitTimer = undefined;
+      if (phase() === 'ending') phase.set('closed');
+    }, exit.duration);
+  });
+  const frames = () => presetFrameStyles('dialogEnter');
+  // The scrim fades with the card: in on `fast`, out on `instant`, so it is gone by the time the
+  // card's exit ends.
+  const backdropPhase = (): ViewStyle | null => {
+    const current = phase();
+    if (current === 'closed' || instant()) return null;
+    return {
+      ...cssMotion(current === 'ending' ? motion.instant : motion.fast),
+      transitionProperty: 'opacity',
+      opacity: current === 'open' ? 1 : 0,
+    };
+  };
+  const phaseStyle = (): ViewStyle | null => {
+    const current = phase();
+    if (current === 'starting') return frames().starting ?? null;
+    if (current === 'ending') return frames().ending ?? null;
+    return null;
+  };
   // The header and the footer stay where they are while the body scrolls under them.
   // children-lint: the branches below place the same child, re-read when it changes.
   const readBody = () => props.children;
@@ -304,14 +370,16 @@ export function DialogContent(props: DialogContentProps) {
     <>
       {ctx.header()}
       {props.scroll === false ? (
-        <View style={{ flexGrow: 1, flexShrink: 1 }}>{readBody()}</View>
+        <View style={CARD_BODY_FILL}>{readBody()}</View>
       ) : (
         // A drag on the body puts the keyboard away (a form's fields come and go in a dialog; the
         // body is where a finger lands when the reader wants to see what is under it).
         <Scroll
-          style={{ flexGrow: 1, flexShrink: 1 }}
-          contentStyle={{ gap: 12 }}
+          scrollsToTop={false}
+          style={{ ...CARD_BODY_FILL, margin: -BODY_BLEED }}
+          contentStyle={{ gap: 12, padding: BODY_BLEED }}
           keyboardDismissMode="on-drag"
+          fadingEdgeLength={props.fadingEdgeLength ?? 0}
         >
           {readBody()}
         </Scroll>
@@ -331,8 +399,8 @@ export function DialogContent(props: DialogContentProps) {
       accessibilityDescription={
         props.accessibilityDescription ?? ctx.description() ?? undefined
       }
-      open={ctx.open()}
-      animation={props.animation ?? 'fade'}
+      open={phase() !== 'closed'}
+      animation={presented() ? (props.animation ?? 'fade') : 'none'}
       onOpenChange={({ open, reason }) =>
         ctx.setOpen(open, { reason, source: inputSource() })
       }
@@ -343,48 +411,62 @@ export function DialogContent(props: DialogContentProps) {
         lookClasses(backdrop()).class,
         props.backdropClass,
       )}
-      backdropStyle={props.backdropStyle}
+      backdropStyle={[backdropPhase(), props.backdropStyle ?? null]}
       // A page is the system's surface: its look is worn inside, by the frame below, not by a
       // `class` or a `style` the system box would ignore.
       style={
         presented()
           ? undefined
-          : [dialogBox(props.width ?? cardWidth), props.boxStyle ?? null]
+          : [
+              dialogBox(props.width ?? cardWidth),
+              clampedBoxStyle(props.boxStyle ?? null),
+            ]
       }
     >
-      <If
-        when={presented()}
-        else={
-          <SurfaceFrame
-            look={cardSurface(surface('modal'), flattened(props.style ?? null))}
-            class={joinClass(card().class, props.class)}
+      <>
+        <If
+          when={presented()}
+          else={
+            <SurfaceFrame
+              look={cardSurface(
+                layerSurface('modal'),
+                flattened(props.style ?? null),
+              )}
+              class={joinClass(card().class, props.class)}
+              style={[
+                card().rest,
+                props.style ?? null,
+                frames().style,
+                phaseStyle(),
+              ]}
+            >
+              {content}
+            </SurfaceFrame>
+          }
+        >
+          <View
+            testID={partTestID(props.testID, 'page')}
+            class={joinClass(page().class, props.class)}
             style={[
-              card().rest,
+              page().style,
               props.style ?? null,
-              terminal ? null : entrance.style,
-              blur.style,
+              clampedBoxStyle(props.boxStyle ?? null),
             ]}
           >
             {content}
-          </SurfaceFrame>
-        }
-      >
-        <View
-          testID={partTestID(props.testID, 'page')}
-          class={joinClass(page().class, props.class)}
-          style={[page().style, props.style ?? null, props.boxStyle ?? null]}
-        >
-          {content}
-        </View>
-      </If>
+          </View>
+        </If>
+        {() => (isTopModalRoot(root) ? <Layers /> : null)}
+      </>
     </BaseDialog>
   );
 }
 
 /**
  * The heading block above the card's body: the title and its description, 2 points apart, and an
- * `action` at its trailing edge (a `DialogClose` given `size="icon"`, a switch). It registers with
- * `DialogContent`, which draws it above the scrolling body, so the heading stays where it is.
+ * `action` at its trailing edge (a `DialogClose` given an `icon` and no children, a switch). It
+ * registers with `DialogContent`, which draws it above the scrolling body, so the heading stays
+ * where it is.
  */
 export function DialogHeader(props: DialogHeaderProps) {
   const ctx = useDialog();
@@ -406,9 +488,7 @@ export function DialogHeader(props: DialogHeaderProps) {
         props.style ?? null,
       ]}
     >
-      <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>
-        {props.children}
-      </View>
+      <View style={{ ...CARD_BODY_FILL, gap: 2 }}>{props.children}</View>
       {props.action ?? null}
     </View>,
   );
@@ -448,7 +528,7 @@ export function DialogTitle(props: DialogTitleProps) {
       classList={props.classList}
       style={[dialogTitle().rest, props.style ?? null]}
     >
-      {typeof kids === 'string' ? readKids() : kids}
+      {readKids()}
     </AsText>
   );
 }
@@ -474,7 +554,7 @@ export function DialogDescription(props: DialogDescriptionProps) {
       classList={props.classList}
       style={[dialogText().rest, props.style ?? null]}
     >
-      {typeof kids === 'string' ? readKids() : kids}
+      {readKids()}
     </AsText>
   );
 }
@@ -513,10 +593,13 @@ export function DialogFooter(props: DialogFooterProps) {
   return null;
 }
 
-// Shared dialog primitives
 // `image-viewer` wears `dialogPage` (`lib/surface`). `sheet` wears the title and the text.
 
 // Private helpers
+
+/** The card's body takes the room the card leaves between its header and footer, and can shrink
+ * below its content's height so the body scrolls or clips instead of pushing the card open. */
+const CARD_BODY_FILL = { flexGrow: 1, flexShrink: 1, minHeight: 0 } as const;
 
 /** A card's width where the app gives none: 360 points with a pointer, 320 on a touch screen
  * (upstream's dialog demo, `el-dialog`; never wider than 90% of the window).
@@ -535,21 +618,45 @@ const cardWidth = pointer ? 360 : 320;
  * it leaves, whichever of the home indicator and the keyboard is taller, so a
  * dialog with a field keeps its title and its footer in sight.
  */
+function dialogCap(): number {
+  // Above the software keyboard, which the fields in a dialog's body raise: the cap is what the
+  // keyboard leaves, read as a frame so it follows the height as it animates (a `calc()` of it
+  // could not be combined with the safe areas in one value). Floored at 0 so a keyboard on a short
+  // window cannot make it negative.
+  return Math.max(
+    0,
+    windowSize().height -
+      safeArea().top -
+      titleBarInset('top') -
+      Math.max(safeArea().bottom, keyboardFrame().height) -
+      48,
+  );
+}
+
 function dialogBox(width: number): ViewStyle {
   return {
     margin: 'auto',
     width,
     maxWidth: '90%',
     alignSelf: 'center',
-    // Above the software keyboard, which the fields in a dialog's body raise: the cap is what the
-    // keyboard leaves, read as a frame so it follows the height as it animates (a `calc()` of it
-    // could not be combined with the safe areas in one value).
-    maxHeight:
-      windowSize().height -
-      safeArea().top -
-      titleBarInset('top') -
-      Math.max(safeArea().bottom, keyboardFrame().height) -
-      48,
+    maxHeight: dialogCap(),
+  };
+}
+
+/** An app's `boxStyle` with numeric heights clamped to the box's viewport cap; every other key and
+ * non-numeric value passes through as given. Read where the style is applied so it follows the
+ * window, the safe areas and the keyboard. */
+function clampedBoxStyle(style: StyleProp<ViewStyle>): ViewStyle {
+  const flat = flattened(style);
+  const cap = dialogCap();
+  const clamp = <T extends ViewStyle['height']>(value: T): T =>
+    (typeof value === 'number' ? Math.min(value, cap) : value) as T;
+  return {
+    ...flat,
+    ...(flat.maxHeight !== undefined
+      ? { maxHeight: clamp(flat.maxHeight) }
+      : null),
+    ...(flat.height !== undefined ? { height: clamp(flat.height) } : null),
   };
 }
 
@@ -561,7 +668,8 @@ function dialogBox(width: number): ViewStyle {
  * the blur stay in the style.
  */
 function dialogCard(): ViewStyle {
-  const modal = terminal ? null : hostMaterial(surface('modal')).style;
+  // The card is a view that carries the modal's platform material (`SurfaceFrame`), not a popup box.
+  const modal = terminal ? null : layerSurface('modal').materialStyle;
   const edge = modal?.borderColor;
   return {
     flexGrow: 1,

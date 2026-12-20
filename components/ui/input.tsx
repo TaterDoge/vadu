@@ -13,6 +13,7 @@ import {
   fieldFrame,
   fieldLook,
   type FieldLookOptions,
+  type FieldSize,
   fieldSize,
   fieldText,
   fieldTextClass,
@@ -68,7 +69,7 @@ export type InputProps = Omit<BaseInputProps, 'readonly' | 'onChange'> & {
   readOnly?: boolean;
   /** The id a `Label htmlFor` or a `FieldLabel` uses to focus this input. */
   id?: string;
-  /** Default `default`: the field's fill and edge. `ghost`: nothing at rest, the focus ring kept.
+  /** Default `default`: the field's fill and edge. `soft`: the theme's faint fill, no resting edge, the focus ring kept. `ghost`: nothing at rest, the focus ring kept.
    * @default "default"
    */
   variant?: InputVariant;
@@ -76,6 +77,10 @@ export type InputProps = Omit<BaseInputProps, 'readonly' | 'onChange'> & {
    * @default false
    */
   invalid?: boolean;
+  /** The field's step: `sm`, `md` or `lg`, matching a `Button` of the same size.
+   * @default "md"
+   */
+  size?: FieldSize;
   /**
    * Multiline only. `true` grows with the text up to five lines; a number is that cap. The height
    * is set as the text reports it, with no transition, so reduced motion has nothing to turn off.
@@ -91,8 +96,8 @@ export type InputProps = Omit<BaseInputProps, 'readonly' | 'onChange'> & {
 
 /** The room a multiline field keeps around the text it reports: padding above and below, and the
  * well's own edge (the terminal's edge is a cell, already inside the row). */
-function multilineFieldPad(): number {
-  const text = fieldText({ multiline: true });
+function multilineFieldPad(size?: FieldSize): number {
+  const text = fieldText({ multiline: true, size });
   const room = (value: string | number | undefined) =>
     typeof value === 'number' ? value : 0;
   return (
@@ -102,14 +107,20 @@ function multilineFieldPad(): number {
   );
 }
 
+const DEFAULT_MAX_LINES = 5;
+
 /**
  * How tall a multiline field is for a reported content height: the text plus `multilineFieldPad`,
  * and no taller than `maxLines` field-heights (five, about the notes a form keeps on screen).
  */
-export function grownFieldHeight(contentHeight: number, maxLines = 5): number {
+export function grownFieldHeight(
+  contentHeight: number,
+  maxLines = DEFAULT_MAX_LINES,
+  size: FieldSize = 'md',
+): number {
   return Math.min(
-    contentHeight + multilineFieldPad(),
-    maxLines * fieldSize.height,
+    contentHeight + multilineFieldPad(size),
+    maxLines * fieldSize(size).height,
   );
 }
 
@@ -120,6 +131,7 @@ export function Input(props: InputProps) {
     'ref',
     'variant',
     'invalid',
+    'size',
     'readOnly',
     'class',
     'style',
@@ -165,11 +177,12 @@ export function Input(props: InputProps) {
     disabled: field.disabled,
     focused: () => focused(),
     multiline: () => !!props.multiline,
+    size: () => props.size,
   });
   const contentHeight = signal(0);
   const shake = createRejectShake(() => props.reject);
   const grown = (): InputStyle | null => {
-    const lines = props.grow === true ? 5 : props.grow;
+    const lines = props.grow === true ? DEFAULT_MAX_LINES : props.grow;
     if (
       !props.multiline ||
       lines === undefined ||
@@ -177,7 +190,7 @@ export function Input(props: InputProps) {
       contentHeight() === 0
     )
       return null;
-    return { height: grownFieldHeight(contentHeight(), lines) };
+    return { height: grownFieldHeight(contentHeight(), lines, props.size) };
   };
   return (
     <BaseInput
@@ -216,7 +229,7 @@ export function Input(props: InputProps) {
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
       focusStyle={[look.focusStyle, props.focusStyle ?? null]}
       focusWithinStyle={[look.focusWithinStyle, props.focusWithinStyle ?? null]}
-      disabledStyle={[look.disabledStyle, props.disabledStyle ?? null]}
+      disabledStyle={props.disabledStyle ?? null}
     />
   );
 }
@@ -227,18 +240,16 @@ export function Input(props: InputProps) {
  * A lone `<Input>`'s props (`<Input {...inputLook()} />`): the well and its states (`fieldLook`, with
  * the focus on the input itself) and the text in it (`fieldText`, its ink as a class).
  */
+const textOptions = (o?: FieldLookOptions) => ({
+  disabled: !!read(o?.disabled),
+  multiline: !!read(o?.multiline),
+  size: read(o?.size),
+});
+
 function inputLook(o?: FieldLookOptions) {
   const look = fieldLook({ ...o, focusState: 'focus' });
-  const text = () =>
-    fieldText({
-      disabled: !!read(o?.disabled),
-      multiline: !!read(o?.multiline),
-    });
-  const ink = () =>
-    fieldTextClass({
-      disabled: !!read(o?.disabled),
-      multiline: !!read(o?.multiline),
-    });
+  const text = () => fieldText(textOptions(o));
+  const ink = () => fieldTextClass(textOptions(o));
   return {
     get class(): string {
       return joinClass(look.class, ink()) ?? '';
@@ -261,9 +272,6 @@ function inputLook(o?: FieldLookOptions) {
     },
     get focusWithinStyle(): ViewStyle {
       return look.focusWithinStyle;
-    },
-    get disabledStyle(): ViewStyle {
-      return look.disabledStyle;
     },
   };
 }

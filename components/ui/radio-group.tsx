@@ -11,6 +11,7 @@ import {
 } from 'nsh/base';
 
 import {
+  choiceDims,
   choiceFaceStyle,
   choiceHitSlop,
   choiceInvalidFocus,
@@ -18,11 +19,12 @@ import {
   choiceScales,
   choiceSink,
   type ChoiceSize,
+  choiceStep,
   choiceTileLook,
   type ChoiceVariant,
   choiceWell,
 } from '../../lib/ui/choice';
-import { disabledStyle } from '../../lib/ui/feedback';
+import { disabledClass } from '../../lib/ui/feedback';
 import {
   joinFieldState,
   useFieldControl,
@@ -108,8 +110,8 @@ export type RadioGroupItemProps = Omit<
    * children give it, for a row that places its own `RadioRing`.
    */
   indicator?: boolean;
-  /** `sm` (0.8), `default` (1) or `lg` (1.25) times the page's control size.
-   * @default "default"
+  /** `sm` (0.8), `md` (1) or `lg` (1.25) times the page's control size.
+   * @default "md"
    */
   size?: ChoiceSize;
   /** A string is the label; anything else is drawn as given. A string label is also the
@@ -203,15 +205,13 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
     'testID',
   ]);
   const tile = () => props.variant === 'tile';
-  const scale = () => choiceScales[props.size ?? 'default'];
+  const scale = () => choiceScales[props.size ?? 'md'];
   // Read once, in the component body: a press reports outside any render, where a context read
   // finds nothing.
   const owner = RadioGroupContext();
-  /** The group around this radio: the one that says whether it is checked. */
-  const group = () => owner;
   const checked = () =>
     owner ? owner.value() === props.value : !!props.checked;
-  const groupInvalid = () => !!group()?.invalid();
+  const groupInvalid = () => !!owner?.invalid();
   const field = joinFieldState({
     invalid: () => !!read(props.invalid) || groupInvalid(),
     disabled: () => !!props.disabled,
@@ -219,7 +219,6 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
   const invalid = field.invalid;
   /** Asks the group for this radio; a radio outside one has no set to tell. */
   const select = (details: ChangeReport<RadioGroupChangeReason>) => {
-    const owner = group();
     if (!owner || field.disabled() || checked()) return;
     selectionHaptic();
     owner.change(props.value, details);
@@ -234,7 +233,8 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
     disabled: field.disabled,
     invalid,
   });
-  const ring = () => choiceInvalidFocus(invalid(), feedback.focusRing());
+  const ring = () =>
+    choiceInvalidFocus(invalid() && !field.disabled(), feedback.focusRing());
   return (
     <BaseRadioGroupItem
       {...rest}
@@ -254,7 +254,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
           'group',
           inkClass(colors.foreground),
           tile() ? look.class : lookClasses(ring(), 'focus-visible').class,
-          tile() ? null : lookClasses(disabledStyle(), 'disabled').class,
+          tile() ? null : disabledClass(),
         ]
           .filter(Boolean)
           .join(' '),
@@ -282,7 +282,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
         />
       </If>
       {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-      <AsText>{typeof kids === 'string' ? readKids() : kids}</AsText>
+      <AsText>{readKids()}</AsText>
     </BaseRadioGroupItem>
   );
 }
@@ -306,7 +306,7 @@ export function RadioRing(props: {
 }) {
   const scale = () => read(props.scale) ?? 1;
   const look = () => choiceLook();
-  const size = () => Math.round(look().box * scale());
+  const size = () => choiceDims(scale()).control;
   const height = () => terminalRingHeight(size());
   const border = () => look().edge.width;
   /** A theme that leaves the box empty draws its mark as the ring itself, and keeps the edge while on. */
@@ -325,6 +325,7 @@ export function RadioRing(props: {
     const glide = motion.indicatorGlide;
     return glide.spring && !reduceMotion()
       ? {
+          // motion: box-shadow is elevation; droplet's indicator glide is a spring.
           transitionProperty: 'background-color, border-color, box-shadow',
           ...cssMotion(glide.timing, glide.spring),
         }
@@ -403,13 +404,14 @@ export function RadioRing(props: {
 
 /**
  * The checked dot's size classes: the dot the shared `dot` leaves inside the radio's ring
- * (`choice.size`), at rest, and its pointer-over and pressed sizes under the radio's row (`group`),
- * so hovering the label grows the dot as hovering the ring does. A theme whose three rings are
- * equal (`hover` and `pressed` omitted) gets one size.
+ * (`choice.box`, the same base as the ring), at rest, and its pointer-over and pressed sizes under
+ * the radio's row (`group`), so hovering the label grows the dot as hovering the ring does. A
+ * theme whose three rings are equal (`hover` and `pressed` omitted) gets one size.
  */
 function radioDotClass(scale = 1): string {
-  const dot = control('dot').dot(control('choice').size);
-  const size = (n: number) => Math.round(n * scale);
+  const dot = control('dot').dot(control('choice').box);
+  const step = choiceStep(scale);
+  const size = (n: number) => Math.max(0, n + 2 * step);
   const box = (state: string, n: number) =>
     `${state}w-[${size(n)}px] ${state}h-[${size(n)}px]`;
   return [

@@ -16,7 +16,12 @@ import {
   fieldEdgeClass,
   wellEdgeClasses,
 } from '../../lib/ui/field-edge';
-import { fieldLook as fieldWellLook, fieldSize } from '../../lib/ui/field-look';
+import {
+  fieldLook as fieldWellLook,
+  fieldPadStep,
+  type FieldSize,
+  fieldSize,
+} from '../../lib/ui/field-look';
 import {
   controlAccessibilityState,
   joinFieldState,
@@ -32,13 +37,14 @@ import {
 } from '../../lib/ui/icons';
 import { inkClass, joinClass, strokeWidthClass } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
+import { tabularNumerals } from '../../lib/ui/numerals';
 import {
   baseChange,
   type ChangeDetails,
   createControllable,
 } from '../../lib/ui/state';
 import { colors, control, stroke, terminal } from '../../lib/ui/theme';
-import { type Live, pointer } from '../../lib/ui/utils';
+import { type Live, pointer, read } from '../../lib/ui/utils';
 
 /**
  * `nsh/base`'s NumberInput in the look of `numberInputClasses` / `numberInputSteps`. Every base
@@ -69,6 +75,10 @@ export type NumberInputProps = Omit<
    * @default false
    */
   invalid?: boolean;
+  /** The field's step: `sm`, `md` or `lg`, matching a `Button` of the same size.
+   * @default "md"
+   */
+  size?: FieldSize;
 };
 
 /** A number field with step buttons. */
@@ -78,6 +88,7 @@ export function NumberInput(props: NumberInputProps) {
     'ref',
     'steps',
     'invalid',
+    'size',
     'readOnly',
     'class',
     'style',
@@ -93,8 +104,11 @@ export function NumberInput(props: NumberInputProps) {
     'inputClass',
     'controlsRight',
     'controlsClass',
+    'controlsStyle',
     'decrementButtonClass',
     'incrementButtonClass',
+    'decrementButtonStyle',
+    'incrementButtonStyle',
     'decrementButton',
     'incrementButton',
     'accessibilityLabel',
@@ -125,6 +139,7 @@ export function NumberInput(props: NumberInputProps) {
     invalid,
     disabled: field.disabled,
     focused: () => focused(),
+    size: () => props.size,
   });
   const kind = () => props.steps ?? 'pair';
   // `nsh/base` reads `controlsRight`, and gathers the steppers it draws, when it makes the field,
@@ -133,7 +148,10 @@ export function NumberInput(props: NumberInputProps) {
   // number this component holds (this layer's value, not a base field's own state).
   const pairSteps = numberInputSteps({ kind: () => 'pair' });
   const splitSteps = numberInputSteps({ kind: () => 'split' });
-  const fieldNode = (buttons: ReturnType<typeof numberInputSteps>) => (
+  const fieldNode = (
+    buttons: ReturnType<typeof numberInputSteps>,
+    pair: boolean,
+  ) => (
     <BaseNumberInput
       {...rest}
       readonly={props.readOnly}
@@ -143,7 +161,14 @@ export function NumberInput(props: NumberInputProps) {
       }}
       disabled={field.disabled()}
       value={number.value()}
-      onChange={(event) => number.setValue(event.value, baseChange())}
+      onChange={(event) => {
+        // `nsh/base`'s step buttons never take the focus (so a touch brings up no keyboard). With
+        // a pointer a step press focuses the field, as a desktop number box's spin buttons do: the
+        // well shows its focus edge and the arrow keys go on stepping. Only a step changes the
+        // value of a field that is not focused.
+        if (pointer && !focused() && !field.disabled()) fieldRef()?.focus();
+        number.setValue(event.value, baseChange());
+      }}
       accessibilityLabel={control.label()}
       accessibilityDescribedBy={control.describedBy()}
       accessibilityState={controlAccessibilityState(field, props)}
@@ -156,33 +181,61 @@ export function NumberInput(props: NumberInputProps) {
         props.onBlur?.();
       }}
       class={joinClass(
-        joinClass(look.class, invalid() ? numberInputInvalidClass() : null),
+        joinClass(
+          look.class,
+          invalid() && !field.disabled() ? numberInputInvalidClass() : null,
+        ),
         props.class,
       )}
-      style={[look.style ?? null, props.style ?? null]}
+      style={[
+        look.style ?? null,
+        pair && !terminal
+          ? { position: 'relative', paddingEnd: pairLane() }
+          : null,
+        props.style ?? null,
+      ]}
       hoverStyle={[look.hoverStyle ?? null, props.hoverStyle ?? null]}
       focusWithinStyle={[
         look.focusWithinStyle ?? null,
         props.focusWithinStyle ?? null,
       ]}
-      disabledStyle={[look.disabledStyle ?? null, props.disabledStyle ?? null]}
+      disabledStyle={props.disabledStyle ?? null}
       inputClass={joinClass(numberInputTextClass(), props.inputClass)}
-      inputStyle={[numberInputText(), props.inputStyle ?? null]}
+      inputStyle={[numberInputText(props.size), props.inputStyle ?? null]}
       controlsRight={props.controlsRight ?? buttons.controlsRight}
       controlsClass={props.controlsClass ?? buttons.controlsClass}
+      controlsStyle={[
+        pair && !terminal
+          ? { position: 'absolute', top: 0, bottom: 0, end: 0, minHeight: 0 }
+          : null,
+        props.controlsStyle ?? null,
+      ]}
       decrementButtonClass={
         props.decrementButtonClass ?? buttons.decrementButtonClass
       }
       incrementButtonClass={
         props.incrementButtonClass ?? buttons.incrementButtonClass
       }
+      decrementButtonStyle={[
+        pair && !terminal ? { minHeight: 0 } : null,
+        props.decrementButtonStyle ?? null,
+      ]}
+      incrementButtonStyle={[
+        pair && !terminal ? { minHeight: 0 } : null,
+        props.incrementButtonStyle ?? null,
+      ]}
       decrementButton={props.decrementButton ?? buttons.decrementButton}
       incrementButton={props.incrementButton ?? buttons.incrementButton}
     />
   );
   return (
     <Each of={[kind()]} key={(step) => step}>
-      {(step) => fieldNode(step() === 'split' ? splitSteps : pairSteps)}
+      {(step) =>
+        fieldNode(
+          step() === 'split' ? splitSteps : pairSteps,
+          step() === 'pair',
+        )
+      }
     </Each>
   );
 }
@@ -196,25 +249,24 @@ export function NumberInput(props: NumberInputProps) {
 const stepPress = () =>
   terminal
     ? `justify-center ${disabledClass()}`
-    : `items-center justify-center ${motionClass('colors')} enabled:hover:bg-muted active:bg-secondary ${disabledClass()}`;
+    : `items-center justify-center ${motionClass('colors')} enabled:hover:bg-muted enabled:active:bg-secondary ${disabledClass()}`;
 
 /**
  * A number input's parts as classes (`NumberInput`'s `class` and its
- * buttons'): `frame` the well (32 high with a pointer, 44 on a touch
- * screen; a stronger edge under the pointer, the focus edge while its field
- * edits), `stepBefore` / `stepAfter` − before the field and + after it,
+ * buttons'): `frame` the well (the theme's field height; a stronger edge under
+ * the pointer, the focus edge while its field edits), `stepBefore` / `stepAfter` − before the
+ * field and + after it,
  * `pair` / `pairButton` the increment over the decrement at the well's end.
  * `width` is a button's width class (`w-8`). In a terminal the input is one band
  * a row high, its steppers at the band's end.
  */
 const numberInputClasses = {
   /** The well: its corners and edge are the theme's field, read where it is drawn. */
-  get frame(): string {
-    if (terminal) return numberInputInvalidFrame(true);
+  frame(size: FieldSize = 'md'): string {
+    if (terminal) return numberInputTerminalFrame();
     const field = fieldDrawn(control('field'));
     return [
-      // density: the field's well, 32 points high with a pointer and 44 on touch (`fieldSize`).
-      pointer ? 'h-8' : 'h-11',
+      `min-h-[${fieldSize(size).height}px]`,
       fieldCornerClass(field),
       'flex-row items-stretch overflow-hidden',
       fieldEdgeClass(field),
@@ -225,21 +277,14 @@ const numberInputClasses = {
       }),
     ].join(' ');
   },
-  /** The well while a `Field` rejects its value: the danger edge and focus ring. */
-  get invalidFrame(): string {
-    return numberInputInvalidFrame(false);
-  },
-  get press(): string {
-    return stepPress();
-  },
   stepBefore: (width: string) =>
     `${width} ${stepPress()} ${strokeWidthClass('right', stroke.hairline)} border-line`,
   stepAfter: (width: string) =>
     `${width} ${stepPress()} ${strokeWidthClass('left', stroke.hairline)} border-line`,
   pair: (width: string) =>
-    `${width} ${strokeWidthClass('left', stroke.hairline)} border-line`,
+    `min-h-0 ${width} ${strokeWidthClass('left', stroke.hairline)} border-line`,
   pairButton: (top: boolean) =>
-    `flex-1 ${stepPress()}${top ? ` ${strokeWidthClass('bottom', stroke.hairline)} border-line` : ''}`,
+    `min-h-0 flex-1 ${stepPress()}${top ? ` ${strokeWidthClass('bottom', stroke.hairline)} border-line` : ''}`,
 };
 
 // Private helpers & looks
@@ -253,50 +298,54 @@ function numberInputLook(o?: {
   invalid?: Live<boolean>;
   disabled?: Live<boolean>;
   focused?: Live<boolean>;
+  size?: Live<FieldSize | undefined>;
 }) {
-  if (terminal) return terminalNumberLook();
+  if (terminal) return terminalNumberLook(o?.size);
   return fieldWellLook({
     invalid: o?.invalid,
     disabled: o?.disabled,
     focused: o?.focused,
     style: () => ({
-      height: fieldSize.height,
+      minHeight: fieldSize(read(o?.size)).height,
       alignItems: 'stretch',
       overflow: 'hidden',
     }),
   });
 }
 
+/** A number input's ordinary terminal frame: one band a row high. */
+function numberInputTerminalFrame(): string {
+  return `h-4 flex-row items-stretch pl-2 ${disabledClass()}`;
+}
+
 /** A number input's danger frame: its rest edge in the theme's destructive role, its focus ring destructive too. */
 function numberInputInvalidFrame(term: boolean): string {
   return term
-    ? `h-4 flex-row items-stretch pl-2 border-destructive ${disabledClass()}`
+    ? `${numberInputTerminalFrame()} border-destructive`
     : wellEdgeClasses({ rest: 'border-destructive', invalid: true });
 }
 
 /** The danger frame appended to a number input's own classes (the terminal draws the whole frame). */
 function numberInputInvalidClass(): string {
-  return terminal
-    ? numberInputInvalidFrame(true)
-    : numberInputInvalidFrame(false);
+  return numberInputInvalidFrame(terminal);
 }
 
 /** A number input's field (`inputStyle`): the label size, tabular figures; at the end of a terminal's band, as a column of numbers reads. Its ink is `numberInputTextClass`. */
-function numberInputText(): InputStyle {
+function numberInputText(size?: FieldSize): InputStyle {
+  const metrics = fieldSize(size);
   return {
     flex: 1,
     minWidth: 0,
-    paddingHorizontal: 8,
-    fontSize: fieldSize.font,
+    paddingHorizontal: 8 + fieldPadStep(size),
+    fontSize: metrics.font,
     placeholderColor: colors.mutedForeground,
-    fontVariant: ['tabular-nums'],
     ...terminalNumberAlign(),
   };
 }
 
 /** A number input's ink as a class, on the input's own text (`inputClass`), so an app's class restyles it. */
 function numberInputTextClass(): string {
-  return inkClass(colors.foreground);
+  return joinClass(inkClass(colors.foreground), tabularNumerals);
 }
 
 /** A step glyph's ink as a class, on the text. */
@@ -320,19 +369,18 @@ function NumberStep(props: { icon: IconNode; size: number }) {
  * slot of three Cells. The getters read the current `kind` and the theme,
  * so a changed `steps` prop or a theme switch redraws the buttons.
  */
+/** The pair's lane, in points: the chevrons' column (`w-6` / `w-9`), which the field's text keeps
+ * clear of as the column overlays the field's end. */
+const pairLane = () => (pointer ? 24 : 36);
+
 function numberInputSteps(o: { kind: () => 'split' | 'pair' }) {
   if (terminal) return terminalNumberSteps();
   // Upstream's widths: a pair of chevrons sits in a narrower lane (`w-6` / `w-9`) than a − and
   // + either side of the field (`w-8` / `w-11`).
   // density: NSH's `el-number-input` demo, 24 / 36 for a pair and 32 / 44 for − and +; no
   // `metrics.height` step is 24/36 and the field's own step is 28/40.
-  const width = () => {
-    const lanes =
-      o.kind() === 'pair'
-        ? { desktop: 'w-6', touch: 'w-9' }
-        : { desktop: 'w-8', touch: 'w-11' };
-    return pointer ? lanes.desktop : lanes.touch;
-  };
+  const width = () =>
+    o.kind() === 'pair' ? `w-[${pairLane()}px]` : pointer ? 'w-8' : 'w-11';
   // density: a step's glyph, 14 with a pointer and 16 on touch; no `iconSize` step is 14.
   const glyphSize = () => (pointer ? 14 : 16);
   // A chevron at a plus's size reads larger: the pair's glyphs are two points smaller.
@@ -391,17 +439,16 @@ function terminalStepGlyph(icon: IconNode): string | undefined {
 }
 
 /** The band's ground, which a class cannot name (`colors.field` became the field's recipe). */
-function terminalNumberLook() {
+function terminalNumberLook(size?: Live<FieldSize | undefined>) {
   return {
     get class(): string {
-      return numberInputClasses.frame;
+      return numberInputClasses.frame(read(size));
     },
     get style(): ViewStyle {
       return { backgroundColor: control('field').face };
     },
     hoverStyle: undefined as ViewStyle | undefined,
     focusWithinStyle: undefined as ViewStyle | undefined,
-    disabledStyle: undefined as ViewStyle | undefined,
   };
 }
 
@@ -414,6 +461,7 @@ function terminalNumberAlign(): InputStyle {
 function terminalNumberSteps() {
   // density: a step's glyph, 14 with a pointer and 16 on touch; no `iconSize` step is 14.
   const glyphSize = pointer ? 14 : 16;
+  const stepClass = () => `w-6 shrink-0 flex-row items-center ${stepPress()}`;
   return {
     get controlsRight(): boolean {
       return true;
@@ -422,10 +470,10 @@ function terminalNumberSteps() {
       return 'flex-row';
     },
     get decrementButtonClass(): string {
-      return `w-6 shrink-0 flex-row items-center ${stepPress()}`;
+      return stepClass();
     },
     get incrementButtonClass(): string {
-      return `w-6 shrink-0 flex-row items-center ${stepPress()}`;
+      return stepClass();
     },
     decrementButton: <NumberStep icon={Minus} size={glyphSize} />,
     incrementButton: <NumberStep icon={Plus} size={glyphSize} />,

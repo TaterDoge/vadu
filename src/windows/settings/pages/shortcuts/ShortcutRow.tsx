@@ -118,7 +118,7 @@ export function ShortcutRow(props: {
             hoverStyle={feedback.hoverStyle()}
             activeStyle={feedback.press('ghost').activeStyle}
             focusVisibleStyle={feedback.focusRing()}
-            disabledStyle={recordingButton.disabledStyle}
+            class={recordingButton.class}
             onMouseEnter={props.onHover}
             onFocus={props.onHover}
             onPress={() => props.onToggleRecording(id(), field)}

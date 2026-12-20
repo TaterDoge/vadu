@@ -4,7 +4,7 @@ import type { ViewProps, ViewStyle } from 'nsh';
 import { createMotion, reduceMotion, split, token, View } from 'nsh';
 
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import { rounded, shape, terminal } from '../../lib/ui/theme';
+import { motion, rounded, shape, terminal } from '../../lib/ui/theme';
 
 /**
  * A skeleton's props. It has no axis of its own: every `nsh` view prop passes through, and the
@@ -21,10 +21,22 @@ export type SkeletonProps = ViewProps;
  * text and takes no presses; its size is the caller's `style`, and `style` goes over the look's.
  */
 export function Skeleton(props: SkeletonProps) {
-  const [, rest] = split(props, ['class', 'classList', 'style']);
+  const [, rest] = split(props, [
+    'class',
+    'classList',
+    'style',
+    'accessibilityLiveRegion',
+    'accessibilityState',
+  ]);
   // The breathing runs only while motion is allowed, read where the style is applied: a system
   // setting turned on after mount stills it.
-  const pulse = terminal ? null : createMotion({ enter: 'glow' });
+  const pulse = terminal
+    ? null
+    : createMotion({
+        enter: 'glow',
+        duration: motion.pulse.duration,
+        easing: motion.pulse.timingFunction,
+      });
   const pulseStyle = (): ViewStyle | null =>
     pulse && !reduceMotion() ? pulse.style : null;
   // The block's fill and corners are classes, so an app's `class` restyles them; the breathing
@@ -33,6 +45,8 @@ export function Skeleton(props: SkeletonProps) {
   return (
     <View
       {...rest}
+      accessibilityLiveRegion={props.accessibilityLiveRegion ?? 'polite'}
+      accessibilityState={{ busy: true, ...props.accessibilityState }}
       class={joinClass(look().class, props.class)}
       classList={props.classList}
       style={[look().rest, pulseStyle(), props.style ?? null]}

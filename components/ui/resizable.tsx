@@ -10,11 +10,12 @@ import {
   type ResizablePanelProps as BasePanelProps,
 } from 'nsh/base';
 
+import { focusRingClass } from '../../lib/ui/feedback';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import { colors, control, feedback, stroke } from '../../lib/ui/theme';
 
-/** Every prop of `nsh/base` ResizablePanelGroup, plus the handle's look. */
+/** Every prop of `nsh/base` ResizablePanelGroup. */
 export type ResizablePanelGroupProps = BaseGroupProps;
 
 /** Every prop of `nsh/base` ResizablePanel. */
@@ -70,7 +71,7 @@ export function ResizablePanel(props: ResizablePanelProps) {
  * width reads `splitter.handleWidth` (`handleThumbStyle`).
  */
 export const handleThumb = (): string =>
-  `h-11 rounded-full bg-muted-foreground opacity-0 scale-y-0 ${motionClass('all')} group-hover:opacity-[${feedback.passive.restOpacity}] group-hover:scale-y-[0.45] group-active:opacity-[${feedback.passive.pressedOpacity}] group-active:scale-y-[1]`;
+  `h-11 rounded-full bg-muted-foreground opacity-0 scale-y-0 ${motionClass(['opacity', 'transform'])} group-hover:opacity-[${feedback.passive.restOpacity}] group-hover:scale-y-[0.45] group-active:opacity-[${feedback.passive.pressedOpacity}] group-active:scale-y-[1]`;
 
 /** The thumb's width: the theme's `splitter` slot. */
 export const handleThumbStyle = (): ViewStyle => ({
@@ -103,16 +104,19 @@ export const RESIZE_HANDLE_LABEL = 'Resize';
  * `horizontal` group's row, along a `vertical` one's column, and the
  * thumb. */
 function resizableHandleLook(axis: () => 'horizontal' | 'vertical') {
+  const horizontal = () => axis() === 'horizontal';
+  const thickness = (): 'width' | 'height' =>
+    horizontal() ? 'width' : 'height';
   return {
     get handleClass(): string {
-      const line = dividerLine(axis() === 'horizontal' ? 'width' : 'height');
+      const line = dividerLine(thickness());
       return joinClass(
-        axis() === 'horizontal' ? 'h-full' : 'w-full',
-        line.class,
+        joinClass(horizontal() ? 'h-full' : 'w-full', line.class),
+        focusRingClass('group-focus-visible'),
       );
     },
     get handleStyle(): ViewStyle {
-      return dividerLine(axis() === 'horizontal' ? 'width' : 'height').style;
+      return dividerLine(thickness()).style;
     },
     get handleThumbClass(): string {
       return handleThumb();

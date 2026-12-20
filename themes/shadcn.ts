@@ -84,7 +84,7 @@ export const shadcn = defineTheme({
       shadow: 'none',
     },
     glass: {
-      glass: null,
+      material: null,
       shadow: 'sm',
       // Flat surfaces: shadcn draws no backdrop blur (`meta.donts`), so the base layer's goes.
       light: { background: 'card' },
@@ -135,7 +135,7 @@ export const shadcn = defineTheme({
     field: {
       face: { light: 'background', dark: 'input' },
       hover: { edge: 'muted-foreground' },
-      focus: { color: 'ring' },
+      focus: { shape: 'ring' },
     },
     choice: {
       corner: { pointer: 4, touch: 6 },
@@ -177,8 +177,7 @@ export const shadcn = defineTheme({
     },
     popup: { corner: 'control' },
     list: {
-      item: { edge: 'none' },
-      option: { highlight: 'accent', edge: 'none' },
+      option: { highlight: 'accent' },
     },
     tabs: {
       // shadcn's strip keeps the base well's inset shade; only the gallery's strip is flat.

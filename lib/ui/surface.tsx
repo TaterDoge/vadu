@@ -2,7 +2,13 @@
 // renderer of its material, the backdrop blur band, and the inset track a toolbar sits in.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, StyleProp, ViewProps, ViewStyle } from 'nsh';
+import type {
+  AccessibilityRole,
+  JSX,
+  StyleProp,
+  ViewProps,
+  ViewStyle,
+} from 'nsh';
 import { context, split, untracked, View } from 'nsh';
 import { titleBar } from 'nsh/desktop';
 
@@ -12,6 +18,7 @@ import {
   CAPSULE_RADIUS,
   colors,
   control,
+  layerSurface,
   type ResolvedSurface,
   rounded,
   shape,
@@ -19,12 +26,22 @@ import {
   surface,
   surfaceBody,
   surfaceBorderWidth,
+  type SurfaceLayerName,
   type SurfaceRole,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_GAP,
   TERMINAL_ROW,
 } from './theme';
+
+/**
+ * How far a panel's scrolling body reaches past its content on every side: the scroll view's clip
+ * edge sits this far outside the content, so a control at the edge keeps its shadow, its border and
+ * its focus ring (a raised stepper button at a sheet's side). The content stays where it was: the
+ * body's margin takes the room back and its content's padding gives it again. 0 in the terminal,
+ * whose cells draw no shadows.
+ */
+export const BODY_BLEED = terminal ? 0 : 8;
 
 /**
  * How many points content pinned to a window edge clears the hidden title bar's area: the bar's
@@ -44,7 +61,7 @@ export function titleBarInset(
 }
 
 /** Options of `cardSurface`. */
-export interface CardSurfaceOptions {
+interface CardSurfaceOptions {
   /** Padded as a `Card`'s content (`density.pad`: 14 with a pointer, 16 on
    * a touch screen): rows (`listRow`) need it, their hover fill reaching
    * into it. Space other content with a `gap` (`density.gap`). */
@@ -86,14 +103,12 @@ export function cardSurface(o?: CardSurfaceOptions): ViewStyle {
   };
 }
 
-/** The Tailwind radius steps a bare `rounded-*` names, in points. */
+/** The Tailwind radius steps a bare `rounded-*` names, in points. The theme's `md`, `lg` and
+ * `xl` steps read its radius tokens instead, so they are not listed here. */
 const RADIUS_STEP: Record<string, number> = {
   none: 0,
   xs: 2,
   sm: 4,
-  md: 6,
-  lg: 8,
-  xl: 12,
   '2xl': 16,
   '3xl': 24,
 };
@@ -122,9 +137,10 @@ const RADIUS_SIDES: Record<string, readonly number[]> = {
 /** The radius a `rounded-*` value names, or `undefined` for one this library does not read. */
 function classRadius(value: string): number | undefined {
   if (value === 'full') return CAPSULE_RADIUS;
-  if (value === '(--radius)' || value === '(--radius-md)') return shape.control;
-  if (value === '(--radius-lg)') return shape.container;
-  if (value === '(--radius-xl)') return shape.modal;
+  if (value === 'md' || value === '(--radius)' || value === '(--radius-md)')
+    return shape.control;
+  if (value === 'lg' || value === '(--radius-lg)') return shape.container;
+  if (value === 'xl' || value === '(--radius-xl)') return shape.modal;
   if (value.startsWith('[') && value.endsWith(']')) {
     const raw = value.slice(1, -1);
     const rem = raw.endsWith('rem');
@@ -187,19 +203,22 @@ export function classCornerStyle(
 const GlassContext = context<() => boolean>(() => false);
 
 /** The look a frame actually draws. Glass is drawn once: a frame inside another glass frame keeps
- * its fill, gradient, edge, corner and shadow, and its glass drops to opaque (`glassMode` with
+ * its fill, gradient, edge, corner and shadow, and its glass drops to opaque (`materialMode` with
  * `nested`).
  */
 function drawnSurface(look: ResolvedSurface, nested = false): ResolvedSurface {
-  if (!nested || look.glass === null || look.role === undefined) return look;
+  if (!nested || look.material === null) return look;
+  if (look.layer !== undefined)
+    return layerSurface(look.layer, { nested: true });
+  if (look.role === undefined) return look;
   return surface(look.role, { nested: true });
 }
 
 /** What a host view of a surface takes: its style and its platform material props. */
-export interface HostMaterial {
+interface HostMaterial {
   /** Fill, edge, shadow, corners and backdrop. */
   readonly style: ViewStyle;
-  /** Platform props to spread on the host view (`ios`, `macos`, `android`). */
+  /** Platform props to spread on the host view (`ios`, `macos`, `windows`, `android`). */
   readonly props: ResolvedSurface['platformProps'];
 }
 
@@ -214,11 +233,11 @@ export function hostMaterial(
   nested = false,
 ): HostMaterial {
   const drawn = drawnSurface(look, nested);
-  return { style: { ...drawn.style }, props: drawn.platformProps };
+  return { style: { ...drawn.materialStyle }, props: drawn.platformProps };
 }
 
 /** Props of `SurfaceFrame`: every view prop, plus the surface to paint. */
-export interface SurfaceFrameProps extends Omit<ViewProps, 'children'> {
+interface SurfaceFrameProps extends Omit<ViewProps, 'children'> {
   /** The resolved surface to paint (`surface(role)`). */
   readonly look: ResolvedSurface;
   /** Content drawn in the surface. Read once. */
@@ -227,7 +246,7 @@ export interface SurfaceFrameProps extends Omit<ViewProps, 'children'> {
 
 /**
  * The one renderer of a resolved surface. The fill, edge, blur, platform material and outer shadow
- * sit on the frame. A frame inside another glass frame draws its opaque fill only (`glassMode`). The
+ * sit on the frame. A frame inside another glass frame draws its opaque fill only (`materialMode`). The
  * outer node and the children's parent stay put when the theme changes.
  */
 export function SurfaceFrame(props: SurfaceFrameProps) {
@@ -235,13 +254,13 @@ export function SurfaceFrame(props: SurfaceFrameProps) {
   // Whether the frame around this one is glass; read before this frame provides its own.
   const parent = GlassContext();
   const look = () => drawnSurface(props.look, parent());
-  const ownsGlass = untracked(() => props.look.glass !== null);
+  const ownsGlass = untracked(() => props.look.material !== null);
   const inside = () => ownsGlass || parent();
   // A nested glass frame draws the opaque fill instead of the outer tinted one, even when the
   // caller passed the surface's own style (which still carries the glass tint and blur). Read
   // when the frame draws, not in the body: the parent frame's provider is set only then.
   const frameStyle = () => {
-    if (props.look.glass === null || !parent()) return rest.style;
+    if (props.look.material === null || !parent()) return rest.style;
     const resolved = look();
     const baseStyle = Array.isArray(rest.style)
       ? [...rest.style]
@@ -251,9 +270,10 @@ export function SurfaceFrame(props: SurfaceFrameProps) {
     return [
       ...baseStyle,
       {
-        backgroundColor: resolved.style.backgroundColor,
-        backdropFilter: resolved.style.backdropFilter,
-        glassEffect: resolved.style.glassEffect,
+        backgroundColor: resolved.materialStyle.backgroundColor,
+        backdropFilter: resolved.materialStyle.backdropFilter,
+        glassEffect: resolved.materialStyle.glassEffect,
+        glassTintColor: resolved.materialStyle.glassTintColor,
       },
     ];
   };
@@ -262,6 +282,7 @@ export function SurfaceFrame(props: SurfaceFrameProps) {
       <View
         ios={look().platformProps.ios}
         macos={look().platformProps.macos}
+        windows={look().platformProps.windows}
         android={look().platformProps.android}
         {...rest}
         style={frameStyle()}
@@ -292,34 +313,63 @@ export function buttonMaterial(
   return null;
 }
 
-/** Props of `ThemedSurface`. */
-export interface ThemedSurfaceProps {
-  /** Semantic surface the view paints (`surface(role)`). */
-  readonly role: SurfaceRole;
-  /** Extra classes on the view. */
-  readonly class?: string;
-  /** Tailwind classes toggled on the view. */
-  readonly classList?: Record<string, boolean | null | undefined>;
-  /** Style laid over the surface's own style. */
-  readonly style?: StyleProp<ViewStyle>;
-  /** The view's test id. */
-  readonly testID?: string;
-  /** Content drawn in the surface. Read once and passed to whichever view paints it. */
-  readonly children?: JSX.Element;
-}
+/** The in-flow surface roles (`card`, `raised`, `inset`, `primary`: on the page, not in a stacking layer). */
+export type ViewSurfaceRole = Exclude<
+  SurfaceRole,
+  'chrome' | 'glass' | 'modal' | 'overlay' | 'hint'
+>;
 
-/** A view painted with one semantic surface (`SurfaceFrame`). */
+/**
+ * Props of `ThemedSurface`: every view prop, naming either a role in the flow (`role`) or a
+ * stacking layer (`layer`). The view's accessibility role is `accessibilityRole`, since `role` is
+ * already the surface's own.
+ */
+export type ThemedSurfaceProps = Omit<
+  ViewProps,
+  'role' | 'style' | 'children'
+> &
+  (
+    | {
+        /** Semantic surface the view paints (`surface(role)`), one of the in-flow roles. */
+        readonly role: ViewSurfaceRole;
+        readonly layer?: never;
+      }
+    | {
+        /** Stacking layer the view paints (`layerSurface(layer)`). */
+        readonly layer: SurfaceLayerName;
+        readonly role?: never;
+      }
+  ) & {
+    /** What the view is for assistive technologies (a view's `role`). */
+    readonly accessibilityRole?: AccessibilityRole | null;
+    /** Style laid over the surface's own style. */
+    readonly style?: StyleProp<ViewStyle>;
+    /** Content drawn in the surface. Read once and passed to whichever view paints it. */
+    readonly children?: JSX.Element;
+  };
+
+/** A view painted with one surface (`SurfaceFrame`), named by an in-flow `role` or a `layer`. */
 export function ThemedSurface(props: ThemedSurfaceProps) {
-  // The frame follows `surface(role)` across theme switches. Read it in the JSX expressions, not
+  const [, rest] = split(props, [
+    'role',
+    'layer',
+    'accessibilityRole',
+    'style',
+    'children',
+  ]);
+  const look = () =>
+    props.layer !== undefined
+      ? layerSurface(props.layer, { host: 'view' })
+      : surface(props.role);
+  // The frame follows the role or layer across theme switches. Read it in the JSX expressions, not
   // into a local: a local snapshot keeps the first look after a theme or appearance change. Children
   // stay inline so a nested frame reads the glass provider around them, not the default.
   return (
     <SurfaceFrame
-      look={surface(props.role)}
-      testID={props.testID}
-      class={props.class}
-      classList={props.classList}
-      style={[surface(props.role).style, props.style ?? null]}
+      {...rest}
+      look={look()}
+      role={props.accessibilityRole ?? undefined}
+      style={[look().materialStyle, props.style ?? null]}
     >
       {props.children}
     </SurfaceFrame>
@@ -393,7 +443,7 @@ export function ProgressiveBlur(props: ProgressiveBlurProps) {
 }
 
 /** Options of `toolbarTrack`. */
-export interface ToolbarTrackOptions {
+interface ToolbarTrackOptions {
   /** A column of tools (a `Toolbar`'s `axis="vertical"`). */
   vertical?: boolean;
 }

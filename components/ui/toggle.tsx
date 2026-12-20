@@ -1,4 +1,4 @@
-// A toggle: the `Toggle` and its private look (`toggleLook`, `toggleSizes`), the label and glyph
+// A toggle: the `Toggle` and its look (`toggleLook`, `toggleSizes`), the label and glyph
 // helpers it shares with apps (`toggleLabel`, `toggleGlyph`), and `ToggleGroup`, a row or column of
 // them on the inset track (`toolbarTrack` in `lib/surface.tsx`).
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
@@ -12,7 +12,7 @@ import {
   type ToggleProps as BaseToggleProps,
 } from 'nsh/base';
 
-import { disabledFade } from '../../lib/ui/feedback';
+import { disabledFadeClass, enabledStateClass } from '../../lib/ui/feedback';
 import { joinFieldState } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconSource } from '../../lib/ui/icons';
@@ -47,12 +47,15 @@ import {
   rounded,
   stroke,
   terminal,
+  type Tone,
+  toneColor,
+  toneTint,
 } from '../../lib/ui/theme';
 import { type Live, pointer, read } from '../../lib/ui/utils';
 
-/** A toggle's size: the theme's three heights, `default` the middle (`sm` and `lg` the steps under
+/** A toggle's size: the theme's three heights, `md` the middle (`sm` and `lg` the steps under
  * and over it). */
-export type ToggleSize = 'sm' | 'default' | 'lg';
+export type ToggleSize = 'sm' | 'md' | 'lg';
 
 /** A toggle's variants: `default` bare while off, `outline` on a field's edge while off, `tint` a
  * field's edge while off and a wash of the theme's chosen tint while on (a reaction chip). */
@@ -67,6 +70,10 @@ export interface ToggleLookOptions {
    * that edge while off, a wash of the theme's tint (`button.tint`) while
    * on, its label's ink the same in both states. */
   variant?: ToggleVariant;
+  /** The pressed state's semantic tone: its filled state takes the tone's
+   * tint and ink. Omitted, pressed takes the theme's chosen ground
+   * (`button.pressed`). */
+  tone?: Live<Tone | undefined>;
   /** It carries a text label (beside its icon or alone): padded at its
    * sides rather than a square. */
   text?: boolean;
@@ -76,7 +83,7 @@ export interface ToggleLookOptions {
    * follows its `pressed`. */
   on?: Live<boolean | undefined>;
   /** No hover and no press feedback; the theme's disabled face, or dimmed
-   * to 50% (`disabledFade`). */
+   * by the theme's disabled content opacity (`disabledFadeClass`). */
   disabled?: Live<boolean | undefined>;
   /** Its icon draws filled (in the glyph's ink) while pressed, stroked while
    * off (`Toggle`'s `iconFill`). */
@@ -107,10 +114,16 @@ export type ToggleProps = Omit<BaseToggleProps, 'children' | 'onChange'> & {
    * @default "default"
    */
   variant?: ToggleVariant;
-  /** Default `default`.
-   * @default "default"
+  /** Default `md`.
+   * @default "md"
    */
   size?: ToggleSize;
+  /** The pressed state's semantic tone (`neutral`, `primary`, `info`, `success`,
+   * `warning`, `destructive`): its tint fills and its ink colours the content
+   * while pressed. Omitted, pressed takes the theme's chosen ground.
+   * @default undefined
+   */
+  tone?: Live<Tone | undefined>;
   /**
    * It carries a text label, beside its icon or alone: padded at its sides rather than a
    * square (`toggleLook`'s `text`). A string child says so; an icon and a label drawn as
@@ -203,6 +216,7 @@ export function Toggle(props: ToggleProps) {
   const [, rest] = split(props, [
     'variant',
     'size',
+    'tone',
     'text',
     'icon',
     'iconFill',
@@ -243,12 +257,15 @@ export function Toggle(props: ToggleProps) {
     if (!props.disabled && pressed() !== event.pressed) selectionHaptic();
     state.setValue(event.pressed, baseChange());
   };
-  // children-lint: read once for kind only; the drawn text is re-read in the content.
-  const kids = props.children;
+  // children-lint: a string label and its kind; padding and drawn text are re-read when it changes.
+  const readKids = () => props.children;
   const options: ToggleLookOptions = {
     size: () => props.size,
     variant: props.variant,
-    text: props.text ?? typeof kids === 'string',
+    tone: props.tone,
+    get text() {
+      return props.text ?? typeof readKids() === 'string';
+    },
     on: pressed,
     disabled: () => props.disabled,
     fill: () => props.iconFill,
@@ -350,7 +367,6 @@ export function ToggleGroup(props: ToggleGroupProps) {
   );
 }
 
-/** The tier the theme measures at: a pointer's compact padding, a touch screen's roomier one. */
 /**
  * What a toggle draws: its icon (`toggleGlyph`), its string label (`toggleLabel`) or both, in the
  * row `TOGGLE_CONTENT` lays out. Custom children are drawn as given, after the icon; a string
@@ -406,7 +422,7 @@ const TOGGLE_CONTENT: ViewStyle = {
  * `metrics.density.pad` one is 8/10.
  *
  * Exported for a container that measures its tools itself (`Toolbar` budgets its folding by the
- * default side); a view that only sizes itself to a toggle reads the theme's roles instead, so it follows
+ * `md` side); a view that only sizes itself to a toggle reads the theme's roles instead, so it follows
  * `selectTheme`.
  */
 export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
@@ -422,7 +438,7 @@ export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
     },
     pad: pointer ? 8 : 10,
   },
-  default: {
+  md: {
     get side() {
       return controlHeight.md;
     },
@@ -459,7 +475,7 @@ export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
  * theme's tint (`control("button").tint.style`, the `primary` at two alpha shares) and keeps
  * the text's ink in both states, so a colour emoji in its label stays a picture; its glyph takes
  * the `primary` while on. Pressed it sinks by `press.compactScale`
- * (none with reduced motion). Keyboard focus: `feedback.focusRing({ offset: 1 })`. Disabled: the
+ * (none with reduced motion). Keyboard focus: `feedback.focusRing()`. Disabled: the
  * theme's face where it replaces one, dimmed otherwise, no hover or press. The ground and the
  * label's ink and weight are classes on the toggle (`aria-pressed:` while on), so a label or an
  * icon drawn inside inherits them and an app's `class` overrides them.
@@ -470,8 +486,10 @@ function toggleLook(o?: ToggleLookOptions) {
   // The hover and press looks, split in `class` and `rest` where the toggle reads them.
   const hover = (): ViewStyle | undefined => {
     if (read(o?.disabled)) return undefined;
-    // A tint's wash is the state itself: nothing hovers it while it is on.
-    if (tint) return read(o?.on) ? undefined : feedback.hoverStyle();
+    // A tint's or a tone's wash is the state itself: nothing hovers it while it is on.
+    if (tint || read(o?.tone)) {
+      return read(o?.on) ? undefined : feedback.hoverStyle();
+    }
     if (feedback.hoverOverlay > 0) {
       return read(o?.on)
         ? feedback.hoverStyle('primary-foreground')
@@ -500,7 +518,7 @@ function toggleLook(o?: ToggleLookOptions) {
       // on fill, so the on states are left out.
       const split = disabled && feedback.disabled.replaceFace;
       const face: ViewStyle = {
-        ...rounded(buttonCorner(read(o?.size) ?? 'default')),
+        ...rounded(buttonCorner(read(o?.size) ?? 'md')),
         borderWidth: stroke.control,
         ...(outline || tint
           ? {
@@ -517,14 +535,14 @@ function toggleLook(o?: ToggleLookOptions) {
       // `disabled:` class does not order against the press or the selected one.
       if (disabled) {
         classes.push(inkClass(feedback.disabled.ink));
-      } else if (tint) {
+      } else if (tint && !read(o?.tone)) {
         // One ink in both states: a text colour that changes with the state is painted as a
         // SourceIn, which turns a colour emoji in the label into a silhouette.
         classes.push(inkClass(colors.foreground));
       } else {
         classes.push(
-          inkClass(colors.mutedForeground),
-          inkClass(onInk(), 'aria-pressed'),
+          inkClass(tint ? colors.foreground : colors.mutedForeground),
+          inkClass(onInk(o), 'aria-pressed'),
         );
       }
       classes.push(weightClass(font.weight('label')));
@@ -551,10 +569,10 @@ function toggleLook(o?: ToggleLookOptions) {
         classes.push(lookClasses(replaced, 'disabled').class);
       }
       classes.push(
-        lookClasses(hover(), 'hover').class,
-        lookClasses(active(), 'active').class,
+        enabledStateClass(disabled, hover(), 'hover') ?? '',
+        enabledStateClass(disabled, active(), 'active') ?? '',
       );
-      classes.push(lookClasses(disabledFade(), 'disabled').class);
+      classes.push(disabledFadeClass());
       return classes.filter(Boolean).join(' ');
     },
     get style(): ViewStyle {
@@ -563,7 +581,7 @@ function toggleLook(o?: ToggleLookOptions) {
         // The terminal sizes it to its label, which it never breaks: a
         // track too narrow for its tools wraps them instead.
         minWidth: terminal ? undefined : dims.side,
-        height: terminal ? undefined : dims.side,
+        minHeight: terminal ? undefined : dims.side,
         flexShrink: terminal ? 0 : undefined,
         paddingHorizontal: o?.text ? dims.pad : 0,
         ...TOGGLE_CONTENT,
@@ -571,16 +589,13 @@ function toggleLook(o?: ToggleLookOptions) {
         ...read(o?.style),
       };
     },
-    get corner(): ViewStyle {
-      return rounded(buttonCorner(read(o?.size) ?? 'default'));
-    },
     get pressedStyle(): ViewStyle {
       // Only the chosen ground's depth: its fill and edge are the `aria-pressed:` classes below,
       // and a style prop would beat an app's own state class. A shadow is the one part no class draws.
       // A tint's wash is flat: it takes no chosen surface's shadow under it.
       return {
         boxShadow:
-          o?.variant === 'tint'
+          o?.variant === 'tint' || read(o?.tone)
             ? 'none'
             : (control('button').pressed.style.boxShadow ?? 'none'),
       };
@@ -592,10 +607,7 @@ function toggleLook(o?: ToggleLookOptions) {
       return lookClasses(active()).rest;
     },
     get focusVisibleStyle(): ViewStyle {
-      return feedback.focusRing({ offset: 1 });
-    },
-    get disabledStyle(): ViewStyle {
-      return disabledFade();
+      return feedback.focusRing();
     },
     get hitSlop(): number | undefined {
       return feedback.touchSlop(dimensions(o).side);
@@ -637,23 +649,31 @@ export function toggleGlyph(
 
 // Private helpers
 
-/** The ground a toggle wears while on: the chosen ground (`button.pressed.face`), or a tint's wash (`button.tint`) with its edge, as the style that paints it. */
+/** The ground a toggle wears while on: the chosen tone's tint, a tint variant's wash (`button.tint`), or the chosen ground (`button.pressed`), as the style that paints it. */
 function onFill(o?: ToggleLookOptions): ViewStyle {
+  const tone = read(o?.tone);
+  if (tone)
+    return { backgroundColor: toneTint(tone), borderColor: 'transparent' };
   if (o?.variant === 'tint') return { ...control('button').tint.style };
   return { borderColor: 'transparent', ...control('button').pressed.style };
 }
 
-/** The ink of a toggle's content while on: the selected color, or the text's when the theme names none. */
-const onInk = () => control('button').pressed.ink || colors.foreground;
+/** The ink of a toggle's content while on: the chosen tone's ink, the selected color, or the text's when the theme names none. */
+function onInk(o?: ToggleLookOptions): string {
+  const tone = read(o?.tone);
+  if (tone) return tone === 'neutral' ? colors.foreground : toneColor(tone);
+  return control('button').pressed.ink || colors.foreground;
+}
 
 const dimensions = (o?: ToggleLookOptions) =>
-  toggleSizes[read(o?.size) ?? 'default'];
+  toggleSizes[read(o?.size) ?? 'md'];
 
-/** The ink of a toggle's glyph: the chosen ink while on (a tint's `primary`), muted while off, disabled ink when disabled apart. */
+/** The ink of a toggle's glyph: the chosen tone's ink or the chosen ink while on (a tint's `primary`), muted while off, disabled ink when disabled apart. */
 const ink = (pressed: Live<boolean | undefined>, o?: ToggleLookOptions) => {
   if (read(o?.disabled)) return feedback.disabled.ink;
   if (!read(pressed)) return colors.mutedForeground;
-  return o?.variant === 'tint' ? colors.primaryInk : onInk();
+  if (read(o?.tone)) return onInk(o);
+  return o?.variant === 'tint' ? colors.primaryInk : onInk(o);
 };
 
 /** Tools in a row (or column), matching `toolbarTrack`'s gap when not inset. */

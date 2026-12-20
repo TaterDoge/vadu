@@ -6,25 +6,16 @@
  * theme's L1 axes. There is one implementation so the two cannot drift.
  */
 
+import { isMaterialRecipe, isPairedPreset } from './materials';
+
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * Material specs replace as a whole so a patch cannot leave a half-merged material. A material is
- * recognised by a channel key no other spec has (`tintAlpha` alone is not one: `tokens.tintAlpha`
- * shares it).
- */
-const isMaterialOrEffect = (v: Record<string, unknown>): boolean =>
-  ('preset' in v && typeof v.preset === 'string') ||
-  'backdrop' in v ||
-  'sheen' in v;
-
-/**
  * A value `mergeSpec` replaces as a whole rather than descending into: a colour reference, a tint,
- * a surface face, a timing pair, a spring, or a material.
+ * a surface face, a timing pair, or a spring.
  */
 export const isAtomicThemeValue = (v: Record<string, unknown>): boolean =>
-  isMaterialOrEffect(v) ||
   ('color' in v &&
     typeof v.color === 'string' &&
     'alpha' in v &&
@@ -34,7 +25,14 @@ export const isAtomicThemeValue = (v: Record<string, unknown>): boolean =>
     typeof v.surface === 'string' &&
     Object.keys(v).length === 1) ||
   ('duration' in v && typeof v.duration === 'number' && 'easing' in v) ||
-  ('stiffness' in v && typeof v.stiffness === 'number' && 'damping' in v);
+  ('stiffness' in v && typeof v.stiffness === 'number' && 'damping' in v) ||
+  ('blur' in v &&
+    typeof v.blur === 'string' &&
+    Object.keys(v).every(
+      (k) => k === 'blur' || k === 'glass' || k === 'tint',
+    )) ||
+  isMaterialRecipe(v) ||
+  isPairedPreset(v);
 
 /**
  * Merge a sparse `patch` onto `base`. `undefined` keeps the base, `null` and non-objects replace

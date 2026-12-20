@@ -53,10 +53,9 @@ export function resolveCorner(raw: SlotCorner): number {
   return raw;
 }
 
-/** Button corner radius for `"sm" | "default" | "lg"` at current tier. */
-export function buttonCorner(size: 'sm' | 'default' | 'lg'): number {
-  const step = size === 'default' ? 'md' : size;
-  return resolveCorner(readTiered(activeSpec().controls.button.corner[step]));
+/** Button corner radius for `"sm" | "md" | "lg"` at current tier. */
+export function buttonCorner(size: 'sm' | 'md' | 'lg'): number {
+  return resolveCorner(readTiered(activeSpec().controls.button.corner[size]));
 }
 
 /** Shared typography sizes + per-theme fontWeight/letterSpacing (`ADR 0009`). */

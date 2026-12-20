@@ -17,19 +17,18 @@ import {
   fieldEdgeWidths,
   fieldRestEdge,
 } from '../../lib/ui/field-edge';
-import {
-  ArrowDown,
-  ArrowUp,
-  Icon,
-  Replace,
-  ReplaceAll,
-  X,
-} from '../../lib/ui/icons';
+import { ArrowDown, ArrowUp, Replace, ReplaceAll, X } from '../../lib/ui/icons';
 import { joinClass, lookClasses, mergeClasses } from '../../lib/ui/look';
-import { popupSurface } from '../../lib/ui/popup';
+import { tabularNumerals } from '../../lib/ui/numerals';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
-import { control, font, surfaceShadow } from '../../lib/ui/theme';
-import { buttonGlyph } from './button';
+import { hostMaterial } from '../../lib/ui/surface';
+import {
+  control,
+  font,
+  layerSurfaceBody,
+  rounded,
+  surfaceShadow,
+} from '../../lib/ui/theme';
 import {
   InputGroup,
   InputGroupAddon,
@@ -128,7 +127,7 @@ export type {
 
 /**
  * An editor on the field's well. Pass `language` for the highlighting and the editing rules
- * (`"typescript"`, `"json"`, `"css"`, or an extension or file name), `value` and `onChange` to
+ * (`"typescript"`, `"json"`, `"css"`, or an extension or file name), `value` and `onValueChange` to
  * control the text, `diagnostics` to mark problems; `classes` and `styles` paint its parts over
  * the shell's classes, and `style` goes over the field's well. It fills the box the app gives
  * it and scrolls its rows inside.
@@ -141,11 +140,13 @@ export function Editor(props: EditorProps) {
     'classes',
     'styles',
     'onValueChange',
+    'role',
   ]);
   const frame = () => editorFrame();
   return (
     <BaseEditor
       {...rest}
+      role={props.role ?? 'textbox'}
       onChange={(event) => props.onValueChange?.(event.value, baseChange())}
       class={joinClass(frame().class, props.class)}
       classList={props.classList}
@@ -195,14 +196,22 @@ export function EditorFindBar(props: EditorFindBarProps) {
       ? matchLabel(search(), props.result)
       : t('ui.editor.replaced', { count: replaces });
   };
-  const glyph = buttonGlyph('ghost', { size: 'sm' });
-  const material = popupSurface({ elevation: false });
+  const material = hostMaterial(layerSurfaceBody('toast'));
   return (
     <View
+      {...material.props}
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[{ ...material, gap: 4 }, props.style ?? null]}
+      style={[
+        {
+          ...rounded(control('popup').corner),
+          padding: 4,
+          ...material.style,
+          gap: 4,
+        },
+        props.style ?? null,
+      ]}
     >
       <InputGroup invalid={!!props.result?.error}>
         <InputGroupInput
@@ -224,13 +233,12 @@ export function EditorFindBar(props: EditorFindBarProps) {
         />
         <InputGroupAddon align="inline-end">
           <Text
-            class="text-muted-foreground"
+            class={joinClass('text-muted-foreground', tabularNumerals)}
             style={{
               numberOfLines: 1,
               paddingHorizontal: 4,
               fontFamily: font.mono,
               fontSize: font.size('caption'),
-              fontVariant: ['tabular-nums'],
             }}
           >
             {count()}
@@ -268,26 +276,20 @@ export function EditorFindBar(props: EditorFindBarProps) {
             .*
           </Toggle>
           <InputGroupButton
-            size="icon-xs"
             accessibilityLabel={t('ui.editor.previous')}
             onPress={() => props.editor?.run('findPrevious')}
-          >
-            <Icon icon={ArrowUp} {...glyph} />
-          </InputGroupButton>
+            icon={ArrowUp}
+          />
           <InputGroupButton
-            size="icon-xs"
             accessibilityLabel={t('ui.editor.next')}
             onPress={() => props.editor?.run('findNext')}
-          >
-            <Icon icon={ArrowDown} {...glyph} />
-          </InputGroupButton>
+            icon={ArrowDown}
+          />
           <InputGroupButton
-            size="icon-xs"
             accessibilityLabel={t('ui.editor.close')}
             onPress={() => props.onClose?.()}
-          >
-            <Icon icon={X} {...glyph} />
-          </InputGroupButton>
+            icon={X}
+          />
         </InputGroupAddon>
       </InputGroup>
       <InputGroup>
@@ -303,21 +305,17 @@ export function EditorFindBar(props: EditorFindBarProps) {
         />
         <InputGroupAddon align="inline-end">
           <InputGroupButton
-            size="icon-xs"
             accessibilityLabel={t('ui.editor.replaceThis')}
             tooltip={tooltipBubble(t('ui.editor.replaceThis'))}
             onPress={replace}
-          >
-            <Icon icon={Replace} {...glyph} />
-          </InputGroupButton>
+            icon={Replace}
+          />
           <InputGroupButton
-            size="icon-xs"
             accessibilityLabel={t('ui.editor.replaceAll')}
             tooltip={tooltipBubble(t('ui.editor.replaceAll'))}
             onPress={replaceAll}
-          >
-            <Icon icon={ReplaceAll} {...glyph} />
-          </InputGroupButton>
+            icon={ReplaceAll}
+          />
         </InputGroupAddon>
       </InputGroup>
     </View>
@@ -357,8 +355,8 @@ function matchLabel(
  */
 const editorClasses: EditorClasses = {
   gutter: 'bg-muted/40',
-  lineNumber: 'text-muted-foreground',
-  activeLineNumber: 'text-foreground',
+  lineNumber: `text-muted-foreground ${tabularNumerals}`,
+  activeLineNumber: `text-foreground ${tabularNumerals}`,
   foldMarker: 'text-muted-foreground',
   activeLine: 'bg-muted/50',
   selection: 'bg-primary/25',

@@ -11,6 +11,7 @@ import type {
 } from 'nsh';
 import {
   announce,
+  cleanup,
   computed,
   context,
   Overlay,
@@ -29,6 +30,7 @@ import {
 } from 'nsh/base';
 import { t } from 'nsh/i18n';
 
+import { notificationHaptic } from '../../lib/ui/haptics';
 import {
   CircleCheck,
   CircleX,
@@ -38,18 +40,20 @@ import {
   TriangleAlert,
   X,
 } from '../../lib/ui/icons';
+import { hasModalRoot, registerLayer } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass, pressTransition } from '../../lib/ui/motion';
+import { tabularNumerals } from '../../lib/ui/numerals';
 import { hostMaterial, titleBarInset } from '../../lib/ui/surface';
 import {
   colors,
   control,
   feedback,
   font,
+  layerSurface,
   motion,
   rounded,
   shape,
-  surface,
   surfaceBorderWidth,
   terminal,
 } from '../../lib/ui/theme';
@@ -169,14 +173,16 @@ export function Toast(props: ToastProps) {
     'class',
     'classList',
     'style',
+    'role',
+    'accessibilityLiveRegion',
   ]);
   const hasIcon = () => props.type !== undefined;
-  const material = computed(() => hostMaterial(surface('overlay')));
+  const material = computed(() => hostMaterial(layerSurface('toast')));
   // Each look is split once per read, and its class and rest both come from that one split.
   const frame = computed(() =>
     lookClasses(toastLook(hasIcon(), material().style)),
   );
-  const ink = computed(() => lookClasses({ color: surface('overlay').ink }));
+  const ink = computed(() => lookClasses({ color: layerSurface('toast').ink }));
   return (
     <ToastContext.Provider
       value={{ type: () => props.type, hasIcon, testID: () => props.testID }}
@@ -184,6 +190,11 @@ export function Toast(props: ToastProps) {
       <BaseToast
         {...rest}
         {...material().props}
+        role={props.role ?? (props.type === 'error' ? 'alert' : 'status')}
+        accessibilityLiveRegion={
+          props.accessibilityLiveRegion ??
+          (props.type === 'error' ? 'assertive' : 'polite')
+        }
         class={joinClass(joinClass(frame().class, ink().class), props.class)}
         classList={props.classList}
         style={[frame().rest, props.style ?? null]}
@@ -226,7 +237,7 @@ export function ToastIcon() {
           testID={partTestID(toast.testID(), 'spinner')}
           style={toastIconCell}
           diameter={18}
-          tint={surface('overlay').ink}
+          tint={layerSurface('toast').ink}
         />
       </If>
     </If>
@@ -267,7 +278,7 @@ export function ToastDescription(props: ToastDescriptionProps) {
   return (
     <Text
       testID={partTestID(toast.testID(), 'description')}
-      class={look().class}
+      class={joinClass(look().class, tabularNumerals)}
       style={[
         toastTextCell(toast.hasIcon(), 2),
         toastDescriptionInset,
@@ -319,10 +330,10 @@ export type ToastActionProps = {
 
 /**
  * The action button of a toast (an Undo, a Retry): the theme's primary `Button`, sized by the
- * toast — the default step with a pointer, the small one on a touch screen (`sm`'s height, a hit
+ * toast — the `md` step with a pointer, the small one on a touch screen (`sm`'s height, a hit
  * slop making the target 44) — in the column after the text.
  *
- * density: the pointer takes the button's `default` step with 10 points of side padding, the touch
+ * density: the pointer takes the button's `md` step with 10 points of side padding, the touch
  * screen its `sm` one; no `metrics.height` step is that pair (`sm` is 24/32, `md` 28/40, `lg`
  * 32/48).
  */
@@ -331,7 +342,7 @@ export function ToastAction(props: ToastActionProps) {
   return (
     <Button
       variant="default"
-      size={pointer ? 'default' : 'sm'}
+      size={pointer ? 'md' : 'sm'}
       style={[
         pointer ? toastActionInset : undefined,
         toastTrailingCell(toast.hasIcon(), 1),
@@ -367,7 +378,7 @@ export function ToastClose(props: ToastCloseProps) {
       activeStyle={look.activeStyle}
       focusVisibleStyle={look.focusVisibleStyle}
     >
-      <Icon icon={X} size={14} tint={surface('overlay').ink} />
+      <Icon icon={X} size={14} tint={layerSurface('toast').ink} />
     </View>
   );
 }
@@ -688,6 +699,8 @@ function raise(
   if (typeof options?.progress === 'number') record.progress = options.progress;
   if (typeof options?.duration === 'number') record.timeout = options.duration;
   remember(store, id, record);
+  if (record.type === 'success') notificationHaptic('success');
+  else if (record.type === 'error') notificationHaptic('error');
   emit(store, { phase: 'push', id });
   if (store.active.has(id)) {
     // The same id replaces it where it shows, and the manager starts its wait again.
@@ -859,73 +872,78 @@ function ToasterView(props: { store: ToasterStore; overrides: ToasterProps }) {
       .shown()
       .filter((entry) => entry.status !== 'ending')
       .at(-1);
-  if (terminal) {
+  const draw = () => {
+    if (terminal) {
+      return (
+        <ToastStack
+          role="region"
+          accessibilityLabel={t('ui.toast.notifications')}
+          onCancel={() => {
+            const id = newest()?.id;
+            if (id) dismiss(props.store, id, { reason: 'escape' });
+          }}
+        >
+          <Each of={props.store.shown()} key={(entry) => entry.id}>
+            {(entry) => (
+              <ToastItem
+                store={props.store}
+                entry={entry()}
+                swipeDirection={toastSwipeDirection(side())}
+              />
+            )}
+          </Each>
+        </ToastStack>
+      );
+    }
     return (
-      <ToastStack
-        role="region"
-        accessibilityLabel={t('ui.toast.notifications')}
-        onCancel={() => {
-          const id = newest()?.id;
-          if (id) dismiss(props.store, id, { reason: 'escape' });
+      <Overlay
+        style={{
+          pointerEvents: 'box-none',
+          left: 0,
+          right: 0,
+          padding: 16,
+          ...toastOverlayEdge(side()),
+          alignItems:
+            align() === 'start'
+              ? 'flex-start'
+              : align() === 'end'
+                ? 'flex-end'
+                : 'center',
         }}
+        onFocusIn={() => props.store.focused.set(true)}
+        onFocusOut={() => props.store.focused.set(false)}
       >
-        <Each of={props.store.shown()} key={(entry) => entry.id}>
-          {(entry) => (
-            <ToastItem
-              store={props.store}
-              entry={entry()}
-              swipeDirection={toastSwipeDirection(side())}
-            />
-          )}
-        </Each>
-      </ToastStack>
+        <ToastStack
+          role="region"
+          accessibilityLabel={t('ui.toast.notifications')}
+          placement={toastAnchor(side(), align())}
+          class={skin() ?? undefined}
+          style={[{ width: 340, maxWidth: '100%' }, inset() ?? null]}
+          onExpandedChange={({ expanded: open }) => {
+            props.store.expanded.set(open);
+            emit(props.store, { phase: 'expanded', expanded: open });
+          }}
+          onCancel={() => {
+            const id = newest()?.id;
+            if (id) dismiss(props.store, id, { reason: 'escape' });
+          }}
+        >
+          <Each of={props.store.shown()} key={(entry) => entry.id}>
+            {(entry) => (
+              <ToastItem
+                store={props.store}
+                entry={entry()}
+                swipeDirection={toastSwipeDirection(side())}
+              />
+            )}
+          </Each>
+        </ToastStack>
+      </Overlay>
     );
-  }
-  return (
-    <Overlay
-      style={{
-        pointerEvents: 'box-none',
-        left: 0,
-        right: 0,
-        padding: 16,
-        ...toastOverlayEdge(side()),
-        alignItems:
-          align() === 'start'
-            ? 'flex-start'
-            : align() === 'end'
-              ? 'flex-end'
-              : 'center',
-      }}
-      onFocusIn={() => props.store.focused.set(true)}
-      onFocusOut={() => props.store.focused.set(false)}
-    >
-      <ToastStack
-        role="region"
-        accessibilityLabel={t('ui.toast.notifications')}
-        placement={toastAnchor(side(), align())}
-        class={skin() ?? undefined}
-        style={[{ width: 340, maxWidth: '100%' }, inset() ?? null]}
-        onExpandedChange={({ expanded: open }) => {
-          props.store.expanded.set(open);
-          emit(props.store, { phase: 'expanded', expanded: open });
-        }}
-        onCancel={() => {
-          const id = newest()?.id;
-          if (id) dismiss(props.store, id, { reason: 'escape' });
-        }}
-      >
-        <Each of={props.store.shown()} key={(entry) => entry.id}>
-          {(entry) => (
-            <ToastItem
-              store={props.store}
-              entry={entry()}
-              swipeDirection={toastSwipeDirection(side())}
-            />
-          )}
-        </Each>
-      </ToastStack>
-    </Overlay>
-  );
+  };
+  if (!terminal) cleanup(registerLayer('toast', draw));
+  // An open dialog's layer draws this overlay itself, above its card; the root copy stands down.
+  return <>{() => (!terminal && hasModalRoot() ? null : draw())}</>;
 }
 
 /** One toast in the stack: the look, the parts, and what its record says they show. */
@@ -952,8 +970,8 @@ function ToastItem(props: {
         dismiss(props.store, props.entry.id, { reason: 'swipe' })
       }
       swipeDirection={props.swipeDirection}
-      class={motionClass('all', motion.fast)}
-      startingClass="opacity-0 translate-y-4"
+      class={motionClass(['opacity', 'transform'], motion.fast)}
+      startingClass="opacity-0 translate-y-2"
       endingClass="opacity-0 scale-95"
       swipingClass="transition-none"
     >
@@ -1016,7 +1034,7 @@ function toastTrailingCell(hasIcon: boolean, column: 1 | 2): ViewStyle {
 const toastDescriptionInset: ViewStyle = { marginTop: 2 };
 
 /**
- * A toast (`nsh/base`'s `Toast`'s look): a grid on the overlay surface (`surface("overlay")`, a
+ * A toast (`nsh/base`'s `Toast`'s look): a grid on the toast layer (`layerSurface("toast")`, a
  * popover's, as sonner draws it) — the icon's column, the text's, the action's, the close
  * button's — the theme's `popup.corner`, edge width following the surface's border (zero where
  * transparent), 12 by 14 points of padding. Its title takes `toastTitle`, its description
@@ -1047,15 +1065,15 @@ function toastTitle(): TextStyle {
 
 /** A toast's description: the body role in the overlay surface's ink, its figures tabular. */
 function toastText(): TextStyle {
-  return { fontSize: font.size('body'), fontVariant: ['tabular-nums'] };
+  return { fontSize: font.size('body') };
 }
 
 /**
- * The size of a toast's action: 10 points of padding at its sides with a pointer (the `default`
- * button has 12); `small` on a touch screen (the theme's small height, a hit slop making the
- * target 44), so the toast stays a compact row.
+ * The size of a toast's action: 10 points of padding at its sides with a pointer (the `md`
+ * button has 12); `sm` on a touch screen (its height, a hit slop making the target 44), so the
+ * toast stays a compact row.
  *
- * density: the same step `ToastAction` takes (the `default` button with a pointer, `sm` on touch);
+ * density: the same step `ToastAction` takes (the `md` button with a pointer, `sm` on touch);
  * no `metrics.height` step is that pair.
  */
 const toastActionInset: ViewStyle = { paddingHorizontal: 10 };

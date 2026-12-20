@@ -1,6 +1,8 @@
-import type { JSX, ViewStyle } from 'nsh';
+// What a list's rows look like: a row that is a control, its label and detail, and the hairline
 // between rows, whose hover fill bleeds past the content.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+
+import type { JSX, ViewStyle } from 'nsh';
 import {
   cleanup,
   computed,
@@ -11,8 +13,7 @@ import {
   View,
 } from 'nsh';
 
-// What a list's rows look like: a row that is a control, its label and detail, and the hairline
-import { disabledStyle } from './feedback';
+import { disabledClass, enabledStateClass } from './feedback';
 import { inkClass, lookClasses } from './look';
 import { controlSize } from './sizes';
 import {
@@ -42,7 +43,7 @@ interface RowRecord {
 }
 
 /** A group of rows whose top dividers hide while either neighbour is lit. */
-export interface RowGroupValue {
+interface RowGroupValue {
   /** The rows in mount order. */
   readonly rows: () => readonly RowRecord[];
   readonly register: (record: RowRecord) => void;
@@ -75,7 +76,7 @@ export function RowGroup(props: { children?: JSX.Element }) {
 }
 
 /** The row group around the current component, or `null` outside one. */
-export function useRowGroup(): RowGroupValue | null {
+function useRowGroup(): RowGroupValue | null {
   return RowGroupContext();
 }
 
@@ -85,7 +86,7 @@ export interface ListRowOptions {
   first?: boolean;
   /** More room before the content (a child row under a "Select all"). */
   start?: number;
-  /** No hover; dimmed to 50% (`disabledStyle`). Pass the same value to the control's `disabled`. */
+  /** No hover; dimmed to 50% (`disabledClass`). Pass the same value to the control's `disabled`. */
   disabled?: Live<boolean | undefined>;
   /** More style (`flexDirection: "row-reverse"` for a switch at the trailing edge, `alignItems`), over the row's. */
   style?: Live<ViewStyle | undefined>;
@@ -98,13 +99,12 @@ export interface ListRowOptions {
 
 /** The props `listRow` gives a pressable row: its fill, corner, ink and opacity in every state as
  * `class` (hover, pressed, disabled), so an app's `class` overrides them; the rest as style. */
-export interface ListRowLook {
+interface ListRowLook {
   readonly class: string;
   readonly style: ViewStyle;
   readonly hoverStyle: ViewStyle | undefined;
   readonly activeStyle: ViewStyle | undefined;
   readonly focusVisibleStyle: ViewStyle;
-  readonly disabledStyle: ViewStyle | undefined;
   /** Report the row under the pointer to its `RowGroup`. */
   readonly onMouseEnter: () => void;
   /** Report the row leaving the pointer to its `RowGroup`. */
@@ -159,12 +159,10 @@ export function listRow(o?: ListRowOptions): ListRowLook {
       return [
         'text-foreground',
         lookClasses(listRowStyle(o, first())).class,
-        read(o?.disabled)
-          ? undefined
-          : lookClasses(listRowHover(), 'hover').class,
+        enabledStateClass(!!read(o?.disabled), listRowHover(), 'hover'),
         read(o?.disabled) ? undefined : listRowHoverInk(),
-        lookClasses(listRowActive(), 'active').class,
-        lookClasses(listRowDisabled(), 'disabled').class,
+        enabledStateClass(!!read(o?.disabled), listRowActive(), 'active'),
+        disabledClass(),
       ]
         .filter(Boolean)
         .join(' ');
@@ -176,13 +174,10 @@ export function listRow(o?: ListRowOptions): ListRowLook {
       return read(o?.disabled) ? undefined : lookClasses(listRowHover()).rest;
     },
     get activeStyle(): ViewStyle | undefined {
-      return lookClasses(listRowActive()).rest;
+      return read(o?.disabled) ? undefined : lookClasses(listRowActive()).rest;
     },
     get focusVisibleStyle(): ViewStyle {
       return feedback.focusRing();
-    },
-    get disabledStyle(): ViewStyle | undefined {
-      return lookClasses(listRowDisabled()).rest;
     },
     onMouseEnter() {
       if (!read(o?.disabled)) hovered.set(true);
@@ -250,11 +245,6 @@ function listRowHoverInk(): string {
 /** The face while pressed. */
 function listRowActive(): ViewStyle {
   return { opacity: feedback.passive.pressedOpacity };
-}
-
-/** The face while disabled. */
-function listRowDisabled(): ViewStyle {
-  return disabledStyle();
 }
 
 /**

@@ -210,7 +210,7 @@ test('服务商可选择、筛选与切换翻译、识别、朗读分类', async
   await app.press('text:仅已停用');
   expect(app.shows(`${emptyList} >> text:没有匹配的服务商`)).toBe(true);
   expect(app.value(name)).toBe('aaa');
-  expect(app.shows('text:仅已停用')).toBe(false);
+  await app.waitUntil(() => !app.shows('text:仅已停用'));
   await app.press(filter);
   await app.press('text:仅已启用');
   expect(app.shows('label:test，已启用')).toBe(true);
@@ -808,7 +808,7 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   });
 
   await app.press(cancelCheck);
-  expect(app.shows(checkDialog)).toBe(false);
+  await app.waitUntil(() => !app.shows(checkDialog));
   expect(app.shows(`${model} >> text:demo-model`)).toBe(true);
   expect(app.shows(`${model} >> text:model-b`)).toBe(false);
   await app.press(modelList);
@@ -830,7 +830,7 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   expect(app.enabled(startCheck)).toBe(true);
   expect(JSON.parse(app.requests()[2].body!).model).toBe('model-b');
   await app.press('label:关闭模型检测');
-  expect(app.shows(checkDialog)).toBe(false);
+  await app.waitUntil(() => !app.shows(checkDialog));
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
     'model-b',
   ]);
@@ -887,7 +887,7 @@ test('未启用模型时也能检测选中的单个模型', async () => {
   expect(app.requests()).toHaveLength(2);
   expect(JSON.parse(app.requests()[1].body!).model).toBe('model-b');
   await app.keyboard.press('escape');
-  expect(app.shows(checkDialog)).toBe(false);
+  await app.waitUntil(() => !app.shows(checkDialog));
   expect(app.storage()).toEqual(storage);
 });
 
@@ -982,7 +982,7 @@ test('取消弹窗或隐藏设置窗口中止模型检测，恢复后可立即�
   await app.press(startCheck);
   await app.waitUntil(() => attempts === 1);
   await app.press(cancelCheck);
-  expect(app.shows(checkDialog)).toBe(false);
+  await app.waitUntil(() => !app.shows(checkDialog));
   await app.waitUntil(() => app.enabled(modelCheck), { timeout: 500 });
 
   await app.press(modelCheck);
@@ -994,7 +994,7 @@ test('取消弹窗或隐藏设置窗口中止模型检测，恢复后可立即�
   await app.host.send('open-settings');
   expect(main.state()).toMatchObject({ visible: true });
   await app.waitFor(modelCheck, { timeout: 500 });
-  expect(app.shows(checkDialog)).toBe(false);
+  await app.waitUntil(() => !app.shows(checkDialog));
   expect(app.enabled(modelCheck)).toBe(true);
   await app.press(modelCheck);
   await app.press(startCheck);
@@ -1079,6 +1079,7 @@ test('删除配置写入失败时恢复原密钥，重试后清除服务商及�
   await app.waitFor(`${toast} >> text:操作失败，请重试。`);
   expect(storage).toEqual(seededWithKeys);
 
+  await app.waitUntil(() => !app.shows('id:provider-confirm-dialog'));
   fail = false;
   await app.press('label:删除');
   await app.press('label:确认删除');

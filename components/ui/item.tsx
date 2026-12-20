@@ -1,14 +1,24 @@
 // An item: the look (`itemLook`) and the ten parts that wear it.
 
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
-import { split, Text, View } from 'nsh';
+import { context, effect, signal, split, Text, View } from 'nsh';
 
 import { fillInkClass } from '../../lib/ui/feedback';
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
+import { mountEnter } from '../../lib/ui/motion';
+import {
+  createReorder,
+  type ReorderAppearance,
+  ReorderContext,
+  type ReorderEvent,
+  ReorderKeyContext,
+  useReorderRow,
+} from '../../lib/ui/reorder';
 import { controlSize, density } from '../../lib/ui/sizes';
 import {
   colors,
   control,
+  controlHeight,
   font,
   metrics,
   rounded,
@@ -25,8 +35,25 @@ import {
  */
 export type ItemVariant = 'default' | 'outline' | 'muted';
 
-/** A row's size: `default`, room for a title, a description and a control, or `sm`, one line tighter. */
-export type ItemSize = 'default' | 'sm';
+/** A row's size: `sm`, one line tighter; `md`, room for a title, a description and a control;
+ * `lg`, roomier with larger title and description. */
+export type ItemSize = 'sm' | 'md' | 'lg';
+
+/** The size a row's parts take from the `Item` around them (`md` when drawn alone). */
+const ItemSizeContext = context<() => ItemSize>(() => 'md');
+
+/**
+ * Whether the list around an `Item` (an `ItemGroup`, a `Listbox`) has been drawn: a row made after
+ * that is new and enters (`mountEnter`); the rows drawn with the list show at once.
+ */
+export const ItemEnterContext = context<() => boolean>(() => false);
+
+/** The `ItemEnterContext` value of a list: false while it draws its first rows, true after. */
+export function listDrawn(): () => boolean {
+  const drawn = signal(false);
+  effect(() => drawn.set(true));
+  return drawn;
+}
 
 /**
  * What sits before an item's content: `default` (anything the app draws — an avatar, a status
@@ -41,7 +68,11 @@ export type ItemMediaVariant = 'default' | 'icon' | 'image';
  * child of the group: a list that wraps its rows in something else keeps `role="list"` and reads
  * as a list on the screens that take it, but the web sees a `ul` of that other thing.
  */
-export type ItemGroupProps = ViewProps;
+export type ItemGroupProps = ViewProps & {
+  /** A row was dragged or moved to a new place: the app writes its list with `move(list, from,
+   * to)`. `to` is the index after the row is taken out of the list. */
+  onReorder?: (event: ReorderEvent) => void;
+};
 
 /** A hairline between items. */
 export type ItemSeparatorProps = ViewProps;
@@ -56,8 +87,9 @@ export type ItemProps = ViewProps & {
    * @default "default"
    */
   variant?: ItemVariant;
-  /** Default `default`, room for a title and a description; `sm` is one line tighter.
-   * @default "default"
+  /** Default `md`, room for a title and a description; `sm` is one line tighter; `lg` is
+   * roomier with the next type roles up.
+   * @default "md"
    */
   size?: ItemSize;
   /** The row's words — its title and its description — are selected and copied together (default
@@ -99,24 +131,36 @@ export type ItemFooterProps = ViewProps;
 
 /** A list of items, a `ul` on the web. */
 export function ItemGroup(props: ItemGroupProps) {
+  const drawn = listDrawn();
   const [own, rest] = split(props, [
     'web',
     'class',
     'classList',
     'style',
     'children',
+    'onReorder',
+    'onLayout',
   ]);
+  const reorder = createReorder({ onReorder: () => own.onReorder });
   return (
-    <View
-      {...rest}
-      role="list"
-      web={{ element: 'ul', ...own.web }}
-      class={props.class}
-      classList={props.classList}
-      style={[itemLook.group, props.style ?? null]}
-    >
-      {props.children}
-    </View>
+    <ReorderContext.Provider value={reorder}>
+      <View
+        {...rest}
+        role="list"
+        web={{ element: 'ul', ...own.web }}
+        class={props.class}
+        classList={props.classList}
+        style={[itemLook.group, props.style ?? null]}
+        onLayout={(event) => {
+          reorder.layout();
+          own.onLayout?.(event);
+        }}
+      >
+        <ItemEnterContext.Provider value={drawn}>
+          {props.children}
+        </ItemEnterContext.Provider>
+      </View>
+    </ReorderContext.Provider>
   );
 }
 
@@ -139,8 +183,10 @@ export function ItemSeparator(props: ItemSeparatorProps) {
   );
 }
 
+let itemRowSequence = 0;
+
 /**
- * One row, `variant="default"` and `size="default"` unless told otherwise; a `li` on the web.
+ * One row, `variant="default"` and `size="md"` unless told otherwise; a `li` on the web.
  * It is layout only: no chosen state, role or press. A chosen row is a `ListboxItem` in a
  * `Listbox`; a pressable row wraps its parts in `Pressable`.
  */
@@ -154,25 +200,86 @@ export function Item(props: ItemProps) {
     'classList',
     'style',
     'children',
+    'focusable',
+    'onLayout',
+    'onKeyDown',
+    'accessibilityActions',
+    'onAccessibilityAction',
+    'ref',
   ]);
+  const size = (): ItemSize => props.size ?? 'md';
+  const animate = ItemEnterContext();
+  const enter = mountEnter({ enabled: animate });
   // The row's surface, edge and corners are classes, so an app's `class` restyles them.
   const look = () =>
-    lookClasses(
-      itemLook.item(props.variant ?? 'default', props.size ?? 'default'),
+    lookClasses(itemLook.item(props.variant ?? 'default', size()));
+  const reorder = ReorderContext();
+  const inheritedKey = ReorderKeyContext();
+  const key = inheritedKey ?? `item-${++itemRowSequence}`;
+  const row = useReorderRow(reorder, key, () => !!props.disabled);
+  const classOf = () =>
+    joinClass(
+      joinClass('group', joinClass(selectionClass, look().class)),
+      props.class,
     );
+  const styleOf = () => [look().rest, props.style ?? null];
+  const appearance: ReorderAppearance = { class: classOf, style: styleOf };
   return (
     <View
       {...rest}
+      {...(reorder && row && reorder.active()
+        ? reorder.dragProps(row, appearance)
+        : {})}
+      ref={(view) => {
+        row?.setView(view ?? undefined);
+        if (typeof own.ref === 'function') own.ref(view);
+      }}
       selectable={props.selectable ?? true}
+      focusable={
+        props.focusable ??
+        (reorder && row && reorder.active() ? true : undefined)
+      }
       web={{ element: 'li', ...own.web }}
-      class={joinClass(
-        joinClass('group', joinClass(selectionClass, look().class)),
-        props.class,
-      )}
+      class={classOf()}
       classList={props.classList}
-      style={[look().rest, props.style ?? null]}
+      style={[
+        look().rest,
+        reorder && row && reorder.active() ? { position: 'relative' } : null,
+        props.style ?? null,
+        enter(),
+      ]}
+      onLayout={(event) => {
+        row?.setLayout(event.bounds);
+        own.onLayout?.(event);
+      }}
+      onKeyDown={(event) => {
+        if (row) reorder?.keyDown(row, event);
+        own.onKeyDown?.(event);
+      }}
+      accessibilityActions={
+        reorder && row && reorder.active()
+          ? [
+              ...(Array.isArray(own.accessibilityActions)
+                ? own.accessibilityActions
+                : []),
+              ...reorder.actions(row),
+            ]
+          : own.accessibilityActions
+      }
+      onAccessibilityAction={(event) => {
+        if (row && reorder?.accessibilityAction(row, event.actionName)) return;
+        own.onAccessibilityAction?.(event);
+      }}
     >
-      {props.children}
+      <ItemSizeContext.Provider value={size}>
+        {props.children}
+      </ItemSizeContext.Provider>
+      {row && reorder
+        ? () => {
+            const side = reorder.indicator(row);
+            return side ? <View style={reorderIndicatorStyle(side)} /> : null;
+          }
+        : null}
     </View>
   );
 }
@@ -186,8 +293,10 @@ export function ItemMedia(props: ItemMediaProps) {
     'style',
     'children',
   ]);
+  const size = ItemSizeContext();
   // The tile's fill, edge and corners are classes, so an app's `class` restyles them.
-  const look = () => lookClasses(itemLook.media(props.variant ?? 'default'));
+  const look = () =>
+    lookClasses(itemLook.media(props.variant ?? 'default', size()));
   return (
     <View
       {...rest}
@@ -218,7 +327,8 @@ export function ItemContent(props: ItemContentProps) {
 /** An item's title. */
 export function ItemTitle(props: ItemTitleProps) {
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
-  const look = () => lookClasses(itemLook.title);
+  const size = ItemSizeContext();
+  const look = () => lookClasses(itemLook.title(size()));
   return (
     <Text
       {...rest}
@@ -240,7 +350,8 @@ export function ItemTitle(props: ItemTitleProps) {
 /** A quieter line under an item's title. */
 export function ItemDescription(props: ItemDescriptionProps) {
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
-  const look = () => lookClasses(itemLook.description);
+  const size = ItemSizeContext();
+  const look = () => lookClasses(itemLook.description(size()));
   return (
     <Text
       {...rest}
@@ -302,7 +413,7 @@ export function ItemFooter(props: ItemFooterProps) {
 
 /** An item's parts as the styles they wear: spread each one. */
 interface ItemLook {
-  /** A list of items: a column, its rows `density.gap + 4` apart. */
+  /** A list of items: a column, its rows `density.gap` apart. */
   readonly group: ViewStyle;
   /** A hairline between items, room above and below it. */
   readonly separator: ViewStyle;
@@ -310,11 +421,11 @@ interface ItemLook {
   item(variant: ItemVariant, size: ItemSize): ViewStyle;
   /** What sits before the content: the icon's tile or the image's frame, out of the row's
    * selection (art and an icon say nothing a copy needs). */
-  media(variant: ItemMediaVariant): ViewStyle;
+  media(variant: ItemMediaVariant, size: ItemSize): ViewStyle;
   /** The title and its description: a column that takes the room the row leaves. */
   readonly content: ViewStyle;
-  readonly title: TextStyle;
-  readonly description: TextStyle;
+  title(size: ItemSize): TextStyle;
+  description(size: ItemSize): TextStyle;
   /** The controls at the row's end: a button or a menu, out of the row's selection. */
   readonly actions: ViewStyle;
   /** A line across the row before its content (a title and a trailing word). */
@@ -342,12 +453,15 @@ const itemLook: ItemLook = {
   },
   item: (variant: ItemVariant, size: ItemSize): ViewStyle =>
     terminal ? terminalItem() : pointerItem(variant, size),
-  media: (variant: ItemMediaVariant): ViewStyle => {
+  media: (variant: ItemMediaVariant, size: ItemSize): ViewStyle => {
     if (terminal || variant === 'default') return plainMedia();
-    // A control's box plus 12; read here so a theme switch redraws the tile.
-    const iconTile = controlSize.control + 12;
+    // A control's box plus 12; `lg` takes the next icon role and height step (no larger theme
+    // value exists above the default tile). Read here so a theme switch redraws the tile.
+    const lift = size === 'lg' ? controlHeight.lg - controlHeight.md : 0;
+    const iconTile =
+      (size === 'lg' ? metrics.icon.lg : controlSize.control) + 12;
     // A row's own least height less 8.
-    const imageTile = controlSize.row - 8;
+    const imageTile = controlSize.row - 8 + lift;
     return variant === 'icon' ? iconMedia(iconTile) : imageMedia(imageTile);
   },
   get content(): ViewStyle {
@@ -358,26 +472,30 @@ const itemLook: ItemLook = {
       // items' base sizes before it shrinks any of them: a base of 0 is what lets the content
       // take the room left of the controls and wrap its text inside it.
       flexBasis: 0,
+      minWidth: 0,
       flexDirection: 'column',
       gap: 2,
     };
   },
-  get title(): TextStyle {
-    return {
-      alignSelf: 'flex-start',
-      fontSize: controlSize.label,
-      fontWeight: font.weight('label'),
-      color: colors.foreground,
-    };
-  },
-  get description(): TextStyle {
-    return {
-      fontSize: controlSize.detail,
-      color: colors.mutedForeground,
-      // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
-      numberOfLines: 2,
-    };
-  },
+  title: (size: ItemSize): TextStyle => ({
+    minWidth: 0,
+    flexShrink: 1,
+    // `lg` steps from the label role to the title role; the terminal keeps its grid size.
+    fontSize:
+      size === 'lg' && !terminal ? font.size('title') : controlSize.label,
+    fontWeight: font.weight('label'),
+    color: colors.foreground,
+  }),
+  description: (size: ItemSize): TextStyle => ({
+    minWidth: 0,
+    flexShrink: 1,
+    // `lg` steps from detail to body; the terminal keeps its grid size.
+    fontSize:
+      size === 'lg' && !terminal ? font.size('body') : controlSize.detail,
+    color: colors.mutedForeground,
+    // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
+    numberOfLines: 2,
+  }),
   get actions(): ViewStyle {
     // A row of controls: they take presses, not part of a copy of the row.
     return {
@@ -401,7 +519,24 @@ const itemLook: ItemLook = {
 
 // Private helpers & looks
 
-/** A row's padding and gaps: `sm` takes four points off each. */
+/** The insertion line while a pointer drags a row over another: a theme accent bar on the side the
+ * drop will take. */
+function reorderIndicatorStyle(side: 'before' | 'after'): ViewStyle {
+  return {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: colors.primary,
+    ...rounded(shape.control),
+    ...(side === 'before' ? { top: -1 } : { bottom: -1 }),
+    zIndex: 1,
+    pointerEvents: 'none',
+  };
+}
+
+/** A row's padding and gaps: `sm` takes four points off, `lg` adds four; no larger density step
+ * exists, so `lg` continues the sm/md difference symmetrically. */
 const rowBox = (size: ItemSize) =>
   size === 'sm'
     ? {
@@ -409,11 +544,17 @@ const rowBox = (size: ItemSize) =>
         paddingHorizontal: density.pad,
         gap: 10,
       }
-    : {
-        paddingVertical: density.pad,
-        paddingHorizontal: density.pad,
-        gap: density.gap + 2,
-      };
+    : size === 'lg'
+      ? {
+          paddingVertical: density.pad + 4,
+          paddingHorizontal: density.pad,
+          gap: density.gap + 6,
+        }
+      : {
+          paddingVertical: density.pad,
+          paddingHorizontal: density.pad,
+          gap: density.gap + 2,
+        };
 
 /** A list of items with a pointer or a touch screen: a column, `density.gap` apart. */
 function pointerGroup(): ViewStyle {

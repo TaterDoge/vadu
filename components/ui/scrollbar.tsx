@@ -8,12 +8,12 @@ import {
   type ScrollbarTheme,
 } from 'nsh/base';
 
-/** When the scrollbar shows (`mode`), from `nsh/base`. */
-export type { ScrollbarMode } from 'nsh/base';
-
 import { joinClass } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
 import { control, feedback, motion } from '../../lib/ui/theme';
+
+/** When the scrollbar shows (`mode`), from `nsh/base`. */
+export type { ScrollbarMode } from 'nsh/base';
 
 /** Theme layer on `nsh/base` Scrollbar. Every base prop passes through. */
 export type ScrollbarProps = BaseScrollbarProps;
@@ -63,7 +63,7 @@ Scrollbar.setTheme = (theme?: ScrollbarTheme | null) => {
   BaseScrollbar.setTheme(theme === undefined ? scrollbarTheme : theme);
 };
 
-/** The colors of a scrollbar's parts (`theme`), from `nsh/base`. */
+/** A scrollbar's look and motion (`theme`), from `nsh/base`. */
 export type { ScrollbarTheme };
 
 // Shared scrollbar primitives
@@ -96,7 +96,7 @@ export const scrollbarTheme: ScrollbarTheme = {
     return {
       // density: the indicator's inset, 4 points with a pointer and 2 on touch; no `metrics` step
       // is 2/4.
-      class: `absolute inset-y-0 right-0 w-4 items-end ${touch ? 'p-0.5' : 'p-1'}`,
+      class: `absolute inset-y-0 right-0 w-4 items-end ${barInset()}`,
       // Grows inward from the bar's right edge, the one it sits on: `origin-right`, so a press and
       // a hover widen it toward the content instead of off the view's edge.
       thumbClass: `rounded-full origin-right hover:scale-x-[${engagement}] active:scale-x-[${engagement}] ${thumbFill()}`,
@@ -106,7 +106,7 @@ export const scrollbarTheme: ScrollbarTheme = {
   get horizontal() {
     return {
       // density: the indicator's inset, 4 points with a pointer and 2 on touch (`vertical`'s).
-      class: `absolute inset-x-0 bottom-0 h-4 items-end ${touch ? 'p-0.5' : 'p-1'}`,
+      class: `absolute inset-x-0 bottom-0 h-4 items-end ${barInset()}`,
       thumbClass: `rounded-full origin-bottom hover:scale-y-[${engagement}] active:scale-y-[${engagement}] ${thumbFill()}`,
       thumbStyle: { ...thumbMotion(), height: control('scrollbar').thickness },
     };
@@ -117,6 +117,9 @@ export const scrollbarTheme: ScrollbarTheme = {
 
 /** Whether the screen is a finger's, which takes a thinner bar and its smaller inset. */
 const touch = !platform.desktop;
+
+/** The bar's padding around its thumb: 4 points with a pointer and 2 on touch. */
+const barInset = (): string => (touch ? 'p-0.5' : 'p-1');
 
 /** The thumb's thickness at rest: 6 points, or 3, the system's indicator, on a touch screen.
  *

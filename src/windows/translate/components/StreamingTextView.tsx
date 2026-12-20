@@ -75,7 +75,7 @@ function renderTail(
         testID={partTestID(testID, TAIL)}
         text={node.text ?? ''}
         delay={20}
-        duration={motion.default.duration}
+        duration={motion.base.duration}
         blur={6}
         distance={10}
       />

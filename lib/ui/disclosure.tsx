@@ -31,7 +31,7 @@ export type DisclosureProps = {
 };
 
 /** Options of `disclosureTriggerLook`: a row's (`listRow`). */
-export type DisclosureTriggerOptions = ListRowOptions;
+type DisclosureTriggerOptions = ListRowOptions;
 
 /**
  * A trigger's props (spread them on an `AccordionTrigger`, or on the row
@@ -71,9 +71,6 @@ export function disclosureTriggerLook(o?: DisclosureTriggerOptions) {
     get focusVisibleStyle(): ViewStyle {
       return row.focusVisibleStyle;
     },
-    get disabledStyle(): ViewStyle | undefined {
-      return row.disabledStyle;
-    },
   };
 }
 
@@ -112,7 +109,7 @@ type DisclosureChevronProps = {
 };
 
 /**
- * A chevron's classes: it turns over the theme's `motion.state`, at once
+ * A chevron's classes: it turns over the theme's `motion.instant`, at once
  * with reduced motion. An accordion's follows its trigger's `aria-expanded`
  * (`group-aria-expanded:`, the trigger's `group` class); a collapsible's
  * turns by its own `open` (`rotate` in the style).
@@ -129,7 +126,7 @@ function disclosureChevronClass(accordion = false): string {
  * (half its box), so it ends where the values below it end. An accordion's
  * (`accordion`) points down and turns up with its trigger's `aria-expanded`
  * (the trigger's `group` class), in its whole box. Both turn over the theme's
- * `motion.state`, at once with reduced motion.
+ * `motion.instant`, at once with reduced motion.
  */
 export function DisclosureChevron(props: DisclosureChevronProps) {
   const icon = () => controlSize.check;

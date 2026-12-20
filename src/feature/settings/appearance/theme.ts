@@ -58,18 +58,20 @@ function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
 
 function applyTheme({ style, accent, mode }: AppearanceSettings) {
   const preset = themes[style];
-  const selected =
-    accent === 'neutral'
-      ? preset
-      : defineTheme({
-          id: preset.id,
-          label: preset.label,
-          extends: preset.spec,
-          tokens: {
+  const selected = defineTheme({
+    id: preset.id,
+    label: preset.label,
+    extends: preset.spec,
+    // 默认色与色样一致，保留风格自己的主色，不随系统强调色变化。
+    accent: 'theme',
+    tokens:
+      accent === 'neutral'
+        ? undefined
+        : {
             light: accentPalette(accent, 'light'),
             dark: accentPalette(accent, 'dark'),
           },
-        });
+  });
   selectTheme(selected);
   setColorScheme(mode);
 }

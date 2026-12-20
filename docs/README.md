@@ -6,6 +6,8 @@
 
 ## 本地开发
 
+shadcn-nsh 0.22.0 使用了 NSH 0.9.0 尚未提供的滚动渐隐、弹出层和拖放接口。已验证的工具链为 NSH 0.10.0 nightly（2026-12-19，`f82061a`）。
+
 在仓库根目录执行以下命令。Bun 安装前端依赖并检查格式，NSH 构建 TSX 应用和 [nsh.json](../nsh.json) 声明的 Rust 原生模块。保留 [.cargo/config.toml](../.cargo/config.toml) 中的本地依赖补丁。
 
 ```sh

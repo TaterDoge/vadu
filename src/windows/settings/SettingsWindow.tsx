@@ -7,7 +7,7 @@ import {
   Settings as SettingsIcon,
   Shield,
 } from 'lucide';
-import { computed, linkedSignal, Scroll, signal, View } from 'nsh';
+import { type Bounds, computed, linkedSignal, Scroll, signal, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
@@ -17,6 +17,8 @@ import { Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
 import { Settings } from '../../feature/settings';
+import { toastPositions } from '../../feature/settings/appearance/config';
+import { themePreferences } from '../../feature/settings/appearance/theme';
 import { Onboarding } from './Onboarding';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
@@ -105,6 +107,16 @@ export function SettingsWindow() {
     Settings.current()?.general.onboardingPending ?? false;
   const showOnboarding = () =>
     previewing() || (!dismissed() && onboardingPending());
+  const position = computed(() =>
+    toastPositions.find(
+      (item) => item.value === themePreferences().toastPosition,
+    )!,
+  );
+  // Overlay 固定在窗口上，额外留出侧栏和内容卡片外边距。
+  const bounds = signal<Bounds | null>(null);
+  const contentWidth = () => bounds()?.size.width ?? 0;
+  const left = () => (showOnboarding() ? 0 : (bounds()?.origin.x ?? 0));
+  const gutter = () => (showOnboarding() ? 0 : (bounds()?.origin.y ?? 0));
   const exitOnboarding = () => {
     dismissed.set(true);
     previewing.set(false);
@@ -143,6 +155,7 @@ export function SettingsWindow() {
               onToggle={() => sidebarOpen.set(!sidebarOpen())}
             />
             <View
+              onLayout={(event) => bounds.set(event.bounds)}
               class="my-4 mr-4 min-w-0 flex-1 overflow-hidden"
               style={rounded(shape.container)}
             >
@@ -174,7 +187,19 @@ export function SettingsWindow() {
       >
         <Onboarding preview={previewing()} onExit={exitOnboarding} />
       </If>
-      <Toaster side="start" align="center" />
+      <Toaster
+        side={position().side}
+        align={position().align}
+        style={{
+          marginLeft: left(),
+          marginRight: gutter(),
+          marginVertical: gutter(),
+          maxWidth:
+            showOnboarding() || !contentWidth()
+              ? '100%'
+              : Math.max(0, contentWidth() - 32),
+        }}
+      />
       <WindowResizeEdges />
     </View>
   );

@@ -29,8 +29,14 @@ test('外观保存后重开，在进入外观页前应用已保存的主题', as
   await app.press('id:appearance-dark');
   await app.press('id:accent-blue');
   await app.press('id:style-material');
+  await app.press('id:toast-bottom-left');
   const storage = app.storage();
-  const appearance = { mode: 'dark', accent: 'blue', style: 'material' };
+  const appearance = {
+    toastPosition: 'bottom-left',
+    mode: 'dark',
+    accent: 'blue',
+    style: 'material',
+  };
   expect(JSON.parse(storage['vadu.config']).settings.appearance).toEqual(
     appearance,
   );
@@ -92,7 +98,12 @@ test('配置损坏时保留原文并提示错误', async () => {
 test('未知风格仅重置风格并保留显示模式', async () => {
   for (const style of ['nova', 'lyra']) {
     const legacy = settingsDocument();
-    legacy.settings.appearance = { mode: 'dark', accent: 'blue', style };
+    legacy.settings.appearance = {
+      ...legacy.settings.appearance,
+      mode: 'dark',
+      accent: 'blue',
+      style,
+    };
     const app = await open('./fixtures/Theme.tsx', {
       ...viewport,
       storage: { 'vadu.config': JSON.stringify(legacy) },

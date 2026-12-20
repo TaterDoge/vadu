@@ -320,3 +320,39 @@ test('矮窗口可滚动侧栏，调整尺寸保留分类', async () => {
   await app.setViewport(1200, 800);
   expect(app.count('label:备份恢复')).toBe(2);
 });
+
+test('通知位置跟随配置页和侧栏', async () => {
+  const app = await open('./App.tsx', {
+    width: 960,
+    height: 800,
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  await reopenSettings(app);
+  await app.press('id:settings-appearance');
+  const checkPosition = (edge: string, align: string) => {
+    const page = app.layout('id:settings-content')!;
+    const toast = app.layout('id:position-preview')!;
+    const space = page.width - toast.width;
+    expect(toast.x - page.x).toBe(
+      align === 'left' ? 16 : align === 'center' ? space / 2 : space - 16,
+    );
+    expect(toast.y - page.y).toBe(
+      edge === 'top' ? 16 : page.height - toast.height - 16,
+    );
+    expect(space).toBeGreaterThanOrEqual(32);
+  };
+  for (const edge of ['bottom', 'top']) {
+    for (const align of ['left', 'center', 'right']) {
+      const value = edge + '-' + align;
+      await app.press('id:toast-' + value);
+      await app.waitFor('id:position-preview');
+      checkPosition(edge, align);
+    }
+  }
+  await app.press('id:toast-top-center');
+  await app.press('label:折叠侧栏');
+  checkPosition('top', 'center');
+  await app.setViewport(420, 800);
+  checkPosition('top', 'center');
+});

@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build:
+    name: Build ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -33,7 +34,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -64,7 +65,7 @@ jobs:
           [[ $(openssl dgst -sha256 -r "$ARCHIVE" | awk '{print $1}') == "${{ matrix.sha256 }}" ]]
           mkdir sdk
           if [[ "$RUNNER_OS" == Windows ]]; then
-            unzip -q "$ARCHIVE" -d sdk
+            python -m zipfile -e "$ARCHIVE" sdk
             cygpath -w "$(dirname "$(find "$PWD/sdk" -name nsh.exe -print -quit)")" >> "$GITHUB_PATH"
           else
             tar -xzf "$ARCHIVE" -C sdk
@@ -106,7 +107,7 @@ jobs:
             python scripts/package-windows.py
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         with:
           name: vadu-${{ matrix.platform }}
@@ -120,7 +121,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true

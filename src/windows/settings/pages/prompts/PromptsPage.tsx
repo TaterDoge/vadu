@@ -23,19 +23,55 @@ import {
 import {
   builtinPrompts,
   defaultTranslationPrompts,
-  type PromptDraft,
   type TranslationPrompt,
 } from '../../../../feature/settings/prompts/config';
 import {
   exportPromptJson,
   pickPromptJson,
 } from '../../../../feature/settings/prompts/files';
+import {
+  builtinSentencePrompts,
+  defaultSentencePrompts,
+} from '../../../../feature/settings/sentence/config';
 import { useSettingsPage } from '../../hooks/use-settings-page';
 import { holdSettingsFocus } from '../../open';
 import { DictionarySample } from './DictionarySample';
 import { PromptEditor } from './PromptEditor';
+import { SentenceSample } from './SentenceSample';
 
-type PromptKind = 'translation' | 'dictionary';
+const sections = {
+  translation: {
+    title: '翻译提示词',
+    noun: '提示词',
+    addId: 'prompt-add',
+    description: '用于手动、划词和 OCR 翻译。',
+    builtin: builtinPrompts,
+    select: Settings.selectTranslationPrompt,
+    save: Settings.saveTranslationPrompt,
+    remove: Settings.removeTranslationPrompt,
+  },
+  dictionary: {
+    title: '词典模板',
+    noun: '词典模板',
+    addId: 'dictionary-add',
+    description: '查看或编辑模板时，可用自己的模型试查。',
+    builtin: builtinDictionaryPrompts,
+    select: Settings.selectDictionaryPrompt,
+    save: Settings.saveDictionaryPrompt,
+    remove: Settings.removeDictionaryPrompt,
+  },
+  sentence: {
+    title: '长难句分析模板',
+    noun: '长难句模板',
+    addId: 'sentence-add',
+    description: '在译文卡片点击「分析原句」。编辑模板时可以试用草稿。',
+    builtin: builtinSentencePrompts,
+    select: Settings.selectSentencePrompt,
+    save: Settings.saveSentencePrompt,
+    remove: Settings.removeSentencePrompt,
+  },
+};
+type PromptKind = keyof typeof sections;
 
 type Editor = {
   kind: PromptKind;
@@ -46,6 +82,11 @@ type Editor = {
 const promptModes = [
   { value: 'translation', label: '翻译', testID: 'prompts-mode-translation' },
   { value: 'dictionary', label: '词典', testID: 'prompts-mode-dictionary' },
+  {
+    value: 'sentence',
+    label: '长难句分析',
+    testID: 'prompts-mode-sentence',
+  },
 ] as const;
 
 const toastId = 'prompt-toast';
@@ -55,20 +96,18 @@ export function PromptsPage() {
     useSettingsPage('无法访问提示词配置，请稍后重试。');
   const mode = signal<PromptKind>('translation');
   const isDictionary = () => mode() === 'dictionary';
+  const isSentence = () => mode() === 'sentence';
   const dictionary = () =>
     Settings.current()?.dictionary ?? defaultDictionarySettings;
-  const settings = () =>
-    isDictionary()
-      ? dictionary()
-      : (Settings.current()?.translationPrompts ?? defaultTranslationPrompts);
-  const builtin = () =>
-    isDictionary() ? builtinDictionaryPrompts : builtinPrompts;
-  const select = (id: string) =>
-    commit(() =>
-      isDictionary()
-        ? Settings.selectDictionaryPrompt(id)
-        : Settings.selectTranslationPrompt(id),
-    );
+  const sentencePrompts = () =>
+    Settings.current()?.sentencePrompts ?? defaultSentencePrompts;
+  const settings = () => {
+    if (isDictionary()) return dictionary();
+    if (isSentence()) return sentencePrompts();
+    return Settings.current()?.translationPrompts ?? defaultTranslationPrompts;
+  };
+  const section = () => sections[mode()];
+  const select = (id: string) => commit(() => section().select(id));
   const editor = signal<Editor | null>(null);
   const busy = signal(false);
   let mounted = true;
@@ -131,19 +170,7 @@ export function PromptsPage() {
     showSuccess('已保存到下载目录：' + name);
   }
 
-  function savePrompt(draft: PromptDraft, id: string | null) {
-    const kind = editor()?.kind ?? 'translation';
-    return kind === 'dictionary'
-      ? Settings.saveDictionaryPrompt(draft, id)
-      : Settings.saveTranslationPrompt(draft, id);
-  }
-
-  function removePrompt(id: string) {
-    const kind = editor()?.kind ?? 'translation';
-    return kind === 'dictionary'
-      ? Settings.removeDictionaryPrompt(id)
-      : Settings.removeTranslationPrompt(id);
-  }
+  const editing = () => sections[editor()?.kind ?? mode()];
 
   return (
     <View testID="settings-prompts-page" class="gap-5">
@@ -180,16 +207,14 @@ export function PromptsPage() {
               accessibilityLevel={2}
               class="text-base font-semibold text-foreground"
             >
-              {isDictionary() ? '词典模板' : '翻译提示词'}
+              {section().title}
             </Text>
             <Text class="text-xs text-muted-foreground">
-              {isDictionary()
-                ? '查看或编辑模板时，可用自己的模型试查。'
-                : '用于手动、划词和 OCR 翻译。'}
+              {section().description}
             </Text>
           </View>
           <View class="flex-row flex-wrap gap-2">
-            <If when={!isDictionary()}>
+            <If when={mode() === 'translation'}>
               <Button
                 testID="prompt-import"
                 icon={Upload}
@@ -210,12 +235,12 @@ export function PromptsPage() {
               </Button>
             </If>
             <Button
-              testID={isDictionary() ? 'dictionary-add' : 'prompt-add'}
+              testID={section().addId}
               icon={Plus}
               disabled={busy()}
               onPress={() => showEditor({ kind: mode() })}
             >
-              {isDictionary() ? '新建模板' : '新建提示词'}
+              {isDictionary() || isSentence() ? '新建模板' : '新建提示词'}
             </Button>
           </View>
         </View>
@@ -223,14 +248,12 @@ export function PromptsPage() {
           <View class="min-w-0 shrink grow gap-5" style={{ flexBasis: 320 }}>
             <View
               role="group"
-              accessibilityLabel={
-                isDictionary() ? '内置词典模板' : '内置提示词'
-              }
+              accessibilityLabel={'内置' + section().noun}
               class="gap-2"
             >
               <Text class="text-sm font-semibold text-foreground">内置</Text>
               <View class="overflow-hidden rounded-lg border border-line">
-                <Each of={builtin()} key={(item) => item.id}>
+                <Each of={section().builtin} key={(item) => item.id}>
                   {(item, index) => (
                     <PromptRow
                       divided={index() > 0}
@@ -254,19 +277,15 @@ export function PromptsPage() {
             </View>
             <View
               role="group"
-              accessibilityLabel={
-                isDictionary() ? '自定义词典模板' : '自定义提示词'
-              }
+              accessibilityLabel={'自定义' + section().noun}
               class="gap-2"
             >
               <Text class="text-sm font-semibold text-foreground">
-                {isDictionary() ? '我的词典模板' : '我的提示词'}
+                {'我的' + section().noun}
               </Text>
               <If when={!settings().custom.length}>
                 <Text class="text-xs leading-5 text-muted-foreground">
-                  {isDictionary()
-                    ? '新建词典模板，或复制内置模板后修改。'
-                    : '新建提示词，或复制内置提示词后修改。'}
+                  {'新建' + section().noun + '，或复制内置模板后修改。'}
                 </Text>
               </If>
               <If when={settings().custom.length > 0}>
@@ -330,19 +349,26 @@ export function PromptsPage() {
               </If>
             </View>
           </If>
+          <If when={isSentence()}>
+            <View class="min-w-0 shrink grow gap-2" style={{ flexBasis: 300 }}>
+              <SentenceSample />
+            </View>
+          </If>
         </View>
       </If>
       <If when={editor()}>
         <PromptEditor
           prompt={editor()?.prompt}
           builtin={editor()?.builtin}
-          dictionary={editor()?.kind === 'dictionary'}
+          kind={editor()?.kind ?? mode()}
           busy={busy()}
           error={error()}
           clearError={() => error.set('')}
           onClose={() => showEditor(null)}
-          onSave={(draft, id) => void commit(() => savePrompt(draft, id), true)}
-          onDelete={(id) => void commit(() => removePrompt(id), true)}
+          onSave={(draft, id) =>
+            void commit(() => editing().save(draft, id), true)
+          }
+          onDelete={(id) => void commit(() => editing().remove(id), true)}
         />
       </If>
     </View>

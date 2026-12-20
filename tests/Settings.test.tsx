@@ -10,6 +10,7 @@ import {
   defaultAppearance,
   defaultDictionarySettings,
   defaultGeneral,
+  defaultSentencePrompts,
   defaultShortcuts as defaults,
   defaultTranslationPrompts,
   freshSettingsDocument,
@@ -118,6 +119,7 @@ function defaultSettings() {
     speechProvider: 'youdao',
     translationPrompts: defaultTranslationPrompts,
     dictionary: defaultDictionarySettings,
+    sentencePrompts: defaultSentencePrompts,
     utilityModel: null,
     profiles: [],
   };
@@ -207,7 +209,7 @@ test('缺失字段和无效选项只影响对应设置，保存后保留用户�
   expect(saved.settings.dictionary).toEqual(defaultDictionarySettings);
 });
 
-test('损坏的服务商、提示词和词典在其他设置保存时保留，禁止覆盖或写入密钥', async () => {
+test('损坏的服务商、提示词、词典和长难句模板在其他设置保存时保留，禁止覆盖或写入密钥', async () => {
   const profiles = [{ ...provider('one', '测试'), temperature: 'bad' }];
   const translationPrompts = { custom: [{ id: 'one' }] };
   const dictionary = {
@@ -215,11 +217,15 @@ test('损坏的服务商、提示词和词典在其他设置保存时保留，�
     activeId: 'dictionary-daily',
     custom: [{ id: 'invalid' }],
   };
+  const sentencePrompts = {
+    activeId: 'sentence-analysis',
+    custom: [{ id: 'invalid' }],
+  };
   const app = await open('fixtures/Settings.tsx', {
     storage: {
       'vadu.config': JSON.stringify({
         profiles,
-        settings: { translationPrompts, dictionary },
+        settings: { translationPrompts, dictionary, sentencePrompts },
       }),
     },
   });
@@ -229,6 +235,7 @@ test('损坏的服务商、提示词和词典在其他设置保存时保留，�
   expect(saved.profiles).toEqual(profiles);
   expect(saved.settings.translationPrompts).toEqual(translationPrompts);
   expect(saved.settings.dictionary).toEqual(dictionary);
+  expect(saved.settings.sentencePrompts).toEqual(sentencePrompts);
   const before = app.storage();
   for (const action of ['save-profile', 'save-prompt', 'save-dictionary']) {
     await app.press('id:' + action);
@@ -332,6 +339,42 @@ const invalidDocuments = [
     value: {
       ...config(),
       settings: { ...config().settings, dictionary },
+    },
+  })),
+  ...[
+    [
+      '自定义长难句模板占用内置 ID',
+      {
+        activeId: 'sentence-analysis',
+        custom: [
+          {
+            id: 'sentence-analysis',
+            name: '测试',
+            systemPrompt: '',
+            prompt: '{{input}}',
+          },
+        ],
+      },
+    ],
+    [
+      '长难句模板缺少原文',
+      {
+        activeId: 'one',
+        custom: [
+          {
+            id: 'one',
+            name: '测试',
+            systemPrompt: '',
+            prompt: '{{targetLanguage}}',
+          },
+        ],
+      },
+    ],
+  ].map(([name, sentencePrompts]) => ({
+    name,
+    value: {
+      ...config(),
+      settings: { ...config().settings, sentencePrompts },
     },
   })),
   {
@@ -577,6 +620,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         speechProvider: 'youdao',
         translationPrompts: defaultTranslationPrompts,
         dictionary: defaultDictionarySettings,
+        sentencePrompts: defaultSentencePrompts,
         utilityModel: null,
         profiles: [],
       },
@@ -779,6 +823,7 @@ test('外观、快捷键、朗读、提示词与服务商并发保存，各项�
     speechProvider: 'bing',
     translationPrompts: { activeId: 'natural', custom: [] },
     dictionary: defaultDictionarySettings,
+    sentencePrompts: defaultSentencePrompts,
     utilityModel: null,
   };
   expect(status(app).settings).toEqual({
@@ -863,6 +908,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
       speechProvider: 'youdao',
       translationPrompts: defaultTranslationPrompts,
       dictionary: defaultDictionarySettings,
+      sentencePrompts: defaultSentencePrompts,
       utilityModel: null,
       profiles: [],
     },

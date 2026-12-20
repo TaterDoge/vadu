@@ -47,7 +47,9 @@ export function withSettings<T>(
           ? '服务商'
           : section === 'dictionary'
             ? '词典'
-            : '提示词';
+            : section === 'sentencePrompts'
+              ? '长难句分析'
+              : '提示词';
       throw new SettingsError(
         'INVALID_CONFIG',
         name + '配置损坏，已保留原数据。请修复后重试。',

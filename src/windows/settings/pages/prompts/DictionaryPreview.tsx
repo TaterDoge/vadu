@@ -4,12 +4,6 @@ import { cleanup, computed, effect, signal, Text, untracked, View } from 'nsh';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from '@/components/ui/select';
 
 import { DictionaryEntryView } from '../../../../components/DictionaryEntryView';
 import { getLanguage } from '../../../../feature/language/catalog';
@@ -20,24 +14,14 @@ import {
   type TranslationSession,
 } from '../../../translate/translation-session';
 import { DictionarySample, sampleWord } from './DictionarySample';
+import { trialModels, TrialModelSelect } from './TrialModelSelect';
 
 export function DictionaryPreview(props: {
   draft: PromptTemplate;
   promptId?: string;
   busy: boolean;
 }) {
-  const models = computed(() =>
-    (Settings.current()?.profiles ?? [])
-      .filter((profile) => profile.enabled && profile.translationEnabled)
-      .flatMap((profile) =>
-        profile.model.map((model) => ({
-          value: profile.id + '/' + model,
-          title: profile.name + ' · ' + model,
-          profile,
-          model,
-        })),
-      ),
-  );
+  const models = computed(trialModels);
   const selected = signal<string | null>(null);
   const choice = () => models().find((item) => item.value === selected());
   const target = () => Settings.current()!.general.defaultTargetLanguage;
@@ -90,25 +74,13 @@ export function DictionaryPreview(props: {
             </Text>
           }
         >
-          <Select
+          <TrialModelSelect
             value={selected()}
-            placeholder="选择服务商和模型"
             disabled={props.busy}
+            testID="dictionary-preview-model"
+            accessibilityLabel="试查服务商和模型"
             onValueChange={(value) => selected.set(value)}
-          >
-            <SelectTrigger
-              testID="dictionary-preview-model"
-              accessibilityLabel="试查服务商和模型"
-              style={{ width: '100%' }}
-            />
-            <SelectContent cover={false}>
-              <Each of={models()}>
-                {(item) => (
-                  <SelectItem value={item().value}>{item().title}</SelectItem>
-                )}
-              </Each>
-            </SelectContent>
-          </Select>
+          />
           <View class="flex-row items-center gap-2">
             <Input
               testID="dictionary-preview-word"

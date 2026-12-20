@@ -15,11 +15,18 @@ import { DictionaryFields } from './DictionaryFields';
 import { DictionaryPreview } from './DictionaryPreview';
 import { PromptSheet } from './PromptSheet';
 import { PromptTemplateField } from './PromptTemplateField';
+import { SentencePreview } from './SentencePreview';
+
+const examples = {
+  dictionary: '例如：优先解释日常生活中的常用义。',
+  sentence: '例如：重点标注省略、倒装和嵌套从句。',
+  translation: '例如：保留代码和命令行参数，术语前后一致。',
+};
 
 export function PromptEditor(props: {
   prompt?: TranslationPrompt;
   builtin?: boolean;
-  dictionary?: boolean;
+  kind: 'translation' | 'dictionary' | 'sentence';
   busy: boolean;
   error: string;
   clearError: () => void;
@@ -28,7 +35,8 @@ export function PromptEditor(props: {
   onDelete: (id: string) => void;
 }) {
   const original = props.prompt;
-  const dictionary = props.dictionary === true;
+  const dictionary = props.kind === 'dictionary';
+  const sentence = props.kind === 'sentence';
   const draft = signal<PromptDraft>({
     name: original?.name ?? '',
     systemPrompt: original?.systemPrompt ?? '',
@@ -40,16 +48,11 @@ export function PromptEditor(props: {
   const readonly = () => preview() || props.busy;
   const existing = original && !props.builtin ? original : null;
   const title = () => {
-    if (dictionary) {
-      if (deleting()) return '删除词典模板';
-      if (preview()) return '查看词典模板';
-      if (existing) return '编辑词典模板';
-      return '新建词典模板';
-    }
-    if (deleting()) return '删除提示词';
-    if (preview()) return '查看提示词';
-    if (existing) return '编辑提示词';
-    return '新建提示词';
+    const noun = sentence ? '长难句模板' : dictionary ? '词典模板' : '提示词';
+    if (deleting()) return '删除' + noun;
+    if (preview()) return '查看' + noun;
+    if (existing) return '编辑' + noun;
+    return '新建' + noun;
   };
 
   function edit(field: keyof PromptDraft, value: string) {
@@ -141,7 +144,7 @@ export function PromptEditor(props: {
   return (
     <PromptSheet
       title={title()}
-      wide={dictionary && !deleting()}
+      wide={(dictionary || sentence) && !deleting()}
       busy={props.busy}
       onClose={props.onClose}
       actions={actions()}
@@ -163,7 +166,13 @@ export function PromptEditor(props: {
                 onValueChange={(value) => edit('name', value)}
                 maxLength={promptNameLimit}
                 readOnly={readonly()}
-                placeholder={dictionary ? '例如：医学英语' : '例如：技术文档'}
+                placeholder={
+                  dictionary
+                    ? '例如：医学英语'
+                    : sentence
+                      ? '例如：长难句拆解'
+                      : '例如：技术文档'
+                }
               />
             </View>
             <PromptTemplateField
@@ -174,13 +183,7 @@ export function PromptEditor(props: {
               onChange={(value) => edit('systemPrompt', value)}
               readonly={readonly()}
               placeholder={
-                preview()
-                  ? dictionary
-                    ? '沿用 Vadu 的词典规则。'
-                    : '沿用 Vadu 的标准翻译规则。'
-                  : dictionary
-                    ? '例如：优先解释日常生活中的常用义。'
-                    : '例如：保留代码和命令行参数，术语前后一致。'
+                preview() ? '沿用 Vadu 的内置规则。' : examples[props.kind]
               }
               hint="可选"
             />
@@ -194,6 +197,12 @@ export function PromptEditor(props: {
               allowInput
               hint="须保留一次 {{input}}"
             />
+            <If when={sentence}>
+              <Text class="text-xs leading-5 text-muted-foreground">
+                模板可调整讲解重点和详略。Vadu
+                固定标注格式，按原句定位主干、从句和修饰关系。省略还原只在解释中显示。
+              </Text>
+            </If>
             <If when={dictionary}>
               <DictionaryFields />
             </If>
@@ -207,13 +216,20 @@ export function PromptEditor(props: {
               />
             </View>
           </If>
+          <If when={sentence}>
+            <View class="min-w-0 shrink grow" style={{ flexBasis: 320 }}>
+              <SentencePreview draft={draft()} busy={props.busy} />
+            </View>
+          </If>
         </View>
       </If>
       <If when={deleting()}>
         <SheetDescription>
           {dictionary
             ? `删除「${existing?.name ?? ''}」？如果它正在使用，下一次查词将使用日常英语。`
-            : `删除「${existing?.name ?? ''}」？如果它正在使用，下一次翻译将使用标准翻译。`}
+            : sentence
+              ? `删除「${existing?.name ?? ''}」？如果它正在使用，下一次长难句分析将使用内置模板。`
+              : `删除「${existing?.name ?? ''}」？如果它正在使用，下一次翻译将使用标准翻译。`}
         </SheetDescription>
       </If>
     </PromptSheet>

@@ -26,6 +26,10 @@ import {
   type UtilityModel,
 } from './providers/config';
 import {
+  decodeSentencePrompts,
+  defaultSentencePrompts,
+} from './sentence/config';
+import {
   decodeShortcuts,
   defaultShortcuts,
   type ShortcutBinding,
@@ -44,6 +48,7 @@ export type AppSettings = {
   speechProvider: SpeechProvider;
   translationPrompts: TranslationPromptSettings;
   dictionary: DictionarySettings;
+  sentencePrompts: TranslationPromptSettings;
   profiles: ProviderProfile[];
   utilityModel: UtilityModel;
 };
@@ -74,7 +79,10 @@ function preferences<T extends object>(
 }
 
 export type ProtectedData = Partial<
-  Record<'profiles' | 'translationPrompts' | 'dictionary', unknown>
+  Record<
+    'profiles' | 'translationPrompts' | 'dictionary' | 'sentencePrompts',
+    unknown
+  >
 >;
 
 export function decodeSettings(saved: string | null) {
@@ -134,6 +142,14 @@ export function decodeSettings(saved: string | null) {
     if (dictionary) settings.dictionary = dictionary;
     else protectedData.dictionary = raw.dictionary;
   }
+  if (raw.sentencePrompts !== undefined) {
+    const sentencePrompts = restore(
+      () => decodeSentencePrompts(raw.sentencePrompts),
+      null,
+    );
+    if (sentencePrompts) settings.sentencePrompts = sentencePrompts;
+    else protectedData.sentencePrompts = raw.sentencePrompts;
+  }
   return { settings, protectedData };
 }
 
@@ -145,6 +161,7 @@ export function defaultSettings(): AppSettings {
     speechProvider: defaultSpeechProvider,
     translationPrompts: { ...defaultTranslationPrompts, custom: [] },
     dictionary: { ...defaultDictionarySettings, custom: [] },
+    sentencePrompts: { ...defaultSentencePrompts, custom: [] },
     profiles: [],
     utilityModel: null,
   };
@@ -161,6 +178,7 @@ export function encodeSettings(
     speechProvider,
     translationPrompts,
     dictionary,
+    sentencePrompts,
     profiles,
   } = settings;
   return JSON.stringify({
@@ -181,6 +199,10 @@ export function encodeSettings(
           : translationPrompts,
       dictionary:
         'dictionary' in protectedData ? protectedData.dictionary : dictionary,
+      sentencePrompts:
+        'sentencePrompts' in protectedData
+          ? protectedData.sentencePrompts
+          : sentencePrompts,
     },
     profiles: 'profiles' in protectedData ? protectedData.profiles : profiles,
   });

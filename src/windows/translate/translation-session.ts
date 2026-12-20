@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 
 import { batch, signal } from 'nsh';
 
+import { createSentenceTask } from '../../api/sentence';
 import type { TranslationRequest } from '../../api/translation';
 import { Translation } from '../../api/translation-task';
 import type { DictionaryEntry } from '../../feature/dictionary/entry';
@@ -30,6 +31,23 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   const error = signal('');
   const cancelled = signal(false);
   const open = signal(false);
+  const sentence = createSentenceTask();
+  const showAnalysis = signal(false);
+
+  function analyze() {
+    const submitted = input();
+    const chosen = model();
+    if (!submitted || !chosen || dictionary() || requestId() || !result())
+      return;
+    showAnalysis.set(true);
+    sentence.start({
+      profileId: profile().id,
+      model: chosen,
+      text: submitted.text,
+      source: submitted.source,
+      target: submitted.target,
+    });
+  }
 
   function reset() {
     cancel();
@@ -155,6 +173,8 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
   }
 
   function cancel() {
+    sentence.reset();
+    showAnalysis.set(false);
     const remove = waiting();
     if (remove) {
       waiting.set(null);
@@ -185,6 +205,9 @@ export function createTranslationSession(initialProfile: ProviderProfile) {
     classifying: () => waiting() !== null,
     pending: () => waiting() !== null || requestId() !== null,
     result,
+    sentence,
+    showAnalysis,
+    analyze,
     error,
     cancelled,
     open,

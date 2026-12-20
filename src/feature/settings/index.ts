@@ -23,6 +23,11 @@ import {
 } from './providers/commands';
 import { checkProfile } from './providers/config';
 import {
+  removeSentencePrompt,
+  saveSentencePrompt,
+  selectSentencePrompt,
+} from './sentence/commands';
+import {
   resetShortcut,
   setShortcut,
   setShortcutEnabled,
@@ -62,6 +67,9 @@ export const Settings = {
   selectDictionaryPrompt,
   removeDictionaryPrompt,
   setDictionaryAutomatic,
+  saveSentencePrompt,
+  selectSentencePrompt,
+  removeSentencePrompt,
   checkProfile,
   duplicateProfile,
   readProfileConnection,

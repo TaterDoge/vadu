@@ -2,7 +2,7 @@ import { CircleAlert, RotateCw } from 'lucide';
 import { effect, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { IconButton } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Collapsible,
@@ -12,9 +12,15 @@ import {
 import { RowGroup } from '@/lib/ui/rows';
 import { colors } from '@/lib/ui/theme';
 
+import {
+  SentenceAnalysisView,
+  SentencePending,
+} from '../../../components/SentenceAnalysisView';
+import { isSentenceInput } from '../../../feature/sentence/analysis';
 import type { TranslationSession } from '../translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
 import { DictionaryResult } from './DictionaryResult';
+import { Pronunciation } from './Pronunciation';
 import { StreamingTextView } from './StreamingTextView';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
 import { TranslationResultHeader } from './TranslationResultHeader';
@@ -28,6 +34,14 @@ export function TranslateResult(props: { session: TranslationSession }) {
       ? (session.entry().definition ?? '')
       : session.result();
   const canSubmit = () => !session.pending() && !!input.source().trim();
+  const { sentence, showAnalysis } = session;
+  const canAnalyze = () =>
+    !session.pending() &&
+    !session.dictionary() &&
+    !session.error() &&
+    !session.cancelled() &&
+    !!session.result() &&
+    isSentenceInput(session.input()?.text ?? '');
   const profile = session.profile;
   const id = profile().id;
   const summary = () =>
@@ -91,6 +105,31 @@ export function TranslateResult(props: { session: TranslationSession }) {
                   正在判断翻译模式…
                 </Text>
               </If>
+              <If when={showAnalysis()}>
+                <If when={sentence.pending() && !sentence.result()}>
+                  <SentencePending text={session.input()?.text ?? ''} />
+                </If>
+                <If when={sentence.error()}>
+                  <Alert variant="destructive" icon={CircleAlert}>
+                    <AlertDescription>{sentence.error()}</AlertDescription>
+                  </Alert>
+                </If>
+                <If when={sentence.result()}>
+                  {(analysis) => (
+                    <SentenceAnalysisView
+                      analysis={analysis()}
+                      onRetry={session.analyze}
+                      actions={
+                        <Pronunciation
+                          session={session}
+                          label="原句"
+                          text={analysis().text}
+                        />
+                      }
+                    />
+                  )}
+                </If>
+              </If>
               <If when={session.dictionary()}>
                 <DictionaryResult session={session} />
               </If>
@@ -122,6 +161,29 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 label={session.dictionary() ? '释义' : '译文'}
                 speech={speech.controls(id, value(), session.language())}
               >
+                <If when={canAnalyze()}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    testID={'sentence-action-' + id}
+                    onPress={() => {
+                      if (sentence.pending()) {
+                        sentence.reset();
+                        showAnalysis.set(false);
+                      } else if (sentence.result())
+                        showAnalysis.update((shown) => !shown);
+                      else session.analyze();
+                    }}
+                  >
+                    {sentence.pending()
+                      ? '停止分析'
+                      : sentence.error()
+                        ? '重新分析'
+                        : sentence.result() && showAnalysis()
+                          ? '收起分析'
+                          : '分析原句'}
+                  </Button>
+                </If>
                 <If when={session.input()}>
                   <IconButton
                     size="sm"

@@ -7,6 +7,8 @@ import {
   buildDictionaryMessages,
 } from '../feature/dictionary/messages';
 import type { LanguageCode } from '../feature/language/catalog';
+import { sentenceSchema } from '../feature/sentence/analysis';
+import { buildSentenceMessages } from '../feature/sentence/messages';
 import { type AppSettings, Settings } from '../feature/settings';
 import type { PromptTemplate } from '../feature/settings/prompts/config';
 import { buildTranslationMessages } from '../feature/settings/prompts/messages';
@@ -17,6 +19,7 @@ const unsupportedSchemas = new Set<string>();
 const outputSchemas = {
   auto: JSON.stringify(automaticSchema),
   dictionary: JSON.stringify(dictionarySchema),
+  sentence: JSON.stringify(sentenceSchema),
 };
 
 export type TranslationRequest = {
@@ -29,20 +32,33 @@ export type TranslationRequest = {
   target: LanguageCode;
 };
 
-function buildMessages(request: TranslationRequest, settings: AppSettings) {
+export type SentenceRequest = Omit<
+  TranslationRequest,
+  'action' | 'dictionaryPrompt'
+> & {
+  action: 'sentence';
+  prompt?: PromptTemplate;
+};
+
+function buildMessages(
+  request: TranslationRequest | SentenceRequest,
+  settings: AppSettings,
+) {
   const { dictionary, translationPrompts } = settings;
   switch (request.action) {
     case 'auto':
       return buildAutomaticMessages(dictionary, translationPrompts, request);
     case 'dictionary':
       return buildDictionaryMessages(dictionary, request);
+    case 'sentence':
+      return buildSentenceMessages(settings.sentencePrompts, request);
     case 'translate':
       return buildTranslationMessages(translationPrompts, request);
   }
 }
 
 export async function streamTranslation(
-  request: TranslationRequest,
+  request: TranslationRequest | SentenceRequest,
   signal: AbortSignal,
   emit: (delta: string) => void,
 ) {

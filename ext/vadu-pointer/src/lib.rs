@@ -64,8 +64,62 @@ impl Pointer {
     }
 }
 
+/// macOS 程序坞图标。
+#[module]
+pub struct Dock;
+
+#[module]
+impl Dock {
+    /// 切换应用激活策略，返回系统是否接受变更。
+    pub async fn set_visible(visible: bool) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            use objc2_app_kit::{
+                NSApplication, NSApplicationActivationOptions,
+                NSApplicationActivationPolicy as Policy, NSRunningApplication,
+            };
+            unsafe extern "C" {
+                static NSApp: *mut NSApplication;
+            }
+            // 无界面进程没有 AppKit 主事件循环；只检查全局指针，实例访问留在主线程。
+            if unsafe { NSApp.is_null() } {
+                return false;
+            }
+            dispatch2::run_on_main(move |mtm| {
+                let app = NSApplication::sharedApplication(mtm);
+                let policy = if visible {
+                    Policy::Regular
+                } else {
+                    Policy::Accessory
+                };
+                if app.activationPolicy() == policy {
+                    return true;
+                }
+                let restore_focus = !visible && app.isActive() && app.keyWindow().is_some();
+                if !app.setActivationPolicy(policy) {
+                    return false;
+                }
+                // 切到 Accessory 会让出前台。只在原有窗口持有焦点时请求恢复，避免静默启动抢焦点。
+                if restore_focus {
+                    #[allow(deprecated)]
+                    NSRunningApplication::currentApplication().activateWithOptions(
+                        NSApplicationActivationOptions::ActivateIgnoringOtherApps,
+                    );
+                }
+                true
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = visible;
+            false
+        }
+    }
+}
+
 #[native_module("vadu-pointer")]
 fn native(registry: &mut Registry) {
+    registry.module::<Dock>();
     registry.module::<Pointer>();
     registry.module::<Selection>();
 }

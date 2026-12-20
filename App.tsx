@@ -1,6 +1,7 @@
 import { cleanup, mount, UrlScheme } from 'nsh';
 import { Application, Window } from 'nsh/desktop';
 
+import { setupDock } from './src/app/dock';
 import { setupShortcuts } from './src/app/shortcuts';
 import { setupTray } from './src/app/tray';
 import { Settings } from './src/feature/settings';
@@ -46,6 +47,7 @@ function App() {
   cleanup(() => clearTimeout(reopenTimer));
 
   setupTray();
+  setupDock();
   setupTheme();
   // 仅创建配置的这次启动主动弹窗，未完成引导的后续启动仍保持静默。
   const settings = Settings.load(() => {

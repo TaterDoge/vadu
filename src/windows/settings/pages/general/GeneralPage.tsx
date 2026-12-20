@@ -15,7 +15,7 @@ import {
   translatePositions,
 } from '../../../../feature/settings/general/config';
 import { useSettingsPage } from '../../hooks/use-settings-page';
-import { LaunchAtLoginSettings } from './LaunchAtLoginSettings';
+import { ApplicationSettings } from './ApplicationSettings';
 import { SelectionSettings } from './SelectionSettings';
 
 const languageOptions = languages.map(({ value, title }) => ({
@@ -46,7 +46,6 @@ export function GeneralPage() {
           <AlertDescription>{error()}</AlertDescription>
         </Alert>
       </If>
-      <LaunchAtLoginSettings />
       <View role="group" accessibilityLabel="翻译窗口位置" class="gap-3">
         <Text
           role="header"
@@ -145,6 +144,13 @@ export function GeneralPage() {
           save={(patch) => run(() => Settings.setGeneral(patch))}
         />
       </If>
+      <ApplicationSettings
+        ready={ready()}
+        showDockIcon={preferences().showDockIcon}
+        onShowDockIconChange={(showDockIcon) =>
+          void run(() => Settings.setGeneral({ showDockIcon }))
+        }
+      />
     </View>
   );
 }

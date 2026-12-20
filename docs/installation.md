@@ -7,7 +7,7 @@
 | macOS Apple Silicon | `vadu-macos-arm64.zip`    | 用访达解压，将 `vadu.app` 拖到「应用程序」，双击启动。              |
 | Windows x64         | `vadu-windows-x86_64.zip` | 选择「全部解压」，保留目录结构，打开 `vadu` 文件夹中的 `vadu.exe`。 |
 
-初期构建未配置 Apple Developer ID 签名、公证或 Windows 代码签名。系统可能警告或阻止启动。来源不明或文件受损时停止安装，勿关闭系统安全防护。
+macOS 版要求 macOS 14 或更高版本，采用临时签名校验应用包完整性。初期构建未配置 Apple Developer ID 签名、公证或 Windows 代码签名。系统可能警告或阻止启动。来源不明或文件受损时停止安装，勿关闭系统安全防护。
 
 ## 核对下载文件
 

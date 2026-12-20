@@ -74,9 +74,11 @@ jobs:
         run: |
           mkdir dist
           if [[ "$RUNNER_OS" == macOS ]]; then
-            nsh package --target macos
+            nsh package --target macos --sign -
             ditto -c -k --keepParent .nsh/out/vadu.app dist/vadu-macos-arm64.zip
             python3 scripts/package-notices.py dist/*.zip
+            ditto -xk dist/vadu-macos-arm64.zip "$RUNNER_TEMP/verify"
+            codesign --verify --deep --strict "$RUNNER_TEMP/verify/vadu.app"
           else
             python scripts/package-windows.py
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip

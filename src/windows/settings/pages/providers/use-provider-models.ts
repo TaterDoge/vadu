@@ -1,4 +1,4 @@
-import { cleanup, computed, context, effect, signal } from 'nsh';
+import { cleanup, computed, context, effect, linkedSignal, signal } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import {
@@ -33,7 +33,12 @@ export function useProviderModels(options: ModelControllerOptions) {
   const models = signal<string[]>([]);
   const modelPickerOpen = signal(false);
   const manualModel = signal('');
-  const modelCheckOpen = signal(false);
+  const window = currentWindow();
+  const hidden = computed(() => window.state()?.visible === false);
+  const modelCheckOpen = linkedSignal(() => {
+    hidden();
+    return false;
+  });
   const checkSelection = signal<string | null>(null);
   const checking = signal(false);
   const checkStatus = signal('');
@@ -57,14 +62,10 @@ export function useProviderModels(options: ModelControllerOptions) {
   );
   const canCheckModels = () => !!options.connection();
 
-  const window = currentWindow();
   let networkRequest: AbortController | undefined;
   const abort = () => networkRequest?.abort();
   effect(() => {
-    if (window.state()?.visible === false) {
-      abort();
-      modelCheckOpen.set(false);
-    }
+    if (hidden()) abort();
   });
   cleanup(window.on('close', abort));
   cleanup(abort);

@@ -1,4 +1,4 @@
-import { computed, effect, setColorScheme } from 'nsh';
+import { computed, effect, setColorScheme, untracked } from 'nsh';
 
 import { Scrollbar } from '@/components/ui/scrollbar';
 import { presetTheme } from '@/lib/ui/preset';
@@ -39,11 +39,19 @@ export function accentSwatch(
 }
 
 export function setupTheme() {
-  const preferences = computed(themePreferences, {
-    equals: (a, b) =>
-      a.mode === b.mode && a.accent === b.accent && a.style === b.style,
+  // 深浅模式由宿主切换，不需要重编译已包含两套色板的主题。
+  const style = computed(() => themePreferences().style);
+  const accent = computed(() => themePreferences().accent);
+  const mode = computed(() => themePreferences().mode);
+  effect(() => {
+    const selected = buildTheme(style(), accent());
+    // 主题运行时自行跟踪系统强调色，这里只订阅保存的外观偏好。
+    untracked(() => selectTheme(selected));
   });
-  effect(() => applyTheme(preferences()));
+  effect(() => {
+    const scheme = mode();
+    untracked(() => setColorScheme(scheme));
+  });
 }
 
 function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
@@ -56,9 +64,12 @@ function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
   };
 }
 
-function applyTheme({ style, accent, mode }: AppearanceSettings) {
+function buildTheme(
+  style: AppearanceSettings['style'],
+  accent: AppearanceSettings['accent'],
+) {
   const preset = themes[style];
-  const selected = defineTheme({
+  return defineTheme({
     id: preset.id,
     label: preset.label,
     extends: preset.spec,
@@ -72,8 +83,6 @@ function applyTheme({ style, accent, mode }: AppearanceSettings) {
             dark: accentPalette(accent, 'dark'),
           },
   });
-  selectTheme(selected);
-  setColorScheme(mode);
 }
 
 Scrollbar.setTheme();

@@ -7,7 +7,7 @@ import {
   Settings as SettingsIcon,
   Shield,
 } from 'lucide';
-import { effect, Scroll, signal, View } from 'nsh';
+import { computed, linkedSignal, Scroll, signal, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
@@ -90,19 +90,16 @@ export function SettingsWindow() {
   const nav = createNavStack<SettingsRoute>([settingsPages[0]]);
   const activePage = () => nav.routes().at(-1);
   const window = currentWindow();
-  const sidebarOpen = signal(true);
+  // 只在当前窗口跨过断点时重置手动选择，隐藏期间的零宽度沿用上一次布局。
+  const wide = computed<boolean>((previous) => {
+    const width = window.state()?.contentBounds.size.width ?? 0;
+    return width > 0
+      ? width >= SETTINGS_SIDEBAR_BREAKPOINT
+      : (previous ?? true);
+  });
+  const sidebarOpen = linkedSignal(wide);
   const previewing = signal(false);
   const dismissed = signal(false);
-  let isNarrow = false;
-  effect(() => {
-    // 多窗口共用的 windowSize 可能来自翻译浮窗。
-    const width = window.state()?.contentBounds.size.width ?? 0;
-    if (width <= 0) return;
-    const nextIsNarrow = width < SETTINGS_SIDEBAR_BREAKPOINT;
-    if (nextIsNarrow === isNarrow) return;
-    isNarrow = nextIsNarrow;
-    sidebarOpen.set(!nextIsNarrow);
-  });
 
   const onboardingPending = () =>
     Settings.current()?.general.onboardingPending ?? false;

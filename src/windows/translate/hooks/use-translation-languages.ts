@@ -1,4 +1,4 @@
-import { effect, signal } from 'nsh';
+import { computed, linkedSignal } from 'nsh';
 
 import type { LanguageCode } from '../../../feature/language/catalog';
 import { Settings } from '../../../feature/settings';
@@ -12,24 +12,17 @@ import { useLanguageDetection } from './use-language-detection';
 export function useTranslationLanguages(source: () => string) {
   const detection = useLanguageDetection(source);
   const general = () => Settings.current()?.general ?? defaultGeneral;
-  const target = signal<LanguageCode>(general().defaultTargetLanguage);
-  // 自动推断和外部请求只改变显示值，下一次手动提交仍重新解析。
-  let manualTarget: LanguageCode | undefined;
-  let defaultTarget = general().defaultTargetLanguage;
-
-  effect(() => {
-    const next = general().defaultTargetLanguage;
-    if (next === defaultTarget) return;
-    defaultTarget = next;
-    manualTarget = undefined;
-    target.set(next);
-  });
+  // 只在默认语种变化时重置选择。自动推断和外部请求只改变显示值。
+  const defaultTarget = computed(() => general().defaultTargetLanguage);
+  const target = linkedSignal(() => ({
+    value: defaultTarget(),
+    manual: false,
+  }));
 
   function prepare(request: TranslationSubmission) {
     if (request.automaticLanguages) detection.select('auto');
     if (request.automaticLanguages || request.target) {
-      manualTarget = undefined;
-      target.set(request.target ?? defaultTarget);
+      target.set({ value: request.target ?? defaultTarget(), manual: false });
     }
   }
 
@@ -40,9 +33,13 @@ export function useTranslationLanguages(source: () => string) {
 
   function resolve(override: LanguageCode | undefined) {
     const from = resolveSource();
+    const selected = target();
     const to =
-      override ?? manualTarget ?? resolveAutomaticTarget(from, general());
-    target.set(to);
+      override ??
+      (selected.manual
+        ? selected.value
+        : resolveAutomaticTarget(from, general()));
+    if (to !== selected.value) target.set({ value: to, manual: false });
     return { source: from ?? ('auto' as const), target: to };
   }
 
@@ -52,10 +49,9 @@ export function useTranslationLanguages(source: () => string) {
     detected: detection.resolved,
     schedule: detection.schedule,
     selectSource: detection.select,
-    target: () => target(),
+    target: () => target().value,
     selectTarget(value: LanguageCode) {
-      manualTarget = value;
-      target.set(value);
+      target.set({ value, manual: true });
     },
     prepare,
     resolve,

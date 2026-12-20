@@ -50,10 +50,6 @@ export function TranslateResult(props: { session: TranslationSession }) {
   const open = session.open;
 
   effect(() => {
-    if (session.pending()) open.set(true);
-  });
-
-  effect(() => {
     session.input();
     untracked(() => speech.stop(id));
   });

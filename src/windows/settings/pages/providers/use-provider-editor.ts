@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 
-import { cleanup, computed, signal } from 'nsh';
+import { cleanup, computed, linkedSignal, signal } from 'nsh';
+import { currentWindow } from 'nsh/desktop';
 
 import { toast } from '@/components/ui/toast';
 
@@ -41,12 +42,23 @@ export function useProviderEditor(profileId: string) {
   );
   const draft = signal<Draft>(saved() ?? defaultProfileFields);
   const draftKey = signal<{ value: string; baseUrl: string } | null>(null);
-  const keyVisible = signal(false);
   const keyVersion = signal(0);
   const deleteName = signal<string | null>(null);
   const keyAddress = computed(() => {
     const address = saved()?.baseUrl;
     return address === draft().baseUrl.trim() ? address : null;
+  });
+  const window = currentWindow();
+  const windowActive = computed(() => {
+    const state = window.state();
+    return !state || (state.visible && state.focused);
+  });
+  // 连接、凭据或焦点变化时收起明文。无关字段的保存不打断录入。
+  const keyVisible = linkedSignal(() => {
+    windowActive();
+    keyAddress();
+    keyVersion();
+    return false;
   });
   const connection = () => {
     const profile = saved();
@@ -232,7 +244,7 @@ export function useProviderEditor(profileId: string) {
   return {
     busy,
     draft,
-    keyAddress,
+    keyAddress: () => (windowActive() ? keyAddress() : null),
     keyVersion,
     draftKey,
     keyVisible,

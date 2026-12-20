@@ -6,6 +6,7 @@ import {
   createAnimatedValue,
   effect,
   type JSX,
+  linkedSignal,
   Overlay,
   reduceMotion,
   signal,
@@ -95,53 +96,59 @@ export function SentenceAnalysisView(props: {
   const core = signal(false);
   const split = signal(false);
   const pinned = signal<string | null>(null);
-  const hover = signal<{ span: SentenceSpan; anchor: Bounds } | null>(null);
   const layout = computed(() => sentenceLayout(props.analysis, split()));
   const find = (id?: string | null) =>
     layout().spans.find((span) => span.id === id);
-  const label = signal<{ span: SentenceSpan; anchor: Bounds } | null>(null);
-  const fallback = signal(true);
-  const measured = signal<
-    { span: SentenceSpan; boxes: Bounds[]; related: Bounds[] }[]
-  >([]);
-  const marks = signal<ReturnType<typeof markSequence>>([]);
+  // 标签和文本悬浮提示都绑定到当前布局，窗口缩放或切换标注后旧锚点失效。
+  function emptyTip(): { span: SentenceSpan; anchor: Bounds } | null {
+    editor();
+    layout();
+    core();
+    width();
+    return null;
+  }
+  const hover = linkedSignal(emptyTip);
+  const label = linkedSignal(emptyTip);
+  // 普通角色只改字色，不影响字宽。只有标签、星号或换行变化才需重测已有片段。
+  const geometry = computed(() => {
+    const current = layout();
+    return JSON.stringify([
+      width(),
+      current.text,
+      !core(),
+      current.spans
+        .filter((span) => span.form || span.passive)
+        .map((span) => span.id),
+    ]);
+  });
+  const rows = computed(() => {
+    geometry();
+    return new Map<string, Bounds[]>();
+  });
+  type Measurement = {
+    items: { span: SentenceSpan; boxes: Bounds[]; related: Bounds[] }[];
+    marks: ReturnType<typeof markSequence>;
+  };
+  // 原生坐标返回前使用编辑器下划线，避免旧标注停留在换行前的位置。
+  const measurement = linkedSignal<Measurement>(() => {
+    geometry();
+    return { items: [], marks: [] };
+  });
+  const measured = () => measurement().items;
+  const marks = () => measurement().marks;
   const drawn = new Set<string>();
   const clock = createAnimatedValue(0);
   function finishDrawing() {
     clock.set(markDuration);
   }
   cleanup(finishDrawing);
-  let geometry = '';
-  const rowsByRange = new Map<string, Bounds[]>();
   effect(() => {
     const ref = editor();
+    if (!ref || !width()) return;
     const current = layout();
     const labelsVisible = !core();
     const animate = labelsVisible && !reduceMotion();
-    if (!labelsVisible) {
-      marks.set([]);
-      measured.set([]);
-    }
-    label.set(null);
-    hover.set(null);
-    if (!ref || !width()) return;
-    // 普通角色只改字色，不影响字宽。只有标签、星号或换行变化才需重测已有片段。
-    const key = JSON.stringify([
-      width(),
-      current.text,
-      labelsVisible,
-      current.spans
-        .filter((span) => span.form || span.passive)
-        .map((span) => span.id),
-    ]);
-    if (key !== geometry) {
-      geometry = key;
-      rowsByRange.clear();
-      // 新的原生坐标未返回前，立即使用编辑器下划线，避免旧标注停留在换行前的位置。
-      marks.set([]);
-      measured.set([]);
-      fallback.set(true);
-    }
+    const rowsByRange = rows();
     let disposed = false;
     // 等行内标签排版完成，再读取每一行的范围。换行和窗口缩放会使旧坐标失效。
     const frame = requestAnimationFrame(() => {
@@ -190,16 +197,14 @@ export function SentenceAnalysisView(props: {
         .then((items) => {
           if (disposed) return;
           const visible = items.filter((item) => item.boxes.length);
-          fallback.set(!visible.length);
-          measured.set(visible);
+          const next = labelsVisible ? markSequence(visible, drawn) : [];
+          measurement.set({ items: visible, marks: next });
           if (!labelsVisible) return;
-          const next = markSequence(visible, drawn);
           const duration = next.reduce(
             (end, mark) => Math.max(end, mark.start + strokeDuration),
             0,
           );
           for (const mark of next) drawn.add(mark.span.id);
-          marks.set(next);
           if (animate && duration > 0) {
             clock.set(0);
             void clock.timing(duration, { duration, easing: 'linear' });
@@ -208,9 +213,7 @@ export function SentenceAnalysisView(props: {
         .catch(() => {
           // 取不到原生坐标时保留编辑器自带的下划线。
           if (disposed) return;
-          marks.set([]);
-          measured.set([]);
-          fallback.set(true);
+          measurement.set({ items: [], marks: [] });
         });
     });
     return () => {
@@ -286,7 +289,7 @@ export function SentenceAnalysisView(props: {
           decorations={sentenceDecorations(
             layout(),
             core(),
-            core() || fallback(),
+            core() || !measured().length,
           )}
           onHover={(event) => {
             const span = layout().at(event.offset);

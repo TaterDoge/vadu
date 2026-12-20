@@ -1,4 +1,12 @@
-import { cleanup, effect, keymap, lifecycle, signal, type ViewRef } from 'nsh';
+import {
+  cleanup,
+  effect,
+  keymap,
+  lifecycle,
+  signal,
+  untracked,
+  type ViewRef,
+} from 'nsh';
 
 import { toast } from '@/components/ui/toast';
 
@@ -162,7 +170,7 @@ export function useShortcutSettings() {
   effect(() => {
     if (lifecycle() !== 'active') {
       clearBlurCancellation();
-      if (recording()) cancel();
+      if (recording()) untracked(cancel);
     }
   });
 

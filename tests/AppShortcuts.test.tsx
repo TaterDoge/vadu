@@ -151,6 +151,41 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await app.waitFor('id:translation-source-language-popover >> label:搜索语言');
 });
 
+test('浮窗保留手动目标语言，修改默认语种才重置并用于下一次翻译', async () => {
+  const app = await openWindows({
+    storage: providerStorageWithKeys(provider('ready', '测试服务商')),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: { 'content-type': 'text/event-stream' },
+        body: translationBody('测试译文'),
+      },
+    },
+  });
+  const target = 'id:translation-language';
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.press('label:固定窗口');
+  await app.press(target);
+  await app.press(`${target}-popover >> text:日语`);
+  await app.waitFor(`${target} >> text:日语`);
+
+  await app.host.send('open-settings');
+  await app.press('id:second-target-language');
+  await app.press('id:second-target-language-popover >> text:韩语');
+  await app.waitFor('id:second-target-language >> text:韩语');
+  expect(app.shows(`${target} >> text:日语`)).toBe(true);
+  await app.press('id:default-target-language');
+  await app.press('id:default-target-language-popover >> text:简体中文');
+  await app.waitFor(`${target} >> text:简体中文`);
+  await app.host.send('open-translate');
+  await app.paste(input, { text: 'Hello, I would like to order a coffee.' });
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+  expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
+    'from English to Simplified Chinese',
+  );
+});
+
 test('切换朗读服务停止当前音频并更新浮窗原文和译文', async () => {
   const app = await openWindows({
     storage: providerStorageWithKeys(provider('ready', '测试服务商')),

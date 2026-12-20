@@ -11,10 +11,16 @@ nsh-core = "0.9"
 device_query = "=4.0.1"
 readmouse = "=0.2.1"
 macos-accessibility-client = "0.0.1"
-dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
+dispatch2 = { version = "0.3", default-features = false, features = [
+  "std",
+  "objc2",
+] }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "NSApplication",
+  "NSResponder",
   "NSRunningApplication",
+  "NSWindow",
   "NSWorkspace",
   "libc",
 ] }

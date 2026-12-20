@@ -2,20 +2,25 @@ import { cleanup, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Card, CardContent } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 
+import { dockBusy, dockFailed, dockSupported } from '../../../../app/dock';
 import {
   launchAtLoginSupported,
   readLaunchAtLogin,
   setLaunchAtLogin,
 } from '../../../../feature/launch-at-login';
 
-const unsupportedMessage = '开发宿主无法注册登录项，请在打包后的应用中使用。';
 const pendingMessage =
   '已提交登录项注册，需在「系统设置 > 通用 > 登录项」中允许后才生效。';
 const failedMessage = '无法修改登录项，请稍后重试。';
 
-export function LaunchAtLoginSettings() {
+export function ApplicationSettings(props: {
+  ready: boolean;
+  showDockIcon: boolean;
+  onShowDockIconChange: (visible: boolean) => void;
+}) {
   const enabled = signal(false);
   const pending = signal(false);
   const busy = signal(launchAtLoginSupported);
@@ -76,21 +81,14 @@ export function LaunchAtLoginSettings() {
     }
   }
 
-  const hint = () =>
-    !launchAtLoginSupported
-      ? unsupportedMessage
-      : pending()
-        ? pendingMessage
-        : '';
-
   return (
-    <View role="group" accessibilityLabel="启动" class="gap-3">
+    <View role="group" accessibilityLabel="应用" class="gap-3">
       <Text
         role="header"
         accessibilityLevel={2}
         class="text-sm font-semibold text-foreground"
       >
-        启动
+        应用
       </Text>
       <Card>
         <CardContent class="gap-2">
@@ -106,7 +104,7 @@ export function LaunchAtLoginSettings() {
               onCheckedChange={(checked) => void toggle(checked)}
             />
           </View>
-          <If when={hint() || error()}>
+          <If when={pending() || error()}>
             <Text
               testID="launch-at-login-hint"
               class={
@@ -115,8 +113,28 @@ export function LaunchAtLoginSettings() {
                   : 'text-xs leading-5 text-muted-foreground'
               }
             >
-              {error() || hint()}
+              {error() || pendingMessage}
             </Text>
+          </If>
+          <If when={dockSupported}>
+            <Separator />
+            <View class="flex-row items-center justify-between">
+              <Text class="text-sm text-foreground">显示程序坞图标</Text>
+              <Switch
+                testID="show-dock-icon"
+                size="sm"
+                accessibilityLabel="显示程序坞图标"
+                checked={props.showDockIcon}
+                disabled={!props.ready || dockBusy()}
+                invalid={dockFailed()}
+                onCheckedChange={props.onShowDockIconChange}
+              />
+            </View>
+            <If when={dockFailed()}>
+              <Text class="text-xs leading-5 text-destructive">
+                无法更新程序坞图标，请重试。
+              </Text>
+            </If>
           </If>
         </CardContent>
       </Card>

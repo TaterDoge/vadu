@@ -3,6 +3,41 @@ import { expect, open, test } from 'nsh/test';
 import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
 
+test('切换程序坞图标立即应用，设置窗口保持可见并能接收键盘输入', async () => {
+  const app = await open('../tests/fixtures/SettingsSidebar.tsx', {
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  const settings = 'id:translation-toolbar >> label:打开设置';
+  await app.waitFor(settings);
+  await app.press(settings);
+  const toggle = 'label:应用 >> id:show-dock-icon';
+  await app.waitFor(toggle);
+  await app.waitUntil(() => app.enabled(toggle));
+  expect(app.accessibility(toggle)?.checked).toBe('true');
+  await app.host.send('watch-dock-toggle');
+  for (const [index, visible] of [false, true, false].entries()) {
+    await app.press(toggle);
+    await app.waitUntil(
+      () =>
+        app.enabled(toggle) &&
+        app.accessibility(toggle)?.checked === String(visible),
+    );
+    // 等待失焦自动隐藏的判定结束，检查整个切换期间是否隐藏过。
+    await app.wait(300);
+    expect(app.storage()['dock-requests']).toBe(String(index + 1));
+    expect(app.storage()['settings-hidden']).toBe(undefined);
+    expect(app.window('main').state()?.visible).toBe(true);
+    expect(app.window('main').state()?.focused).toBe(true);
+    expect(
+      JSON.parse(app.storage()['vadu.config']).settings.general.showDockIcon,
+    ).toBe(visible);
+  }
+  await app.keyboard.press('cmd+w');
+  await app.waitUntil(() => app.window('main').state()?.visible === false);
+  await app.waitUntil(() => app.storage()['settings-hidden'] === 'true');
+});
+
 test('通用页保存划词开关、排除语言、最小长度和点击模式', async () => {
   const config = settingsDocument();
   const app = await open('../App.tsx', {

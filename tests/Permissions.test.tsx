@@ -6,6 +6,7 @@ const accessibilitySettings =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility';
 const screenRecordingSettings =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
+const retryHint = 'text:已请求授权。再次点击「前往设置」可直接打开系统设置。';
 const waitingHint = 'text:请在系统设置中开启权限，返回后会自动检测。';
 
 async function openPermissions(options: Parameters<typeof open>[1] = {}) {
@@ -20,7 +21,7 @@ async function openPermissions(options: Parameters<typeof open>[1] = {}) {
   return app;
 }
 
-test('权限中心统一管理辅助功能和屏幕录制授权', async () => {
+test('两项权限首次点击各自只请求授权，再次点击才打开对应设置并轮询', async () => {
   let accessibilityGranted = false;
   let screenRecordingGranted = false;
   let accessibilityRequests = 0;
@@ -52,6 +53,17 @@ test('权限中心统一管理辅助功能和屏幕录制授权', async () => {
   expect(app.shows('id:recheck-accessibility')).toBe(false);
 
   await app.press('id:open-accessibility-settings');
+  await app.waitFor(`id:permission-accessibility >> ${retryHint}`);
+  expect(app.openedUrls()).toEqual([]);
+  expect(accessibilityRequests).toBe(1);
+  expect(app.accessibility('id:open-accessibility-settings')?.busy).toBe(false);
+
+  await app.press('id:open-screen-recording-settings');
+  await app.waitFor(`id:permission-screen-recording >> ${retryHint}`);
+  expect(screenRecordingRequests).toBe(1);
+  expect(app.openedUrls()).toEqual([]);
+
+  await app.press('id:open-accessibility-settings');
   await app.waitFor('id:open-accessibility-settings >> text:等待授权');
   await app.waitFor(waitingHint);
   expect(accessibilityRequests).toBe(1);
@@ -77,6 +89,53 @@ test('权限中心统一管理辅助功能和屏幕录制授权', async () => {
   expect(app.shows('id:open-screen-recording-settings')).toBe(false);
   expect(app.shows('id:request-accessibility')).toBe(false);
   expect(app.shows('id:recheck-accessibility')).toBe(false);
+});
+
+test('新手引导请求过的权限在设置页直接打开系统设置', async () => {
+  let requests = 0;
+  const app = await openPermissions({
+    modules: {
+      'vadu-pointer': {
+        'Pointer.accessibilityGranted': false,
+        'Pointer.requestAccessibility': () => {
+          requests++;
+          return false;
+        },
+      },
+    },
+  });
+  await app.press('id:preview-onboarding');
+  await app.waitFor('id:onboarding');
+  await app.press('id:open-accessibility-settings');
+  await app.waitFor(retryHint);
+  expect(app.openedUrls()).toEqual([]);
+  await app.press('id:onboarding-skip');
+  await app.waitFor('id:settings-permissions-page');
+  await app.press('id:open-accessibility-settings');
+  await app.waitFor(waitingHint);
+  expect(requests).toBe(1);
+  expect(app.openedUrls()).toEqual([accessibilitySettings]);
+});
+
+test('首次请求后从系统提示返回，检测到授权后只显示已授权', async () => {
+  let granted = false;
+  const app = await openPermissions({
+    modules: {
+      'vadu-pointer': {
+        'Pointer.accessibilityGranted': () => granted,
+        'Pointer.requestAccessibility': false,
+      },
+    },
+  });
+  await app.press('id:open-accessibility-settings');
+  await app.waitFor(retryHint);
+  await app.window('main').pressClose();
+  granted = true;
+  await app.reopen();
+  await app.waitFor('id:permission-accessibility >> text:已授权');
+  expect(app.shows('id:open-accessibility-settings')).toBe(false);
+  expect(app.shows(retryHint)).toBe(false);
+  expect(app.openedUrls()).toEqual([]);
 });
 
 test('离开权限页后清理焦点监听，重新进入后只注册一次', async () => {
@@ -153,6 +212,8 @@ test('无法打开系统设置时提示手动前往，并结束等待', async ()
   await app.failOpenUrls(accessibilitySettings);
 
   await app.press('id:open-accessibility-settings');
+  await app.waitFor(retryHint);
+  await app.press('id:open-accessibility-settings');
   await app.waitFor(
     'text:无法打开系统设置，请手动前往“隐私与安全性 → 辅助功能”。',
   );
@@ -171,6 +232,8 @@ test('等待授权超时后恢复前往设置，不一直显示忙碌', async ()
     },
   });
   await app.waitFor('id:open-accessibility-settings');
+  await app.press('id:open-accessibility-settings');
+  await app.waitFor(retryHint);
   await app.press('id:open-accessibility-settings');
   await app.waitFor('id:open-accessibility-settings >> text:等待授权');
 

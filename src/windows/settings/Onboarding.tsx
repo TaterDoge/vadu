@@ -1,5 +1,4 @@
 import { effect, Image, Scroll, type ScrollRef, signal, Text, View } from 'nsh';
-import { currentWindow } from 'nsh/desktop';
 
 import appIcon from '@/assets/icon.png';
 import { Button } from '@/components/ui/button';
@@ -49,15 +48,9 @@ export function Onboarding(props: { preview: boolean; onExit: () => void }) {
   });
 
   // 权限页会把焦点交给系统设置，期间暂停失焦隐藏，并暂时回到普通层级避免遮挡。
-  const window = currentWindow();
   effect(() => {
     if (!permissionStep()) return;
-    const releaseFocus = holdSettingsFocus();
-    window.set({ level: 'normal' });
-    return () => {
-      window.set({ level: 'floating' });
-      releaseFocus();
-    };
+    return holdSettingsFocus();
   });
 
   async function exit() {

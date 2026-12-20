@@ -1,10 +1,10 @@
 # Vadu 架构
 
-[App.tsx](../App.tsx) 设置显式退出模式，初始化托盘、主题、快捷键和划词监听，处理系统重新打开应用与 `vadu://` 链接事件。NSH 管理桌面窗口和系统接口，TypeScript 组织业务流程，Rust 模块处理语言识别、模型协议、截图识别、指针定位和提示词导出。
+[App.tsx](../App.tsx) 设置显式退出模式，初始化托盘、主题、快捷键和划词监听，处理系统重新打开应用与 `vadu://` 链接事件。NSH 管理桌面窗口和系统接口，TypeScript 组织业务流程，Rust 模块处理语言识别、模型协议、截图识别、指针定位和备份文件保存。
 
 ## 窗口与输入
 
-设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。应用仅在首次创建配置后自动打开设置，若已进入翻译浮窗则保留浮窗焦点。后续启动保持静默。[SettingsWindow](../src/windows/settings/SettingsWindow.tsx) 按 `general.onboardingPending` 在全窗引导与侧栏常规设置之间切换；完成或跳过写入 false，开发构建的预览不修改该标记。引导按平台生成“权限（仅支持的平台）→全局快捷键→配置翻译服务”步骤，最后一步复用服务商工作区，至少启用一个带模型的翻译服务商才能完成。权限步骤暂停失焦隐藏并临时使用普通层级，退出步骤或卸载时恢复。关闭时隐藏窗口，保留当前分类。系统打开翻译链接时可能同时触发重新打开事件，根组件会短暂延后显示设置，避免设置窗口覆盖翻译浮窗。
+设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。应用仅在首次创建配置后自动打开设置，若已进入翻译浮窗则保留浮窗焦点。后续启动保持静默。[SettingsWindow](../src/windows/settings/SettingsWindow.tsx) 按 `general.onboardingPending` 在全窗引导与侧栏常规设置之间切换；完成或跳过写入 false，开发构建的预览不修改该标记。引导按平台生成“权限（仅支持的平台）→全局快捷键→配置翻译服务”步骤，最后一步复用服务商工作区，至少启用一个带模型的翻译服务商才能完成。权限步骤和备份文件对话框共用 `holdSettingsFocus`，暂停失焦隐藏并临时使用普通层级，最后一次释放后恢复浮动层级。macOS 设置窗口保留隐藏的原生标题栏，让文件面板附属于设置窗口，关闭时由系统把焦点交回父窗。关闭设置时隐藏窗口，保留当前分类。系统打开翻译链接时可能同时触发重新打开事件，根组件会短暂延后显示设置，避免设置窗口覆盖翻译浮窗。
 
 跨窗口调度集中在 `src/app/`。设置页通过[快捷键状态](../src/feature/settings/shortcuts/state.ts)读取注册结果并控制录入期间的暂停。
 
@@ -61,7 +61,9 @@
 
 工具模型默认关闭，`settings.utilityModel` 只保存 `{ profileId, model }` 或 `null`。服务商总开关 `enabled` 控制两种用途，`translationEnabled` 默认开启，仅控制翻译卡片、引导就绪和词典试查。保存时若所选模型失效、服务商停用、被删除或更改地址和协议，同步清空工具引用。分类前重新核对工具引用、地址、协议和绑定的密钥。见[工具模型架构图](./utility-model-architecture.html)。
 
-[提示词页](../src/windows/settings/pages/prompts/PromptsPage.tsx)负责列表与编辑器布局，[页面状态](../src/windows/settings/pages/prompts/use-prompts-page.ts)管理编辑、提交互斥和文件对话框。翻译、词典和长难句各自定义内置模板、默认 ID 和配置字段，共用[模板命令](../src/feature/settings/prompts/collection.ts)。模板 ID 仅在本集合内唯一。删除当前模板时恢复本集合的默认模板，删除其他模板时保留当前选择。批量导入仅用于翻译提示词。
+[提示词页](../src/windows/settings/pages/prompts/PromptsPage.tsx)负责列表与编辑器布局，[页面状态](../src/windows/settings/pages/prompts/use-prompts-page.ts)管理编辑和提交互斥。翻译、词典和长难句各自定义内置模板、默认 ID 和配置字段，共用[模板命令](../src/feature/settings/prompts/collection.ts)。模板 ID 仅在本集合内唯一。删除当前模板时恢复本集合的默认模板，删除其他模板时保留当前选择。
+
+[备份恢复](../src/feature/settings/backup/commands.ts) 在配置队列中读出完整设置，经 `encodeSettings` 导出。恢复时逐项核对解码后的字段与输入，拒绝缺失或错误数据。用户确认后在队列内重新检查本机受保护模块，单次写入 `vadu.config`。备份和恢复均不读写独立密钥。[WebDAV](../src/feature/settings/backup/webdav.ts) 通过 NSH `fetch` 对目录下的 `vadu-backup.json` 执行 PUT 或 GET，使用 Basic 认证，禁止跟随重定向，除本机回环地址外要求 HTTPS。地址和用户名仅在本次运行期间复用，密码只留在页面内存中。
 
 界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词、词典模板或长难句模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
@@ -71,6 +73,6 @@
 | Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。                                           |
 | 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                                                       |
 | 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                                                |
-| 系统下载目录                         | [提示词导出模块](../ext/vadu-prompt-export/src/lib.rs) 创建 `vadu-prompts.json`，重名时追加序号。导入时先校验整批模板，再生成新 ID 并追加。                                         |
+| 用户选择的 JSON 文件                 | [备份保存模块](../ext/vadu-backup/src/lib.rs) 使用 NSH `pick_save_path`，默认定位到文稿目录。JS 不能指定路径。仅在确认后写同目录临时文件并重命名。导入使用 `Picker.pickFiles`。     |
 
 应用 ID 决定数据目录。登录启动状态从系统登录项读取。macOS 程序坞图标由 `general.showDockIcon` 控制，默认显示。应用启动时恢复偏好，修改保存后立即切换 AppKit 激活策略。隐藏图标时，若应用在前台且有窗口持有键盘焦点，原生模块立即请求恢复激活，避免短暂失焦触发设置窗口自动隐藏。日志和错误报告应排除密钥、授权头、原文、译文和上游响应正文。磁盘恢复与网络断连的验证步骤见[开发指南](README.md)。

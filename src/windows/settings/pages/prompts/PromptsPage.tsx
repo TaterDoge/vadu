@@ -1,4 +1,4 @@
-import { Download, Eye, Plus, Upload } from 'lucide';
+import { Eye, Plus } from 'lucide';
 import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -62,26 +62,6 @@ export function PromptsPage() {
             </Text>
           </View>
           <View class="flex-row flex-wrap gap-2">
-            <If when={page.mode() === 'translation'}>
-              <Button
-                testID="prompt-import"
-                icon={Upload}
-                variant="ghost"
-                disabled={page.busy()}
-                onPress={() => void page.importPrompts()}
-              >
-                导入 JSON
-              </Button>
-              <Button
-                testID="prompt-export"
-                icon={Download}
-                variant="ghost"
-                disabled={page.busy()}
-                onPress={() => void page.exportPrompts()}
-              >
-                导出 JSON
-              </Button>
-            </If>
             <Button
               testID={page.section().addId}
               icon={Plus}

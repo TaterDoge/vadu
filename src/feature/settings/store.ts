@@ -31,7 +31,7 @@ async function persist(settings: AppSettings, protectedData: ProtectedData) {
 let queue: Promise<unknown> = Promise.resolve();
 
 export function withSettings<T>(
-  section: keyof AppSettings | null,
+  section: keyof AppSettings | 'all' | null,
   action: (
     settings: AppSettings,
     commit: () => Promise<void>,
@@ -41,6 +41,12 @@ export function withSettings<T>(
   const result = queue.then(async () => {
     const saved = await Storage.getItem(CONFIG_KEY);
     const { settings, protectedData } = decodeSettings(saved);
+    if (section === 'all' && Object.keys(protectedData).length) {
+      throw new SettingsError(
+        'INVALID_CONFIG',
+        '本地配置损坏，已保留原数据。请修复后再备份或恢复。',
+      );
+    }
     if (section && section in protectedData) {
       const name =
         section === 'profiles'

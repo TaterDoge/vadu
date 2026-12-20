@@ -8,10 +8,7 @@ import {
   defaultDictionarySettings,
   findDictionaryPrompt,
 } from '../src/feature/settings/dictionary/config';
-import {
-  builtinPrompts,
-  promptJsonLimit,
-} from '../src/feature/settings/prompts/config';
+import { builtinPrompts } from '../src/feature/settings/prompts/config';
 import {
   builtinSentencePrompts,
   defaultSentencePrompts,
@@ -234,93 +231,10 @@ test('矮窗口右侧面板可滚动正文，标题和保存按钮留在原位',
   await app.waitUntil(() => !app.shows(header));
 });
 
-test('文件选择器只请求一个 JSON，校验整批后追加并重新生成 ID', async () => {
+test('翻译提示词由统一备份管理', async () => {
   const app = await openPrompts();
-  const good = {
-    name: '技术',
-    systemPrompt: '保留术语。',
-    prompt: '{{input}}',
-  };
-  const encoder = new TextEncoder();
-  let json = JSON.stringify([good, { ...good, prompt: '{{webContent}}' }]);
-  app.onPick((request) => {
-    expect(request.kind).toBe('files');
-    expect(request.multiple).toBe(false);
-    expect(request.filters).toEqual([{ name: 'JSON', extensions: ['json'] }]);
-    expect(request.maxSize).toBe(promptJsonLimit * 4);
-    return [{ name: 'prompts.json', data: encoder.encode(json) }];
-  });
-  await app.press('id:prompt-import');
-  await app.waitFor('text:提示词含有不支持的变量。');
-  expect(saved(app).custom).toEqual([]);
-
-  json = JSON.stringify([good, { ...good, name: '另一条' }]);
-  await app.press('id:prompt-import');
-  await app.waitFor('label:编辑另一条');
-  await app.waitFor('id:prompt-toast >> text:已导入提示词。');
-  const { activeId, custom } = saved(app);
-  expect(custom[0].id).not.toBe(custom[1].id);
-  expect(activeId).toBe('standard');
-  expect(custom[0]).toMatchObject(good);
-  expect(custom[1]).toMatchObject({ ...good, name: '另一条' });
-});
-
-test('取消文件选择保持配置，过大的 JSON 显示错误', async () => {
-  const app = await openPrompts();
-  const storage = app.storage();
-  let picks = 0;
-  app.onPick(() => {
-    picks++;
-    return null;
-  });
-  await app.press('id:prompt-import');
-  await app.waitUntil(() => picks === 1 && app.enabled('id:prompt-import'));
-  expect(app.shows('id:prompt-sheet-header')).toBe(false);
-  expect(app.storage()).toEqual(storage);
-
-  app.onPick(() => [
-    { name: 'too-large.json', data: new Uint8Array(promptJsonLimit * 4 + 1) },
-  ]);
-  await app.press('id:prompt-import');
-  await app.waitFor('text:提示词 JSON 文件太大。');
-  expect(app.storage()).toEqual(storage);
-});
-
-test('导出文件只包含自定义模板，写入失败可重试', async () => {
-  let exported = '';
-  let writable = false;
-  let writes = 0;
-  const app = await openPrompts({
-    modules: {
-      'vadu-prompt-export': {
-        'PromptExport.write': (json: string) => {
-          writes++;
-          if (!writable) throw new Error('private path');
-          exported = json;
-          return 'vadu-prompts-2.json';
-        },
-      },
-    },
-  });
-  await app.press('id:prompt-export');
-  await app.waitFor(
-    'id:prompt-toast >> text:暂无可导出的自定义提示词，请先创建。',
-  );
-  expect(writes).toBe(0);
-  expect(app.enabled('id:prompt-add')).toBe(true);
-  await create(app, '技术文档');
-  await app.press('id:prompt-export');
-  await app.waitFor('text:无法保存提示词 JSON，请检查下载目录是否可写。');
-  expect(app.texts().join(' ')).not.toContain('private path');
-
-  writable = true;
-  await app.press('id:prompt-export');
-  await app.waitFor(
-    'id:prompt-toast >> text:已保存到下载目录：vadu-prompts-2.json',
-  );
-  expect(JSON.parse(exported)).toEqual([
-    { name: '技术文档', systemPrompt: '使用正式语气。', prompt: '{{input}}' },
-  ]);
+  expect(app.count('id:prompt-import')).toBe(0);
+  expect(app.count('id:prompt-export')).toBe(0);
 });
 
 test('保存失败时保留草稿和上次保存的配置', async () => {
@@ -344,20 +258,6 @@ test('保存失败时保留草稿和上次保存的配置', async () => {
   expect(app.enabled(save)).toBe(true);
   expect(app.storage()).toEqual(storage);
   expect(app.texts().join(' ')).not.toContain('private');
-});
-
-test('系统文件对话框期间挂起失焦隐藏，结束后恢复', async () => {
-  const { holdSettingsFocus, settingsFocusHeld } =
-    await import('../src/windows/settings/open');
-  expect(settingsFocusHeld()).toBe(false);
-  const release = holdSettingsFocus();
-  expect(settingsFocusHeld()).toBe(true);
-  const releaseAnother = holdSettingsFocus();
-  release();
-  release();
-  expect(settingsFocusHeld()).toBe(true);
-  releaseAnother();
-  expect(settingsFocusHeld()).toBe(false);
 });
 
 test('词典模板查找回退到日常模板', () => {

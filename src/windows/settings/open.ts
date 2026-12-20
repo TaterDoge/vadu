@@ -3,17 +3,26 @@ import { Window } from 'nsh/desktop';
 
 export const settingsOpen = signal(false);
 
-// 系统文件对话框等外部面板会让主窗失焦；挂起期间不因失焦隐藏窗口，
-// 否则附属在窗口上的对话框会被一起取消。
+// 系统面板打开期间暂停失焦隐藏，避免主窗隐藏连带取消面板。
+// 同时放下主窗，避免浮动层遮挡系统面板，最后一个面板结束后再恢复。
 let focusHolds = 0;
 
-export function holdSettingsFocus() {
+export function holdSettingsFocus({ restoreFocus = false } = {}) {
+  cancelPendingHide();
+  if (focusHolds === 0) Window.get('main')?.set({ level: 'normal' });
   focusHolds++;
   let released = false;
   return () => {
     if (released) return;
     released = true;
     focusHolds--;
+    if (focusHolds !== 0) return;
+    const main = Window.get('main');
+    main?.set({ level: 'floating' });
+    // 取消文件对话框后系统可能不归还焦点。仅聚焦仍可见的窗口，避免重开已关闭的设置。
+    if (!restoreFocus) return;
+    const state = main?.state();
+    if (state?.visible && !state.minimized) main?.focus();
   };
 }
 
@@ -33,7 +42,7 @@ function cancelPendingHide() {
 
 export function settingsFocusChanged(focused: boolean) {
   cancelPendingHide();
-  if (focused) return;
+  if (focused || settingsFocusHeld()) return;
   hideTimer = setTimeout(() => {
     hideTimer = undefined;
     if (settingsFocusHeld() || Window.get('main')?.state()?.focused) return;

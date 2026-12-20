@@ -92,6 +92,7 @@ export function ProviderKeyField(props: {
           </IconButton>
         </InputGroupAddon>
       </InputGroup>
+      <Text class={hintClass}>密钥在本机明文保存，不包含在配置备份中。</Text>
       <Text
         class={issue() ? 'text-xs text-destructive' : hintClass}
         accessibilityLiveRegion="polite"

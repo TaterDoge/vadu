@@ -774,6 +774,7 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   await app.type(keyInput, key);
   await app.keyboard.press('shift+tab');
   await app.waitFor('text:已保存 API Key');
+  expect(app.shows('text:密钥在本机明文保存，不包含在配置备份中。')).toBe(true);
   expect(app.value(keyInput)).toBe(key);
   expect(app.storage()['vadu.config']).not.toContain(key);
 

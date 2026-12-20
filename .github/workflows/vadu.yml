@@ -24,10 +24,6 @@ jobs:
             platform: windows-x86_64
             archive: nsh-windows-x86_64.zip
             sha256: 85f8fd4be215834b92863a0fe882bab6fd4a35873017730331e6d3f253d0b896
-          - os: ubuntu-24.04
-            platform: linux-x86_64
-            archive: nsh-linux-x86_64.tar.gz
-            sha256: 2db39dbf996459f477d34d7ab95e730ec4af1902965fd0b6cb9ea34bc1a18ed6
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -49,12 +45,6 @@ jobs:
         with:
           workspaces: .nsh/rust -> target
           key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', '.cargo/config.toml') }}
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev \
-            libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev xvfb xauth fonts-noto-cjk
       - name: Install NSH
         env:
           ARCHIVE: ${{ matrix.archive }}
@@ -75,13 +65,7 @@ jobs:
       - if: runner.os == 'macOS'
         run: bun fmt --check
       - run: nsh check
-      - name: Test
-        run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            xvfb-run -a nsh test
-          else
-            nsh test
-          fi
+      - run: nsh test
       - name: Package
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         run: |
@@ -89,23 +73,11 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             nsh package --target macos
             ditto -c -k --keepParent .nsh/out/vadu.app dist/vadu-macos-arm64.zip
-          elif [[ "$RUNNER_OS" == Linux ]]; then
-            tool="$RUNNER_TEMP/appimagetool"
-            curl -fsSL --retry 3 https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$tool"
-            echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  $tool" | sha256sum -c -
-            chmod +x "$tool"
-            export NSH_APPIMAGETOOL="$tool"
-            nsh package --target linux --format appimage
-            cp .nsh/out/vadu-x86_64.AppImage dist/vadu-linux-x86_64.AppImage
-            nsh package --target linux --format deb
-            cp .nsh/out/vadu_*.deb dist/vadu-linux-x86_64.deb
-            cp .nsh/out/vadu.tar.gz dist/vadu-linux-x86_64.tar.gz
-            dpkg-deb --info dist/*.deb
-            tar -tzf dist/*.tar.gz > "$RUNNER_TEMP/files"
-            grep -Fx 'vadu/vadu' "$RUNNER_TEMP/files"
+            python3 scripts/package-notices.py dist/*.zip
           else
             python scripts/package-windows.py
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
+            python scripts/package-notices.py dist/*.zip
           fi
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
@@ -130,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          files=(vadu-macos-arm64.zip vadu-windows-x86_64.zip vadu-linux-x86_64.{tar.gz,deb,AppImage})
+          files=(vadu-macos-arm64.zip vadu-windows-x86_64.zip)
           sha256sum "${files[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --prerelease --generate-notes --title "Vadu $GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt

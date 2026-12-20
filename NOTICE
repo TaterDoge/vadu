@@ -3,10 +3,10 @@ Source: https://github.com/0xPlaygrounds/rig
 MIT License, see assets/licenses/Rig-LICENSE.txt.
 
 readmouse 0.2.1 (modified macOS mouse location error handling)
-Copyright (c) 2019 segeljakt. MIT License, see vendor/readmouse/LICENSE.
+Copyright (c) 2019 segeljakt. MIT License, see assets/licenses/readmouse-LICENSE.txt.
 
 shadcn-nsh
-Copyright (c) 2026 Aning (MIT License, see LICENSE)
+Copyright (c) 2026 Aning (MIT License, see assets/licenses/shadcn-nsh-LICENSE.txt)
 
 This project adapts the shared UI layer of NSH (Native Shell):
 
@@ -124,3 +124,10 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
+
+NSH runtime and nsh-core (Apache-2.0)
+https://github.com/longbridge/nsh
+Lingua and its language models (Apache-2.0)
+https://github.com/pemistahl/lingua-rs
+Apache license text: assets/licenses/NSH-LICENSE-APACHE.txt
+RustO license text: assets/licenses/RustO-LICENSE.txt

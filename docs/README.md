@@ -57,9 +57,9 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 [工作流](../.github/workflows/vadu.yml) 在 PR 和推送到 `main` 时运行 macOS Apple Silicon、Windows x64 检查和测试，macOS 另做格式检查。升级 NSH 时同步更新下载版本与两个平台的 SHA-256。
 
 1. 保持 `nsh.json` 中的应用 ID `io.github.taterdoge.vadu` 稳定。修改 ID 后会切换数据目录，旧设置和凭据不会自动带入。确定 `version` 和 `build`，每次发新版递增构建号。
-2. 工作流进入默认分支后，打开 Actions → Vadu → Run workflow，选择 `main`。成功后从 Artifacts 下载并解压外层归档，在对应系统用内层 ZIP 做下方原生验收。手动运行不会创建 Release。公开仓库的构建产物可由登录用户下载。
-3. 确认本地 HEAD 对应已验收的提交。以 `version` 为 `0.1.0` 为例，运行 `git tag -a v0.1.0 -m 'Vadu 0.1.0'`，再运行 `git push origin v0.1.0`。推送 `v*` 标签会校验版本、重新测试并打包。两个平台均成功后创建 GitHub Release 草稿，附两个 ZIP 和 `SHA256SUMS.txt`。
-4. 在 Releases 编辑草稿，复验附件，补充更新说明、适用平台和已知限制。流水线未配置 Developer ID 签名、Apple 公证或 Windows 代码签名，用户可能遇到系统安全提示。试用版勾选 **Set as a pre-release**，确认后点击 **Publish release**。已公开版本有问题时用新版本修复，保留原标签。
+2. 工作流进入默认分支后，打开 Actions → Vadu → Run workflow，选择 `main`。成功后从 Artifacts 下载并解压外层归档，使用其中的 macOS DMG 或 Windows ZIP 做下方原生验收。手动运行不会创建 Release。公开仓库的构建产物可由登录用户下载。
+3. 确认本地 HEAD 对应已验收的提交。以 `version` 为 `0.1.0` 为例，运行 `git tag -a v0.1.0 -m 'Vadu 0.1.0'`，再运行 `git push origin v0.1.0`。推送 `v*` 标签会校验版本、重新测试并打包。两个平台均成功后创建 GitHub Release 草稿，附 `vadu-macos-arm64.dmg`、`vadu-windows-x86_64.zip` 和 `SHA256SUMS.txt`。
+4. 在 Releases 编辑草稿并复验附件。首版将 [v0.1.0 发布说明](releases/v0.1.0.md) 的 Markdown 正文粘贴到自动生成的 PR 摘要上方，核对适用平台和已知限制。流水线未配置 Developer ID 签名、Apple 公证或 Windows 代码签名，用户可能遇到系统安全提示。试用版勾选 **Set as a pre-release**，确认后点击 **Publish release**。已公开版本有问题时用新版本修复，保留原标签。
 
 ### 后续版本与数据兼容
 
@@ -71,16 +71,16 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 ## 打包与原生验收
 
-- macOS 运行 `python3 scripts/package-macos.py`。在 Apple Silicon 上，脚本会在 `.nsh/out/` 下生成 `vadu.app`、`vadu-macos-arm64.zip` 和 `vadu-macos-arm64.dmg`。脚本对应用使用临时签名，解压 ZIP 后检查签名，再用 ULMO 压缩生成 DMG。脚本会校验镜像、只读挂载并复查应用签名和「应用程序」链接，逐文件比对应用和许可声明，最后卸载镜像。脚本默认将 Rust 的 `runner` 编译优化等级设为 `z`，可用 `CARGO_PROFILE_RUNNER_OPT_LEVEL=3 python3 scripts/package-macos.py` 对比 NSH 默认优化等级。只需要应用目录时可运行 `nsh package --target macos --sign -`。
+- macOS 运行 `python3 scripts/package-macos.py`。在 Apple Silicon 上，脚本会在 `.nsh/out/` 下生成 `vadu.app`、`vadu-macos-arm64.zip` 和 `vadu-macos-arm64.dmg`。脚本将许可文件写入 `vadu.app/Contents/Resources/` 后重新进行临时签名，解压 ZIP 后检查签名，再用 ULMO 压缩生成 DMG。脚本会校验镜像、只读挂载并复查应用签名和「应用程序」链接，逐文件比对应用和许可声明，最后卸载镜像。脚本默认将 Rust 的 `runner` 编译优化等级设为 `z`，可用 `CARGO_PROFILE_RUNNER_OPT_LEVEL=3 python3 scripts/package-macos.py` 对比 NSH 默认优化等级。只需要应用目录时可运行 `nsh package --target macos --sign -`。
 - Windows 运行 `python3 scripts/package-windows.py`。[打包脚本](../scripts/package-windows.py) 核对压缩包内的协议注册信息，输出 `.nsh/out/vadu-windows.zip`。
 
-[macOS DMG 工作流](../.github/workflows/macos-dmg.yml) 支持手动运行和推送 `v*` 标签。通过检查和测试后，ZIP 和 DMG 会出现在该次运行的 Artifacts 中。公开分发前请核对 `nsh.json` 中的应用 ID。临时签名仅用于验证完整性，当前流程未配置 Developer ID 和 Apple 公证。
+[macOS DMG 工作流](../.github/workflows/macos-dmg.yml) 仅供手动测试，Artifacts 中包含 ZIP 和 DMG。推送 `v*` 标签时，由 Vadu 主工作流调用同一脚本，仅将 DMG 作为 macOS 安装包上传并计算校验值。公开分发前请核对 `nsh.json` 中的应用 ID。临时签名仅用于验证完整性，当前流程未配置 Developer ID 和 Apple 公证。
 
-macOS 上打开镜像，确认 `vadu.app` 和「应用程序」快捷方式可见。将应用拖到独立测试目录，弹出镜像后检查启动、设置侧栏和新手引导的图标。更换 `assets/icon.png` 后运行 `sips -Z 256 assets/icon.png --out assets/logo.png` 更新应用内图标，系统图标保留 1024 像素原图。
+macOS 上打开镜像，确认仅显示 `vadu.app` 和「应用程序」快捷方式。将应用拖到独立测试目录，弹出镜像后检查启动、设置侧栏和新手引导的图标。源图 `assets/icon.png` 保持 1024 像素透明 PNG。打包脚本为启动台和访达生成白底 `Launcher.icns`，运行中的程序坞使用透明 `AppIcon.icns`。
 
 在目标系统上用打包后的应用验证以下行为。
 
-1. **启动与恢复** 用全新配置启动，确认自动显示引导。中途退出后重启，确认保持静默，从托盘打开设置可再次进入引导。按平台顺序处理权限、录入快捷键，并新增或启用带模型的服务商（或跳过）后进入常规设置。再修改外观和快捷键，退出后重启。确认设置恢复，切换到其他应用后热键仍能唤起浮窗。开启登录启动后检查系统登录项与静默启动。macOS 下关闭「通用 → 应用 → 显示程序坞图标」，确认图标立即消失，重启后仍隐藏。从菜单栏打开设置并重新开启，确认图标立即恢复。两次切换时设置窗口均保持可见，切换后可直接用键盘操作。短暂的焦点闪烁见 [#96](https://github.com/TaterDoge/vadu/issues/96)。
+1. **启动与恢复** 用全新配置启动，确认自动显示引导。中途退出后重启，确认保持静默，从托盘打开设置可再次进入引导。按平台顺序处理权限、录入快捷键，并新增或启用带模型的服务商（或跳过）后进入常规设置。再修改外观和快捷键，退出后重启。确认设置恢复，切换到其他应用后热键仍能唤起浮窗。开启登录启动后检查系统登录项与静默启动。macOS 安装版首次普通启动时，即使开发宿主已完成引导也应显示引导。确认运行中的程序坞图标无额外底板，聚焦搜索和点击程序坞图标不会弹出设置。关闭「通用 → 应用 → 显示程序坞图标」，确认图标立即消失，重启后仍隐藏。从菜单栏打开设置并重新开启，确认图标立即恢复。两次切换时设置窗口均保持可见，切换后可直接用键盘操作。短暂的焦点闪烁见 [#96](https://github.com/TaterDoge/vadu/issues/96)。
 2. **链接与焦点** 分别在应用退出和运行时打开 `vadu://translate?text=Hello&target=zh-Hans`。确认只显示翻译浮窗，第二次提交替换原文。macOS 可用 `open 'vadu://translate?text=Hello&target=zh-Hans'`。
 3. **翻译与取消** 用测试文本同时请求两个服务商。停止一张卡片，确认另一张继续输出。隐藏再唤起浮窗检查进度。用可观察请求状态的测试服务检查取消后的断连时机和系统代理行为。在 macOS 其他应用中拖选文本，用快捷键带入选区，翻译进行中单击原应用一次，确认原应用获得键盘焦点并能直接输入，未置顶浮窗立即隐藏。重新唤起后确认翻译继续，置顶时单击原应用应能直接输入且浮窗保持可见。
 4. **词典** 在「提示词 → 词典」切换内置模板，检查 `branches` 的本地示例。复制模板，修改指令并选择模型试查，检查结果随指令变化。停止试查或关闭面板，确认请求取消且草稿未保存。缩窄窗口，检查字段说明和预览可滚动。在未启用工具模型时，分别用三种协议的模型提交 `你好`、`hello` 和 `你好，今天过得怎么样？`，检查每个模型在一次请求中选择词条或译文，卡片中不出现 JSON。提交含 `hello`、`你好` 和查词指令的多行列表，检查普通译文保留换行和缩进，重新生成时仍显示完整译文。查 `branches`，检查词形、释义、example、词源、近义词辨析、朗读与复制。用「今日」从日语目标切回英语后重新生成，检查中文词条和例句使用中文朗读、英语释义使用英语朗读。再手选日语为源语言，确认词条和例句使用日语朗读。切换到「编程英语」后重新生成，检查释义。关闭「单词自动查词」，重新生成同一单词，检查普通译文。重新开启后切换模型，检查词条恢复。让网关明确拒绝 JSON Schema，确认首次查词自动重试一次，同一模型再次查词只发送一次请求，切换模型后恢复结构化请求。检查鉴权失败和限流时没有重试。再提交整句，检查普通译文和排版。

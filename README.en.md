@@ -6,9 +6,9 @@ Vadu is a desktop translator built with NSH. Compare streaming translations from
 
 ## Install the preview
 
-The first preview targets Apple Silicon Macs and Windows x64. Check Releases for available assets. Verify the ZIP against `SHA256SUMS.txt` before opening it. Preview builds lack Apple Developer ID signing, notarization and Windows code signing. Your system may block them.
+The first preview targets Apple Silicon Macs and Windows x64. Check Releases for available assets. Verify the downloaded file against `SHA256SUMS.txt` before opening it. Preview builds lack Apple Developer ID signing, notarization and Windows code signing. Your system may block them.
 
-- On macOS, extract `vadu-macos-arm64.zip` and move `vadu.app` into Applications.
+- On macOS, open `vadu-macos-arm64.dmg`, drag `vadu.app` to Applications, then eject the disk image and launch Vadu from Applications.
 - On Windows, extract all of `vadu-windows-x86_64.zip` and run `vadu/vadu.exe` with its adjacent files intact.
 
 ## Get started

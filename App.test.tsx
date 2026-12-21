@@ -7,7 +7,7 @@ import { settingsDocument } from './tests/fixtures/settings-config';
 const versionSelector = `text:v${config.version}`;
 
 test('侧栏显示品牌与七个分类，切换时不显示公共标题与说明', async () => {
-  const app = await open('./App.tsx', {
+  const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
@@ -120,7 +120,7 @@ test('设置窗口失焦后隐藏，重新打开保留当前分类', async () =>
 });
 
 test('快捷键分类挂载独立页面，切换后不残留内容', async () => {
-  const app = await open('./App.tsx', {
+  const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
@@ -166,7 +166,7 @@ test('快捷键分类挂载独立页面，切换后不残留内容', async () =>
 });
 
 test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按钮均居中', async () => {
-  const app = await open('./App.tsx', {
+  const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 960,
     height: 800,
     platform: 'macos',
@@ -250,7 +250,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
 });
 
 test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
-  const app = await open('./App.tsx', {
+  const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
@@ -277,7 +277,7 @@ test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
 
 for (const reducedMotion of [false, true]) {
   test(`侧栏图标悬停不切页，重复悬停后仍可激活（减少动态效果：${reducedMotion}）`, async () => {
-    const app = await open('./App.tsx', {
+    const app = await open('./tests/fixtures/SettingsApp.tsx', {
       width: 1200,
       height: 800,
       platform: 'macos',
@@ -309,7 +309,7 @@ for (const reducedMotion of [false, true]) {
 }
 
 test('矮窗口可滚动侧栏，调整尺寸保留分类', async () => {
-  const app = await open('./App.tsx', {
+  const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',
@@ -325,7 +325,7 @@ test('矮窗口可滚动侧栏，调整尺寸保留分类', async () => {
 });
 
 test('通知位置跟随配置页和侧栏', async () => {
-  const app = await open('./App.tsx', {
+  const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 960,
     height: 800,
     platform: 'macos',

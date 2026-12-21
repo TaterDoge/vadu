@@ -33,13 +33,13 @@ function onboardingStorage(profiles: ProviderProfile[] = []) {
 }
 
 async function openOnboarding(options: OpenOptions = {}) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
     ...options,
   });
-  await app.reopen();
+  await app.host.send('open-settings');
   await app.waitFor('id:onboarding');
   return app;
 }
@@ -48,7 +48,7 @@ async function openSettings(
   storage: Record<string, string>,
   options: OpenOptions = {},
 ) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
@@ -57,7 +57,7 @@ async function openSettings(
   });
   await app.wait(200);
   expect(app.window('main').state()).toBeNull();
-  await app.reopen();
+  await app.host.send('open-settings');
   await app.waitFor('id:settings-sidebar');
   return app;
 }
@@ -74,7 +74,7 @@ async function goToProviderStep(app: Awaited<ReturnType<typeof open>>) {
 }
 
 test('全新配置首次启动自动弹出引导，第一步为 macOS 权限', async () => {
-  const app = await open('../App.tsx', { platform: 'macos' });
+  const app = await open('./fixtures/SettingsApp.tsx', { platform: 'macos' });
   await app.waitFor('id:onboarding');
   expect(app.window('main').state()).toMatchObject({
     visible: true,
@@ -108,7 +108,7 @@ test('关闭后重开仍停留在当前引导步骤', async () => {
   await app.window('main').pressClose();
   expect(app.window('main').state()?.visible).toBe(false);
 
-  await app.reopen();
+  await app.host.send('open-settings');
   await app.waitFor(shortcutInput);
   expect(app.shows('id:onboarding')).toBe(true);
   expect(app.shows('text:第 2 / 3 步')).toBe(true);
@@ -147,13 +147,13 @@ test('录入快捷键实时保存，取消不修改配置，重启后仍待引�
   await app.waitUntil(() => !app.shows(recordingTip));
   expect(app.storage()).toEqual(saved);
 
-  const restarted = await open('../App.tsx', {
+  const restarted = await open('./fixtures/SettingsApp.tsx', {
     platform: 'macos',
     storage: app.storage(),
   });
   await restarted.wait(200);
   expect(restarted.window('main').state()).toBeNull();
-  await restarted.reopen();
+  await restarted.host.send('open-settings');
   await restarted.waitFor('id:onboarding');
   await goToShortcutStep(restarted);
   expect(savedGeneral(restarted).onboardingPending).toBe(true);
@@ -382,7 +382,7 @@ test('权限步骤暂停失焦隐藏，进入下一步后恢复', async () => {
   await app.wait(200);
   expect(main.state()).toMatchObject({ visible: true, focused: false });
 
-  await app.reopen();
+  await app.host.send('open-settings');
   await app.waitUntil(() => main.state()?.focused === true);
   await app.press('id:onboarding-next');
   await app.waitFor(shortcutInput);
@@ -425,4 +425,69 @@ test('存储配额不足时提示错误并进入设置，保留待引导标记',
   expect(app.shows('id:onboarding')).toBe(false);
   expect(app.storage()).toEqual(storage);
   expect(savedGeneral(app).onboardingPending).toBe(true);
+});
+
+const packagedModules = {
+  nsh: { appInfo: () => ({ development: false }) },
+  'vadu-pointer': { 'Dock.useBundleIcon': () => true },
+};
+
+test('macOS 安装版首次启动独立引导，跳过后重启和聚焦搜索均保持静默', async () => {
+  const config = JSON.stringify(settingsDocument());
+  const options = {
+    platform: 'macos' as const,
+    modules: packagedModules,
+    clock: {},
+  };
+  const app = await open('../App.tsx', {
+    ...options,
+    storage: { 'vadu.config': config },
+  });
+  await app.reopen();
+  await app.waitFor('id:onboarding');
+  await app.press('id:onboarding-skip');
+  await app.waitFor('id:settings-sidebar');
+  expect(app.storage()['vadu.config']).toBe(config);
+  await app.window('main').pressClose();
+  await app.reopen();
+  await app.wait(200);
+  expect(app.window('main').state()?.visible).toBe(false);
+  const restart = await open('./fixtures/SettingsApp.tsx', {
+    ...options,
+    storage: app.storage(),
+  });
+  await restart.wait(200);
+  await restart.reopen();
+  await restart.wait(200);
+  expect(restart.window('main').state()).toBeNull();
+  await restart.host.send('open-settings');
+  await restart.waitFor('id:settings-sidebar');
+});
+
+test('macOS 安装版首次通过链接启动保留翻译浮窗，普通启动仍显示引导', async () => {
+  const options = {
+    platform: 'macos' as const,
+    modules: packagedModules,
+    clock: {},
+  };
+  const app = await open('../App.tsx', {
+    ...options,
+    urlScheme: 'vadu://translate?text=hello',
+  });
+  await app.waitFor('id:translation-source-input');
+  await app.wait(200);
+  expect(app.window('main').state()).toBeNull();
+  const restart = await open('../App.tsx', {
+    ...options,
+    storage: app.storage(),
+  });
+  await restart.waitFor('id:onboarding');
+  const resume = await open('./fixtures/SettingsApp.tsx', {
+    ...options,
+    storage: restart.storage(),
+  });
+  await resume.wait(200);
+  expect(resume.window('main').state()).toBeNull();
+  await resume.host.send('open-settings');
+  await resume.waitFor('id:onboarding');
 });

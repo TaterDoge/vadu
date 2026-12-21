@@ -40,7 +40,7 @@ test('切换程序坞图标立即应用，设置窗口保持可见并能接收�
 
 test('通用页保存划词开关、排除语言、最小长度和点击模式', async () => {
   const config = settingsDocument();
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
@@ -110,7 +110,7 @@ test('切换默认目标语言同步排除语言，第二目标语言单独保�
     defaultTargetLanguage: 'zh-Hans',
     selectionExcludedLanguage: 'zh-Hans',
   };
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
@@ -137,7 +137,7 @@ test('切换默认目标语言同步排除语言，第二目标语言单独保�
 });
 
 test('通用页语言列表可搜索、键盘选择和空状态', async () => {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
@@ -183,7 +183,7 @@ test('通用页语言列表可搜索、键盘选择和空状态', async () => {
 });
 
 test('通用页保存浮窗位置', async () => {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',

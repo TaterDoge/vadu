@@ -16,9 +16,9 @@ import { WindowResizeEdges } from '@/components/ui/title-bar';
 import { Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
-import { Settings } from '../../feature/settings';
 import { toastPositions } from '../../feature/settings/appearance/config';
 import { themePreferences } from '../../feature/settings/appearance/theme';
+import { onboardingPending } from './first-launch';
 import { Onboarding } from './Onboarding';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
@@ -103,8 +103,6 @@ export function SettingsWindow() {
   const previewing = signal(false);
   const dismissed = signal(false);
 
-  const onboardingPending = () =>
-    Settings.current()?.general.onboardingPending ?? false;
   const showOnboarding = () =>
     previewing() || (!dismissed() && onboardingPending());
   const position = computed(() =>

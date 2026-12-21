@@ -42,7 +42,7 @@ const seeded = providerStorage(...profiles);
 const seededWithKeys = providerStorageWithKeys(...profiles);
 
 async function openProviders(options: OpenOptions = {}) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     platform: 'macos',
     width: 960,
     height: 620,
@@ -1302,7 +1302,7 @@ test('服务商深浅配色可读，缩小窗口后列表滚动不影响搜索�
 
 test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () => {
   const key = 'fake-test-key';
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     platform: 'macos',
     width: 960,
     height: 800,

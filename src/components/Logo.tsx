@@ -1,6 +1,6 @@
 import { appInfo, Image, Text, View } from 'nsh';
 
-import appIcon from '@/assets/logo.png';
+import appIcon from '@/assets/icon.png';
 
 function Version(props: { updateAvailable: boolean }) {
   const { version } = appInfo();

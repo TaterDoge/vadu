@@ -12,11 +12,14 @@ type Modules = NonNullable<Parameters<typeof open>[1]>['modules'];
 type ModuleStubs = NonNullable<Modules>[string];
 
 async function openGeneral(modules: Modules) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
-    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+    storage: {
+      'vadu.config': JSON.stringify(settingsDocument()),
+      'vadu.macOnboarding': 'done',
+    },
     modules,
   });
   await reopenSettings(app);
@@ -80,7 +83,10 @@ test('重新显示设置窗口时重新读取系统登录项状态', async () =>
     width: 960,
     height: 620,
     platform: 'macos',
-    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+    storage: {
+      'vadu.config': JSON.stringify(settingsDocument()),
+      'vadu.macOnboarding': 'done',
+    },
     modules: releaseModules({
       'Application.launchAtLogin': () => enabled,
     }),

@@ -1,7 +1,7 @@
 import { effect, host, Storage } from 'nsh';
 import { Window } from 'nsh/desktop';
 
-import '../../App';
+import './SettingsApp';
 import { dockBusy } from '../../src/app/dock';
 import { openTranslateWindow } from '../../src/windows/translate/open';
 

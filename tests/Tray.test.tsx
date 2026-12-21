@@ -4,20 +4,23 @@ import { reopenSettings } from './fixtures/reopen-settings';
 import { settingsDocument } from './fixtures/settings-config';
 
 test('设置窗口快速重开时取消上次失焦的延迟隐藏', async () => {
-  const app = await open('../App.tsx', { platform: 'macos', clock: {} });
+  const app = await open('./fixtures/SettingsApp.tsx', {
+    platform: 'macos',
+    clock: {},
+  });
   const main = app.window('main');
   await reopenSettings(app);
   await main.pressClose();
   expect(main.state()?.visible).toBe(false);
 
-  await app.reopen();
+  await app.host.send('open-settings');
   // 让重开请求和上次失焦的隐藏检查在同一帧到期。
   await app.clock!.fastForward(150);
   expect(main.state()).toMatchObject({ visible: true, focused: true });
 });
 
-test('已有配置启动不显示设置窗口，重新打开或托盘聚焦后保留分类', async () => {
-  const app = await open('../App.tsx', {
+test('已有配置启动不显示设置窗口，托盘聚焦后保留分类', async () => {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',

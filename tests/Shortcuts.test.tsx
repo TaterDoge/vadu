@@ -11,7 +11,7 @@ const enabled = 'id:shortcut-toggle-translate-enabled';
 const emptyInput = `${toggle} >> text:点击录入`;
 
 async function openShortcuts(options: OpenOptions = {}) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 1200,
     height: 800,
     platform: 'macos',

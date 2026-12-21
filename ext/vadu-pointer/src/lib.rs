@@ -70,6 +70,41 @@ pub struct Dock;
 
 #[module]
 impl Dock {
+    /// 直接采用包内透明图像，避免系统对静态应用图标添加底板。
+    pub async fn use_bundle_icon() -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            use objc2::AnyThread;
+            use objc2_app_kit::{NSApplication, NSImage};
+            use objc2_foundation::{NSBundle, ns_string};
+            unsafe extern "C" {
+                static NSApp: *mut NSApplication;
+            }
+            if unsafe { NSApp.is_null() } {
+                return false;
+            }
+            dispatch2::run_on_main(|mtm| {
+                let Some(path) = NSBundle::mainBundle()
+                    .pathForResource_ofType(Some(ns_string!("AppIcon")), Some(ns_string!("icns")))
+                else {
+                    return false;
+                };
+                let Some(image) = NSImage::initWithContentsOfFile(NSImage::alloc(), &path) else {
+                    return false;
+                };
+                // 图像来自当前应用的资源，AppKit 仅在主线程更新图标。
+                unsafe {
+                    NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&image))
+                };
+                true
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
     /// 切换应用激活策略，返回系统是否接受变更。
     pub async fn set_visible(visible: bool) -> bool {
         #[cfg(target_os = "macos")]

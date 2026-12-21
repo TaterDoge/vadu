@@ -280,7 +280,11 @@ export function Home() {
         </div>
       </section>
       <section className="scenery mx-auto mb-20 max-w-6xl px-6 py-20 text-center sm:rounded-[36px]">
-        <img className="mx-auto mb-4 w-20" src="./vadu-transparent.png" alt="" />
+        <img
+          className="mx-auto mb-4 w-20"
+          src="./vadu-transparent.png"
+          alt=""
+        />
         <h2>开始你的第一次翻译</h2>
         <Link to="/docs/install" className="cta mt-7">
           安装 Vadu <ArrowRight size={18} />

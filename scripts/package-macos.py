@@ -29,9 +29,16 @@ def main():
         archive = stage / f'{name}.zip'
         image = stage / f'{name}.dmg'
         root = stage / 'volume'
+        # 系统静态图标使用白底，保留 NSH 生成的透明 AppIcon.icns 供运行时使用。
+        icons = stage / 'Launcher.iconset'
+        resources = app / 'Contents/Resources'
+        run('swift', 'scripts/macos-launcher-icon.swift', 'assets/icon.png', icons)
+        run('iconutil', '-c', 'icns', icons, '-o', resources / 'Launcher.icns')
+        run('plutil', '-replace', 'CFBundleIconFile', '-string', 'Launcher', app / 'Contents/Info.plist')
+        # 将许可随应用安装，资源变动后重新签名，再生成 ZIP 和 DMG。
+        run(sys.executable, 'scripts/package-notices.py', app)
+        run('codesign', '--force', '--sign', '-', app)
         run('ditto', '-c', '-k', '--norsrc', '--keepParent', app, archive)
-        run(sys.executable, 'scripts/package-notices.py', archive)
-        # 从实际分发的 ZIP 制作镜像，两种格式共用签名应用和全部许可声明。
         run('ditto', '-xk', archive, root)
         run('codesign', '--verify', '--deep', '--strict', root / app.name)
         (root / 'Applications').symlink_to('/Applications')
@@ -43,6 +50,14 @@ def main():
         run('hdiutil', 'attach', '-quiet', '-readonly', '-nobrowse', '-mountpoint', mount, image)
         try:
             run('codesign', '--verify', '--deep', '--strict', mount / app.name)
+            visible = {p.name for p in mount.iterdir() if not p.name.startswith('.')}
+            if visible != {app.name, 'Applications'}:
+                raise ValueError(f'DMG 根目录展示项目异常：{sorted(visible)}')
+            resources = mount / app.name / 'Contents/Resources'
+            for path in ('Launcher.icns', 'AppIcon.icns', 'LICENSE', 'NOTICE',
+                         'assets/licenses/Rust-dependencies.txt'):
+                if not (resources / path).stat().st_size:
+                    raise ValueError(f'应用内资源为空：{path}')
             if os.readlink(mount / 'Applications') != '/Applications':
                 raise ValueError('DMG 中的应用程序目录链接无效')
             for path in root.iterdir():

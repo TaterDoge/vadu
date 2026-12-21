@@ -1,4 +1,4 @@
-"""Keep notices beside the app without modifying the macOS bundle."""
+"""Bundle notices in macOS app resources or beside the Windows app."""
 import os
 import subprocess
 import sys
@@ -32,12 +32,20 @@ def rust_notices(platform):
 
 
 if __name__ == '__main__':
-    archive_path = Path(sys.argv[1])
-    platform = {'vadu-macos-arm64.zip': 'macos', 'vadu-windows-x86_64.zip': 'windows'}[archive_path.name]
+    target = Path(sys.argv[1])
+    platform = {'vadu.app': 'macos', 'vadu-windows-x86_64.zip': 'windows'}[target.name]
     notices = ''.join(rust_notices(platform))
-    with ZipFile(archive_path, 'a', compression=ZIP_DEFLATED) as archive:
-        expected = 'vadu.app/Contents/MacOS/vadu' if platform == 'macos' else 'vadu/vadu.exe'
-        archive.getinfo(expected)
-        for path in [Path('LICENSE'), Path('NOTICE'), *sorted(Path('assets/licenses').glob('*.txt'))]:
-            archive.write(path, path.as_posix())
-        archive.writestr('assets/licenses/Rust-dependencies.txt', notices)
+    files = [Path('LICENSE'), Path('NOTICE'), *sorted(Path('assets/licenses').glob('*.txt'))]
+    inventory = 'assets/licenses/Rust-dependencies.txt'
+    if platform == 'macos':
+        resources = target / 'Contents/Resources'
+        (resources / 'assets/licenses').mkdir(parents=True, exist_ok=True)
+        for path in files:
+            (resources / path).write_bytes(path.read_bytes())
+        (resources / inventory).write_text(notices, encoding='utf-8')
+    else:
+        with ZipFile(target, 'a', compression=ZIP_DEFLATED) as archive:
+            archive.getinfo('vadu/vadu.exe')
+            for path in files:
+                archive.write(path, path.as_posix())
+            archive.writestr(inventory, notices)

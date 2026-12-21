@@ -1,4 +1,4 @@
-import { computed, effect, platform, signal, untracked } from 'nsh';
+import { appInfo, computed, effect, platform, signal, untracked } from 'nsh';
 import { Dock } from 'vadu-pointer';
 
 import { Settings } from '../feature/settings';
@@ -10,6 +10,7 @@ export const dockFailed = () => status() === 'failed';
 
 export function setupDock() {
   if (!dockSupported) return;
+  if (!appInfo().development) void Dock.useBundleIcon().catch(() => {});
   const visible = computed(
     () => Settings.current()?.general.showDockIcon ?? true,
   );

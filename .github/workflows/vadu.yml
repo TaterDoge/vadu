@@ -75,11 +75,8 @@ jobs:
         run: |
           mkdir dist
           if [[ "$RUNNER_OS" == macOS ]]; then
-            nsh package --target macos --sign -
-            ditto -c -k --keepParent .nsh/out/vadu.app dist/vadu-macos-arm64.zip
-            python3 scripts/package-notices.py dist/*.zip
-            ditto -xk dist/vadu-macos-arm64.zip "$RUNNER_TEMP/verify"
-            codesign --verify --deep --strict "$RUNNER_TEMP/verify/vadu.app"
+            python3 scripts/package-macos.py
+            cp .nsh/out/vadu-macos-arm64.dmg dist/
           else
             python scripts/package-windows.py
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
@@ -108,7 +105,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          files=(vadu-macos-arm64.zip vadu-windows-x86_64.zip)
+          files=(vadu-macos-arm64.dmg vadu-windows-x86_64.zip)
           sha256sum "${files[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --prerelease --generate-notes --title "Vadu $GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt

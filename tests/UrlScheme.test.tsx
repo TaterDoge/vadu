@@ -73,7 +73,7 @@ test('冷启动接收原文与目标语言，运行中复用浮窗并替换翻�
   expect(app.storage()).toEqual(storage);
 });
 
-test('链接附带的重新打开事件保留翻译浮窗，单独重新打开仍显示设置', async () => {
+test('链接附带的重新打开事件保留翻译浮窗，macOS 单独重新打开也不显示设置', async () => {
   const app = await openVadu();
   const main = app.window('main');
   const window = app.window('translate');
@@ -92,7 +92,8 @@ test('链接附带的重新打开事件保留翻译浮窗，单独重新打开�
   expect(window.state()).toMatchObject({ visible: true, focused: true });
 
   await app.reopen();
-  await app.waitUntil(() => main.state()?.focused === true);
+  await app.wait(150);
+  expect(main.state()).toBeNull();
 });
 
 test('无效链接忽略，未登记的目标语种沿用通用设置', async () => {

@@ -10,7 +10,7 @@ const retryHint = 'text:已请求授权。再次点击「前往设置」可直�
 const waitingHint = 'text:请在系统设置中开启权限，返回后会自动检测。';
 
 async function openPermissions(options: Parameters<typeof open>[1] = {}) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
     platform: 'macos',
@@ -131,7 +131,7 @@ test('首次请求后从系统提示返回，检测到授权后只显示已授�
   await app.waitFor(retryHint);
   await app.window('main').pressClose();
   granted = true;
-  await app.reopen();
+  await app.host.send('open-settings');
   await app.waitFor('id:permission-accessibility >> text:已授权');
   expect(app.shows('id:open-accessibility-settings')).toBe(false);
   expect(app.shows(retryHint)).toBe(false);
@@ -157,7 +157,7 @@ test('离开权限页后清理焦点监听，重新进入后只注册一次', as
   await app.waitFor('id:permission-accessibility >> text:已授权');
   const beforeFocus = checks;
   await app.window('main').pressClose();
-  await app.reopen();
+  await app.host.send('open-settings');
   await app.waitUntil(() => checks > beforeFocus);
   await app.wait(50);
   expect(checks - beforeFocus).toBe(1);

@@ -859,7 +859,7 @@ test('校验失败不阻塞后续保存队列', async () => {
 
 test('意外读取异常显示安全提示，禁用编辑且不覆盖数据', async () => {
   const storage = { unrelated: 'retained' };
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     platform: 'macos',
     storage,
     modules: {

@@ -4,7 +4,7 @@
 
 ## 窗口与输入
 
-设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。应用仅在首次创建配置后自动打开设置，若已进入翻译浮窗则保留浮窗焦点。后续启动保持静默。[SettingsWindow](../src/windows/settings/SettingsWindow.tsx) 按 `general.onboardingPending` 在全窗引导与侧栏常规设置之间切换；完成或跳过写入 false，开发构建的预览不修改该标记。引导按平台生成“权限（仅支持的平台）→全局快捷键→配置翻译服务”步骤，最后一步复用服务商工作区，至少启用一个带模型的翻译服务商才能完成。权限步骤和备份文件对话框共用 `holdSettingsFocus`，暂停失焦隐藏并临时使用普通层级，最后一次释放后恢复浮动层级。macOS 设置窗口保留隐藏的原生标题栏，让文件面板附属于设置窗口，关闭时由系统把焦点交回父窗。关闭设置时隐藏窗口，保留当前分类。系统打开翻译链接时可能同时触发重新打开事件，根组件会短暂延后显示设置，避免设置窗口覆盖翻译浮窗。
+设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。macOS 安装版独立使用本机 Storage 键 `vadu.macOnboarding`。缺失时首次普通启动自动展示引导，展示后记录 `pending`，完成或跳过写入 `done`。从链接启动时优先打开翻译浮窗，保留首次展示机会。中途退出后静默启动，用户可从菜单栏继续。其他构建首次创建配置时展示引导，由 `general.onboardingPending` 控制。[SettingsWindow](../src/windows/settings/SettingsWindow.tsx) 根据引导状态切换全窗引导与侧栏设置。引导按平台生成“权限（仅支持的平台）→全局快捷键→配置翻译服务”步骤，最后一步复用服务商工作区，至少启用一个带模型的翻译服务商才能完成。权限步骤和备份文件对话框共用 `holdSettingsFocus`，暂停失焦隐藏并临时使用普通层级，最后一次释放后恢复浮动层级。macOS 设置窗口保留隐藏的原生标题栏，让文件面板附属于设置窗口，关闭时由系统把焦点交回父窗。关闭设置时隐藏窗口，保留当前分类。macOS 的聚焦搜索与程序坞共用 `reopen` 事件，均不打开设置。其他平台延迟处理 `reopen`，避免设置窗口覆盖链接唤起的翻译浮窗。
 
 跨窗口调度集中在 `src/app/`。设置页通过[快捷键状态](../src/feature/settings/shortcuts/state.ts)读取注册结果并控制录入期间的暂停。
 

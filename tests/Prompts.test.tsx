@@ -63,7 +63,7 @@ function savedDictionary(app: Awaited<ReturnType<typeof openPrompts>>) {
 }
 
 async function openPrompts(options: Parameters<typeof open>[1] = {}) {
-  const app = await open('../App.tsx', {
+  const app = await open('./fixtures/SettingsApp.tsx', {
     platform: 'macos',
     width: 960,
     height: 620,

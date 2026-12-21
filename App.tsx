@@ -7,6 +7,7 @@ import { setupTray } from './src/app/tray';
 import { Settings } from './src/feature/settings';
 import { setupTheme } from './src/feature/settings/appearance/theme';
 import { setupSelectionTranslation } from './src/windows/selection/SelectionIcon';
+import { shouldIntroduce } from './src/windows/settings/first-launch';
 import {
   hideSettings,
   openSettings,
@@ -26,11 +27,10 @@ function App() {
   let openingLink = false;
 
   // NSH 打开链接时也会投递 reopen，两个事件的顺序因平台而异。
-  // 登录项启动不派发 reopen。
-  // shortcut: 被 NSH 拒绝的链接只剩 reopen，待上游提供事件来源后按来源区分。
+  // macOS 的聚焦搜索和程序坞共用 reopen，均不主动弹出设置。
   cleanup(
     Application.on('reopen', () => {
-      if (openingLink) return;
+      if (macOS || openingLink) return;
       clearTimeout(reopenTimer);
       reopenTimer = setTimeout(openSettings, linkReopenDelay);
     }),
@@ -50,15 +50,21 @@ function App() {
   setupTray();
   setupDock();
   setupTheme();
-  // 仅创建配置的这次启动主动弹窗，未完成引导的后续启动仍保持静默。
+  let created = false;
   const settings = Settings.load(() => {
-    if (openingLink || reopenTimer !== undefined) return;
-    reopenTimer = setTimeout(() => {
-      if (settingsOpen() || Window.get(translateWindowId)?.state()?.visible)
-        return;
-      openSettings();
-    }, linkReopenDelay);
+    created = true;
   });
+  void settings
+    .then(async () => {
+      if (!(await shouldIntroduce(created))) return;
+      if (openingLink || reopenTimer !== undefined) return;
+      reopenTimer = setTimeout(() => {
+        if (settingsOpen() || Window.get(translateWindowId)?.state()?.visible)
+          return;
+        openSettings();
+      }, linkReopenDelay);
+    })
+    .catch(() => {});
   setupShortcuts(settings);
   setupSelectionTranslation();
 

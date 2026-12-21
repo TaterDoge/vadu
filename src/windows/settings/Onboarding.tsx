@@ -1,11 +1,12 @@
 import { effect, Image, Scroll, type ScrollRef, signal, Text, View } from 'nsh';
 
-import appIcon from '@/assets/logo.png';
+import appIcon from '@/assets/icon.png';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { colors } from '@/lib/ui/theme';
 
 import { Settings, settingsErrorMessage } from '../../feature/settings';
+import { finishOnboarding, onboardingShown } from './first-launch';
 import { holdSettingsFocus } from './open';
 import { supportedPermissions } from './pages/permissions/permission-definitions';
 import { PermissionPanel } from './pages/permissions/PermissionPanel';
@@ -24,6 +25,7 @@ const stepIndexes = steps.map((_, index) => index);
 const toastId = 'onboarding-toast';
 
 export function Onboarding(props: { preview: boolean; onExit: () => void }) {
+  if (!props.preview) onboardingShown();
   const step = signal(0);
   const saving = signal(false);
   let scroll: ScrollRef | undefined;
@@ -58,7 +60,7 @@ export function Onboarding(props: { preview: boolean; onExit: () => void }) {
     if (!props.preview) {
       saving.set(true);
       try {
-        await Settings.setGeneral({ onboardingPending: false });
+        await finishOnboarding();
       } catch (cause) {
         toast.error(
           settingsErrorMessage(

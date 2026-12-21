@@ -4,6 +4,21 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+nsh-core = "0.9"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSArray",
+  "NSDictionary",
+  "NSString",
+  "NSValue",
+] }
+objc2-natural-language = { version = "0.3.2", default-features = false, features = ["std", "NLLanguage", "NLLanguageRecognizer"] }
+unicode-script = "0.5"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
 lingua = { version = "1.8.0", default-features = false, features = [
   "chinese",
   "english",
@@ -13,4 +28,3 @@ lingua = { version = "1.8.0", default-features = false, features = [
   "korean",
   "spanish",
 ] }
-nsh-core = "0.9"

@@ -1,6 +1,6 @@
 import { effect, Image, Scroll, type ScrollRef, signal, Text, View } from 'nsh';
 
-import appIcon from '@/assets/icon.png';
+import appIcon from '@/assets/logo.png';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { colors } from '@/lib/ui/theme';

@@ -152,6 +152,7 @@ test('OCR 原文是默认目标语言时使用第二目标语言', async () => {
       },
     },
   });
+  await app.host.send('set-text', 'This is an English OCR sentence.');
   await app.press('id:ocr-translate');
   await app.waitUntil(() => app.requests().length > 0);
   expect(app.shows('text:德语')).toBe(true);
@@ -170,7 +171,7 @@ test('OCR 原文是第二目标语言时使用默认目标语言', async () => {
       },
     },
   });
-  await app.host.send('set-text', 'Hello OCR');
+  await app.host.send('set-text', 'This is an English OCR sentence.');
   await app.press('id:ocr-translate');
   await app.waitUntil(() => app.requests().length > 0);
   expect(app.shows('text:简体中文')).toBe(true);

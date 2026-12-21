@@ -701,6 +701,7 @@ for (const api of llmResponses) {
     const anthropic = api.protocol === 'anthropic-messages';
     const nextPage = `${api.modelsUrl}?after_id=z-other-model`;
     const app = await openProviders({
+      clock: {},
       height: 940,
       storage: providerStorageWithKeys(
         provider('1', '测试', {

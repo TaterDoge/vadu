@@ -4,6 +4,10 @@
 
 Vadu 是基于 NSH 的桌面翻译应用。你可以在浮窗里输入原文、在其他应用中划词，或框选屏幕上的文字。Vadu 会把同一段原文发给已启用、参与浮窗翻译且配置完整的服务商，在独立卡片中逐步显示各自的译文。
 
+<p align="center">
+  <img src="assets/vadu-readme-hero.png" alt="Vadu 桌面翻译应用介绍图" />
+</p>
+
 ## 下载与使用前须知
 
 首个测试版面向 macOS Apple Silicon 与 Windows x64，实际可下载版本以 Releases 的附件为准。初期构建未配置正式代码签名或 Apple 公证。macOS 支持划词翻译，截图 OCR 在本机执行。

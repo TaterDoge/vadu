@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+@theme {
+  --font-sans:
+    Inter,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+}
+body {
+  @apply bg-white text-slate-900 antialiased;
+}
+button {
+  cursor: pointer;
+}
+a,
+button {
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+header nav a.active,
+header nav a:hover,
+footer a:hover {
+  color: var(--color-blue-700);
+}
+.hero:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0;
+  z-index: -1;
+  background:
+    linear-gradient(transparent 76%, white 100%),
+    url('/alpine.webp') center/100% 100% no-repeat;
+}
+.scenery {
+  background: url('/alpine.webp') center 56% / cover;
+}
+.cta {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3.5 font-semibold text-white shadow-lg shadow-blue-800/20 hover:bg-blue-700 sm:px-7;
+}
+.secondary {
+  @apply bg-white text-slate-900 shadow-md shadow-blue-900/10 hover:bg-slate-50;
+}
+.pane {
+  @apply flex flex-col justify-center rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs sm:px-5;
+}
+.blockspace {
+  @apply mx-auto max-w-6xl px-6 py-18 md:py-26;
+}
+.eyebrow {
+  @apply mb-4 text-sm font-semibold tracking-widest text-blue-700;
+}
+main h2 {
+  @apply text-3xl leading-tight font-bold tracking-tight sm:text-4xl;
+}
+.more {
+  @apply inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline;
+}
+kbd {
+  @apply grid h-13 min-w-13 place-items-center rounded-xl border border-b-4 border-slate-200 bg-slate-50 px-3 text-lg;
+}
+.prose {
+  overflow-wrap: anywhere;
+  @apply leading-8 text-slate-700;
+}
+.prose h1 {
+  @apply mb-8 text-4xl leading-tight font-bold text-slate-900;
+}
+.prose h2 {
+  @apply mt-10 mb-5 border-t border-slate-200 pt-8 text-2xl text-slate-900;
+}
+.prose h3 {
+  @apply mt-6 mb-3 text-xl font-bold;
+}
+.prose p,
+.prose li {
+  @apply mb-4;
+}
+.prose ul,
+.prose ol {
+  @apply list-disc pl-6 marker:text-blue-600;
+}
+.prose ol {
+  @apply list-decimal;
+}
+.prose a:not(.cta) {
+  @apply text-blue-700 underline-offset-4 hover:underline;
+}
+.prose :not(pre) > code {
+  @apply rounded bg-blue-50 px-1 py-0.5 text-[.9em] text-slate-800;
+}
+.prose pre {
+  @apply mb-6 overflow-auto rounded-xl bg-slate-900 p-5 text-sm text-slate-50;
+}
+.prose table {
+  @apply mb-6 min-w-145 text-left text-sm;
+}
+.prose th,
+.prose td {
+  @apply border border-slate-200 p-3 leading-relaxed;
+}
+.prose th {
+  @apply bg-slate-50;
+}
+@media (max-width: 760px) {
+  .hero:before {
+    background-size:
+      100% 100%,
+      auto 90%;
+    background-position:
+      center,
+      24% bottom;
+    background-color: #e9f6ff;
+    background-image:
+      linear-gradient(#edf8ff 10%, #ffffff88 36%, transparent 65%, white),
+      url('/alpine.webp');
+  }
+  .cta {
+    font-size: 14px;
+    padding-inline: 16px;
+  }
+}

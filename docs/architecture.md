@@ -12,6 +12,8 @@
 
 [浮窗入口](../src/windows/translate/open.tsx) 负责创建或复用窗口。划词浮标在提交前复核选区和权限。[链接入口](../src/windows/translate/url.ts) 只接受主机为 `translate`、路径为空或 `/`、不含用户名和密码的 `vadu` 链接。外部调用可指定原文和目标语言，服务商和模型由应用配置决定。
 
+[语言识别模块](../ext/vadu-language/src/) 在本机判定中、英、法、德、日、韩、西七种语言，供自动翻译、划词排除和朗读共用。macOS 按 Unicode 文字系统识别中日韩文字，混排时比较中日韩字符数与拉丁词数。拉丁语种由系统 `NLLanguageRecognizer` 区分。其他平台使用 `lingua`。自动模式下纯汉字和繁体中文都返回 `zh-Hans`，用户仍可手动选择繁体中文。
+
 ## 翻译任务
 
 1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用且参与浮窗翻译的服务商对应一个[翻译会话](../src/app/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。

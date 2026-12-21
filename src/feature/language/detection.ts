@@ -5,10 +5,7 @@ import { isLanguage, type LanguageCode } from './catalog';
 export const detectableLanguages =
   LanguageDetection.supportedLanguages().filter(isLanguage);
 
-/**
- * 交给 lingua 识别；没有可用结果时返回 null。
- * shortcut: lingua 暂不分简繁，中文先按简体处理，等上游支持后再拆。
- */
+// 本地识别在各平台使用同一组语种，自动模式下简繁中文统一返回 zh-Hans。
 export function detectLanguage(text: string): LanguageCode | null {
   const code = LanguageDetection.detect(text);
   return code !== null && isLanguage(code) ? code : null;

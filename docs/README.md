@@ -54,8 +54,12 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 ## 打包与原生验收
 
-- macOS 运行 `nsh package --target macos`，应用包位于 `.nsh/out/vadu.app`。
+- macOS 运行 `python3 scripts/package-macos.py`。在 Apple Silicon 上，脚本会在 `.nsh/out/` 下生成 `vadu.app`、`vadu-macos-arm64.zip` 和 `vadu-macos-arm64.dmg`。脚本对应用使用临时签名，解压 ZIP 后检查签名，再用 ULMO 压缩生成 DMG。脚本会校验镜像、只读挂载并复查应用签名和「应用程序」链接，逐文件比对应用和许可声明，最后卸载镜像。脚本默认将 Rust 的 `runner` 编译优化等级设为 `z`，可用 `CARGO_PROFILE_RUNNER_OPT_LEVEL=3 python3 scripts/package-macos.py` 对比 NSH 默认优化等级。只需要应用目录时可运行 `nsh package --target macos --sign -`。
 - Windows 运行 `python3 scripts/package-windows.py`。[打包脚本](../scripts/package-windows.py) 核对压缩包内的协议注册信息，输出 `.nsh/out/vadu-windows.zip`。
+
+[macOS DMG 工作流](../.github/workflows/macos-dmg.yml) 支持手动运行和推送 `v*` 标签。通过检查和测试后，ZIP 和 DMG 会出现在该次运行的 Artifacts 中。公开分发前请核对 `nsh.json` 中的应用 ID。临时签名仅用于验证完整性，当前流程未配置 Developer ID 和 Apple 公证。
+
+macOS 上打开镜像，确认 `vadu.app` 和「应用程序」快捷方式可见。将应用拖到独立测试目录，弹出镜像后检查启动、设置侧栏和新手引导的图标。更换 `assets/icon.png` 后运行 `sips -Z 256 assets/icon.png --out assets/logo.png` 更新应用内图标，系统图标保留 1024 像素原图。
 
 在目标系统上用打包后的应用验证以下行为。
 

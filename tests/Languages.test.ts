@@ -5,7 +5,10 @@ import {
   isLanguage,
   languages,
 } from '../src/feature/language/catalog';
-import { detectLanguage } from '../src/feature/language/detection';
+import {
+  detectableLanguages,
+  detectLanguage,
+} from '../src/feature/language/detection';
 import { languageCodeFromLocale } from '../src/feature/settings/general/config';
 
 test('BCP 47 系统语言映射为翻译语言代码', () => {
@@ -24,15 +27,25 @@ test('自动识别中英日韩', () => {
   expect(detectLanguage('Hello, world!')).toBe('en');
 });
 
-test('lingua 暂不区分简繁，中文统一按简体返回', () => {
-  // 上游支持简繁后改为断言 zh-Hant。
+test('划词排除列表在各平台使用相同的七种语言', () => {
+  expect(detectableLanguages).toEqual([
+    'zh-Hans',
+    'en',
+    'fr',
+    'de',
+    'ja',
+    'ko',
+    'es',
+  ]);
+});
+
+test('自动识别将纯汉字和繁体中文统一按简体返回', () => {
   expect(detectLanguage('繁體中文測試內容')).toBe('zh-Hans');
   expect(detectLanguage('我們今天去哪裡？')).toBe('zh-Hans');
-  // 纯汉字日文的上游限制，等 lingua 修复后再调整。
   expect(detectLanguage('日本語')).toBe('zh-Hans');
 });
 
-test('混合文本交给 lingua 判断', () => {
+test('混排短句优先识别中日韩文字，英文长句保留英语', () => {
   expect(detectLanguage('Hello 你好')).toBe('zh-Hans');
   expect(
     detectLanguage('This is a long English sentence with one 中文 word'),
@@ -58,7 +71,14 @@ test('自动识别法语、德语和西班牙语', () => {
 test('没有可识别文字时返回 null', () => {
   expect(detectLanguage('')).toBe(null);
   expect(detectLanguage('12345 !!!')).toBe(null);
-  // 短词置信度不足，拉丁字母按英语兜底，保证朗读有语种可用。
+  expect(detectLanguage('🍎 123')).toBe(null);
+});
+
+test('连续识别不累积上次的文本，低置信度拉丁短词可按英语朗读', () => {
+  expect(detectLanguage('Guten Morgen, ich hätte gerne einen Kaffee.')).toBe(
+    'de',
+  );
+  expect(detectLanguage('a')).toBe('en');
   expect(detectLanguage('hello')).toBe('en');
 });
 

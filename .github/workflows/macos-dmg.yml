@@ -1,0 +1,47 @@
+name: macOS DMG
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .nsh/rust -> target
+            .nsh/rust-describe -> target
+          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', '.cargo/config.toml') }}
+      - name: Install NSH
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/longbridge/nsh/releases/download/v0.10.1/nsh-macos-arm64.tar.gz -o nsh.tar.gz
+          echo 'cc5d47a2b914517ccf87d1077562daf8c4f1849ae2bd5a885290642f1aa50678  nsh.tar.gz' | shasum -a 256 -c -
+          mkdir sdk
+          tar -xzf nsh.tar.gz -C sdk
+          dirname "$(find "$PWD/sdk" -name nsh -type f -print -quit)" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - run: nsh check
+      - run: nsh test
+      - run: python3 scripts/package-macos.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: vadu-macos-arm64
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          path: |
+            .nsh/out/vadu-macos-arm64.dmg
+            .nsh/out/vadu-macos-arm64.zip

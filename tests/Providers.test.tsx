@@ -908,6 +908,7 @@ test('模型检测拒绝缺少正文的响应', async () => {
   const storage = providerStorageWithKeys(provider('1', 'test'));
   const baseUrl = 'https://example.com/v1';
   const app = await openProviders({
+    clock: {},
     storage,
     network: {
       [`${baseUrl}/models`]: {

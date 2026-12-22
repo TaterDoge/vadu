@@ -1,0 +1,118 @@
+name: Verify Vadu 0.2.1 draft
+on: workflow_dispatch
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 2ed0267ec115067e2f65e48557039ab89f0f5631
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - name: Install NSH
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=nsh-linux-x86_64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/longbridge/nsh/releases/download/v0.10.1/$archive" -o "$archive"
+          echo '2db39dbf996459f477d34d7ab95e730ec4af1902965fd0b6cb9ea34bc1a18ed6  nsh-linux-x86_64.tar.gz' | sha256sum -c -
+          mkdir sdk
+          tar -xzf "$archive" -C sdk
+          dirname "$(find "$PWD/sdk" -name nsh -type f -print -quit)" >> "$GITHUB_PATH"
+      - name: Verify staged archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $(gh release view v0.2.1 --json isDraft --jq .isDraft) == true ]]
+          gh release download v0.2.1 --dir dist
+          cd dist
+          sha256sum --check --strict <<'SUMS'
+          a1e6fbe0f82cfe35b4e804e04958995e1fa0d8ae8fcbf7e7fbdd0317d7f96474  vadu-0.2.1-macos-aarch64.tar.gz
+          baeb8708079602d291834d286bb7a6b7f5a21ce8ba379918e700e8c9b4bd9972  vadu-0.2.1-windows-x86_64.zip
+          bb09a80ef63c28a4ba92ca237863719498d096b0fba53ae7f5b3eef404c078e6  vadu-macos-arm64.dmg
+          baeb8708079602d291834d286bb7a6b7f5a21ce8ba379918e700e8c9b4bd9972  vadu-windows-x86_64.zip
+          SUMS
+      - name: Check release files
+        run: |
+          version=$(bun -p 'require("./nsh.json").version')
+          echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
+          files=(
+            vadu-macos-arm64.dmg
+            vadu-windows-x86_64.zip
+            "vadu-${version}-macos-aarch64.tar.gz"
+            "vadu-${version}-windows-x86_64.zip"
+          )
+          for file in "${files[@]}"; do
+            [[ -s "dist/$file" ]] || { echo "Missing release asset: $file"; exit 1; }
+          done
+      - name: Generate update notes and release body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(bun -p 'require("./nsh.json").version')
+          bun scripts/changelog.mjs \
+            --version "$version" \
+            --repo "$GITHUB_REPOSITORY" \
+            --notes "docs/releases/${RELEASE_TAG}.md" \
+            --json dist/update-notes.json \
+            --markdown dist/release-notes.md
+      - name: Generate signed update manifest
+        env:
+          NSH_UPDATE_SECRET: ${{ secrets.NSH_UPDATE_SECRET }}
+        run: |
+          set -euo pipefail
+          version=$(bun -p 'require("./nsh.json").version')
+          notes="dist/update-notes.json"
+          [[ -s "$notes" ]] || { echo "Missing update notes: $notes"; exit 1; }
+          [[ -s dist/release-notes.md ]] || { echo 'Missing release body'; exit 1; }
+          [[ -n "${NSH_UPDATE_SECRET:-}" ]] || { echo 'Missing repository secret NSH_UPDATE_SECRET'; exit 1; }
+          key="$RUNNER_TEMP/nsh-update.secret"
+          cleanup() { rm -f "$key"; }
+          trap cleanup EXIT
+          (umask 077 && printf '%s' "$NSH_UPDATE_SECRET" > "$key")
+          nsh update-manifest \
+            "dist/vadu-${version}-macos-aarch64.tar.gz" \
+            "dist/vadu-${version}-windows-x86_64.zip" \
+            --entry . \
+            --key "$key" \
+            --notes "$notes" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+            --out dist
+          rm -f "$key"
+      - name: Verify update manifest
+        run: |
+          bun scripts/verify-release.mjs \
+            --dist dist \
+            --notes dist/update-notes.json \
+            --tag "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY"
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(bun -p 'require("./nsh.json").version')
+          files=(
+            vadu-macos-arm64.dmg
+            vadu-windows-x86_64.zip
+            "vadu-${version}-macos-aarch64.tar.gz"
+            "vadu-${version}-windows-x86_64.zip"
+            latest.json
+            latest.json.sig
+          )
+          cd dist
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" latest.json latest.json.sig SHA256SUMS.txt
+          for file in "${files[@]}" SHA256SUMS.txt; do
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name' | grep -Fxq "$file" \
+              || { echo "Uploaded asset missing: $file"; exit 1; }
+          done

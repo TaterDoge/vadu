@@ -1,0 +1,10 @@
+{
+  "version": "0.2.3",
+  "changes": [
+    {
+      "type": "fix",
+      "scope": "settings",
+      "description": "macOS 版改用固定自签名证书，减少更新后屏幕录制和辅助功能权限失效的问题。从临时签名版升级可能需要重新授权。"
+    }
+  ]
+}

@@ -43,3 +43,4 @@ jobs:
           path: |
             .nsh/out/vadu-macos-arm64.dmg
             .nsh/out/vadu-macos-arm64.zip
+            .nsh/out/vadu-*-macos-*.tar.gz

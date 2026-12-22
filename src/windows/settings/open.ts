@@ -1,6 +1,7 @@
 import { signal } from 'nsh';
 import { Window } from 'nsh/desktop';
 
+export const aboutRequested = signal(false);
 export const settingsOpen = signal(false);
 
 // 系统面板打开期间暂停失焦隐藏，避免主窗隐藏连带取消面板。

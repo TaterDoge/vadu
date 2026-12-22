@@ -2,6 +2,8 @@ import { appInfo, Image, Text, View } from 'nsh';
 
 import appIcon from '@/assets/icon.png';
 
+import { updater } from '../feature/updater';
+
 function Version(props: { updateAvailable: boolean }) {
   const { version } = appInfo();
   return (
@@ -37,7 +39,7 @@ export function Logo(props: { expanded: () => boolean }) {
       <If when={props.expanded()}>
         <View>
           <Text class="text-xl font-semibold text-foreground">vadu</Text>
-          <Version updateAvailable={false} />
+          <Version updateAvailable={!!updater.update()} />
         </View>
       </If>
     </View>

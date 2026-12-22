@@ -1,0 +1,24 @@
+{
+  "changes": [
+    {
+      "type": "breaking",
+      "scope": "backup",
+      "description": "旧备份缺少更新偏好，无法在新版中直接恢复。请保留原始备份，升级后重新导出。"
+    },
+    {
+      "type": "feature",
+      "scope": "updater",
+      "description": "在「设置 → 关于」或托盘检查稳定版更新。支持跳过版本、取消下载、立即重启或退出时安装。v0.1.0 用户需先手动升级。"
+    },
+    {
+      "type": "feature",
+      "scope": "updater",
+      "description": "在应用内按类型和功能模块查看从当前版本到最新版本的全部更新内容。"
+    },
+    {
+      "type": "feature",
+      "scope": "settings",
+      "description": "可调整检查间隔和自动下载偏好。默认每天检查一次并自动下载可安装的更新。"
+    }
+  ]
+}

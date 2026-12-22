@@ -33,7 +33,13 @@ import {
   setShortcutEnabled,
 } from './shortcuts/commands';
 import { setSpeechProvider } from './speech/commands';
-import { currentSettings, loadSettings, readSettings } from './store';
+import {
+  currentSettings,
+  loadSettings,
+  readSettings,
+  updateSettings,
+} from './store';
+import { decodeUpdater, type UpdatePreferences } from './updater';
 
 export {
   type ShortcutBinding,
@@ -55,6 +61,7 @@ export const Settings = {
   read: readSettings,
   current: currentSettings,
   setAppearance,
+  setUpdater,
   setGeneral,
   setShortcut,
   resetShortcut,
@@ -79,3 +86,9 @@ export const Settings = {
   removeProfile,
   orderProfiles,
 };
+
+function setUpdater(patch: Partial<UpdatePreferences>) {
+  return updateSettings('updater', (settings) => {
+    settings.updater = decodeUpdater({ ...settings.updater, ...patch });
+  });
+}

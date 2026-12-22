@@ -3,6 +3,10 @@
   "id": "io.github.taterdoge.vadu",
   "version": "0.1.0",
   "build": 1,
+  "updater": {
+    "github": "TaterDoge/vadu",
+    "publicKey": "3fdWhiqUqirSiI7Vqf1g5TQKB/wHQkttTeJtKLtP+uo="
+  },
   "icon": "assets/icon.png",
   "theme": "./theme.json",
   "appearance": "system",
@@ -35,7 +39,7 @@
     "clipboard": true,
     "picker": true,
     "openUrl": {
-      "schemes": ["x-apple.systempreferences"]
+      "schemes": ["x-apple.systempreferences", "https"]
     }
   },
   "window": {

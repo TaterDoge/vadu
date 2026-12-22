@@ -6,7 +6,7 @@ import { settingsDocument } from './tests/fixtures/settings-config';
 
 const versionSelector = `text:v${config.version}`;
 
-test('侧栏显示品牌与七个分类，切换时不显示公共标题与说明', async () => {
+test('侧栏显示品牌与八个分类，切换时不显示公共标题与说明', async () => {
   const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
@@ -39,6 +39,7 @@ test('侧栏显示品牌与七个分类，切换时不显示公共标题与说�
     ['shortcuts', '快捷键'],
     ['prompts', '提示词'],
     ['backup', '备份恢复'],
+    ['about', '关于'],
   ]) {
     expect(app.count(`id:settings-${id}`)).toBe(1);
     expect(app.shows(`label:${label}`)).toBe(true);
@@ -56,6 +57,7 @@ test('侧栏显示品牌与七个分类，切换时不显示公共标题与说�
     ['shortcuts', '快捷键'],
     ['prompts', '提示词'],
     ['backup', '备份恢复'],
+    ['about', '关于'],
     ['general', '通用'],
   ]) {
     await app.press(`id:settings-${id}`);
@@ -190,6 +192,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
       ['shortcuts', '快捷键'],
       ['prompts', '提示词'],
       ['backup', '备份恢复'],
+      ['about', '关于'],
     ]) {
       const selector = `id:settings-${id}`;
       expect(app.count(`${selector} >> text:${label}`)).toBe(0);

@@ -1,13 +1,23 @@
 import {
   FileText,
   History,
+  Info,
   Keyboard,
   Palette,
   Server,
   Settings as SettingsIcon,
   Shield,
 } from 'lucide';
-import { type Bounds, computed, linkedSignal, Scroll, signal, View } from 'nsh';
+import {
+  type Bounds,
+  computed,
+  effect,
+  linkedSignal,
+  Scroll,
+  signal,
+  untracked,
+  View,
+} from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Card } from '@/components/ui/card';
@@ -20,6 +30,8 @@ import { toastPositions } from '../../feature/settings/appearance/config';
 import { themePreferences } from '../../feature/settings/appearance/theme';
 import { onboardingPending } from './first-launch';
 import { Onboarding } from './Onboarding';
+import { aboutRequested } from './open';
+import { AboutPage } from './pages/about/AboutPage';
 import { AppearancePage } from './pages/appearance/AppearancePage';
 import { BackupPage } from './pages/backup/BackupPage';
 import { GeneralPage } from './pages/general/GeneralPage';
@@ -84,6 +96,13 @@ const settingsPages = [
     render: () => <BackupPage />,
     scroll: true,
   },
+  {
+    id: 'about',
+    label: '关于',
+    icon: Info,
+    render: () => <AboutPage />,
+    scroll: true,
+  },
 ] as const;
 
 type SettingsRoute = (typeof settingsPages)[number];
@@ -105,6 +124,14 @@ export function SettingsWindow() {
 
   const showOnboarding = () =>
     previewing() || (!dismissed() && onboardingPending());
+  effect(() => {
+    if (!aboutRequested() || showOnboarding()) return;
+    untracked(() => {
+      aboutRequested.set(false);
+      if (activePage()?.id !== 'about')
+        nav.replace(settingsPages.find((page) => page.id === 'about')!);
+    });
+  });
   const position = computed(() =>
     toastPositions.find(
       (item) => item.value === themePreferences().toastPosition,

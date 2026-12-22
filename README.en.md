@@ -11,6 +11,10 @@ The first preview targets Apple Silicon Macs and Windows x64. Check Releases for
 - On macOS, open `vadu-macos-arm64.dmg`, drag `vadu.app` to Applications, then eject the disk image and launch Vadu from Applications.
 - On Windows, extract all of `vadu-windows-x86_64.zip` and run `vadu/vadu.exe` with its adjacent files intact.
 
+Check for stable releases in Settings → About or from the tray. By default, Vadu checks GitHub daily and automatically downloads updates it can install. You can turn off automatic checks or downloads in Settings → About. After downloading, choose to restart now or install when quitting from the tray. Users on v0.1.0 need to install an update-enabled build manually first.
+
+Open Settings → About → Update details to review every stable release since your installed version, grouped by change type and feature. When no update is pending, the installed release notes are available offline.
+
 ## Get started
 
 1. Add a provider using Chat Completions, Responses or Anthropic Messages. Enter a trusted HTTPS endpoint and API key, then select a model.

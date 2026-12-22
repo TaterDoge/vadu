@@ -67,20 +67,28 @@ jobs:
       - run: nsh --version && rustc --version && bun install --frozen-lockfile
       - if: runner.os == 'macOS'
         run: bun fmt --check
-      - run: bun test scripts/release.test.mjs
+      - name: Check changelog
+        run: bun scripts/changelog.mjs --check
+      - run: bun test scripts/*.test.mjs
+      - if: runner.os == 'macOS'
+        run: python3 -m unittest scripts/package_test.py
+      - if: runner.os == 'Windows'
+        run: python -m unittest scripts/package_test.py
       - run: nsh check
       - run: nsh test
       - name: Package
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         run: |
           mkdir dist
+          version=$(bun -p 'require("./nsh.json").version')
           if [[ "$RUNNER_OS" == macOS ]]; then
             python3 scripts/package-macos.py
             cp .nsh/out/vadu-macos-arm64.dmg dist/
+            cp ".nsh/out/vadu-${version}-macos-aarch64.tar.gz" dist/
           else
             python scripts/package-windows.py
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
-            python scripts/package-notices.py dist/*.zip
+            cp ".nsh/out/vadu-${version}-windows-x86_64.zip" dist/
           fi
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
@@ -93,19 +101,108 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
+    defaults:
+      run:
+        shell: bash
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - name: Install NSH
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=nsh-linux-x86_64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/longbridge/nsh/releases/download/v0.10.1/$archive" -o "$archive"
+          echo '2db39dbf996459f477d34d7ab95e730ec4af1902965fd0b6cb9ea34bc1a18ed6  nsh-linux-x86_64.tar.gz' | sha256sum -c -
+          mkdir sdk
+          tar -xzf "$archive" -C sdk
+          dirname "$(find "$PWD/sdk" -name nsh -type f -print -quit)" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      - name: Check release files
+        run: |
+          version=$(bun -p 'require("./nsh.json").version')
+          [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
+          files=(
+            vadu-macos-arm64.dmg
+            vadu-windows-x86_64.zip
+            "vadu-${version}-macos-aarch64.tar.gz"
+            "vadu-${version}-windows-x86_64.zip"
+          )
+          for file in "${files[@]}"; do
+            [[ -s "dist/$file" ]] || { echo "Missing release asset: $file"; exit 1; }
+          done
+      - name: Generate update notes and release body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(bun -p 'require("./nsh.json").version')
+          bun scripts/changelog.mjs \
+            --version "$version" \
+            --repo "$GITHUB_REPOSITORY" \
+            --notes "docs/releases/${GITHUB_REF_NAME}.md" \
+            --json dist/update-notes.json \
+            --markdown dist/release-notes.md
+      - name: Generate signed update manifest
+        env:
+          NSH_UPDATE_SECRET: ${{ secrets.NSH_UPDATE_SECRET }}
+        run: |
+          set -euo pipefail
+          version=$(bun -p 'require("./nsh.json").version')
+          notes="dist/update-notes.json"
+          [[ -s "$notes" ]] || { echo "Missing update notes: $notes"; exit 1; }
+          [[ -s dist/release-notes.md ]] || { echo 'Missing release body'; exit 1; }
+          [[ -n "${NSH_UPDATE_SECRET:-}" ]] || { echo 'Missing repository secret NSH_UPDATE_SECRET'; exit 1; }
+          key="$RUNNER_TEMP/nsh-update.secret"
+          cleanup() { rm -f "$key"; }
+          trap cleanup EXIT
+          (umask 077 && printf '%s' "$NSH_UPDATE_SECRET" > "$key")
+          nsh update-manifest \
+            "dist/vadu-${version}-macos-aarch64.tar.gz" \
+            "dist/vadu-${version}-windows-x86_64.zip" \
+            --entry . \
+            --key "$key" \
+            --notes "$notes" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" \
+            --out dist
+          rm -f "$key"
+      - name: Verify update manifest
+        run: |
+          bun scripts/verify-release.mjs \
+            --dist dist \
+            --notes dist/update-notes.json \
+            --tag "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY"
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version=$(bun -p 'require("./nsh.json").version')
+          files=(
+            vadu-macos-arm64.dmg
+            vadu-windows-x86_64.zip
+            "vadu-${version}-macos-aarch64.tar.gz"
+            "vadu-${version}-windows-x86_64.zip"
+            latest.json
+            latest.json.sig
+          )
           cd dist
-          files=(vadu-macos-arm64.dmg vadu-windows-x86_64.zip)
           sha256sum "${files[@]}" > SHA256SUMS.txt
+          # 草稿供审核；正式版不勾选 pre-release，发布后 GitHub 自动标为 Latest，
+          # nsh/updater 也只读取已发布且非预发布的 Latest。
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --draft --prerelease --generate-notes --title "Vadu $GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt
+            --draft --notes-file release-notes.md --title "Vadu $GITHUB_REF_NAME" \
+            "${files[@]}" SHA256SUMS.txt
+          for file in "${files[@]}" SHA256SUMS.txt; do
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name' | grep -Fxq "$file" \
+              || { echo "Uploaded asset missing: $file"; exit 1; }
+          done

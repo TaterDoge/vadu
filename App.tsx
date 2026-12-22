@@ -4,6 +4,7 @@ import { Application, Window } from 'nsh/desktop';
 import { setupDock } from './src/app/dock';
 import { setupShortcuts } from './src/app/shortcuts';
 import { setupTray } from './src/app/tray';
+import { setupUpdater } from './src/app/updater';
 import { Settings } from './src/feature/settings';
 import { setupTheme } from './src/feature/settings/appearance/theme';
 import { setupSelectionTranslation } from './src/windows/selection/SelectionIcon';
@@ -48,6 +49,7 @@ function App() {
   cleanup(() => clearTimeout(reopenTimer));
 
   setupTray();
+  setupUpdater();
   setupDock();
   setupTheme();
   let created = false;

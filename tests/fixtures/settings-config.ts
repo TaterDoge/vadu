@@ -56,6 +56,12 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
       shortcuts,
       appearance: defaultAppearance,
       general: defaultGeneral,
+      updater: {
+        autoCheck: true,
+        intervalMinutes: 1440,
+        autoDownload: true,
+        skippedVersion: '',
+      },
       speechProvider: 'youdao',
       utilityModel: null,
       translationPrompts: defaultTranslationPrompts,

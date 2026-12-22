@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "changes": [
+    {
+      "type": "feature",
+      "scope": "translation",
+      "description": "在浮窗中对照多个模型的流式译文，支持快捷键和外部链接。"
+    },
+    {
+      "type": "feature",
+      "scope": "dictionary",
+      "description": "查单词、朗读例句，拆解英语长难句。"
+    },
+    {
+      "type": "feature",
+      "scope": "selection",
+      "description": "在 macOS 上划词翻译，或框选截图进行本地文字识别。"
+    },
+    {
+      "type": "feature",
+      "scope": "backup",
+      "description": "通过本地文件或 WebDAV 备份和恢复设置。"
+    }
+  ]
+}

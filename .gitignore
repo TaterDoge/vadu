@@ -2,3 +2,5 @@
 target/
 .pi/
 node_modules/
+*.secret
+__pycache__/

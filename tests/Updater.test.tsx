@@ -1,0 +1,243 @@
+import { expect, open, test } from 'nsh/test';
+
+import { defaultUpdater } from '../src/feature/settings/updater';
+import { createUpdater } from '../src/feature/updater';
+import {
+  compareVersion,
+  groupChanges,
+  pendingReleases,
+} from '../src/feature/updater/changelog';
+import { reopenSettings } from './fixtures/reopen-settings';
+import { settingsDocument } from './fixtures/settings-config';
+
+const release = {
+  version: '0.2.0',
+  canInstall: true,
+  url: 'https://example.org/vadu.zip',
+  shell: false,
+  notes: '修复问题',
+};
+const client = {
+  shellInfo: () => ({
+    version: '0.1.0',
+    nshVersion: '0.10.1',
+    packages: false,
+  }),
+  checkForUpdate: async () => release,
+  downloadUpdate: async () => {},
+  installAndRestart: async () => {
+    throw new Error();
+  },
+  installOnQuit: async () => {},
+};
+
+test('后台忽略已跳过的版本，手动检查可重新下载；下载和安装期间不重复检查', async () => {
+  let checks = 0;
+  const service = createUpdater(
+    {
+      ...client,
+      checkForUpdate: async () => {
+        checks++;
+        return release;
+      },
+    },
+    () => ({ ...defaultUpdater, skippedVersion: release.version }),
+  );
+  await service.check(true);
+  expect(service.update()).toBe(null);
+  await Promise.all([service.check(), service.check()]);
+  expect(checks).toBe(2);
+  expect(service.phase()).toBe('available');
+  await Promise.all([service.download(), service.check()]);
+  expect(service.phase()).toBe('ready');
+  await service.install(false);
+  expect(service.phase()).toBe('ready');
+  expect(service.error()).toContain('安装失败');
+  await service.install(true);
+  await service.check();
+  expect(service.phase()).toBe('scheduled');
+  expect(checks).toBe(2);
+});
+
+test('自动下载需可安装，取消后允许重试，下载完成等待用户确认', async () => {
+  let writable = false;
+  let attempts = 0;
+  const service = createUpdater(
+    {
+      ...client,
+      checkForUpdate: async () => ({ ...release, canInstall: writable }),
+      downloadUpdate: async (progress, options) => {
+        attempts++;
+        progress?.({ received: 123 });
+        if (attempts === 1)
+          await new Promise<void>((_, reject) =>
+            options?.signal?.addEventListener('abort', () =>
+              reject(new Error()),
+            ),
+          );
+      },
+    },
+    () => defaultUpdater,
+  );
+  await service.check(true);
+  await service.download();
+  expect(attempts).toBe(0);
+  writable = true;
+  await service.check();
+  const task = service.download();
+  expect(service.progress().received).toBe(123);
+  service.cancel();
+  await task;
+  expect(service.phase()).toBe('available');
+  expect(service.error()).toBe('');
+  await service.check(true);
+  expect(service.phase()).toBe('ready');
+  expect(attempts).toBe(2);
+});
+
+test('后台失败不打扰，手动失败显示提示且允许重试', async () => {
+  const service = createUpdater(
+    {
+      ...client,
+      checkForUpdate: async () => {
+        throw new Error();
+      },
+    },
+    () => defaultUpdater,
+  );
+  await service.check(true);
+  expect(service.error()).toBe('');
+  await service.check();
+  expect(service.error()).toContain('检查失败');
+  expect(service.canCheck()).toBe(true);
+});
+
+test('关于页保存更新偏好，关闭后台检查后仍可手动检查', async () => {
+  const config = settingsDocument();
+  const app = await open('./fixtures/SettingsApp.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(config) },
+  });
+  await reopenSettings(app);
+  await app.press('id:settings-about');
+  const saved = () => JSON.parse(app.storage()['vadu.config']).settings.updater;
+  await app.waitUntil(() => app.enabled('id:auto-check'));
+  await app.press('id:interval-60');
+  await app.waitUntil(() => saved().intervalMinutes === 60);
+  await app.press('id:auto-download');
+  await app.waitUntil(() => saved().autoDownload === false);
+  await app.press('id:auto-check');
+  await app.waitUntil(() => !saved().autoCheck);
+  expect(app.enabled('id:auto-download')).toBe(false);
+  expect(app.enabled('id:check-update')).toBe(true);
+  await app.press('id:check-update');
+  await app.waitFor('text:请在已打包的 Vadu 中检查更新。');
+});
+
+test('托盘进入关于，窄窗可查看更新说明和跳过，跳过后清除侧栏标记', async () => {
+  const app = await open('./fixtures/SettingsApp.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  await reopenSettings(app);
+  await app.host.send('show-update');
+  await app.waitFor('id:settings-about-page');
+  await app.waitFor('text:有新版本');
+  await app.setViewport(424, 520);
+  await app.press('label:查看更新内容');
+  await app.waitFor('text:改进翻译窗口');
+  expect(app.count('id:notes-directory')).toBe(0);
+  await app.press('id:close-notes');
+  await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
+  await app.press('text:跳过此版本');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.updater
+        .skippedVersion !== '',
+  );
+  await app.setViewport(960, 620);
+  expect(app.count('text:有新版本')).toBe(0);
+});
+
+test('全量比较跨越十个版本，排除已安装及未来记录，按类型模块聚合且保留版本来源', () => {
+  const releases = Array.from({ length: 16 }, (_, i) => ({
+    version: `0.1.${i}`,
+    changes: [{ type: 'fix', scope: 'ocr', description: `修复 ${i}` }],
+  }));
+  releases[13].changes.push({
+    type: 'security',
+    scope: '新增模块',
+    description: '安全提示',
+  });
+  const result = pendingReleases(
+    JSON.stringify({ releases }),
+    '0.1.1',
+    '0.1.13',
+  );
+  expect(result.length).toBe(12);
+  const groups = groupChanges(result);
+  expect(groups[0].label).toBe('安全更新');
+  expect(groups[0].modules[0].label).toBe('新增模块');
+  expect(groups[1].count).toBe(12);
+  expect(groups[1].modules[0].items.map((item) => item.version)).toEqual(
+    releases
+      .slice(2, 14)
+      .reverse()
+      .map((item) => item.version),
+  );
+  expect(compareVersion('0.9.9', '0.10.0') < 0).toBe(true);
+  expect(() => compareVersion('0.1.09', '0.1.9')).toThrow();
+  expect(() =>
+    pendingReleases(JSON.stringify({ releases }), '0.1.2', '0.1.16'),
+  ).toThrow();
+  expect(() =>
+    pendingReleases(
+      JSON.stringify({ releases: [...releases, releases[0]] }),
+      '0.1.2',
+      '0.1.13',
+    ),
+  ).toThrow();
+});
+
+test('本地日志离线可读，跨版本目录定位，异常日志不阻止更新', async () => {
+  const app = await open('./fixtures/SettingsApp.tsx', {
+    width: 960,
+    height: 620,
+    platform: 'macos',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  await reopenSettings(app);
+  await app.press('id:settings-about');
+  await app.press('label:查看更新内容');
+  await app.waitFor('text:当前版本');
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
+  await app.host.send('show-update');
+  await app.press('label:查看更新内容');
+  await app.waitFor('id:notes-directory');
+  const first = () => app.layout('id:notes-section-0')!.y;
+  const before = first();
+  await app.press('label:定位到改进');
+  await app.waitUntil(() => first() < before - 30);
+  await app.press('id:close-notes');
+  await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
+  await app.host.send('single-update');
+  await app.press('label:查看更新内容');
+  await app.waitFor('text:尚未安装');
+  expect(app.count('id:notes-directory')).toBe(0);
+  expect(app.count('text:支持快速切换目标语言。')).toBe(0);
+  await app.press('id:close-notes');
+  await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
+  await app.host.send('bad-notes');
+  await app.press('label:查看更新内容');
+  await app.waitFor(
+    'text:无法完整读取更新记录，请前往发布页面查看。此问题不影响安装更新。',
+  );
+  await app.press('id:close-notes');
+  await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
+  expect(app.shows('text:下载更新')).toBe(true);
+});

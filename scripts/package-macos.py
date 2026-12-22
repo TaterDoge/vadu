@@ -1,4 +1,5 @@
-"""Build a signed macOS app, a ZIP and a compressed drag-to-install disk image."""
+"""Build a signed macOS app, a ZIP, a disk image and its update archive."""
+import json
 import os
 import subprocess
 import sys
@@ -8,26 +9,78 @@ from tempfile import TemporaryDirectory
 
 PROJECT = Path(__file__).resolve().parents[1]
 OUT = PROJECT / '.nsh' / 'out'
+APP_RESOURCES = (
+    'Launcher.icns',
+    'AppIcon.icns',
+    'LICENSE',
+    'NOTICE',
+    'assets/licenses/Rust-dependencies.txt',
+    'nsh/assets/nsh-updater.json',
+)
 
 
 def run(*args, **kwargs):
     subprocess.run(args, cwd=PROJECT, check=True, **kwargs)
 
 
+def update_platform(arch):
+    platforms = {'arm64': 'macos-aarch64', 'x86_64': 'macos-x86_64'}
+    if arch not in platforms:
+        raise ValueError(f'不支持的 macOS 架构：{arch}')
+    return platforms[arch]
+
+
+def update_archive_name(name, version, arch):
+    return f'{name}-{version}-{update_platform(arch)}.tar.gz'
+
+
+def verify_app(app):
+    run('codesign', '--verify', '--deep', '--strict', app)
+    resources = app / 'Contents/Resources'
+    for path in APP_RESOURCES:
+        if not (resources / path).stat().st_size:
+            raise ValueError(f'应用内资源为空：{path}')
+
+
+def make_update_archive(app, archive, stage):
+    # NSH 在写入 notices 和启动台图标前生成了更新包；这里按同样的 tar
+    # 参数重打，确保更新包与最终临时签名、许可和图标完全一致。
+    env = os.environ.copy()
+    env['COPYFILE_DISABLE'] = '1'
+    run('tar', '-czf', archive, '-C', OUT, app.name, env=env)
+    entries = subprocess.check_output(
+        ['tar', '-tzf', archive], text=True,
+    ).splitlines()
+    if any(not (entry == app.name or entry.startswith(f'{app.name}/'))
+           for entry in entries):
+        raise ValueError('更新包包含应用以外的顶层文件')
+    if any(Path(entry).name.startswith('._') for entry in entries):
+        raise ValueError('更新包包含 AppleDouble 文件')
+
+    extracted = stage / 'update'
+    extracted.mkdir()
+    run('tar', '-xzf', archive, '-C', extracted)
+    verify_app(extracted / app.name)
+
+
 def main():
+    config = json.loads((PROJECT / 'nsh.json').read_text(encoding='utf-8'))
+    name = config['name']
+    version = config['version']
     # 只调整本次 macOS 发布构建，沿用 NSH runner 的 LTO、符号和 panic 设置。
     env = os.environ.copy()
     env.setdefault('CARGO_PROFILE_RUNNER_OPT_LEVEL', 'z')
     run('nsh', 'package', '--target', 'macos', '--sign', '-', env=env)
-    app = OUT / 'vadu.app'
+    app = OUT / f'{name}.app'
     arch = subprocess.check_output(
-        ['lipo', '-archs', app / 'Contents/MacOS/vadu'], text=True,
+        ['lipo', '-archs', app / 'Contents/MacOS' / name], text=True,
     ).strip()
-    name = f'vadu-macos-{arch}'
+    label = f'{name}-macos-{arch}'
     with TemporaryDirectory(prefix='vadu-macos-', dir=OUT) as directory:
         stage = Path(directory)
-        archive = stage / f'{name}.zip'
-        image = stage / f'{name}.dmg'
+        archive = stage / f'{label}.zip'
+        image = stage / f'{label}.dmg'
+        update = stage / update_archive_name(name, version, arch)
         root = stage / 'volume'
         # 系统静态图标使用白底，保留 NSH 生成的透明 AppIcon.icns 供运行时使用。
         icons = stage / 'Launcher.iconset'
@@ -35,12 +88,12 @@ def main():
         run('swift', 'scripts/macos-launcher-icon.swift', 'assets/icon.png', icons)
         run('iconutil', '-c', 'icns', icons, '-o', resources / 'Launcher.icns')
         run('plutil', '-replace', 'CFBundleIconFile', '-string', 'Launcher', app / 'Contents/Info.plist')
-        # 将许可随应用安装，资源变动后重新签名，再生成 ZIP 和 DMG。
+        # 将许可随应用安装，资源变动后重新签名，再生成 ZIP、更新包和 DMG。
         run(sys.executable, 'scripts/package-notices.py', app)
         run('codesign', '--force', '--sign', '-', app)
         run('ditto', '-c', '-k', '--norsrc', '--keepParent', app, archive)
         run('ditto', '-xk', archive, root)
-        run('codesign', '--verify', '--deep', '--strict', root / app.name)
+        verify_app(root / app.name)
         (root / 'Applications').symlink_to('/Applications')
         run('hdiutil', 'create', '-quiet', '-volname', 'Vadu', '-format', 'ULMO',
             '-srcfolder', root, image)
@@ -49,15 +102,10 @@ def main():
         mount.mkdir()
         run('hdiutil', 'attach', '-quiet', '-readonly', '-nobrowse', '-mountpoint', mount, image)
         try:
-            run('codesign', '--verify', '--deep', '--strict', mount / app.name)
+            verify_app(mount / app.name)
             visible = {p.name for p in mount.iterdir() if not p.name.startswith('.')}
             if visible != {app.name, 'Applications'}:
                 raise ValueError(f'DMG 根目录展示项目异常：{sorted(visible)}')
-            resources = mount / app.name / 'Contents/Resources'
-            for path in ('Launcher.icns', 'AppIcon.icns', 'LICENSE', 'NOTICE',
-                         'assets/licenses/Rust-dependencies.txt'):
-                if not (resources / path).stat().st_size:
-                    raise ValueError(f'应用内资源为空：{path}')
             if os.readlink(mount / 'Applications') != '/Applications':
                 raise ValueError('DMG 中的应用程序目录链接无效')
             for path in root.iterdir():
@@ -65,7 +113,8 @@ def main():
                     run('diff', '-rq', path, mount / path.name)
         finally:
             run('hdiutil', 'detach', '-quiet', mount)
-        for file in (archive, image):
+        make_update_archive(app, update, stage)
+        for file in (archive, image, update):
             output = file.replace(OUT / file.name)
             print(f'{output} ({output.stat().st_size / 1_000_000:.2f} MB)')
 

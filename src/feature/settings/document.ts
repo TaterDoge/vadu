@@ -39,11 +39,17 @@ import {
   defaultSpeechProvider,
   type SpeechProvider,
 } from './speech/config';
+import {
+  decodeUpdater,
+  defaultUpdater,
+  type UpdatePreferences,
+} from './updater';
 import { invalidConfig, SettingsError } from './validation';
 
 export type AppSettings = {
   appearance: AppearanceSettings;
   general: GeneralSettings;
+  updater: UpdatePreferences;
   shortcuts: ShortcutBinding[];
   speechProvider: SpeechProvider;
   translationPrompts: TranslationPromptSettings;
@@ -110,6 +116,7 @@ export function decodeSettings(saved: string | null) {
     defaultAppearance,
     decodeAppearance,
   );
+  settings.updater = preferences(raw.updater, defaultUpdater, decodeUpdater);
   settings.general = preferences(raw.general, defaultGeneral, decodeGeneral);
   settings.shortcuts = decodeShortcuts(raw.shortcuts);
   settings.speechProvider = restore(
@@ -157,6 +164,7 @@ export function defaultSettings(): AppSettings {
   return {
     appearance: { ...defaultAppearance },
     general: { ...defaultGeneral },
+    updater: { ...defaultUpdater },
     shortcuts: defaultShortcuts(),
     speechProvider: defaultSpeechProvider,
     translationPrompts: { ...defaultTranslationPrompts, custom: [] },
@@ -185,6 +193,7 @@ export function encodeSettings(
     settings: {
       appearance,
       general,
+      updater: settings.updater,
       // `global` 由默认表推导，不写入存储。
       shortcuts: shortcuts.map(({ id, keystroke, enabled }) => ({
         id,

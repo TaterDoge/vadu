@@ -114,6 +114,7 @@ function snapshot(shortcuts: Record<string, unknown>[]) {
 function defaultSettings() {
   return {
     appearance: defaultAppearance,
+    updater: config().settings.updater,
     general: defaultGeneral,
     shortcuts: snapshot(defaults),
     speechProvider: 'youdao',
@@ -616,6 +617,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
         ...settings,
         shortcuts: snapshot(settings.shortcuts),
         appearance: defaultAppearance,
+        updater: config().settings.updater,
         general,
         speechProvider: 'youdao',
         translationPrompts: defaultTranslationPrompts,
@@ -818,6 +820,7 @@ test('外观、快捷键、朗读、提示词与服务商并发保存，各项�
   const profiles = [provider('one', '测试')];
   const settings = {
     appearance,
+    updater: config().settings.updater,
     general: { ...defaultGeneral, onboardingPending: true },
     shortcuts,
     speechProvider: 'bing',
@@ -900,6 +903,7 @@ test('意外写入失败不修改原值，后续保存仍读取最新文档', as
     ],
     settings: {
       appearance: defaultAppearance,
+      updater: config().settings.updater,
       general: { ...defaultGeneral, onboardingPending: true },
       shortcuts: snapshot([
         { ...defaults[0], enabled: false },

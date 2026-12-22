@@ -1,4 +1,5 @@
 """Bundle notices in macOS app resources or beside the Windows app."""
+import json
 import os
 import subprocess
 import sys
@@ -31,9 +32,16 @@ def rust_notices(platform):
             break
 
 
-if __name__ == '__main__':
-    target = Path(sys.argv[1])
-    platform = {'vadu.app': 'macos', 'vadu-windows-x86_64.zip': 'windows'}[target.name]
+def platform_of(target):
+    if target.suffix == '.app':
+        return 'macos'
+    if target.suffix == '.zip':
+        return 'windows'
+    raise ValueError(f'不支持的发布包：{target}')
+
+
+def add_notices(target):
+    platform = platform_of(target)
     notices = ''.join(rust_notices(platform))
     files = [Path('LICENSE'), Path('NOTICE'), *sorted(Path('assets/licenses').glob('*.txt'))]
     inventory = 'assets/licenses/Rust-dependencies.txt'
@@ -44,8 +52,14 @@ if __name__ == '__main__':
             (resources / path).write_bytes(path.read_bytes())
         (resources / inventory).write_text(notices, encoding='utf-8')
     else:
+        name = json.loads(Path('nsh.json').read_text(encoding='utf-8'))['name']
         with ZipFile(target, 'a', compression=ZIP_DEFLATED) as archive:
-            archive.getinfo('vadu/vadu.exe')
+            archive.getinfo(f'{name}/{name}.exe')
+            # 更新包只能有一个顶层目录；许可声明放进应用目录内。
             for path in files:
-                archive.write(path, path.as_posix())
-            archive.writestr(inventory, notices)
+                archive.write(path, f'{name}/{path.as_posix()}')
+            archive.writestr(f'{name}/{inventory}', notices)
+
+
+if __name__ == '__main__':
+    add_notices(Path(sys.argv[1]))

@@ -1,9 +1,3 @@
 {
-  "changes": [
-    {
-      "type": "fix",
-      "scope": "settings",
-      "description": "macOS 正式版改用同一开发团队签名，避免更新后因临时签名变化丢失屏幕录制和辅助功能权限。从临时签名版升级可能需要重新授权。"
-    }
-  ]
+  "changes": []
 }

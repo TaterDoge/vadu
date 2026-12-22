@@ -1,0 +1,41 @@
+name: NSH checks and tests
+description: Reuse Cargo dependencies and the NSH headless test runner across builds
+runs:
+  using: composite
+  steps:
+    - id: toolchain
+      shell: bash
+      run: |
+        echo "rust=$(rustc -Vv | awk '/^commit-hash:/ {print $2}')" >> "$GITHUB_OUTPUT"
+        echo "sdk=$(nsh --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: cargo
+      with:
+        path: |
+          target
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: nsh-test-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('ext/**/Cargo.toml', 'ext/**/Cargo.lock', '.cargo/config.toml', 'nsh.lock') }}
+        restore-keys: |
+          nsh-test-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-${{ steps.toolchain.outputs.rust }}-
+    - name: Run nsh check
+      shell: bash
+      run: time nsh check
+    - name: Run nsh test
+      id: tests
+      shell: bash
+      run: time nsh test
+    # 只在完整测试成功后保存，避免取消任务时写入空缓存，或混入后续发布构建。
+    - name: Check Cargo output
+      shell: bash
+      run: du -sh target/debug
+    - uses: actions/cache/save@v6
+      if: steps.cargo.outputs.cache-hit != 'true' && steps.tests.outcome == 'success'
+      with:
+        path: |
+          target
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: ${{ steps.cargo.outputs.cache-primary-key }}

@@ -205,19 +205,26 @@ test('全量比较跨越十个版本，排除已安装及未来记录，按类�
 
 test('本地日志离线可读，跨版本目录定位，异常日志不阻止更新', async () => {
   const app = await open('./fixtures/SettingsApp.tsx', {
+    clock: {},
     width: 960,
     height: 620,
     platform: 'macos',
     storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
   });
+  // 用虚拟时间完成页面切换和弹窗动画，再点击或测量滚动位置。
+  async function openNotes() {
+    await app.wait(350);
+    await app.press('label:查看更新内容');
+    await app.wait(350);
+  }
   await reopenSettings(app);
   await app.press('id:settings-about');
-  await app.press('label:查看更新内容');
+  await openNotes();
   await app.waitFor('text:当前版本');
   await app.keyboard.press('escape');
   await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
   await app.host.send('show-update');
-  await app.press('label:查看更新内容');
+  await openNotes();
   await app.waitFor('id:notes-directory');
   const first = () => app.layout('id:notes-section-0')!.y;
   const before = first();
@@ -226,14 +233,14 @@ test('本地日志离线可读，跨版本目录定位，异常日志不阻止�
   await app.press('id:close-notes');
   await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
   await app.host.send('single-update');
-  await app.press('label:查看更新内容');
+  await openNotes();
   await app.waitFor('text:尚未安装');
   expect(app.count('id:notes-directory')).toBe(0);
   expect(app.count('text:支持快速切换目标语言。')).toBe(0);
   await app.press('id:close-notes');
   await app.waitUntil(() => !app.shows('id:update-notes-dialog'));
   await app.host.send('bad-notes');
-  await app.press('label:查看更新内容');
+  await openNotes();
   await app.waitFor(
     'text:无法完整读取更新记录，请前往发布页面查看。此问题不影响安装更新。',
   );

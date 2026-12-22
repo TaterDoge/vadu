@@ -43,12 +43,6 @@ jobs:
         run: |
           version=$(bun -p 'require("./nsh.json").version')
           [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-          workspaces: |
-            . -> target
-          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', 'ext/**/Cargo.lock', '.cargo/config.toml') }}
       - name: Install NSH
         env:
           ARCHIVE: ${{ matrix.archive }}
@@ -75,8 +69,9 @@ jobs:
         run: python3 -m unittest scripts/package_test.py
       - if: runner.os == 'Windows'
         run: python -m unittest scripts/package_test.py
-      - run: nsh check
-      - run: nsh test
+      - uses: ./.github/actions/nsh-test
+        env:
+          CARGO_INCREMENTAL: '0'
       - name: Package
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         run: |

@@ -18,11 +18,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.5.0'
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            . -> target
-          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', 'ext/**/Cargo.lock', '.cargo/config.toml') }}
       - name: Install NSH
         working-directory: ${{ runner.temp }}
         run: |
@@ -32,8 +27,9 @@ jobs:
           tar -xzf nsh.tar.gz -C sdk
           dirname "$(find "$PWD/sdk" -name nsh -type f -print -quit)" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
-      - run: nsh check
-      - run: nsh test
+      - uses: ./.github/actions/nsh-test
+        env:
+          CARGO_INCREMENTAL: '0'
       - run: python3 scripts/package-macos.py
       - uses: actions/upload-artifact@v7
         with:

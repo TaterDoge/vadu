@@ -281,7 +281,7 @@ export function SentenceAnalysisView(props: {
           {props.actions}
           <Toggle
             size="sm"
-            variant="tint"
+            variant="tinted"
             pressed={core()}
             onPressedChange={(next) => {
               clear();
@@ -292,7 +292,7 @@ export function SentenceAnalysisView(props: {
           </Toggle>
           <Toggle
             size="sm"
-            variant="tint"
+            variant="tinted"
             pressed={split()}
             onPressedChange={(next) => {
               clear();

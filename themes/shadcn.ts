@@ -71,11 +71,6 @@ export const shadcn = defineTheme({
       dark: { background: 'oklch(0.205 0 0)', border: 'oklch(1 0 0 / 0.1)' },
     },
     inset: { light: { background: 'muted' }, dark: { background: 'muted' } },
-    raised: {
-      shadow: 'sm',
-      light: { border: 'transparent' },
-      dark: { border: 'transparent' },
-    },
     overlay: { background: 'card' },
     hint: {
       background: 'foreground',
@@ -88,11 +83,6 @@ export const shadcn = defineTheme({
       shadow: 'sm',
       // Flat surfaces: shadcn draws no backdrop blur (`meta.donts`), so the base layer's goes.
       light: { background: 'card' },
-    },
-    primary: {
-      shadow: null,
-      light: { gradient: null, border: 'transparent' },
-      dark: { gradient: null, border: 'transparent' },
     },
   },
   feedback: {
@@ -125,6 +115,18 @@ export const shadcn = defineTheme({
     },
   },
   controls: {
+    face: {
+      raised: {
+        shadow: 'sm',
+        light: { border: 'transparent' },
+        dark: { border: 'transparent' },
+      },
+      primary: {
+        shadow: null,
+        light: { gradient: null, border: 'transparent' },
+        dark: { gradient: null, border: 'transparent' },
+      },
+    },
     button: {
       pressed: { face: 'accent' },
       // shadcn's secondary is a borderless `bg-secondary shadow-xs`.
@@ -177,7 +179,12 @@ export const shadcn = defineTheme({
     },
     popup: { corner: 'control' },
     list: {
-      option: { highlight: 'accent' },
+      // The gallery's neutral foreground state layers (hover/highlight 4%, selected 8%, selected
+      // under the pointer 10%) are inherited unchanged.
+      // shadcn's active sidebar item is a step heavier (font-medium over normal); rows here are
+      // already `label` (500), so the step is 600.
+      item: { selectedWeight: 600 },
+      option: { highlight: { color: 'foreground', alpha: 0.08 } },
     },
     tabs: {
       // shadcn's strip keeps the base well's inset shade; only the gallery's strip is flat.

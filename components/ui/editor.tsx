@@ -18,7 +18,12 @@ import {
   fieldRestEdge,
 } from '../../lib/ui/field-edge';
 import { ArrowDown, ArrowUp, Replace, ReplaceAll, X } from '../../lib/ui/icons';
-import { joinClass, lookClasses, mergeClasses } from '../../lib/ui/look';
+import {
+  joinClass,
+  lookClasses,
+  mergeClasses,
+  placeholderInkClass,
+} from '../../lib/ui/look';
 import { tabularNumerals } from '../../lib/ui/numerals';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import { hostMaterial } from '../../lib/ui/surface';
@@ -366,7 +371,7 @@ const editorClasses: EditorClasses = {
   currentSearchMatch: 'bg-warning/40',
   matchingBracket: 'border-border',
   indentGuide: 'bg-line',
-  placeholder: 'text-muted-foreground',
+  placeholder: placeholderInkClass,
   diagnosticError: 'text-destructive',
   diagnosticWarning: 'text-warning',
   diagnosticInfo: 'text-info',

@@ -5,6 +5,7 @@
 import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { horizontalSizeClass, platform, reduceMotion, View } from 'nsh';
 
+import { currentRowInk } from './feedback';
 import { CheckMark } from './icons';
 import { layerFrameLook, layerMaterial } from './layer';
 import { joinClass, lookClasses } from './look';
@@ -365,15 +366,19 @@ export function MenuMark(props: {
     <View class={menuMarkClass()} style={{ width: size(), height: size() }}>
       {props.kind === 'dot' ? (
         <View
-          style={{
-            width: DOT,
-            height: DOT,
-            borderRadius: DOT / 2,
-            backgroundColor: props.tint,
-          }}
+          class={joinClass(
+            lookClasses({ backgroundColor: props.tint }).class,
+            currentRowInk('backgroundColor'),
+          )}
+          style={{ width: DOT, height: DOT, borderRadius: DOT / 2 }}
         />
       ) : (
-        <CheckMark size={size() - 2} weight={2.7} tint={props.tint} />
+        <CheckMark
+          size={size() - 2}
+          weight={2.7}
+          tint={props.tint}
+          class={currentRowInk('tintColor')}
+        />
       )}
     </View>
   );

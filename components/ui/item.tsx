@@ -1,10 +1,15 @@
 // An item: the look (`itemLook`) and the ten parts that wear it.
 
-import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
-import { context, effect, signal, split, Text, View } from 'nsh';
+import type { JSX, TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
+import { cleanup, context, effect, signal, split, Text, View } from 'nsh';
 
 import { fillInkClass } from '../../lib/ui/feedback';
-import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
+import {
+  joinClass,
+  lookClasses,
+  selectionClass,
+  weightClass,
+} from '../../lib/ui/look';
 import { mountEnter } from '../../lib/ui/motion';
 import {
   createReorder,
@@ -14,6 +19,12 @@ import {
   ReorderKeyContext,
   useReorderRow,
 } from '../../lib/ui/reorder';
+import {
+  ItemInsetProvider,
+  itemSeparatorEnd,
+  itemSeparatorInset,
+  registerItemInset,
+} from '../../lib/ui/rows';
 import { controlSize, density } from '../../lib/ui/sizes';
 import {
   colors,
@@ -41,6 +52,59 @@ export type ItemSize = 'sm' | 'md' | 'lg';
 
 /** The size a row's parts take from the `Item` around them (`md` when drawn alone). */
 const ItemSizeContext = context<() => ItemSize>(() => 'md');
+
+interface ItemOrderValue {
+  readonly before: () => boolean;
+  readonly mark: () => void;
+}
+
+const ItemOrderContext = context<ItemOrderValue | null>(null);
+
+const ItemInsetScopeContext = context<{
+  readonly addMedia: (width: () => number | undefined) => () => void;
+} | null>(null);
+
+/** The static width a surrounding `ItemMedia` claims, or none. */
+const ItemMediaWidthContext = context<(() => number | undefined) | null>(null);
+
+/** Private to item parts: whether content has not started yet (a leading part can claim the start). */
+export function itemBeforeContent(): boolean {
+  return ItemOrderContext()?.before() ?? false;
+}
+
+/** Private to item parts: mark that the item's content has started. */
+function markItemContent(): void {
+  ItemOrderContext()?.mark();
+}
+
+/** Private to leading item parts: register a static media/indicator width on the current item. */
+export function registerLeadingMediaWidth(
+  width: () => number | undefined,
+): (() => void) | undefined {
+  return ItemInsetScopeContext()?.addMedia(width);
+}
+
+/** Private to leading item parts: whether a surrounding media tile already claims a static width. */
+export function itemMediaCoversLeading(): boolean {
+  return ItemMediaWidthContext()?.() !== undefined;
+}
+
+/** Private provider that tells item parts whether content has started. */
+function ItemOrderProvider(props: { children?: JSX.Element }) {
+  const started = signal(false);
+  return (
+    <ItemOrderContext.Provider
+      value={{
+        before: () => !started(),
+        mark: () => {
+          if (!started()) started.set(true);
+        },
+      }}
+    >
+      {props.children}
+    </ItemOrderContext.Provider>
+  );
+}
 
 /**
  * Whether the list around an `Item` (an `ItemGroup`, a `Listbox`) has been drawn: a row made after
@@ -74,7 +138,7 @@ export type ItemGroupProps = ViewProps & {
   onReorder?: (event: ReorderEvent) => void;
 };
 
-/** A hairline between items. */
+/** A hairline between items; it starts at the leftmost item text start in the group. */
 export type ItemSeparatorProps = ViewProps;
 
 /**
@@ -157,7 +221,7 @@ export function ItemGroup(props: ItemGroupProps) {
         }}
       >
         <ItemEnterContext.Provider value={drawn}>
-          {props.children}
+          <ItemInsetProvider>{props.children}</ItemInsetProvider>
         </ItemEnterContext.Provider>
       </View>
     </ReorderContext.Provider>
@@ -165,8 +229,10 @@ export function ItemGroup(props: ItemGroupProps) {
 }
 
 /**
- * A hairline between items. On the web it is a `li` with `role="none"`: a list's children are
- * `li`s, and a separator is none of its items.
+ * A hairline between items, from the group's leftmost item text (its start padding plus any
+ * leading media and the gap that follows it) to the rows' end padding, as a phone's list draws it. Rows with the same leading inset share that
+ * start; mixed rows fall back to the smallest inset. On the web it is a `li` with `role="none"`:
+ * a list's children are `li`s, and a separator is none of its items.
  */
 export function ItemSeparator(props: ItemSeparatorProps) {
   const [own, rest] = split(props, ['web', 'class', 'classList', 'style']);
@@ -178,7 +244,11 @@ export function ItemSeparator(props: ItemSeparatorProps) {
       web={{ element: 'li', ...own.web }}
       class={joinClass(look().class, props.class)}
       classList={props.classList}
-      style={[look().rest, props.style ?? null]}
+      style={[
+        look().rest,
+        { marginStart: itemSeparatorInset(), marginEnd: itemSeparatorEnd() },
+        props.style ?? null,
+      ]}
     />
   );
 }
@@ -224,6 +294,14 @@ export function Item(props: ItemProps) {
     );
   const styleOf = () => [look().rest, props.style ?? null];
   const appearance: ReorderAppearance = { class: classOf, style: styleOf };
+  const variant = (): ItemVariant => props.variant ?? 'default';
+  const inset = {
+    paddingStart: () => itemStartPadding(variant(), size(), props.style),
+    paddingEnd: () => itemEndPadding(variant(), size(), props.style),
+    gap: () => itemGap(variant(), size(), props.style),
+  };
+  const insetHandle = registerItemInset(inset);
+  if (insetHandle) cleanup(insetHandle.unregister);
   return (
     <View
       {...rest}
@@ -272,7 +350,9 @@ export function Item(props: ItemProps) {
       }}
     >
       <ItemSizeContext.Provider value={size}>
-        {props.children}
+        <ItemInsetScopeContext.Provider value={insetHandle ?? null}>
+          <ItemOrderProvider>{props.children}</ItemOrderProvider>
+        </ItemInsetScopeContext.Provider>
       </ItemSizeContext.Provider>
       {row && reorder
         ? () => {
@@ -297,20 +377,42 @@ export function ItemMedia(props: ItemMediaProps) {
   // The tile's fill, edge and corners are classes, so an app's `class` restyles them.
   const look = () =>
     lookClasses(itemLook.media(props.variant ?? 'default', size()));
+  // A plain media's width is its content's (an avatar, a logo): the look claims none, so the
+  // laid-out width stands in until the separators can read it.
+  const laidOut = signal<number | undefined>(undefined);
+  if (itemBeforeContent()) {
+    const unregister = registerLeadingMediaWidth(
+      () =>
+        itemMediaWidth(props.variant ?? 'default', size(), props.style) ??
+        laidOut(),
+    );
+    if (unregister) cleanup(unregister);
+  }
   return (
     <View
       {...rest}
+      onLayout={(event) => {
+        laidOut.set(event.bounds.size.width);
+        props.onLayout?.(event);
+      }}
       class={joinClass(look().class, props.class)}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >
-      {props.children}
+      <ItemMediaWidthContext.Provider
+        value={() =>
+          itemMediaWidth(props.variant ?? 'default', size(), props.style)
+        }
+      >
+        {props.children}
+      </ItemMediaWidthContext.Provider>
     </View>
   );
 }
 
 /** An item's title and description. */
 export function ItemContent(props: ItemContentProps) {
+  markItemContent();
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
   return (
     <View
@@ -326,6 +428,7 @@ export function ItemContent(props: ItemContentProps) {
 
 /** An item's title. */
 export function ItemTitle(props: ItemTitleProps) {
+  markItemContent();
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
   const size = ItemSizeContext();
   const look = () => lookClasses(itemLook.title(size()));
@@ -334,8 +437,11 @@ export function ItemTitle(props: ItemTitleProps) {
       {...rest}
       class={joinClass(
         joinClass(
-          look().class,
-          fillInkClass(control('list').selectedInk, 'group-selected'),
+          joinClass(
+            look().class,
+            fillInkClass(control('list').selectedInk, 'group-selected'),
+          ),
+          weightClass(control('list').selectedWeight, 'group-selected'),
         ),
         props.class,
       )}
@@ -349,6 +455,7 @@ export function ItemTitle(props: ItemTitleProps) {
 
 /** A quieter line under an item's title. */
 export function ItemDescription(props: ItemDescriptionProps) {
+  markItemContent();
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
   const size = ItemSizeContext();
   const look = () => lookClasses(itemLook.description(size()));
@@ -381,6 +488,7 @@ export function ItemActions(props: ItemActionsProps) {
 
 /** A line across the row above its content. */
 export function ItemHeader(props: ItemHeaderProps) {
+  markItemContent();
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
   return (
     <View
@@ -396,6 +504,7 @@ export function ItemHeader(props: ItemHeaderProps) {
 
 /** A line across the row under its content. */
 export function ItemFooter(props: ItemFooterProps) {
+  markItemContent();
   const [, rest] = split(props, ['class', 'classList', 'style', 'children']);
   return (
     <View
@@ -415,7 +524,7 @@ export function ItemFooter(props: ItemFooterProps) {
 interface ItemLook {
   /** A list of items: a column, its rows `density.gap` apart. */
   readonly group: ViewStyle;
-  /** A hairline between items, room above and below it. */
+  /** A hairline between items, room above and below it; it starts at the leftmost row text. */
   readonly separator: ViewStyle;
   /** A row: `variant` picks its surface, `size` its padding and gaps. */
   item(variant: ItemVariant, size: ItemSize): ViewStyle;
@@ -519,6 +628,91 @@ const itemLook: ItemLook = {
 
 // Private helpers & looks
 
+/** Flatten a style prop into its last-wins properties (arrays and falsy entries included). */
+function flattenStyle(style: unknown): ViewStyle {
+  const out: Record<string, unknown> = {};
+  const visit = (value: unknown) => {
+    if (!value) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value === 'object') Object.assign(out, value);
+  };
+  visit(style);
+  return out as ViewStyle;
+}
+
+/** The number of a style property when it is one (percentages do not resolve statically). */
+function numeric(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
+
+/** An item row's own start padding, after the app's style overrides. */
+function itemStartPadding(
+  variant: ItemVariant,
+  size: ItemSize,
+  style: unknown,
+): number {
+  const base = itemLook.item(variant, size);
+  const flat = flattenStyle(style);
+  return (
+    numeric(flat.paddingStart) ??
+    numeric(flat.paddingLeft) ??
+    numeric(flat.paddingHorizontal) ??
+    numeric(flat.padding) ??
+    numeric(base.paddingStart) ??
+    numeric(base.paddingLeft) ??
+    numeric(base.paddingHorizontal) ??
+    0
+  );
+}
+
+/** An item row's end padding, after the app's style overrides. */
+function itemEndPadding(
+  variant: ItemVariant,
+  size: ItemSize,
+  style: unknown,
+): number {
+  const base = itemLook.item(variant, size);
+  const flat = flattenStyle(style);
+  return (
+    numeric(flat.paddingEnd) ??
+    numeric(flat.paddingRight) ??
+    numeric(flat.paddingHorizontal) ??
+    numeric(flat.padding) ??
+    numeric(base.paddingEnd) ??
+    numeric(base.paddingRight) ??
+    numeric(base.paddingHorizontal) ??
+    0
+  );
+}
+
+/** An item row's gap between its parts, after the app's style overrides. */
+function itemGap(variant: ItemVariant, size: ItemSize, style: unknown): number {
+  const base = itemLook.item(variant, size);
+  const flat = flattenStyle(style);
+  return (
+    numeric(flat.gap) ??
+    numeric(flat.columnGap) ??
+    numeric(flat.rowGap) ??
+    numeric(base.gap) ??
+    0
+  );
+}
+
+/** A leading item media's static width (only `icon` and `image` tiles have one). */
+function itemMediaWidth(
+  variant: ItemMediaVariant,
+  size: ItemSize,
+  style: unknown,
+): number | undefined {
+  return (
+    numeric(flattenStyle(style).width) ??
+    numeric(itemLook.media(variant, size).width)
+  );
+}
+
 /** The insertion line while a pointer drags a row over another: a theme accent bar on the side the
  * drop will take. */
 function reorderIndicatorStyle(side: 'before' | 'after'): ViewStyle {
@@ -581,6 +775,9 @@ function pointerItem(variant: ItemVariant, size: ItemSize): ViewStyle {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    // A wrapping row packs its lines at the top: a row taller than its one line (a touch row's
+    // least height) keeps it in the middle.
+    alignContent: 'center',
     minHeight: controlSize.row,
     ...rounded(shape.control),
     borderWidth: stroke.hairline,

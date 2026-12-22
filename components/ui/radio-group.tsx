@@ -39,6 +39,8 @@ import {
   stateProps,
 } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
+import { RowLeadingContext } from '../../lib/ui/rows';
+import { controlSize } from '../../lib/ui/sizes';
 import {
   baseChange,
   type ChangeDetails,
@@ -235,55 +237,63 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
   });
   const ring = () =>
     choiceInvalidFocus(invalid() && !field.disabled(), feedback.focusRing());
+  const outerLeading = RowLeadingContext();
+  /** The ring's width plus the row's gap, while it leads the label. */
+  const leading = (): number => {
+    if (props.indicator === false) return 0;
+    return choiceDims(scale()).control + controlSize.gap;
+  };
   return (
-    <BaseRadioGroupItem
-      {...rest}
-      testID={props.testID}
-      checked={checked()}
-      onChange={change}
-      disabled={field.disabled()}
-      // Alone (a ring with no label, not a tile or a segment) a finger gets the theme's hit target.
-      hitSlop={
-        props.hitSlop ??
-        (kids == null && !tile() && props.indicator !== false
-          ? choiceHitSlop(scale())
-          : undefined)
-      }
-      class={joinClass(
-        [
-          'group',
-          inkClass(colors.foreground),
-          tile() ? look.class : lookClasses(ring(), 'focus-visible').class,
-          tile() ? null : disabledClass(),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        props.class,
-      )}
-      style={[tile() ? look.style : null, props.style ?? null]}
-      hoverStyle={[tile() ? look.hoverStyle : null, props.hoverStyle ?? null]}
-      activeStyle={[
-        tile() ? look.activeStyle : null,
-        props.activeStyle ?? null,
-      ]}
-      focusVisibleStyle={[
-        tile() ? look.focusVisibleStyle : lookClasses(ring()).rest,
-        props.focusVisibleStyle ?? null,
-      ]}
-      disabledStyle={props.disabledStyle ?? null}
-    >
-      <If when={props.indicator ?? true}>
-        <RadioRing
-          on={checked()}
-          scale={scale}
-          disabled={field.disabled()}
-          invalid={invalid()}
-          testID={partTestID(props.testID, 'ring')}
-        />
-      </If>
-      {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-      <AsText>{readKids()}</AsText>
-    </BaseRadioGroupItem>
+    <RowLeadingContext.Provider value={() => outerLeading() + leading()}>
+      <BaseRadioGroupItem
+        {...rest}
+        testID={props.testID}
+        checked={checked()}
+        onChange={change}
+        disabled={field.disabled()}
+        // Alone (a ring with no label, not a tile or a segment) a finger gets the theme's hit target.
+        hitSlop={
+          props.hitSlop ??
+          (kids == null && !tile() && props.indicator !== false
+            ? choiceHitSlop(scale())
+            : undefined)
+        }
+        class={joinClass(
+          [
+            'group',
+            inkClass(colors.foreground),
+            tile() ? look.class : lookClasses(ring(), 'focus-visible').class,
+            tile() ? null : disabledClass(),
+          ]
+            .filter(Boolean)
+            .join(' '),
+          props.class,
+        )}
+        style={[tile() ? look.style : null, props.style ?? null]}
+        hoverStyle={[tile() ? look.hoverStyle : null, props.hoverStyle ?? null]}
+        activeStyle={[
+          tile() ? look.activeStyle : null,
+          props.activeStyle ?? null,
+        ]}
+        focusVisibleStyle={[
+          tile() ? look.focusVisibleStyle : lookClasses(ring()).rest,
+          props.focusVisibleStyle ?? null,
+        ]}
+        disabledStyle={props.disabledStyle ?? null}
+      >
+        <If when={props.indicator ?? true}>
+          <RadioRing
+            on={checked()}
+            scale={scale}
+            disabled={field.disabled()}
+            invalid={invalid()}
+            testID={partTestID(props.testID, 'ring')}
+          />
+        </If>
+        {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
+        <AsText>{readKids()}</AsText>
+      </BaseRadioGroupItem>
+    </RowLeadingContext.Provider>
   );
 }
 

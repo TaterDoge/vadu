@@ -25,7 +25,11 @@ import {
 } from 'nsh/base';
 import { t } from 'nsh/i18n';
 
-import { fillInkClass } from '../../lib/ui/feedback';
+import {
+  currentRowInk,
+  fillInkClass,
+  popupRowGroup,
+} from '../../lib/ui/feedback';
 import {
   ChevronLeft,
   ChevronRight,
@@ -75,7 +79,6 @@ import {
   feedback,
   font,
   iconSize,
-  pairedInk,
   rounded,
   shape,
   stroke,
@@ -497,6 +500,7 @@ export function SubmenuRow(props: SubmenuRowProps) {
         icon={ChevronRight}
         size={submenuChevron}
         tint={colors.mutedForeground}
+        class={currentRowInk('tintColor')}
       />
     </SubmenuRowFrame>
   );
@@ -765,13 +769,19 @@ function menuItemContent(props: MenuItemProps) {
   }
   return (
     <>
-      {props.icon ? (
-        <Icon
-          icon={props.icon}
-          {...menuItemGlyph(destructive)}
-          class={tintClass(props.class)}
-        />
-      ) : null}
+      {props.icon
+        ? (() => {
+            // Read once, here where the icon is drawn (`MenuShortcut` reads in the same shape).
+            const glyph = menuItemGlyph(destructive);
+            return (
+              <Icon
+                icon={props.icon}
+                {...glyph}
+                class={joinClass(glyph.class, tintClass(props.class))}
+              />
+            );
+          })()
+        : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={menuItemLabel()}>{kids}</Text>
         {props.description
@@ -899,12 +909,12 @@ export function MenuGroup(props: MenuGroupProps) {
 /** A hairline between groups. */
 export function MenuSeparator(props: MenuSeparatorProps = {}) {
   const [, rest] = split(props, ['class', 'style']);
-  const look = menuSeparator();
+  const look = () => menuSeparator();
   return (
     <BaseMenuSeparator
       {...rest}
-      class={joinClass(look.class, props.class)}
-      style={[look.rest, props.style ?? null]}
+      class={joinClass(look().class, props.class)}
+      style={[look().rest, props.style ?? null]}
     />
   );
 }
@@ -1073,11 +1083,10 @@ export const menuItemSize: MenuItemDimensions = {
   },
 };
 
-/** A row under the pointer or the keyboard (`hoverStyle`, `focusStyle`): the list's pointer
- * wash (`list.item.hover`). That is the theme's `accent` unless the theme sets another. A
- * list's focused row still uses the transient `list.item.highlight` wash. */
+/** A row under the pointer or the keyboard (`hoverStyle`, `focusStyle`): the wash every popup's
+ * row takes (`list.option.highlight`), so a menu and a select light alike. */
 export const menuHighlight = (): ViewStyle => ({
-  backgroundColor: control('list').hover,
+  backgroundColor: control('list').option.highlight,
 });
 
 /**
@@ -1102,18 +1111,30 @@ export function menuItemLook(o?: MenuItemLookOptions) {
 /** A row's props with the fade it takes while disabled: an item dims to `contentOpacity`, a submenu's trigger to `triggerOpacity`. */
 function menuRowLook(o: MenuItemLookOptions | undefined, fade: number) {
   const row = lookClasses(menuRow(o));
-  // The popup's ink while the row rests, and the ink of whichever wash the row takes while the
-  // pointer or the keys are on it: `accent-foreground` where the theme fills with `accent` itself.
-  const hoverInk = () => pairedInk(control('list').hover, 'accent');
+  // The popup's ink while the row rests, and the ink paired with whichever wash the row takes
+  // while the pointer or the keys are on it (a pair only where a theme paints that wash with solid
+  // `primary` or `accent`).
+  const current = (state: 'focus' | 'hover') => [
+    fillInkClass(control('list').option.highlightInk, state),
+    lookClasses(menuHighlight(), state).class,
+  ];
+  // On solid `primary` the row takes its fill from the focus alone, which follows the pointer too:
+  // its content turns with it (`currentRowInk`), and one row at a time is lit. The danger tone
+  // gives way to the fill's ink there.
+  const states = () => {
+    const { contentInk } = control('list').option;
+    if (contentInk === null) return [...current('focus'), ...current('hover')];
+    return [
+      ...current('focus'),
+      `data-destructive:${lookClasses({ color: contentInk }, 'focus').class}`,
+    ];
+  };
   return {
     get class(): string {
       return [
-        'group text-popover-foreground data-destructive:text-destructive',
+        `${popupRowGroup} text-popover-foreground data-destructive:text-destructive`,
         row.class,
-        fillInkClass(hoverInk(), 'focus'),
-        fillInkClass(hoverInk(), 'hover'),
-        lookClasses(menuHighlight(), 'focus').class,
-        lookClasses(menuHighlight(), 'hover').class,
+        ...states(),
         lookClasses(menuPressed(), 'active').class,
         lookClasses({ opacity: fade }, 'disabled').class,
       ]
@@ -1165,14 +1186,22 @@ export function menuItemNote(o?: MenuItemTextOptions): {
   style: TextStyle;
 } {
   return {
-    class: o?.destructive ? 'text-destructive' : 'text-muted-foreground',
+    class:
+      joinClass(
+        o?.destructive ? 'text-destructive' : 'text-muted-foreground',
+        currentRowInk('color'),
+      ) ?? '',
     style: { fontSize: menuItemSize.note },
   };
 }
 
-/** A menu row's leading icon (`<Icon {...menuItemGlyph()} />`): the theme's middle icon, muted (the danger tone for a destructive item). */
+/** A menu row's leading icon (`<Icon {...menuItemGlyph()} />`): the theme's middle icon, muted (the danger tone for a destructive item), in the highlight's ink where the current row is
+ * solid `primary`. */
 export function menuItemGlyph(o?: MenuItemTextOptions) {
   return {
+    get class() {
+      return currentRowInk('tintColor');
+    },
     size: menuItemSize.icon,
     get tint() {
       return o?.destructive ? colors.destructive : colors.mutedForeground;
@@ -1267,6 +1296,16 @@ const markRoom = () => menuItemSize.icon + ROW_GAP;
 /** A row pressed (`activeStyle`): the theme's press wash over the highlight, and on a theme
  * without a surface wash, the ink a press lays on a bare row. */
 const menuPressed = (): ViewStyle => {
+  const { contentInk, highlight } = control('list').option;
+  // A solid highlight dims under the press, as a list popup's row does: a wash over it would leave
+  // its light content on a pale fill.
+  if (contentInk !== null) {
+    return {
+      ...feedback.press('ghost').activeStyle,
+      backgroundColor: highlight,
+      opacity: feedback.passive.pressedOpacity,
+    };
+  }
   if (feedback.pressOverlay > 0) return feedback.press('surface').activeStyle;
   return feedback.press('ghost', { ink: 'foreground' }).activeStyle;
 };

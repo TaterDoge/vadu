@@ -144,17 +144,18 @@ export function fieldRestEdge(field: FieldLook, shade?: Shadow): ViewStyle {
 export function fieldRing(tone: string): ViewStyle {
   const { width, offset } = activeSpec().feedback.focus;
   return {
-    outlineStyle: 'solid',
+    // No ring drawn at rest: a solid one would show the 100% `currentcolor` it starts from while the
+    // frame's colour transition runs on mount. The width, offset and a near-zero tone stay, so focus
+    // only turns the style on and the colour fades in from the ring's hue.
+    outlineStyle: 'none',
     outlineWidth: width,
     outlineOffset: offset,
-    // Keep a non-zero alpha so the renderer retains `outlineStyle: solid` and interpolates from the
-    // ring hue rather than flashing from 100% `currentcolor` on focus; it is a near-zero, not a tint.
     outlineColor: alpha(tone, 0.004),
   };
 }
 
-/** The state a field's edge answers: `focus` on the well itself, `focus-within` around it. */
-export type EdgeFocus = 'focus' | 'focus-within';
+/** The state a field's edge answers: `focus` on the well itself, `focus-within` around it, `focus-visible` for a keyboard-only trigger. */
+export type EdgeFocus = 'focus' | 'focus-within' | 'focus-visible';
 
 /**
  * The line a field draws with the keys, `field.focus.width` wide, as classes: each size written
@@ -171,6 +172,11 @@ const focusLine = {
     1: 'focus-within:border-b-[1px]',
     2: 'focus-within:border-b-[2px]',
     3: 'focus-within:border-b-[3px]',
+  },
+  'focus-visible': {
+    1: 'focus-visible:border-b-[1px]',
+    2: 'focus-visible:border-b-[2px]',
+    3: 'focus-visible:border-b-[3px]',
   },
 } as const;
 
@@ -312,6 +318,36 @@ const FOCUS_CLASSES = {
       'enabled:hover': {
         'primary-ink': 'enabled:hover:focus-within:border-b-primary-ink',
         destructive: 'enabled:hover:focus-within:border-b-destructive',
+      },
+    },
+  },
+  'focus-visible': {
+    border: {
+      'primary-ink': 'focus-visible:border-primary-ink',
+      destructive: 'focus-visible:border-destructive',
+    },
+    bottom: {
+      'primary-ink': 'focus-visible:border-b-primary-ink',
+      destructive: 'focus-visible:border-b-destructive',
+    },
+    hoverBorder: {
+      hover: {
+        'primary-ink': 'hover:focus-visible:border-primary-ink',
+        destructive: 'hover:focus-visible:border-destructive',
+      },
+      'enabled:hover': {
+        'primary-ink': 'enabled:hover:focus-visible:border-primary-ink',
+        destructive: 'enabled:hover:focus-visible:border-destructive',
+      },
+    },
+    hoverBottom: {
+      hover: {
+        'primary-ink': 'hover:focus-visible:border-b-primary-ink',
+        destructive: 'hover:focus-visible:border-b-destructive',
+      },
+      'enabled:hover': {
+        'primary-ink': 'enabled:hover:focus-visible:border-b-primary-ink',
+        destructive: 'enabled:hover:focus-visible:border-b-destructive',
       },
     },
   },

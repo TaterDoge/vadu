@@ -29,41 +29,62 @@ export const material = defineTheme({
   tokens: {
     radius: { control: 4, modal: 28, curve: 'circular' },
     fixed: { scrim: 'oklch(0 0 0 / 0.32)' },
+    // M3 dynamic colour: the neutrals derive their chroma and hue from `primary` so a system
+    // accent or an app's own primary re-tints them too. The offsets keep the default primary's
+    // look (the values below equal the previous literals to five decimals).
     light: {
-      background: 'oklch(0.98379 0.01284 321.894)',
-      card: 'oklch(0.96728 0.01181 313.217)',
-      popover: 'oklch(0.95363 0.01471 312.243)',
-      muted: 'oklch(0.91401 0.01366 314.754)',
-      foreground: 'oklch(0.22652 0.00999 303.714)',
-      'muted-foreground': 'oklch(0.39805 0.01736 303.721)',
+      background:
+        'oklch(from {primary} 0.98379 calc(c * 0.09842097) calc(h + 28.185))',
+      card: 'oklch(from {primary} 0.96728 calc(c * 0.09052583) calc(h + 19.508))',
+      popover:
+        'oklch(from {primary} 0.95363 calc(c * 0.11275487) calc(h + 18.534))',
+      muted:
+        'oklch(from {primary} 0.91401 calc(c * 0.10470642) calc(h + 21.045))',
+      foreground:
+        'oklch(from {primary} 0.22652 calc(c * 0.0765752) calc(h + 10.005))',
+      'muted-foreground':
+        'oklch(from {primary} 0.39805 calc(c * 0.13306761) calc(h + 10.012))',
       primary: 'oklch(0.49552 0.13046 293.709)',
       'primary-foreground': 'oklch(1 0 0)',
-      secondary: 'oklch(0.91633 0.03651 303.106)',
-      accent: 'oklch(0.91633 0.03651 303.106)',
-      border: 'oklch(0.82875 0.01776 308.223)',
-      line: 'oklch(0.82875 0.01776 308.223)',
-      input: 'oklch(0.56675 0.01627 308.142)',
-      ring: 'oklch(0.48593 0.03575 299.615)',
+      secondary:
+        'oklch(from {primary} 0.91633 calc(c * 0.27985589) calc(h + 9.397))',
+      accent:
+        'oklch(from {primary} 0.91633 calc(c * 0.27985589) calc(h + 9.397))',
+      border:
+        'oklch(from {primary} 0.82875 calc(c * 0.13613368) calc(h + 14.514))',
+      line: 'oklch(from {primary} 0.82875 calc(c * 0.13613368) calc(h + 14.514))',
+      input:
+        'oklch(from {primary} 0.56675 calc(c * 0.12471256) calc(h + 14.433))',
+      ring: 'oklch(from {primary} 0.48593 calc(c * 0.27403035) calc(h + 5.906))',
       info: 'oklch(0.49488 0.19916 260.601)',
       success: 'oklch(0.46701 0.12465 148.199)',
       warning: 'oklch(0.4917 0.11532 59.988)',
       destructive: 'oklch(0.50128 0.17832 28.705)',
     },
     dark: {
-      background: 'oklch(0.18738 0.01241 300.422)',
-      card: 'oklch(0.22652 0.00999 303.714)',
-      popover: 'oklch(0.24451 0.01344 298.463)',
-      muted: 'oklch(0.32979 0.01247 298.761)',
-      foreground: 'oklch(0.91401 0.01366 314.754)',
-      'muted-foreground': 'oklch(0.82875 0.01776 308.223)',
+      background:
+        'oklch(from {primary} 0.18738 calc(c * 0.13122555) calc(h + 2.404))',
+      card: 'oklch(from {primary} 0.22652 calc(c * 0.10563604) calc(h + 5.696))',
+      popover:
+        'oklch(from {primary} 0.24451 calc(c * 0.14211695) calc(h + 0.445))',
+      muted: 'oklch(from {primary} 0.32979 calc(c * 0.13186) calc(h + 0.743))',
+      foreground:
+        'oklch(from {primary} 0.91401 calc(c * 0.14444327) calc(h + 16.736))',
+      'muted-foreground':
+        'oklch(from {primary} 0.82875 calc(c * 0.1877974) calc(h + 10.205))',
       primary: 'oklch(0.83493 0.09457 298.018)',
-      'primary-foreground': 'oklch(0.3251 0.13529 291.152)',
-      secondary: 'oklch(0.40052 0.034 298.591)',
-      accent: 'oklch(0.40052 0.034 298.591)',
-      border: 'oklch(0.39805 0.01736 303.721)',
-      line: 'oklch(0.33 0.01736 303.721)',
-      input: 'oklch(0.65664 0.01531 304.011)',
-      ring: 'oklch(0.83027 0.03743 303.029)',
+      'primary-foreground':
+        'oklch(from {primary} 0.3251 calc(c * 1.43058052) calc(h - 6.866))',
+      secondary:
+        'oklch(from {primary} 0.40052 calc(c * 0.35952205) calc(h + 0.573))',
+      accent:
+        'oklch(from {primary} 0.40052 calc(c * 0.35952205) calc(h + 0.573))',
+      border:
+        'oklch(from {primary} 0.39805 calc(c * 0.18356773) calc(h + 5.703))',
+      line: 'oklch(from {primary} 0.33 calc(c * 0.18356773) calc(h + 5.703))',
+      input:
+        'oklch(from {primary} 0.65664 calc(c * 0.16189066) calc(h + 5.993))',
+      ring: 'oklch(from {primary} 0.83027 calc(c * 0.39579148) calc(h + 5.011))',
       info: 'oklch(0.82483 0.07966 260.263)',
       success: 'oklch(0.79187 0.1427 151.592)',
       warning: 'oklch(0.83272 0.14292 74.076)',
@@ -72,14 +93,16 @@ export const material = defineTheme({
     tintAlpha: { light: 0.12, dark: 0.12 },
     tints: {
       light: {
-        primary: 'oklch(0.91633 0.03651 303.106)',
+        primary:
+          'oklch(from {primary} 0.91633 calc(c * 0.27985589) calc(h + 9.397))',
         info: 'oklch(0.91193 0.03956 260.147)',
         success: 'oklch(0.91127 0.05956 154.016)',
         warning: 'oklch(0.91552 0.08943 84.528)',
         destructive: 'oklch(0.92215 0.03006 22.785)',
       },
       dark: {
-        primary: 'oklch(0.40052 0.034 298.591)',
+        primary:
+          'oklch(from {primary} 0.40052 calc(c * 0.35952205) calc(h + 0.573))',
         info: 'oklch(0.40933 0.16258 260.602)',
         success: 'oklch(0.38633 0.10043 148.599)',
         warning: 'oklch(0.37398 0.08342 65.748)',
@@ -114,26 +137,27 @@ export const material = defineTheme({
     card: { border: 'transparent', elevation: 1 },
     chrome: {
       light: {
-        background: 'oklch(0.96728 0.01181 313.217)',
+        background: 'card',
         border: null,
         borderBottom: null,
       },
       dark: {
-        background: 'oklch(0.22652 0.00999 303.714)',
+        background: 'card',
         border: null,
         borderBottom: null,
       },
     },
-    inset: { background: 'popover', border: 'muted-foreground', shadow: null },
-    raised: {
-      shadow: 'sm',
-      elevation: 1,
+    inset: {
       light: {
-        border: 'transparent',
+        background:
+          'oklch(from {primary} 0.96124 calc(c * 0.03173386) calc(h - 22.34))',
       },
       dark: {
-        border: 'transparent',
+        background:
+          'oklch(from {primary} 0.23027 calc(c * 0.13186) calc(h - 33.725))',
       },
+      border: 'muted-foreground',
+      shadow: null,
     },
     overlay: {
       elevation: 3,
@@ -147,11 +171,13 @@ export const material = defineTheme({
     modal: {
       elevation: 6,
       light: {
-        background: 'oklch(0.93251 0.01479 312.24)',
+        background:
+          'oklch(from {primary} 0.93251 calc(c * 0.11336808) calc(h + 18.531))',
         border: 'transparent',
       },
       dark: {
-        background: 'oklch(0.2859 0.01293 298.633)',
+        background:
+          'oklch(from {primary} 0.2859 calc(c * 0.13672412) calc(h + 0.615))',
         border: 'transparent',
       },
     },
@@ -159,13 +185,16 @@ export const material = defineTheme({
       shadow: 'xl',
       elevation: 6,
       light: {
-        background: 'oklch(0.31066 0.01135 308.056)',
-        foreground: 'oklch(0.95906 0.01235 317.742)',
+        background:
+          'oklch(from {primary} 0.31066 calc(c * 0.08699985) calc(h + 14.347))',
+        foreground:
+          'oklch(from {primary} 0.95906 calc(c * 0.09466503) calc(h + 24.033))',
         border: 'transparent',
       },
       dark: {
-        background: 'oklch(0.91401 0.01366 314.754)',
-        foreground: 'oklch(0.31066 0.01135 308.056)',
+        background: 'foreground',
+        foreground:
+          'oklch(from {primary} 0.31066 calc(c * 0.12001692) calc(h + 10.038))',
         border: 'transparent',
       },
     },
@@ -178,11 +207,6 @@ export const material = defineTheme({
         border: 'transparent',
       },
     },
-    primary: {
-      shadow: null,
-      light: { gradient: null, border: 'transparent' },
-      dark: { gradient: null, border: 'transparent' },
-    },
   },
   feedback: {
     hover: {
@@ -193,11 +217,11 @@ export const material = defineTheme({
         elevation: 1,
         light: {
           // The `chrome` layer's neutral: a lifted face over the page, not a tonal control fill.
-          background: 'oklch(0.96728 0.01181 313.217)',
+          background: 'card',
           border: 'transparent',
         },
         dark: {
-          background: 'oklch(0.22652 0.00999 303.714)',
+          background: 'card',
           border: 'transparent',
         },
       },
@@ -209,13 +233,10 @@ export const material = defineTheme({
         shadow: 'sm',
         elevation: 1,
         light: {
-          background: 'oklch(0.96728 0.01181 313.217)',
+          background: 'card',
           border: 'transparent',
         },
-        dark: {
-          background: 'oklch(0.22652 0.00999 303.714)',
-          border: 'transparent',
-        },
+        dark: { background: 'card', border: 'transparent' },
       },
       primary: { opacity: 1 },
     },
@@ -266,6 +287,23 @@ export const material = defineTheme({
     },
   },
   controls: {
+    face: {
+      raised: {
+        shadow: 'sm',
+        elevation: 1,
+        light: {
+          border: 'transparent',
+        },
+        dark: {
+          border: 'transparent',
+        },
+      },
+      primary: {
+        shadow: null,
+        light: { gradient: null, border: 'transparent' },
+        dark: { gradient: null, border: 'transparent' },
+      },
+    },
     button: {
       corner: { sm: 'full', md: 'full', lg: 'full' },
       // A selected filter chip or segment is the secondary container (`secondary`) with its on-ink.
@@ -280,15 +318,23 @@ export const material = defineTheme({
       field: { corner: 8, face: 'none', edge: 'border' },
     },
     field: {
-      // M3 exposed dropdown / picker triggers rest as the outlined button (transparent container,
-      // 1dp Outline edge, 4 corner); plain inputs keep the field recipe.
-      trigger: 'button',
-      face: 'muted',
-      // M3's secondary container as the soft fill; hover steps to the neutral surface container.
-      soft: { face: 'secondary', hover: 'muted' },
-      edge: { sides: false, bottom: 'muted-foreground' },
-      hover: { edge: 'muted-foreground' },
-      focus: { line: true, width: 2 },
+      // Material 3 outlined text field (`md-comp-outlined-text-field`, material-web v34.0.21 /
+      // Compose Material 3 1.5.0): transparent container, the base's 1dp `input` Outline edge on
+      // all four sides and corner-extra-small (4); hover `on-surface`, focus primary at 2dp.
+      face: 'transparent',
+      soft: {
+        face: {
+          light: { color: 'foreground', alpha: 0.1 },
+          dark: { color: 'foreground', alpha: 0.16 },
+        },
+        hover: {
+          light: { color: 'foreground', alpha: 0.14 },
+          dark: { color: 'foreground', alpha: 0.22 },
+        },
+      },
+      hover: { edge: 'foreground' },
+      shade: 'none',
+      focus: { width: 2 },
     },
     choice: {
       size: { pointer: 20, touch: 24 },
@@ -347,18 +393,18 @@ export const material = defineTheme({
     popup: { corner: 'control' },
     list: {
       item: {
-        // Material 3 focus/hover state layer on the foreground, over the selected container.
+        // Material 3 state layers on the foreground, one step each above hover/highlight:
+        // focus/hover 8%, selected 12%, selected under the pointer 14%.
         // https://github.com/material-components/material-web/blob/main/docs/theming/color.md
         highlight: { color: 'foreground', alpha: 0.08 },
-        // The neutral surface container (`muted`): Material 3 paints a selected item in the
-        // secondary container, but its `secondary` and `accent` are tinted, and a library's
-        // default selection is the neutral grey; an app that wants the container sets it on the row.
-        selected: 'muted',
-        // Pointer-over is Material 3's hover state layer, as the highlight; the inherited `accent`
-        // here would be the tinted secondary container.
+        selected: { color: 'foreground', alpha: 0.12 },
+        selectedHover: { color: 'foreground', alpha: 0.14 },
         hover: { color: 'foreground', alpha: 0.08 },
       },
-      option: { highlight: { color: 'foreground', alpha: 0.08 } },
+      option: {
+        highlight: { color: 'foreground', alpha: 0.12 },
+        selected: { color: 'foreground', alpha: 0.08 },
+      },
     },
     tabs: {
       // Material's strip keeps the base's edge and inset shade (its face is bare), and the selected
@@ -380,7 +426,7 @@ export const material = defineTheme({
       'Tonal surface stepping plus Material Web Level 1–3 shadows and Android elevation through opaque fills; no glass or backdrop blur.',
     dos: [
       'Express interaction states via M3 state-layer overlays (`hover: 0.08`, `pressed: 0.10`) with `press.scale: 1`.',
-      'Use `circular` corners with underlined fields.',
+      'Use `circular` corners with outlined fields.',
     ],
     donts: ['Do not add backdrop blur or borders to M3 tonal containers.'],
   },

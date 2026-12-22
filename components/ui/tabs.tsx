@@ -501,17 +501,12 @@ export function TabTitle(props: {
       ? colors.primaryInk
       : colors.foreground;
   const away = on.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const look = () =>
+    tabTitleLook({ underline: props.underline, selected: props.selected });
   return (
     <View
       class={joinClass(
-        [
-          // A terminal's underlined strip marks the chosen tab at its label: the row draws it, so
-          // the row states it, and a caller's `class` after it can take it back.
-          props.underline && terminal && props.selected ? 'underline' : '',
-          ownWeight(),
-        ]
-          .filter(Boolean)
-          .join(' '),
+        [look().class, ownWeight()].filter(Boolean).join(' '),
         props.class,
       )}
       classList={props.classList}
@@ -566,6 +561,16 @@ export function TabTitle(props: {
 }
 
 // Private looks
+
+/** A tab label's classes: on a terminal an underlined strip marks the selected tab by underlining
+ * its label, since the strip's indicator is thinner than a cell; the row states it so a caller's
+ * `class` after it can take it back. */
+function tabTitleLook(o: { underline?: boolean; selected: boolean }): {
+  readonly class: string;
+} {
+  if (terminal) return { class: o.underline && o.selected ? 'underline' : '' };
+  return { class: '' };
+}
 
 /** The state of one tab, read where the look is applied. */
 interface TabState {

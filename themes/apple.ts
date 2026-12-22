@@ -113,22 +113,6 @@ export const apple = defineTheme({
       light: { background: 'oklch(0.96257 0.00665 286.274)' },
       dark: { background: 'oklch(0.29471 0.00718 285.951)' },
     },
-    // NSPopUpButton / NSButton (rounded bezel): white face in light with a hairline edge and a small
-    // drop shadow; a lighter grey lift in dark with a top highlight and no cast shadow. The edge
-    // comes from `controls.button.outline.edge` where the border stays transparent.
-    raised: {
-      light: {
-        background: 'oklch(1 0 0)',
-        border: 'transparent',
-        shadow: '0 0.5px 1px oklch(0 0 0 / 0.12)',
-      },
-      dark: {
-        background: 'oklch(0.36 0.004 286.1)',
-        border: 'transparent',
-        shadow: null,
-        sheen: [{ y: 1, blur: 0, color: { color: 'foreground', alpha: 0.08 } }],
-      },
-    },
     // Reading panels (menus, popovers, dialogs, tooltips) draw the system material; where the ladder
     // falls back to CSS they draw the preset derived from their blur tier.
     overlay: {
@@ -145,11 +129,6 @@ export const apple = defineTheme({
       material: { blur: 'regular' },
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
-    },
-    primary: {
-      shadow: null,
-      light: { gradient: null, border: 'transparent' },
-      dark: { gradient: null, border: 'transparent' },
     },
   },
   feedback: {
@@ -212,6 +191,31 @@ export const apple = defineTheme({
     },
   },
   controls: {
+    face: {
+      // NSPopUpButton / NSButton (rounded bezel): white face in light with a hairline edge and a small
+      // drop shadow; a lighter grey lift in dark with a top highlight and no cast shadow. The edge
+      // comes from `controls.button.outline.edge` where the border stays transparent.
+      raised: {
+        light: {
+          background: 'oklch(1 0 0)',
+          border: 'transparent',
+          shadow: '0 0.5px 1px oklch(0 0 0 / 0.12)',
+        },
+        dark: {
+          background: 'oklch(0.36 0.004 286.1)',
+          border: 'transparent',
+          shadow: null,
+          sheen: [
+            { y: 1, blur: 0, color: { color: 'foreground', alpha: 0.08 } },
+          ],
+        },
+      },
+      primary: {
+        shadow: null,
+        light: { gradient: null, border: 'transparent' },
+        dark: { gradient: null, border: 'transparent' },
+      },
+    },
     button: {
       corner: {
         sm: { pointer: 5, touch: 'full' },
@@ -221,7 +225,7 @@ export const apple = defineTheme({
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
       pressed: { face: 'primary', ink: 'primary-foreground' },
       outline: {
-        face: { surface: 'raised' },
+        face: { face: 'raised' },
         edge: { color: 'foreground', alpha: 0.14 },
       },
       secondary: { face: 'secondary', edge: 'none' },
@@ -259,14 +263,16 @@ export const apple = defineTheme({
       edge: { color: 'none', disabled: 'none' },
     },
     switch: {
+      // NSSwitch's regular control size; `small` is its small one (44 × 20), and `lg`, one step above,
+      // comes to its large one (64 × 28).
       size: { pointer: [54, 24], touch: [63, 28] },
       trackOffFace: {
         light: 'oklch(0.928 0.004 286.3)',
         dark: { surface: 'inset' },
       },
       small: {
-        size: { pointer: [40, 18], touch: [48, 22] },
-        thumb: { pointer: [23, 14], touch: [28, 18] },
+        size: { pointer: [44, 20], touch: [48, 22] },
+        thumb: { pointer: [26, 16], touch: [28, 18] },
       },
       edge: { off: 0, on: 0, color: 'none' },
       thumb: {
@@ -299,11 +305,12 @@ export const apple = defineTheme({
       },
     },
     progress: { height: 8 },
-    spinner: { trackOpacity: 0 },
-    // The inherited `selected` is the neutral grey, AppKit's unemphasizedSelectedContentBackgroundColor;
-    // an app that wants the emphasized accent selection sets it on the row.
+    spinner: { trackOpacity: 0, shape: 'petals' },
+    // The gallery's neutral state layers are inherited; an app that wants AppKit's emphasized accent
+    // selection sets it on the row.
     list: {
-      option: { highlight: 'accent' },
+      // An AppKit menu's current row: the solid accent under white content.
+      option: { highlight: 'primary' },
     },
     // UISegmentedControl / NSSegmentedControl: the track is `tertiarySystemFill` (rgb 118 118 128 at
     // 12% light, 24% dark) with no edge, so it reads on any ground; the selected segment is white in
@@ -374,7 +381,7 @@ export const apple = defineTheme({
       },
       {
         fg: 'primary-foreground',
-        bg: 'surface.primary',
+        bg: 'controls.face.primary',
         source: 'white on Apple systemBlue',
       },
       { fg: 'primary-ink', bg: 'background', source: APPLE_ACCENT_INK },

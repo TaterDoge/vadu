@@ -23,10 +23,11 @@ import {
   fieldShade,
   wellEdgeClasses,
 } from './field-edge';
-import { inkClass, lookClasses } from './look';
+import { inkClass, lookClasses, PLACEHOLDER_ALPHA } from './look';
 import { cssMotion } from './motion';
 import { outlineFaceStyle } from './outline-look';
 import {
+  alpha,
   colors,
   control,
   controlHeight,
@@ -71,7 +72,14 @@ export function buttonTriggerFace(off?: ViewStyle | null): ViewStyle {
 
 /** One color on every side of a button trigger, over an edge that carries a bevel line: the line goes. */
 export function buttonTriggerEdge(color: string): ViewStyle {
-  return { borderColor: color, boxShadow: 'none' };
+  return {
+    borderColor: color,
+    borderTopColor: color,
+    borderRightColor: color,
+    borderBottomColor: color,
+    borderLeftColor: color,
+    boxShadow: 'none',
+  };
 }
 
 // `fieldLook` is the well; the recipe is `control("field")`.
@@ -151,18 +159,18 @@ export function fieldPadStep(size: FieldSize = 'md'): number {
 }
 
 /** A field's variants: `default` the field's fill and edge, `soft` a faint fill without a resting edge, `ghost` neither until the keys are in it. */
-export type InputVariant = 'default' | 'soft' | 'ghost';
+export type FieldVariant = 'default' | 'soft' | 'ghost';
 
 /** Options of `fieldLook` and `inputLook`. */
 export interface FieldLookOptions {
   /**
    * `default`: the field's fill and edge. `soft`: the theme's faint fill and no resting edge,
    * hover deepening the fill, the focus edge kept without a focus fill (a search field, a
-   * toolbar filter); invalid and disabled still show. `ghost`: nothing at rest — no fill, no
+   * toolbar filter); invalid still draws its edge and disabled only fades. `ghost`: nothing at rest — no fill, no
    * edge — with the text and the placeholder as they are and the focus ring kept (a title that
    * turns into a field); disabled and invalid still show.
    */
-  variant?: Live<InputVariant | undefined>;
+  variant?: Live<FieldVariant | undefined>;
   /** Edged in the danger tone, its focus edge too. */
   invalid?: Live<boolean>;
   /** Read-only: lies flat (no recess) on a quieter edge. */
@@ -210,7 +218,7 @@ function fieldFlags(o: FieldLookOptions | undefined) {
 function fieldEdge(o: FieldLookOptions | undefined): string {
   const { invalid, ghost, soft, disabled, flat } = fieldFlags(o);
   if (invalid) return wellEdgeClasses({ rest: 'border-destructive', invalid });
-  if (ghost || (soft && !flat))
+  if (ghost || (soft && (disabled || !flat)))
     return wellEdgeClasses({ rest: 'border-transparent' });
   if (disabled && feedback.disabled.replaceFace) {
     return wellEdgeClasses({ rest: 'border-transparent' });
@@ -267,10 +275,10 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
         ? { borderColor: colors.destructive, ...fieldShade(shade) }
         : ghost
           ? { borderColor: 'transparent' }
-          : flat
-            ? { borderColor: colors.line }
-            : soft
-              ? { borderColor: 'transparent' }
+          : soft && (disabled || !flat)
+            ? { borderColor: 'transparent' }
+            : flat
+              ? { borderColor: colors.line }
               : fieldRestEdge(field, shade);
   const tone = fieldFocusTone(field, invalid);
   const ringInit: ViewStyle = terminal
@@ -364,6 +372,9 @@ export function fieldLook(o?: FieldLookOptions) {
     get focusWithinStyle(): ViewStyle {
       return focusRest();
     },
+    get focusVisibleStyle(): ViewStyle {
+      return focusRest();
+    },
   };
 }
 
@@ -404,7 +415,7 @@ export function fieldTextClass(o?: FieldTextOptions): string {
 
 /**
  * An input's text in a field: the field's size and padding, the placeholder in the muted colour
- * (shadcn's `muted-foreground`), the caret and selection in the accent. Call it where the style is
+ * a step quieter (`PLACEHOLDER_ALPHA`), the caret and selection in the accent. Call it where the style is
  * read, so it follows the theme. The ink is `fieldTextClass`, a class on the same node.
  */
 export function fieldText(o?: FieldTextOptions): InputStyle {
@@ -440,7 +451,7 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
     flex: 1,
     paddingHorizontal: size.pad,
     fontSize: size.font,
-    placeholderColor: colors.mutedForeground,
+    placeholderColor: alpha(colors.mutedForeground, PLACEHOLDER_ALPHA),
     caretColor: colors.primaryInk,
     selectionColor: colors.primaryInk,
     // The text starts where the writing direction does: a right-to-left app types from the right.

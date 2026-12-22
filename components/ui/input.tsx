@@ -17,7 +17,7 @@ import {
   fieldSize,
   fieldText,
   fieldTextClass,
-  type InputVariant,
+  type FieldVariant,
   keyboardAppearance,
 } from '../../lib/ui/field-look';
 import {
@@ -72,7 +72,7 @@ export type InputProps = Omit<BaseInputProps, 'readonly' | 'onChange'> & {
   /** Default `default`: the field's fill and edge. `soft`: the theme's faint fill, no resting edge, the focus ring kept. `ghost`: nothing at rest, the focus ring kept.
    * @default "default"
    */
-  variant?: InputVariant;
+  variant?: FieldVariant;
   /** Edged in the danger tone, its focus edge too. A wrapping `Field` is invalid too.
    * @default false
    */

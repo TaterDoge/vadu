@@ -16,6 +16,7 @@ import { resolveMaterialPreset, rgbCss } from '../material-resolve';
 import { fallbackOf } from '../materials';
 import type {
   AnyColorKey,
+  ControlFaceRole,
   ControlsSpec,
   ElevationScale,
   FaceExpr,
@@ -125,6 +126,8 @@ export interface ResolvedSurface {
    * for a layer resolved from a spec alone (`control("tabs").indicator`).
    */
   readonly role?: SurfaceRole;
+  /** The control face the surface was resolved for (`controlFace(face)`); absent otherwise. */
+  readonly face?: ControlFaceRole;
   /**
    * The stacking layer the surface was resolved for (`layerSurface(layer)`,
    * `layerSurfaceBody(layer)`); absent for a role in a view (`surface(role)`).
@@ -159,9 +162,7 @@ export function layerHost(layer: Layer): MaterialHost {
 /** The stacking layer each role paints in on a normal view (`surface(role)`). */
 const HOME_LAYER: Readonly<Record<SurfaceRole, Layer>> = {
   card: 'base',
-  raised: 'base',
   inset: 'base',
-  primary: 'base',
   chrome: 'chrome',
   glass: 'dock',
   modal: 'modal',
@@ -497,8 +498,8 @@ export function windowContentSurface(
 export interface LayerSurfaceOptions extends SurfaceOptions {
   /**
    * The host the material draws in, over the layer's own host on this run's tier: `"view"` for a
-   * panel an app lays in a view of its window (`ThemedSurface layer`), where a desktop `popover`
-   * would otherwise take a popup window's material; `"popup"` for an `nsh/base` popup box
+   * panel an app lays in a view of its window (`ThemedSurface layer`, without `popup`), where a
+   * desktop `popover` would otherwise take a popup window's material; `"popup"` for an `nsh/base` popup box
    * (`layerMaterial`), which takes a style and the desktop popup props but no iOS or Android
    * material, so a touch sheet of a menu or a select draws its CSS fallback, not a clear box.
    */
@@ -514,7 +515,7 @@ function layerPlace(layer: Layer, options?: LayerSurfaceOptions): SurfacePlace {
   return { layer, host: options?.host ?? layerHost(layer) };
 }
 
-/** Resolve one named semantic surface (`card`, `raised`, `inset`, `overlay`, `modal`, `hint`, `glass`, `primary`, ...) as it draws in a normal view. */
+/** Resolve one named semantic surface (`card`, `inset`, `overlay`, `modal`, `hint`, `glass`, ...) as it draws in a normal view. */
 export function surface(
   role: SurfaceRole,
   options?: SurfaceOptions,
@@ -628,6 +629,74 @@ export function surfaceBody(
     role,
   };
   m.bodies.set(key, out);
+  return out;
+}
+
+function controlFaceKey(
+  face: ControlFaceRole,
+  options?: SurfaceOptions,
+): string {
+  return `face:${face}|${options?.nested ? '1' : '0'}`;
+}
+
+/** A control face resolved for a normal view: the same shape as `surface(role)`, plus its face name. */
+export interface ResolvedControlFace extends Omit<
+  ResolvedSurface,
+  'role' | 'face'
+> {
+  readonly face: ControlFaceRole;
+}
+
+/**
+ * Resolve one of the controls' own faces (`primary`, `raised`) as it draws in a normal view: a
+ * filled primary control's face or a raised resting control's face.
+ */
+export function controlFace(
+  face: ControlFaceRole,
+  options?: SurfaceOptions,
+): ResolvedControlFace {
+  const m = cache();
+  const key = controlFaceKey(face, options);
+  const cached = m.surfaces.get(key);
+  if (cached !== undefined) return cached as ResolvedControlFace;
+  const out: ResolvedControlFace = {
+    ...compileSurfaceLayerAt(
+      mergeSurfaceSpec(activeSpec().controls.face[face]),
+      { nested: options?.nested ?? false },
+      { layer: 'base', host: VIEW_HOST },
+    ),
+    face,
+  };
+  m.surfaces.set(key, out);
+  return out;
+}
+
+/** A control face's shadow alone, without the sides its `borderTop` / `borderBottom` draw. */
+export function controlFaceShadow(
+  face: ControlFaceRole,
+): ViewStyle['boxShadow'] {
+  const m = cache();
+  const key = `face:${face}`;
+  if (m.shadows.has(key)) return m.shadows.get(key);
+  const out = compileSurfaceLayerAt(
+    mergeSurfaceSpec(activeSpec().controls.face[face]),
+    { sides: false },
+    { layer: 'base', host: VIEW_HOST },
+  ).style.boxShadow;
+  m.shadows.set(key, out);
+  return out;
+}
+
+/** Whether a control face draws a bevel: a top or bottom side in a color other than its `border`. */
+export function controlFaceHasEdgeLine(face: ControlFaceRole): boolean {
+  const m = cache();
+  const key = `face:${face}`;
+  const cached = m.edgeFlags.get(key);
+  if (cached !== undefined) return cached;
+  const out =
+    Object.keys(edgeSides(mergeSurfaceSpec(activeSpec().controls.face[face])))
+      .length > 0;
+  m.edgeFlags.set(key, out);
   return out;
 }
 
@@ -749,9 +818,9 @@ export interface ResolvedFill {
   readonly style: ViewStyle;
 }
 
-/** Resolve the `fill` recipe: `gradient: null` keeps the primary surface's own fill. */
+/** Resolve the `fill` recipe: `gradient: null` keeps the primary control face's own fill. */
 export function resolveFill(f: ControlsSpec['fill']): ResolvedFill {
-  const primary = surface('primary').style;
+  const primary = controlFace('primary').style;
   const fallback =
     primary.backgroundImage ??
     (typeof primary.backgroundColor === 'string'
@@ -759,7 +828,7 @@ export function resolveFill(f: ControlsSpec['fill']): ResolvedFill {
       : null);
   const written = readMode(f.gradient);
   const gradient = written === null ? fallback : resolveTokenAliases(written);
-  // Keep the primary surface's background colour under a surface gradient, as `surface().style` had it.
+  // Keep the primary face's background colour under a surface gradient, as `controlFace().style` had it.
   const background =
     written === null &&
     primary.backgroundImage &&
@@ -849,8 +918,9 @@ export function resolveFaceExpr(
   expr: FaceExpr | 'none' | null | undefined,
 ): ResolvedFace | null {
   if (expr === undefined || expr === null || expr === 'none') return null;
-  if (typeof expr === 'object' && 'surface' in expr) {
-    const s = surface(expr.surface);
+  if (typeof expr === 'object' && ('surface' in expr || 'face' in expr)) {
+    const s =
+      'surface' in expr ? surface(expr.surface) : controlFace(expr.face);
     return {
       kind: 'surface',
       style: s.style,
@@ -891,8 +961,12 @@ export function faceColor(expr: ModeOrFlat<FaceExpr | 'none'>): string | null {
 export function resolveEdge(
   expr: FaceExpr,
 ): ({ borderColor: string } & EdgeSides) | null {
-  if (typeof expr === 'object' && 'surface' in expr) {
-    const layer = mergeSurfaceSpec(activeSpec().surfaces[expr.surface]);
+  if (typeof expr === 'object' && ('surface' in expr || 'face' in expr)) {
+    const layer = mergeSurfaceSpec(
+      'surface' in expr
+        ? activeSpec().surfaces[expr.surface]
+        : activeSpec().controls.face[expr.face],
+    );
     return {
       borderColor: resolveColor(layer.border) ?? 'transparent',
       ...edgeSides(layer),

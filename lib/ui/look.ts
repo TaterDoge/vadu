@@ -23,6 +23,17 @@ import { type Live, read } from './utils';
  */
 export const selectionClass = 'selection:bg-primary/25';
 
+/**
+ * How much of the muted foreground an empty field's prompt keeps: a step quieter than secondary
+ * text, as Apple's placeholder label and WinUI's placeholder brush are, so an empty field never
+ * reads as filled. `placeholderInkClass` is the same ink as a class; a style reads
+ * `alpha(colors.mutedForeground, PLACEHOLDER_ALPHA)`.
+ */
+export const PLACEHOLDER_ALPHA = 0.6;
+
+/** An empty field's prompt ink as a class: the muted foreground at `PLACEHOLDER_ALPHA`. */
+export const placeholderInkClass = 'text-muted-foreground/60';
+
 /** A part's classes by name (`RichEditorClasses`'s `nodes`, `marks`): a node type's, a mark's. The
  * map an app writes to restyle one node or mark and keep the look's others, through
  * `mergeClasses`. */

@@ -23,7 +23,12 @@ import {
   disclosureTriggerLook,
 } from '../../lib/ui/disclosure';
 import { joinClass } from '../../lib/ui/look';
-import { RowDivider, RowGroup, RowLabel } from '../../lib/ui/rows';
+import {
+  type ListRowOptions,
+  RowDivider,
+  RowGroup,
+  RowLabel,
+} from '../../lib/ui/rows';
 import { controlSize } from '../../lib/ui/sizes';
 import {
   type ChangeDetails,
@@ -72,6 +77,8 @@ export type AccordionTriggerProps = Omit<
   children?: string | JSX.Element | (string | JSX.Element)[];
   /** More room before the title (a child row under a section's title). */
   start?: number;
+  /** The app's leading block before the title: its width plus the row's gap. */
+  leading?: ListRowOptions['leading'];
 };
 
 /**
@@ -138,6 +145,7 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
   const [, rest] = split(props, [
     'children',
     'start',
+    'leading',
     'class',
     'classList',
     'style',
@@ -150,6 +158,7 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
   const itemValue = AccordionItemValueContext();
   const look = disclosureTriggerLook({
     start: props.start,
+    leading: props.leading,
     open: () =>
       accordion && itemValue != null
         ? accordion.value().includes(itemValue)

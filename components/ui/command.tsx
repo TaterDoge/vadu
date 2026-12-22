@@ -15,8 +15,10 @@ import {
 import { t } from 'nsh/i18n';
 
 import {
+  currentRowInk,
   disabledClass,
   fillInkClass,
+  popupRowGroup,
   pressedClass,
 } from '../../lib/ui/feedback';
 import { Check, Icon, type IconSource, Search } from '../../lib/ui/icons';
@@ -24,6 +26,7 @@ import {
   hairlineSize,
   joinClass,
   lookClasses,
+  placeholderInkClass,
   strokeWidthClass,
 } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
@@ -117,8 +120,8 @@ export function CommandHeading(props: {
 /**
  * A row's content: an icon, the label (and a `detail` under it), a `note`
  * at the end, the shortcut's keys with a pointer, and a check for the
- * item in effect. The icon and label take the accent ink while
- * highlighted (`group-focus:`).
+ * item in effect. On a theme whose highlight is solid `primary`, every part takes its ink while
+ * the row is highlighted (`group-focus:`).
  */
 export function CommandRow(props: {
   entry: CommandEntry;
@@ -151,7 +154,12 @@ export function CommandRow(props: {
       ]}
     >
       {props.icon ? (
-        <Icon icon={props.icon} size={16} tint={colors.mutedForeground} />
+        <Icon
+          icon={props.icon}
+          size={16}
+          tint={colors.mutedForeground}
+          class={currentRowInk('tintColor')}
+        />
       ) : null}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text style={{ fontSize: font.size('body'), numberOfLines: 1 }}>
@@ -159,7 +167,7 @@ export function CommandRow(props: {
         </Text>
         {props.detail ? (
           <Text
-            class="text-muted-foreground"
+            class={joinClass('text-muted-foreground', currentRowInk('color'))}
             style={{ fontSize: size.detail, numberOfLines: 1 }}
           >
             {props.detail}
@@ -168,7 +176,10 @@ export function CommandRow(props: {
       </View>
       {props.note ? (
         <Text
-          class={joinClass('text-muted-foreground', tabularNumerals)}
+          class={joinClass(
+            joinClass('text-muted-foreground', currentRowInk('color')),
+            tabularNumerals,
+          )}
           style={{ fontSize: size.detail }}
         >
           {props.note}
@@ -178,7 +189,12 @@ export function CommandRow(props: {
         <CommandKeys label={props.entry.shortcutLabel} />
       ) : null}
       {props.entry.checked ? (
-        <Icon icon={Check} size={14} tint={colors.primaryInk} />
+        <Icon
+          icon={Check}
+          size={14}
+          tint={colors.primaryInk}
+          class={currentRowInk('tintColor')}
+        />
       ) : null}
     </View>
   );
@@ -339,7 +355,7 @@ const commandClasses = {
    * on a touch screen; its text is the `label` role, 14 with a pointer and 15 on touch.
    */
   get search(): string {
-    return `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11' : 'h-12'} ${typeClass('label', 'body')} text-popover-foreground placeholder:text-muted-foreground`;
+    return `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11' : 'h-12'} ${typeClass('label', 'body')} text-popover-foreground placeholder:${placeholderInkClass}`;
   },
   /** A section's header: its sides are the group's padding. */
   group: 'pt-2.5 pb-1',
@@ -351,7 +367,7 @@ const commandClasses = {
   get item(): string {
     const option = control('list').option;
     return (
-      `group ${strokeWidthClass('all', stroke.hairline)} border-transparent text-popover-foreground ${motionClass('colors')} ` +
+      `${popupRowGroup} ${strokeWidthClass('all', stroke.hairline)} border-transparent text-popover-foreground ${motionClass('colors')} ` +
       `${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')} ${pressedClass()} ${disabledClass()} ` +
       lookClasses(rounded(itemRadius())).class
     );

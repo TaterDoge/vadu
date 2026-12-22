@@ -9,7 +9,7 @@ import type {
   ViewProps,
   ViewStyle,
 } from 'nsh';
-import { context, split, untracked, View } from 'nsh';
+import { context, platform, split, untracked, View } from 'nsh';
 import { titleBar } from 'nsh/desktop';
 
 import { lookClasses } from './look';
@@ -18,6 +18,8 @@ import {
   CAPSULE_RADIUS,
   colors,
   control,
+  controlFace,
+  type ControlFaceRole,
   layerSurface,
   type ResolvedSurface,
   rounded,
@@ -313,7 +315,7 @@ export function buttonMaterial(
   return null;
 }
 
-/** The in-flow surface roles (`card`, `raised`, `inset`, `primary`: on the page, not in a stacking layer). */
+/** The in-flow surface roles (`card`, `inset`: on the page, not in a stacking layer). */
 export type ViewSurfaceRole = Exclude<
   SurfaceRole,
   'chrome' | 'glass' | 'modal' | 'overlay' | 'hint'
@@ -333,11 +335,29 @@ export type ThemedSurfaceProps = Omit<
         /** Semantic surface the view paints (`surface(role)`), one of the in-flow roles. */
         readonly role: ViewSurfaceRole;
         readonly layer?: never;
+        readonly popup?: never;
+        readonly face?: never;
       }
     | {
         /** Stacking layer the view paints (`layerSurface(layer)`). */
         readonly layer: SurfaceLayerName;
+        /**
+         * The view is the panel an anchored `Overlay` floats. On the desktops that overlay is a
+         * popup window of its own, with nothing of the window behind it to blend: the panel
+         * takes the layer's popup material (the system's menu material on macOS, its blur on
+         * Windows), as an `nsh/base` popover does. Without it the panel blends with the view
+         * of the window it is laid in.
+         */
+        readonly popup?: boolean;
         readonly role?: never;
+        readonly face?: never;
+      }
+    | {
+        /** Control face the view paints (`controlFace(face)`). */
+        readonly face: ControlFaceRole;
+        readonly role?: never;
+        readonly layer?: never;
+        readonly popup?: never;
       }
   ) & {
     /** What the view is for assistive technologies (a view's `role`). */
@@ -353,14 +373,20 @@ export function ThemedSurface(props: ThemedSurfaceProps) {
   const [, rest] = split(props, [
     'role',
     'layer',
+    'popup',
+    'face',
     'accessibilityRole',
     'style',
     'children',
   ]);
   const look = () =>
     props.layer !== undefined
-      ? layerSurface(props.layer, { host: 'view' })
-      : surface(props.role);
+      ? layerSurface(props.layer, {
+          host: props.popup && platform.desktop ? 'popup' : 'view',
+        })
+      : props.face !== undefined
+        ? controlFace(props.face)
+        : surface(props.role!);
   // The frame follows the role or layer across theme switches. Read it in the JSX expressions, not
   // into a local: a local snapshot keeps the first look after a theme or appearance change. Children
   // stay inline so a nested frame reads the glass provider around them, not the default.

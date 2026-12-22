@@ -593,8 +593,9 @@ export type IconProps = {
   /** Fill the shape in `tint` instead of stroking it (a solid icon, such as `Play`); a node's only. */
   fill?: boolean;
   /**
-   * An app's class. An image takes its ink as a `tint-*` class, so one here after the look's own
-   * recolours it. A node is drawn on a canvas and strokes in `tint`: its ink is a prop, not a class.
+   * An app's class: a `tint-*` here, under any state, recolours the icon over `tint`. A node is
+   * drawn on a canvas, whose ink no class reaches, so one given a `tint-*` is drawn as an image; a
+   * `fill`ed node stays on the canvas, in `tint`.
    */
   class?: string;
 };
@@ -606,19 +607,24 @@ export type IconProps = {
  * any other icon, node or image, shows nothing there.
  */
 export function Icon(props: IconProps) {
+  /** The image to draw: the app's own, or a node's drawing when a class colours it. */
+  const image = () => {
+    const icon = props.icon;
+    if (typeof icon === 'string') return icon;
+    if (props.fill || !tintClass(props.class)) return null;
+    return iconImage(icon, { weight: props.weight, ink: TEMPLATE_INK });
+  };
+  const mirrored = () =>
+    directional.has(props.icon as IconNode) ? 'rtl:-scale-x-100' : undefined;
   return (
     <If
       when={terminal && props.icon === Check}
       else={
         <If
-          when={typeof props.icon === 'string'}
+          when={image() !== null}
           else={
             <Canvas
-              class={
-                directional.has(props.icon as IconNode)
-                  ? 'rtl:-scale-x-100'
-                  : undefined
-              }
+              class={mirrored()}
               style={{
                 pointerEvents: 'none',
                 width: props.size ?? 20,
@@ -639,13 +645,15 @@ export function Icon(props: IconProps) {
             />
           }
         >
-          {/* An image is its own drawing: `weight` and `fill` are the node's, and the terminal
-              lays out no image. */}
+          {/* The terminal lays out no image. */}
           <If when={!terminal}>
             <Image
-              src={props.icon as string}
+              src={image()!}
               class={joinClass(
-                lookClasses({ tintColor: props.tint }).class,
+                joinClass(
+                  lookClasses({ tintColor: props.tint }).class,
+                  mirrored(),
+                ),
                 tintClass(props.class),
               )}
               style={{
@@ -688,11 +696,13 @@ export function IconLabel(props: { label: string } & Omit<IconProps, 'fill'>) {
  */
 const TEMPLATE_INK = '#000'; // color: template ink a drawing is recoloured from, never painted
 
-/** A check mark drawn as SVG, in `tint`; `weight` is the stroke in its 24-unit box (2 by default). */
+/** A check mark drawn as SVG, in `tint`; `weight` is the stroke in its 24-unit box (2 by default);
+ * a `tint-*` in `class`, under any state, recolours it. */
 export function CheckMark(props: {
   size?: number;
   tint: string;
   weight?: number;
+  class?: string;
 }) {
   return (
     <Image
@@ -700,11 +710,14 @@ export function CheckMark(props: {
         weight: props.weight ?? ICON_WEIGHT,
         ink: TEMPLATE_INK,
       })}
+      class={joinClass(
+        lookClasses({ tintColor: props.tint }).class,
+        tintClass(props.class),
+      )}
       style={{
         pointerEvents: 'none',
         width: props.size ?? 20,
         height: props.size ?? 20,
-        tintColor: props.tint,
       }}
     />
   );

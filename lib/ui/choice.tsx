@@ -17,14 +17,14 @@ import {
 import {
   colors,
   control,
+  controlFace,
+  controlFaceShadow,
   feedback,
   metrics,
   motion,
   rounded,
   shape,
   stroke,
-  surface,
-  surfaceShadow,
   terminal,
   TERMINAL_ROW,
   tints,
@@ -211,7 +211,7 @@ export function CheckboxMark(
     <Icon
       icon={icon}
       size={d().check}
-      tint={surface('primary').ink}
+      tint={controlFace('primary').ink}
       weight={MARK_WEIGHT}
     />
   );
@@ -263,7 +263,7 @@ export function choiceTileLook(
             ? colors.primaryInk
             : colors.border,
       backgroundColor: on ? tints.primary : colors.secondary,
-      boxShadow: on ? 'none' : surfaceShadow('raised'),
+      boxShadow: on ? 'none' : controlFaceShadow('raised'),
       // motion: box-shadow is elevation, and the platform's indicator glide is a spring;
       // reduced motion falls back to an instant change.
       transitionProperty: reduceMotion()

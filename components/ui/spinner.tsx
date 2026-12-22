@@ -1,8 +1,8 @@
 // A spinner: a ring turning with its top arc in one color, the shape of work going on.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { ViewProps, ViewStyle } from 'nsh';
-import { reduceMotion, split, View } from 'nsh';
+import type { CanvasRenderingContext2D, ViewProps, ViewStyle } from 'nsh';
+import { Canvas, reduceMotion, split, View } from 'nsh';
 
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
@@ -58,7 +58,9 @@ export function Spinner(props: SpinnerProps) {
   const stroke = () => Math.max(MIN_STROKE, diameter() / STROKE_SHARE);
   // The ring's stroke and colors are classes, so an app's `class` restyles them; its size and
   // turn stay styles.
-  const look = () => lookClasses(spinnerRing(diameter, stroke, props.tint));
+  const shape = () => control('spinner').shape;
+  const look = () =>
+    lookClasses(spinnerShape(shape(), diameter(), stroke(), props.tint));
   return (
     <View
       {...rest}
@@ -67,7 +69,18 @@ export function Spinner(props: SpinnerProps) {
       class={joinClass(look().class, props.class)}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
-    />
+    >
+      <If when={shape() !== 'ring'}>
+        <Canvas
+          style={{ width: diameter(), height: diameter() }}
+          draw={(cx) =>
+            shape() === 'arc'
+              ? drawArc(cx, diameter(), stroke(), props.tint)
+              : drawPetals(cx, diameter(), stroke(), props.tint)
+          }
+        />
+      </If>
+    </View>
   );
 }
 
@@ -87,22 +100,112 @@ function grooveColor(tint: string): string {
   return opacity <= 0 ? 'transparent' : alpha(tint, opacity);
 }
 
-/** The ring: `diameter` across, its top arc in `tint`, turning unless motion is reduced. */
-function spinnerRing(
-  diameter: () => number,
-  stroke: () => number,
-  tint: string,
-): ViewStyle {
+/** The theme's turning motion, shared by every spinner shape; none when motion is reduced. */
+function spinnerTurn(): ViewStyle {
   return {
-    width: diameter(),
-    height: diameter(),
-    borderRadius: diameter() / 2,
-    borderWidth: stroke(),
-    borderColor: grooveColor(tint),
-    borderTopColor: tint,
     animationName: reduceMotion() ? undefined : 'spin',
     animationDuration: themeMotion.spin.duration,
     animationTimingFunction: themeMotion.spin.cssTimingFunction ?? 'linear',
     animationIterationCount: 'infinite',
   };
+}
+
+/** The ring: `diameter` across, its top arc in `tint`, turning unless motion is reduced. */
+function spinnerRing(
+  diameter: number,
+  stroke: number,
+  tint: string,
+): ViewStyle {
+  return {
+    width: diameter,
+    height: diameter,
+    borderRadius: diameter / 2,
+    borderWidth: stroke,
+    borderColor: grooveColor(tint),
+    borderTopColor: tint,
+    ...spinnerTurn(),
+  };
+}
+
+/** The outer view of a drawn spinner (`arc` or `petals`): the canvas fills it and it turns. */
+function spinnerDrawn(diameter: number): ViewStyle {
+  return {
+    width: diameter,
+    height: diameter,
+    ...spinnerTurn(),
+  };
+}
+
+/** The spinner's outer look for the theme's shape. */
+function spinnerShape(
+  shape: 'ring' | 'arc' | 'petals',
+  diameter: number,
+  stroke: number,
+  tint: string,
+): ViewStyle {
+  if (shape === 'ring') return spinnerRing(diameter, stroke, tint);
+  return spinnerDrawn(diameter);
+}
+
+type SpinnerCanvas = CanvasRenderingContext2D;
+
+/** WinUI's ProgressRing: a round-capped three-quarter arc over the recipe's groove. */
+function drawArc(
+  cx: SpinnerCanvas,
+  diameter: number,
+  stroke: number,
+  tint: string,
+): void {
+  const center = diameter / 2;
+  const radius = Math.max(0, (diameter - stroke) / 2);
+  const groove = grooveColor(tint);
+  cx.lineWidth = stroke;
+  cx.lineCap = 'round';
+  if (groove !== 'transparent') {
+    cx.strokeStyle = groove;
+    cx.beginPath();
+    cx.arc(center, center, radius, 0, Math.PI * 2);
+    cx.stroke();
+  }
+  cx.strokeStyle = tint;
+  cx.beginPath();
+  cx.arc(
+    center,
+    center,
+    radius,
+    -Math.PI / 2,
+    -Math.PI / 2 + (Math.PI * 2 * 3) / 4,
+  );
+  cx.stroke();
+}
+
+/** Apple's activity indicator: twelve round-capped radial spokes; the clockwise turn leads with the
+ * solid spoke and the trail fades counter-clockwise behind it toward 0.15. */
+function drawPetals(
+  cx: SpinnerCanvas,
+  diameter: number,
+  stroke: number,
+  tint: string,
+): void {
+  const center = diameter / 2;
+  const inner = diameter * 0.23;
+  const outer = Math.max(inner, diameter / 2 - stroke / 2);
+  const petals = 12;
+  cx.lineWidth = stroke;
+  cx.lineCap = 'round';
+  for (let i = 0; i < petals; i++) {
+    const angle = -Math.PI / 2 - (i * Math.PI * 2) / petals;
+    const opacity = 1 - 0.85 * (i / (petals - 1));
+    cx.strokeStyle = alpha(tint, opacity);
+    cx.beginPath();
+    cx.moveTo(
+      center + Math.cos(angle) * inner,
+      center + Math.sin(angle) * inner,
+    );
+    cx.lineTo(
+      center + Math.cos(angle) * outer,
+      center + Math.sin(angle) * outer,
+    );
+    cx.stroke();
+  }
 }

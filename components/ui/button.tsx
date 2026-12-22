@@ -44,6 +44,8 @@ import {
   buttonCorner,
   colors,
   control,
+  controlFace,
+  controlFaceHasEdgeLine,
   controlHeight,
   feedback,
   font,
@@ -51,8 +53,6 @@ import {
   motion,
   rounded,
   stroke,
-  surface,
-  surfaceHasEdgeLine,
   terminal,
   TERMINAL_COLUMN,
 } from '../../lib/ui/theme';
@@ -148,6 +148,7 @@ export function Button(props: ButtonProps) {
   // stretch counter-scales, drawn bare or inside the counter-scale as the theme asks. Pending,
   // the label stays in place unseen and the spinner swaps with the leading icon through `Swap`,
   // or sits centred over the unseen label when there is none, so its width never changes.
+  // The terminal draws no icons; its label alone carries the button.
   const hasIcon = () => !!props.icon && !terminal;
   const content = (
     <>
@@ -899,19 +900,19 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
               ),
             };
       }
-      return raised() || (outline() && control('button').outline.face)
+      return raised()
         ? secondaryHoverStyle()
-        : feedback.hoverStyle();
+        : outline()
+          ? keepOutlineEdge(secondaryHoverStyle())
+          : feedback.hoverStyle();
     },
     get activeStyle(): ViewStyle | undefined {
       if (read(o.disabled) || read(o.pending)) return undefined;
       const intent = destructive()
         ? 'destructive'
-        : raised() || (outline() && control('button').outline.face)
+        : raised() || outline()
           ? 'surface'
-          : outline()
-            ? 'outline'
-            : 'ghost';
+          : 'ghost';
       const pressed = feedback.press(intent, {
         compact: true,
         ink: destructive()
@@ -919,13 +920,10 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
           : raised()
             ? 'primary-foreground'
             : 'foreground',
-        outlineBorder: control('button').outlineEdge,
       }).activeStyle;
-      const style =
-        intent === 'surface' || intent === 'outline'
-          ? stateShade(pressed)
-          : pressed;
-      return pressStretchOwnsPress() ? withoutPressTransform(style) : style;
+      const style = intent === 'surface' ? stateShade(pressed) : pressed;
+      const painted = outline() ? keepOutlineEdge(style) : style;
+      return pressStretchOwnsPress() ? withoutPressTransform(painted) : painted;
     },
     get focusVisibleStyle(): ViewStyle {
       return feedback.focusRing();
@@ -934,11 +932,9 @@ function iconButtonStyles(o: IconButtonLookOptions = {}) {
     get disabledClass(): string {
       const disabled = feedback.disabled;
       if (destructive()) return disabledFaceClass(disabledFace('destructive'));
-      if (!disabled.replaceFace) return disabledFaceClass(null);
-      if (raised() || (outline() && control('button').outline.face)) {
-        return disabledFaceClass(replacedFace(disabled.style));
-      }
       if (outline()) return disabledFaceClass(outlineStyle());
+      if (!disabled.replaceFace) return disabledFaceClass(null);
+      if (raised()) return disabledFaceClass(replacedFace(disabled.style));
       return disabledFaceClass({
         borderColor: 'transparent',
         backgroundColor: ghostFill(),
@@ -1016,21 +1012,25 @@ function roundButtonInk(
  */
 const ghostFill = () => (terminal ? token('secondary') : 'transparent');
 
-/** An outline control at rest: its face (bare unless the theme gives it one), shadow, sheen and edge. */
+/** An outline control at rest: its face (transparent where it draws none), shadow, sheen and edge. */
 function outlineStyle(): ViewStyle {
   return outlineFaceStyle();
 }
 
-/** How a press on an outline control paints: as a raised control where it has a face, else over
- * the bare ground with its edge kept. */
+/** A state paint over an outline control, keeping the outline's edge and the sides it states apart. */
+function keepOutlineEdge(style: ViewStyle): ViewStyle {
+  const edge = control('button').outline.edge;
+  return {
+    ...style,
+    borderColor: control('button').outlineEdge,
+    borderTopColor: edge.borderTopColor,
+    borderBottomColor: edge.borderBottomColor,
+  };
+}
+
+/** A press on an outline control: the raised press face, with the outline's edge kept. */
 function outlinePress() {
-  return control('button').outline.face
-    ? stateShade(feedback.press('surface').activeStyle)
-    : stateShade(
-        feedback.press('outline', {
-          outlineBorder: control('button').outlineEdge,
-        }).activeStyle,
-      );
+  return keepOutlineEdge(stateShade(feedback.press('surface').activeStyle));
 }
 
 /**
@@ -1040,7 +1040,7 @@ function outlinePress() {
  */
 function stateShade(style: ViewStyle): ViewStyle {
   if (style.boxShadow !== undefined) return style;
-  if (!surfaceHasEdgeLine('raised')) return style;
+  if (!controlFaceHasEdgeLine('raised')) return style;
   return { ...style, boxShadow: control('button').shadow };
 }
 
@@ -1304,16 +1304,17 @@ function hoverFill(variant: ButtonVariant): ViewStyle | undefined {
       backgroundColor: alpha(colors.destructive, feedback.hoverDestructiveTint),
     };
   }
-  return variant === 'ghost' ||
-    (variant === 'outline' && !control('button').outline.face)
+  return variant === 'ghost'
     ? feedback.hoverStyle()
-    : secondaryHoverStyle();
+    : variant === 'outline'
+      ? keepOutlineEdge(secondaryHoverStyle())
+      : secondaryHoverStyle();
 }
 
 /** The fill, edge and shade of a variant at rest: the face every other state paints over. A
  * disabled button's own face is `disabledFace`. */
 function restFace(variant: ButtonVariant): ViewStyle {
-  if (filled(variant)) return { ...surface('primary').style, opacity: 1 };
+  if (filled(variant)) return { ...controlFace('primary').style, opacity: 1 };
   if (variant === 'destructive') return control('button').destructive.style;
   if (variant === 'outline') return outlineStyle();
   if (variant === 'ghost') {
@@ -1331,6 +1332,7 @@ function restFace(variant: ButtonVariant): ViewStyle {
  * the secondary surface. Else `undefined`: the rest face stands and only the content dims.
  */
 function disabledFace(variant: ButtonVariant): ViewStyle | undefined {
+  if (variant === 'outline') return outlineStyle();
   if (feedback.disabled.replaceFace) {
     if (variant === 'ghost') {
       return {
@@ -1339,8 +1341,6 @@ function disabledFace(variant: ButtonVariant): ViewStyle | undefined {
         boxShadow: 'none',
       };
     }
-    if (variant === 'outline' && !control('button').outline.face)
-      return outlineStyle();
     return replacedFace(feedback.disabled.style);
   }
   return filled(variant) ? replacedFace(secondaryStyle()) : undefined;
@@ -1367,7 +1367,7 @@ function buttonInkAt(variant: ButtonVariant, state: ButtonInkState): string {
   if (filled(variant)) {
     return state === 'active'
       ? feedback.pressedInk('primary')
-      : surface('primary').ink;
+      : controlFace('primary').ink;
   }
   if (variant === 'destructive') return control('button').destructive.ink;
   if (state === 'active') return feedback.pressedInk('surface');
@@ -1468,7 +1468,7 @@ function roundButtonStyles(
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: stroke.control,
-        ...(primary() ? surface('primary').style : secondaryStyle()),
+        ...(primary() ? controlFace('primary').style : secondaryStyle()),
         ...buttonStateTransition(),
       };
     },

@@ -24,7 +24,6 @@ import type {
   ElevationScale,
   ModeOrFlat,
   SurfaceLayer,
-  SurfaceRole,
   SurfaceSpec,
   ThemeSpec,
   TieredOrFlat,
@@ -153,8 +152,8 @@ interface Memo {
   readonly charts: Map<number, string>;
   readonly surfaces: Map<string, ResolvedSurface>;
   readonly bodies: Map<string, ResolvedSurface>;
-  readonly shadows: Map<SurfaceRole, ViewStyle['boxShadow']>;
-  readonly edgeFlags: Map<SurfaceRole, boolean>;
+  readonly shadows: Map<string, ViewStyle['boxShadow']>;
+  readonly edgeFlags: Map<string, boolean>;
   readonly translucentFlags: Map<string, boolean>;
   readonly layers: WeakMap<SurfaceLayer, Map<string, ResolvedSurface>>;
   readonly merged: WeakMap<SurfaceSpec, SurfaceLayer>;

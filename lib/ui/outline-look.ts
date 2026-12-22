@@ -11,8 +11,7 @@ import { control, terminal } from './theme';
  */
 export function outlineFaceStyle(): ViewStyle {
   const { face, style } = control('button').outline;
-  return {
-    backgroundColor: face ?? (terminal ? token('secondary') : 'transparent'),
-    ...style,
-  };
+  // The terminal shows no hover until the pointer is there: a soft `secondary` band, as a ghost
+  // control's, so the outline reads as pressable.
+  return { backgroundColor: terminal ? token('secondary') : face, ...style };
 }

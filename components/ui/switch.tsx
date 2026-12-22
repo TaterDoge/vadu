@@ -25,11 +25,12 @@ import {
   alpha,
   colors,
   control,
+  controlFace,
+  controlFaceShadow,
   feedback,
   hitTarget,
   motion,
   stroke,
-  surface,
   surfaceShadow,
   terminal,
   TERMINAL_COLUMN,
@@ -66,10 +67,6 @@ export type SwitchProps = Omit<
   size?: SwitchSize;
   /** A string is the label; anything else is drawn as given. */
   children?: string | JSX.Element;
-  /** Content inside the thumb, drawn in its ink and carried with it as the switch changes. A
-   * string is drawn as text; anything else is drawn as given, with the switch's `group-*` state
-   * available for styling. */
-  thumbContent?: string | JSX.Element;
   /** On (controlled). Leave it out and the switch keeps its own state, from `defaultChecked`. */
   checked?: boolean;
   /** On at first, while `checked` is not set.
@@ -108,7 +105,6 @@ export function Switch(props: SwitchProps) {
     'defaultChecked',
     'onCheckedChange',
     'children',
-    'thumbContent',
     'trackClass',
     'trackStyle',
     'thumbClass',
@@ -185,11 +181,7 @@ export function Switch(props: SwitchProps) {
                 <View
                   class={joinClass(look.thumbFaceClass, props.thumbClass)}
                   style={[look.thumbFaceStyle, props.thumbStyle ?? null]}
-                >
-                  {props.thumbContent == null ? null : (
-                    <AsText>{props.thumbContent}</AsText>
-                  )}
-                </View>
+                />
               </View>
             }
             checked={checked()}
@@ -498,9 +490,9 @@ function switchLook(
         classes.push(
           lookClasses(
             {
-              backgroundColor: surface('primary').style.backgroundColor,
+              backgroundColor: controlFace('primary').style.backgroundColor,
               borderWidth: g.onBorder,
-              borderColor: surface('primary').style.borderColor,
+              borderColor: controlFace('primary').style.borderColor,
             },
             'checked',
           ).class,
@@ -532,7 +524,7 @@ function switchLook(
         boxShadow: offSurface
           ? 'none'
           : checked
-            ? surfaceShadow('primary')
+            ? controlFaceShadow('primary')
             : surfaceShadow('inset'),
         // motion: box-shadow is elevation and eases with the track's fill and edge.
         transitionProperty: reduceMotion()

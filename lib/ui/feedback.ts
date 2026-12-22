@@ -14,6 +14,7 @@ import {
 import {
   activeSpec,
   colors,
+  control,
   feedback,
   type FocusRingValues,
   HALO_ALPHA,
@@ -159,4 +160,24 @@ export function fillInkClass(
   if (!ink || ink === resolveColor(colors.foreground)) return '';
   const plain = lookClasses({ color: ink }).class;
   return state ? stateClass(plain, state) : plain;
+}
+
+/** A popup row's groups: the one its content's state classes follow, and a named one for
+ * `currentRowInk`, since a part can sit in a nearer group of its own (a menu's mark, in the
+ * indicator). */
+export const popupRowGroup = 'group group/row';
+
+/**
+ * The ink of a popup row's note, icon, mark or toned label while its row (`popupRowGroup`) is the
+ * current one, as a class after the part's own; none where the theme's highlight is a wash they
+ * read on (`list.option.contentInk`). The focus is the state: a popup moves it with the pointer
+ * and with the keys, and never onto a disabled row.
+ */
+export function currentRowInk(
+  key: 'color' | 'tintColor' | 'backgroundColor',
+): string {
+  const ink = control('list').option.contentInk;
+  return ink === null
+    ? ''
+    : `group-focus/row:${lookClasses({ [key]: ink }).class}`;
 }

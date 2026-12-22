@@ -98,66 +98,6 @@ ui.copied:
   fr: Copié
   es: Copiado
 
-ui.appWindow.edit:
-  en: Edit
-  zh: 编辑
-  zh-Hant: 編輯
-  ja: 編集
-  ko: 편집
-  de: Bearbeiten
-  fr: Édition
-  es: Edición
-
-ui.appWindow.file:
-  en: File
-  zh: 文件
-  zh-Hant: 檔案
-  ja: ファイル
-  ko: 파일
-  de: Ablage
-  fr: Fichier
-  es: Archivo
-
-ui.appWindow.go:
-  en: Go
-  zh: 前往
-  zh-Hant: 前往
-  ja: 移動
-  ko: 이동
-  de: Gehe zu
-  fr: Aller
-  es: Ir
-
-ui.appWindow.settings:
-  en: Settings…
-  zh: 设置…
-  zh-Hant: 設定…
-  ja: 設定…
-  ko: 설정…
-  de: Einstellungen …
-  fr: Réglages…
-  es: Ajustes…
-
-ui.appWindow.view:
-  en: View
-  zh: 显示
-  zh-Hant: 顯示方式
-  ja: 表示
-  ko: 보기
-  de: Darstellung
-  fr: Présentation
-  es: Visualización
-
-ui.appWindow.window:
-  en: Window
-  zh: 窗口
-  zh-Hant: 視窗
-  ja: ウインドウ
-  ko: 윈도우
-  de: Fenster
-  fr: Fenêtre
-  es: Ventana
-
 ui.breadcrumb.label:
   en: Breadcrumb
   zh: 面包屑导航

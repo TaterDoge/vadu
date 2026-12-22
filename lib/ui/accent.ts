@@ -19,7 +19,7 @@ import type {
   ThemeSpec,
   TokensSpec,
 } from './schema';
-import { compileNshTheme } from './schema';
+import { compileNshTheme, resolvePalette } from './schema';
 
 /** Text and accent ink must reach the WCAG AA body-text ratio on every surface. */
 const TEXT_CONTRAST = 4.5;
@@ -127,11 +127,14 @@ function followsPrimary(tint: string | undefined): boolean {
 }
 
 function accentPalette(palette: CorePalette, chosen: string): CorePalette {
-  const surfaces = backgrounds(palette);
+  // The palette's relative neutrals follow `primary`, so set it before resolving them and the
+  // surfaces the accent ink is measured against.
+  const resolved = resolvePalette({ ...palette, primary: chosen });
+  const surfaces = backgrounds(resolved);
   const ink = readableAccent(chosen, surfaces, TEXT_CONTRAST);
   const ring = readableAccent(chosen, surfaces, RING_CONTRAST);
   return {
-    ...palette,
+    ...resolved,
     primary: chosen,
     'primary-foreground':
       contrastRatio(SYSTEM_LABEL, chosen) >= LABEL_CONTRAST

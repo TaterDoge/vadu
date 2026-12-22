@@ -4,11 +4,11 @@ import { Window } from 'nsh/desktop';
 import { Button } from '@/components/ui/button';
 import {
   buttonCorner,
+  controlFace,
   currentTheme,
   feedback,
   parseCssColorToRgba,
   shape,
-  surface,
   surfaceIsTranslucent,
 } from '@/lib/ui/theme';
 
@@ -63,7 +63,7 @@ function ThemeFixture() {
             primaryInk: token('primary-ink'),
             chartPrimary: token('chart-1'),
             primaryForeground: token('primary-foreground'),
-            accentSurface: surface('primary').style.backgroundColor,
+            accentSurface: controlFace('primary').style.backgroundColor,
             border: token('border'),
             ring: token('ring'),
             focus: feedback.focusRing(),

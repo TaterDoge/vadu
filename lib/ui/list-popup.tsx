@@ -5,7 +5,13 @@ import type { JSX, ViewStyle } from 'nsh';
 import { Text, View } from 'nsh';
 import type { SelectEntry, SelectGroup } from 'nsh/base';
 
-import { disabledClass, fillInkClass, pressedClass } from './feedback';
+import {
+  currentRowInk,
+  disabledClass,
+  fillInkClass,
+  popupRowGroup,
+  pressedClass,
+} from './feedback';
 import { type FieldSize, fieldSize } from './field-look';
 import { Check, ChevronRight, Icon, X } from './icons';
 import { layerMaterial } from './layer';
@@ -111,15 +117,15 @@ export function listPopupEnding(): ViewStyle | undefined {
  * A row of the list, its look on the row (`itemClass`; its corners are
  * `listPopupProps`'s `itemStyle`, concentric with the popup's): the theme's
  * highlight wash while highlighted (`focus:`, the keys or the pointer on it),
- * the fill and edge fading between rows as the highlight moves, dimmed while
- * disabled. Every state is the row's class (`group`), so the list draws a
+ * the fill and edge fading between rows as the highlight moves, a quieter wash while chosen in a popup, dimmed
+ * while disabled. Every state is the row's class (`group`), so the list draws a
  * row's content once per item and the highlight moves without drawing.
  *
  * The row's ink is the ink of the face it lies on: the popup's with a pointer (`popover-foreground`),
  * the card's where a touch screen turns the list into a sheet.
  */
 const optionBase = (o?: ListboxPopupOptions) =>
-  `group ${strokeWidthClass('all', stroke.hairline)} border-transparent ${menuPresentsPopup(o?.presentation) ? 'text-popover-foreground' : 'text-card-foreground'} ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
+  `${popupRowGroup} ${strokeWidthClass('all', stroke.hairline)} border-transparent ${menuPresentsPopup(o?.presentation) ? 'text-popover-foreground' : 'text-card-foreground'} ${motionClass('colors')} ${pressedClass()} ${disabledClass()}`;
 
 /**
  * What a select's or combobox's list takes besides its items (spread it):
@@ -166,10 +172,14 @@ export function listPopupProps(o?: ListboxPopupOptions) {
     },
     get itemClass(): string {
       const option = control('list').option;
+      // A sheet marks the chosen row by its check alone; a popup's row wears the quieter wash too.
+      const base = menuPresentsPopup(o?.presentation)
+        ? `${optionBase(o)} ${option.selectedClass}`
+        : optionBase(o);
       const row =
         read(o?.highlight) === false
-          ? optionBase(o)
-          : `${optionBase(o)} ${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')}`;
+          ? base
+          : `${base} ${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')}`;
       return `${row} ${lookClasses(rounded(itemRadius())).class}`;
     },
     get itemStyle(): ViewStyle {
@@ -300,7 +310,7 @@ export function OptionRow(props: {
         </Text>
         <If when={props.detail}>
           <Text
-            class="text-muted-foreground"
+            class={joinClass('text-muted-foreground', currentRowInk('color'))}
             style={{
               numberOfLines: 1,
               fontSize: font.size('detail'),
@@ -312,7 +322,10 @@ export function OptionRow(props: {
       </View>
       <If when={props.note}>
         <Text
-          class={joinClass('text-muted-foreground', tabularNumerals)}
+          class={joinClass(
+            joinClass('text-muted-foreground', currentRowInk('color')),
+            tabularNumerals,
+          )}
           style={{
             fontSize: font.size('detail'),
           }}
@@ -332,12 +345,8 @@ export function OptionRow(props: {
           }}
         >
           <View
-            style={{
-              width: 3,
-              height: 16,
-              borderRadius: 2,
-              backgroundColor: colors.primary,
-            }}
+            class={joinClass('bg-primary', currentRowInk('backgroundColor'))}
+            style={{ width: 3, height: 16, borderRadius: 2 }}
           />
         </View>
       ) : (
@@ -345,7 +354,12 @@ export function OptionRow(props: {
           class="group-selected:flex hidden"
           style={{ width: 16, alignItems: 'center' }}
         >
-          <Icon icon={Check} size={14} tint={colors.primaryInk} />
+          <Icon
+            icon={Check}
+            size={14}
+            tint={colors.primaryInk}
+            class={currentRowInk('tintColor')}
+          />
         </View>
       )}
     </View>

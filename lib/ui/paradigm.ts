@@ -161,6 +161,26 @@ function shadowPatch(shadow: ParadigmShadow): ParadigmPatch {
     return {
       elevation: { light: flatElevation(), dark: flatElevation() },
       controls: {
+        face: {
+          raised: {
+            ...clear,
+            background: 'secondary',
+            light: {
+              background: 'secondary',
+              border: 'border',
+              borderTop: 'border',
+              borderBottom: 'border',
+              shadow: null,
+            },
+            dark: {
+              background: 'secondary',
+              border: 'border',
+              borderTop: 'border',
+              borderBottom: 'border',
+              shadow: null,
+            },
+          },
+        },
         tabs: {
           indicator: {
             ...clear,
@@ -171,24 +191,6 @@ function shadowPatch(shadow: ParadigmShadow): ParadigmPatch {
       },
       surfaces: {
         card: { ...clear, background: 'card' },
-        raised: {
-          ...clear,
-          background: 'secondary',
-          light: {
-            background: 'secondary',
-            border: 'border',
-            borderTop: 'border',
-            borderBottom: 'border',
-            shadow: null,
-          },
-          dark: {
-            background: 'secondary',
-            border: 'border',
-            borderTop: 'border',
-            borderBottom: 'border',
-            shadow: null,
-          },
-        },
         overlay: { ...clear, background: 'popover' },
         modal: { ...clear, background: 'card' },
       },
@@ -199,11 +201,13 @@ function shadowPatch(shadow: ParadigmShadow): ParadigmPatch {
       elevation: { light: smLight, dark: smDark },
       surfaces: {
         card: { border: 'border', shadow: 'sm' },
-        raised: { border: 'border', shadow: 'sm' },
         overlay: { border: 'border', shadow: 'md' },
         modal: { border: 'border', shadow: 'lg' },
       },
-      controls: { tabs: { indicator: { border: 'border', shadow: 'sm' } } },
+      controls: {
+        face: { raised: { border: 'border', shadow: 'sm' } },
+        tabs: { indicator: { border: 'border', shadow: 'sm' } },
+      },
     };
   }
   if (shadow === 'md') {
@@ -211,18 +215,20 @@ function shadowPatch(shadow: ParadigmShadow): ParadigmPatch {
       elevation: { light: softLight, dark: softDark },
       surfaces: {
         card: { shadow: 'md' },
-        raised: { shadow: 'md' },
         overlay: { shadow: 'lg' },
         modal: { shadow: 'xl' },
       },
+      controls: { face: { raised: { shadow: 'md' } } },
     };
   }
   return {
     elevation: { light: strongLight, dark: strongDark },
-    controls: { tabs: { indicator: { shadow: 'md' } } },
+    controls: {
+      face: { raised: { shadow: 'md' } },
+      tabs: { indicator: { shadow: 'md' } },
+    },
     surfaces: {
       card: { shadow: 'lg' },
-      raised: { shadow: 'md' },
       overlay: { shadow: 'xl' },
       modal: { shadow: 'xl' },
     },
@@ -392,11 +398,11 @@ function borderContrastPatch(
     return {
       surfaces: {
         card: { border: edge },
-        raised: { border: edge },
         overlay: { border: veil(0.4) },
         modal: { border: veil(0.4) },
       },
       controls: {
+        face: { raised: { border: edge } },
         choice: { edge: { color: veil(0.5) } },
         field: { edge: { color: edge, bottom: veil(0.7) } },
       },
@@ -405,11 +411,11 @@ function borderContrastPatch(
   return {
     surfaces: {
       card: { border: 'border' },
-      raised: { border: 'border' },
       overlay: { border: 'border' },
       modal: { border: 'border' },
     },
     controls: {
+      face: { raised: { border: 'border' } },
       choice: { edge: { color: 'border' } },
       field: { edge: { color: 'border', bottom: 'border' } },
     },

@@ -24,6 +24,9 @@ export const isAtomicThemeValue = (v: Record<string, unknown>): boolean =>
   ('surface' in v &&
     typeof v.surface === 'string' &&
     Object.keys(v).length === 1) ||
+  ('face' in v &&
+    (v.face === 'primary' || v.face === 'raised') &&
+    Object.keys(v).length === 1) ||
   ('duration' in v && typeof v.duration === 'number' && 'easing' in v) ||
   ('stiffness' in v && typeof v.stiffness === 'number' && 'damping' in v) ||
   ('blur' in v &&

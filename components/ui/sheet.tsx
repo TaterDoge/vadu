@@ -469,12 +469,7 @@ export function sheetPanel(side: SheetSide): ViewStyle {
   // Which edge of a panel clears the hidden title bar, and on a side sheet only when the window's
   // controls sit there; off the desktops, with a system title bar, or under full screen, it is 0.
   const barInset = titleBarInset(side);
-  const modal = terminal ? null : layerSurface('modal').style;
-  const edge = modal?.borderColor;
-  const edgeWidth = terminal
-    ? stroke.hairline
-    : surfaceBorderWidth(typeof edge === 'string' ? edge : undefined);
-  const face: ViewStyle = modal ? { ...modal } : { borderColor: colors.border };
+  const { edgeWidth, face } = sheetPanelFaceLook();
   if (side === 'bottom' || side === 'top') {
     const bottom = side === 'bottom';
     return {
@@ -549,6 +544,23 @@ export function sheetPanel(side: SheetSide): ViewStyle {
 }
 
 // Private helpers
+
+/** A sheet panel's face and edge: the modal layer's face in a window; a terminal draws its edge
+ * alone, with no material. */
+function sheetPanelFaceLook(): {
+  readonly edgeWidth: number;
+  readonly face: ViewStyle;
+} {
+  if (terminal) {
+    return { edgeWidth: stroke.hairline, face: { borderColor: colors.border } };
+  }
+  const modal = layerSurface('modal').style;
+  const edge = modal.borderColor;
+  return {
+    edgeWidth: surfaceBorderWidth(typeof edge === 'string' ? edge : undefined),
+    face: { ...modal },
+  };
+}
 
 /** Keeps a sheet's dialog title or description in step with its string child, now and when it changes. */
 function syncSheetText(

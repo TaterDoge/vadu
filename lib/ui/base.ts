@@ -6,6 +6,13 @@
 import { GLASS_EDGE } from './materials';
 import { defineTheme, type ThemeSpec } from './schema';
 
+// The official gallery's neutral `on` ground (light `#dbdce0`, dark `#4b4f57`): what it draws
+// under a chosen tool, and here under a pressed button and a list's chosen row.
+const ON = {
+  light: 'oklch(0.89487 0.00554 274.959)',
+  dark: 'oklch(0.42689 0.01421 264.414)',
+};
+
 export const baseSpec: ThemeSpec = {
   id: 'nsh-gallery',
   label: 'NSH Gallery',
@@ -160,13 +167,6 @@ export const baseSpec: ThemeSpec = {
       border: 'border',
       shadow: 'inset',
     },
-    raised: {
-      background: 'secondary',
-      foreground: 'foreground',
-      shadow: ['edgeSurface', 'sm'],
-      light: { border: 'border' },
-      dark: { border: 'oklch(0 0 0 / 0.5)' },
-    },
     overlay: {
       background: 'popover',
       foreground: 'foreground',
@@ -192,26 +192,6 @@ export const baseSpec: ThemeSpec = {
       material: { glass: 'regular', blur: 'regular' },
       light: { background: 'popover', border: GLASS_EDGE.light },
       dark: { background: 'card', border: GLASS_EDGE.dark },
-    },
-    primary: {
-      background: 'primary',
-      foreground: 'primary-foreground',
-      shadow: 'edgeAccent',
-      // The lime role itself, with a light sheen at the top: buttons, checked choices and
-      // progress runs all read as the one lime.
-      // The sheen top and rim follow primary.
-      light: {
-        gradient:
-          'linear-gradient(180deg, oklch(from {primary} calc(l + 0.02945) c h) 0%, {primary} 100%)',
-        border:
-          'oklch(from {primary} calc(l - 0.11783) calc(c - 0.00453) calc(h + 1.749))',
-      },
-      dark: {
-        gradient:
-          'linear-gradient(180deg, oklch(from {primary} calc(l + 0.02963) c h) 0%, {primary} 100%)',
-        border:
-          'oklch(from {primary} calc(l - 0.05836) calc(c + 0.00097) calc(h + 0.628))',
-      },
     },
   },
   feedback: {
@@ -288,15 +268,41 @@ export const baseSpec: ThemeSpec = {
     },
   },
   controls: {
+    face: {
+      raised: {
+        background: 'secondary',
+        foreground: 'foreground',
+        shadow: ['edgeSurface', 'sm'],
+        light: { border: 'border' },
+        dark: { border: 'oklch(0 0 0 / 0.5)' },
+      },
+      primary: {
+        background: 'primary',
+        foreground: 'primary-foreground',
+        shadow: 'edgeAccent',
+        // The lime role itself, with a light sheen at the top: buttons, checked choices and
+        // progress runs all read as the one lime.
+        // The sheen top and rim follow primary.
+        light: {
+          gradient:
+            'linear-gradient(180deg, oklch(from {primary} calc(l + 0.02945) c h) 0%, {primary} 100%)',
+          border:
+            'oklch(from {primary} calc(l - 0.11783) calc(c - 0.00453) calc(h + 1.749))',
+        },
+        dark: {
+          gradient:
+            'linear-gradient(180deg, oklch(from {primary} calc(l + 0.02963) c h) 0%, {primary} 100%)',
+          border:
+            'oklch(from {primary} calc(l - 0.05836) calc(c + 0.00097) calc(h + 0.628))',
+        },
+      },
+    },
     button: {
       corner: { sm: 'control', md: 'control', lg: 'control' },
       // The chosen ground is the gallery's neutral `on` (light `#dbdce0`, dark `#4b4f57`), not the
       // citrus: the accent stays the warning's and the filled button's.
       pressed: {
-        face: {
-          light: 'oklch(0.89487 0.00554 274.959)',
-          dark: 'oklch(0.42689 0.01421 264.414)',
-        },
+        face: ON,
         ink: 'foreground',
       },
       // The gallery's tinted chip: the accent at a wash and an edge over it.
@@ -304,10 +310,10 @@ export const baseSpec: ThemeSpec = {
         face: { color: 'primary', alpha: 0.12 },
         edge: { color: 'primary-ink', alpha: 0.45 },
       },
-      secondary: { face: { surface: 'raised' }, edge: 'border' },
-      outline: { face: 'none', edge: 'border' },
+      secondary: { face: { face: 'raised' }, edge: 'border' },
+      outline: { face: 'transparent', edge: 'border' },
       destructive: { edge: { color: 'destructive', alpha: 0.32 } },
-      shade: 'raised',
+      shade: { face: 'raised' },
     },
     badge: {
       corner: 'control',
@@ -350,8 +356,8 @@ export const baseSpec: ThemeSpec = {
         color: { light: 'input', dark: { color: 'foreground', alpha: 0.2 } },
         disabled: { light: 'input', dark: { color: 'foreground', alpha: 0.4 } },
       },
-      checked: { face: { surface: 'primary' } },
-      radio: { checked: { face: { surface: 'primary' } } },
+      checked: { face: { face: 'primary' } },
+      radio: { checked: { face: { face: 'primary' } } },
     },
     // The ring a 16 / 22 ring leaves round its 6 / 8 dot.
     dot: { inset: { pointer: 5, touch: 7 } },
@@ -442,24 +448,28 @@ export const baseSpec: ThemeSpec = {
     progress: {
       height: 6,
       thinHeight: 4,
+      sweep: 'single',
     },
     scrollbar: { thickness: { pointer: 6, touch: 3 } },
     splitter: { handleWidth: 3 },
     chart: { mark: { size: 10, ring: 2 }, legend: { size: 9, corner: 2.5 } },
-    spinner: { trackOpacity: 0.25 },
+    spinner: { trackOpacity: 0.25, shape: 'ring' },
     popup: { corner: 'container' },
     list: {
       item: {
-        // Every wash a persistent list paints is neutral: a chosen row is told from the one under the
-        // pointer by its check (`ListboxItemIndicator`), as shadcn's and
-        // WinUI's lists do, and an app that wants a coloured selection sets it on the row. No edge:
-        // a rim on a row inside a list reads as a stray frame (a departure from the official
-        // gallery, which tints both and rims them in the brand ink).
-        // The keys' transient highlight is a lighter state layer on the foreground, so it stays apart
-        // from the chosen rows' grey (the baseline keeps both visible).
-        highlight: { color: 'foreground', alpha: 0.05 },
-        selected: 'accent',
-        hover: 'accent',
+        // Every wash a persistent list paints is a neutral foreground state layer, so hover,
+        // highlight and selection move in one direction on any ground (light darker, dark lighter).
+        // A chosen row is told from the one under the pointer by its check
+        // (`ListboxItemIndicator`), as shadcn's and WinUI's lists do, and an app that wants a
+        // coloured selection sets it on the row. No edge: a rim on a row inside a list reads as a
+        // stray frame (a departure from the official gallery, which tints both and rims them in
+        // the brand ink).
+        // Hover and the keys' transient highlight share one wash; the chosen row is a step above
+        // them, and stays a step above under the pointer.
+        highlight: { color: 'foreground', alpha: 0.04 },
+        selected: { color: 'foreground', alpha: 0.08 },
+        selectedHover: { color: 'foreground', alpha: 0.1 },
+        hover: { color: 'foreground', alpha: 0.04 },
         edge: 'none',
         selectedMark: 'check',
         rowHeight: {
@@ -470,6 +480,7 @@ export const baseSpec: ThemeSpec = {
       // Popup option rows keep the official brand tint, without its rim.
       option: {
         highlight: { tint: 'primary' },
+        selected: { color: 'foreground', alpha: 0.04 },
         edge: 'none',
       },
     },
@@ -570,6 +581,15 @@ const gallerySpec: ThemeSpec = {
   feedback: {
     ...baseSpec.feedback,
     press: { ...baseSpec.feedback.press, compactScale: 0.95 },
+  },
+  controls: {
+    ...baseSpec.controls,
+    button: {
+      ...baseSpec.controls.button,
+      // The official gallery has no bare outline: its outline control rests on the raised finish
+      // with the border edge, and under the pointer it lightens (`finish.hover`).
+      outline: { face: { face: 'raised' }, edge: 'border' },
+    },
   },
   motion: {
     ...baseSpec.motion,

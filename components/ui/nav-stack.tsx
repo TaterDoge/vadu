@@ -128,8 +128,8 @@ export type NavPageActionItem = {
   badge?: string;
   /** It cannot be pressed. */
   disabled?: boolean;
-  /** Its shortcut where the app puts it in the menu bar (`navPageActionMenu`): `"mod+n"`, as
-   * `nsh/desktop`'s menus take it. */
+  /** Its shortcut where the app puts it in its menu bar: `"mod+n"`, as `nsh/desktop`'s menus
+   * take it. */
   shortcut?: string;
   /** `primary` shows in the header; `secondary` goes in the page's More menu.
    * @default "primary"

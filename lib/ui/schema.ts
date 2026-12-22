@@ -25,6 +25,11 @@ import {
   type ParadigmPatch,
   type ThemeParadigm,
 } from './paradigm';
+import {
+  evaluateRelativeOklch,
+  parseOklchValue,
+  parseRelativeOklch,
+} from './relative-color';
 import { applySeeds, type ThemeSeeds } from './seeds';
 
 /** Both appearances. */
@@ -140,10 +145,20 @@ export type ColorExpr =
   | { readonly tint: 'primary' | ToneColorKey; readonly alpha?: number };
 
 /**
- * Reference to a surface or color face in a control slot. `{ surface }` takes that surface layer's
- * fill, so a groove that is a theme's inset well is written `{ surface: "inset" }`.
+ * Reference to a surface, control face, or color in a control slot. `{ surface }` takes that
+ * surface layer's fill, so a groove that is a theme's inset well is written
+ * `{ surface: "inset" }`; `{ face }` takes one of the controls' own faces.
  */
-export type FaceExpr = ColorExpr | { readonly surface: SurfaceRole };
+export type ControlFaceRole = 'primary' | 'raised';
+
+export type FaceExpr =
+  | ColorExpr
+  | { readonly surface: SurfaceRole }
+  | { readonly face: ControlFaceRole };
+
+/** A shade reference takes a structural surface or a control face, or draws none. */
+export type ShadeExpr =
+  SurfaceRole | { readonly face: ControlFaceRole } | 'none';
 
 /**
  * One edge on a control slot: a stroke `width` points wide in `color`, or no edge when `color` is
@@ -245,17 +260,9 @@ export type GradientSpec =
       readonly stops: readonly GradientStop[];
     };
 
-/** The 9 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `thumb` and `tabs.indicator` in controls). */
+/** The 7 pure structural surfaces (`hover`, `pressed`, `disabled` live in `feedback`; `thumb`, `tabs.indicator` and the control faces in controls). */
 export type SurfaceRole =
-  | 'card'
-  | 'chrome'
-  | 'raised'
-  | 'inset'
-  | 'overlay'
-  | 'modal'
-  | 'hint'
-  | 'glass'
-  | 'primary';
+  'card' | 'chrome' | 'inset' | 'overlay' | 'modal' | 'hint' | 'glass';
 
 export interface SurfaceLayer {
   /** The surface's fill. A surface role's fill is opaque (alpha 1). */
@@ -292,6 +299,12 @@ type SurfaceLayerFor<R extends SurfaceRole> = Omit<SurfaceLayer, 'material'> &
 export type RoleSurfaceSpec<R extends SurfaceRole> = SurfaceLayerFor<R> & {
   readonly light?: Partial<SurfaceLayerFor<R>>;
   readonly dark?: Partial<SurfaceLayerFor<R>>;
+};
+
+/** A control face's spec: the same layer fields as a surface, without material. */
+export type ControlFaceSpec = Omit<SurfaceLayer, 'material'> & {
+  readonly light?: Partial<Omit<SurfaceLayer, 'material'>>;
+  readonly dark?: Partial<Omit<SurfaceLayer, 'material'>>;
 };
 
 export interface Steps {
@@ -561,10 +574,12 @@ export interface TrackSpec {
   readonly edge: EdgeSpec;
   readonly corner: SlotCorner;
   /** The surface whose shadow the track takes. */
-  readonly shade: SurfaceRole | 'none';
+  readonly shade: ShadeExpr;
 }
 
 export interface ControlsSpec {
+  /** The controls' own faces: the filled primary control and the raised resting control. */
+  readonly face: { readonly [F in ControlFaceRole]: ControlFaceSpec };
   readonly button: {
     readonly corner: {
       readonly sm: TieredOrFlat<SlotCorner>;
@@ -589,13 +604,13 @@ export interface ControlsSpec {
       readonly face: ModeOrFlat<FaceExpr>;
       readonly edge: FaceExpr | 'none';
     };
-    /** `face: "none"` is bare until hovered; a face makes it a raised control in every state. */
+    /** The outline control's face, a transparent colour where it draws none, and its edge. */
     readonly outline: {
-      readonly face: ModeOrFlat<FaceExpr | 'none'>;
+      readonly face: ModeOrFlat<FaceExpr>;
       readonly edge: FaceExpr;
     };
     readonly destructive: { readonly edge: ColorExpr | 'none' };
-    readonly shade: SurfaceRole | 'none';
+    readonly shade: ShadeExpr;
   };
   readonly badge: {
     readonly corner: SlotCorner;
@@ -630,7 +645,7 @@ export interface ControlsSpec {
       readonly edge: ModeOrFlat<ColorExpr | 'none'>;
     };
     /** The surface whose shadow a resting field takes; its fill is `face`, never the surface's. */
-    readonly shade: SurfaceRole | 'none';
+    readonly shade: ShadeExpr;
     /** Width is `metrics.stroke.control`; the sides and the bottom line state their colours. */
     readonly edge: Omit<EdgeSpec, 'width'> & {
       readonly sides: boolean;
@@ -657,7 +672,7 @@ export interface ControlsSpec {
     readonly cell: SlotCorner;
     /** The empty box's fill; a theme whose boxes rest in its well writes `{ surface: "inset" }`. */
     readonly face: ModeOrFlat<FaceExpr | 'none'>;
-    readonly shade: SurfaceRole | 'none';
+    readonly shade: ShadeExpr;
     readonly edge: EdgeSpec & {
       /** A disabled box's edge; omitted, it is the enabled one. `"none"` draws none. */
       readonly disabled?: ModeOrFlat<ColorExpr | 'none'>;
@@ -732,7 +747,7 @@ export interface ControlsSpec {
     /** The groove's unfilled fill; `{ surface: "inset" }` is a theme's inset well. */
     readonly face: ModeOrFlat<FaceExpr>;
     /** The surface whose shadow the groove rests in; `"none"` draws none. */
-    readonly shade: SurfaceRole | 'none';
+    readonly shade: ShadeExpr;
     readonly edge: EdgeSpec;
   };
   /**
@@ -766,6 +781,8 @@ export interface ControlsSpec {
     readonly height: number;
     /** The bar inside a card's content (a toast's own bar): 4 points. */
     readonly thinHeight: number;
+    /** How an indeterminate bar crosses the track: one bar (`single`) or a pair (`dual`). */
+    readonly sweep: 'single' | 'dual';
   };
   /**
    * A scrollbar's thumb: thin under a pointer, thicker on touch. A theme states the two widths
@@ -789,6 +806,8 @@ export interface ControlsSpec {
   };
   readonly spinner: {
     readonly trackOpacity: number;
+    /** The spinner's drawn shape: a ring, one arc, or twelve fading petals. */
+    readonly shape: 'ring' | 'arc' | 'petals';
   };
   readonly popup: {
     readonly corner: SlotCorner;
@@ -799,20 +818,30 @@ export interface ControlsSpec {
       readonly highlight: ModeOrFlat<ColorExpr>;
       /** Persistent selected row (a listbox, tree, table or pagination page). */
       readonly selected: ModeOrFlat<ColorExpr>;
-      /** Pointer-over row. Defaults to `accent`; a theme may set another wash. */
+      /** Selected row under the pointer, a step above `selected` so the state stays distinct. */
+      readonly selectedHover: ModeOrFlat<ColorExpr>;
+      /** Pointer-over row: in the built-in themes a state layer of `foreground`, a step below `selected`. */
       readonly hover: ModeOrFlat<ColorExpr>;
       readonly edge: ColorExpr | 'none';
       /** How a chosen row marks itself: a trailing check, or a leading 3×16 accent pill. */
       readonly selectedMark: 'check' | 'pill';
+      /** A chosen row's title weight (shadcn's active sidebar item is a step heavier); omitted, the rows' own. */
+      readonly selectedWeight?: TieredOrFlat<number>;
       /** A row's least height, alone (`title`) and with a second line (`detail`), per input tier. */
       readonly rowHeight: Tiered<{
         readonly title: number;
         readonly detail: number;
       }>;
     };
-    /** Transient popup option rows (Select, Combobox, Command): the focused row's wash and edge. */
+    /** Popup rows (Select, Combobox, Command, menus): the current row's wash and edge, the chosen one's. */
     readonly option: {
+      /** The row the pointer or the keys are on, in every popup (Select, Combobox, Command, menus). A
+       * popup's ground is often glass, so a neutral here is a translucent wash: an opaque one
+       * vanishes on a panel of its own lightness. Solid `"primary"` puts the whole row, notes and
+       * icons too, in `primary-foreground`. */
       readonly highlight: ModeOrFlat<ColorExpr>;
+      /** The chosen option at rest, a step below `highlight`; its mark is `item.selectedMark`. */
+      readonly selected: ModeOrFlat<ColorExpr>;
       readonly edge: ColorExpr | 'none';
     };
   };
@@ -896,6 +925,7 @@ export type DeepPartial<T> = T extends readonly unknown[]
           | { readonly color: AnyColorKey; readonly alpha: number }
           | { readonly tint: 'primary' | ToneColorKey }
           | { readonly surface: SurfaceRole }
+          | { readonly face: ControlFaceRole }
           | { readonly duration: number; readonly easing: string }
           | MotionSpringSpec
       ? T
@@ -993,15 +1023,85 @@ const CHART_RAMP: readonly CoreColorKey[] = [
   'destructive',
 ];
 
+/** Whether a palette entry is written as a relative colour (or tries to reference a token). */
+function isRelativePaletteValue(value: string): boolean {
+  return /^oklch\(\s*from\b/i.test(value.trim()) || value.includes('{');
+}
+
+/**
+ * A palette may derive entries from its own `primary` with `oklch(from {primary} <L> <C> <H>)`.
+ * `primary` itself is the one seed and stays plain: no chains, cycles or other token references.
+ */
+function validatePalette(palette: CorePalette, where: string): void {
+  const primary = palette.primary;
+  if (isRelativePaletteValue(primary)) {
+    throw new Error(
+      `${where}: palette.primary must be a plain colour, not a relative colour`,
+    );
+  }
+  let usesRelative = false;
+  for (const [key, value] of Object.entries(palette) as [
+    keyof CorePalette,
+    string | undefined,
+  ][]) {
+    if (
+      key === 'primary' ||
+      typeof value !== 'string' ||
+      !isRelativePaletteValue(value)
+    )
+      continue;
+    usesRelative = true;
+    const parsed = parseRelativeOklch(value);
+    if (!parsed) {
+      throw new Error(
+        `${where}: palette.${key} is not a valid relative colour; expected oklch(from {primary} <L> <C> <H>)`,
+      );
+    }
+    if (parsed.token !== 'primary') {
+      throw new Error(
+        `${where}: palette.${key} references {${parsed.token}}; a palette entry may only reference {primary}`,
+      );
+    }
+  }
+  if (usesRelative && parseOklchValue(primary) === undefined) {
+    throw new Error(
+      `${where}: palette.primary "${primary}" must be a parseable colour to resolve relative entries`,
+    );
+  }
+}
+
+/**
+ * Resolve a palette's relative entries against its own `primary`. Palette sources keep their
+ * expressions so a changed `primary` (system accent or patch) re-tints them without extra code;
+ * every consumer that reads palette colours resolves them through here.
+ */
+export function resolvePalette(palette: CorePalette): CorePalette {
+  validatePalette(palette, 'palette');
+  const base = parseOklchValue(palette.primary);
+  let out: Record<string, string | undefined> | undefined;
+  for (const [key, value] of Object.entries(palette) as [
+    keyof CorePalette,
+    string | undefined,
+  ][]) {
+    if (typeof value !== 'string' || !isRelativePaletteValue(value)) continue;
+    const parsed = parseRelativeOklch(value);
+    if (!parsed || !base) continue;
+    out ??= { ...palette };
+    out[key] = evaluateRelativeOklch(parsed, base);
+  }
+  return (out ?? palette) as CorePalette;
+}
+
 function compilePalette(palette: CorePalette): Record<string, string> {
+  const resolved = resolvePalette(palette);
   const out: Record<string, string> = {};
   for (const key of CORE_KEYS) {
     if (key === 'primary-ink') continue;
-    out[key] = palette[key];
+    out[key] = resolved[key];
   }
-  out['primary-ink'] = palette['primary-ink'] ?? 'var(--primary)';
+  out['primary-ink'] = resolved['primary-ink'] ?? 'var(--primary)';
   for (const key of PAIRED_FOREGROUNDS) {
-    out[key] = palette[key] ?? 'var(--foreground)';
+    out[key] = resolved[key] ?? 'var(--foreground)';
   }
   CHART_KEYS.forEach((key, index) => {
     out[key] = `var(--${CHART_RAMP[index]})`;
@@ -1189,6 +1289,8 @@ export function defineTheme(input: ThemeSpec | ThemePatch): AppTheme {
     spec = input;
   }
   validateMaterialReferences(spec);
+  validatePalette(spec.tokens.light, `theme(${spec.id}): tokens.light`);
+  validatePalette(spec.tokens.dark, `theme(${spec.id}): tokens.dark`);
   const theme: AppTheme = {
     id: spec.id,
     label: spec.label,

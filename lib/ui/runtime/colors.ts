@@ -224,19 +224,20 @@ export type Tone = 'neutral' | 'primary' | ToneColorKey;
 
 /** The ink each paired fill takes: a fill the theme names an ink for, and that ink. */
 const PAIRED_INK = {
+  primary: 'primaryForeground',
   secondary: 'secondaryForeground',
   accent: 'accentForeground',
-} as const satisfies Record<'secondary' | 'accent', ColorRole>;
+} as const satisfies Record<'primary' | 'secondary' | 'accent', ColorRole>;
 
 /**
- * The ink that pairs with a fill the theme names one for (`secondary`, `accent`), and `undefined`
+ * The ink that pairs with a fill the theme names one for (`primary`, `secondary`, `accent`), and `undefined`
  * for any other fill: a tint or a wash of another colour, whose content keeps the ink it has.
  * `fill` is the colour the view is painted in, resolved or a token (the two name the same fill
  * where a theme aliases one to the other, as every theme aliases `muted` to `secondary`).
  */
 export function pairedInk(
   fill: string | null | undefined,
-  role: 'secondary' | 'accent',
+  role: 'primary' | 'secondary' | 'accent',
 ): string | undefined {
   if (fill === null || fill === undefined) return undefined;
   if (resolveColor(fill) !== resolveColor(colors[role])) return undefined;

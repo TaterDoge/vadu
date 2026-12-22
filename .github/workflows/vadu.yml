@@ -5,6 +5,11 @@ on:
     branches: [main, ci/release-prep]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      retry_draft:
+        description: 为当前版本已有标签补建发布草稿（仅 main）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +43,21 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.5.0'
+      - name: Verify release sources before retry
+        if: inputs.retry_draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          tag="v$(bun -p 'require("./nsh.json").version')"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git fetch --depth=1 origin "refs/tags/$tag"
+          git diff --exit-code FETCH_HEAD HEAD -- . ':!.github/workflows' ':!.github/actions' ':!tests/*.test.tsx'
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists for $tag"
+            exit 1
+          fi
       - name: Check release version
         if: github.ref_type == 'tag'
         run: |
@@ -95,7 +115,7 @@ jobs:
 
   draft:
     needs: build
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (inputs.retry_draft && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -126,7 +146,7 @@ jobs:
       - name: Check release files
         run: |
           version=$(bun -p 'require("./nsh.json").version')
-          [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
+          echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
           files=(
             vadu-macos-arm64.dmg
             vadu-windows-x86_64.zip
@@ -144,7 +164,7 @@ jobs:
           bun scripts/changelog.mjs \
             --version "$version" \
             --repo "$GITHUB_REPOSITORY" \
-            --notes "docs/releases/${GITHUB_REF_NAME}.md" \
+            --notes "docs/releases/${RELEASE_TAG}.md" \
             --json dist/update-notes.json \
             --markdown dist/release-notes.md
       - name: Generate signed update manifest
@@ -167,7 +187,7 @@ jobs:
             --entry . \
             --key "$key" \
             --notes "$notes" \
-            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
             --out dist
           rm -f "$key"
       - name: Verify update manifest
@@ -175,7 +195,7 @@ jobs:
           bun scripts/verify-release.mjs \
             --dist dist \
             --notes dist/update-notes.json \
-            --tag "$GITHUB_REF_NAME" \
+            --tag "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY"
       - name: Create draft release
         env:
@@ -194,11 +214,11 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS.txt
           # 草稿供审核；正式版不勾选 pre-release，发布后 GitHub 自动标为 Latest，
           # nsh/updater 也只读取已发布且非预发布的 Latest。
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --draft --notes-file release-notes.md --title "Vadu $GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --draft --notes-file release-notes.md --title "Vadu $RELEASE_TAG" \
             "${files[@]}" SHA256SUMS.txt
           for file in "${files[@]}" SHA256SUMS.txt; do
-            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --json assets --jq '.assets[].name' | grep -Fxq "$file" \
               || { echo "Uploaded asset missing: $file"; exit 1; }
           done

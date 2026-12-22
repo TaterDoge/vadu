@@ -97,7 +97,17 @@ jobs:
       - uses: ./.github/actions/nsh-test
         env:
           CARGO_INCREMENTAL: '0'
+      - name: Import Developer ID for macOS releases
+        id: signing
+        if: runner.os == 'macOS' && (github.ref_type == 'tag' || inputs.retry_draft)
+        uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7
+        with:
+          p12-file-base64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          p12-password: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
       - name: Package
+        env:
+          MACOS_RELEASE: ${{ github.ref_type == 'tag' || inputs.retry_draft }}
+          MACOS_TEAM_ID: ${{ steps.signing.outcome == 'success' && vars.MACOS_TEAM_ID || '' }}
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         uses: ./.github/actions/nsh-package
       - name: Stage release files

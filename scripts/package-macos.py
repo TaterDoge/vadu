@@ -1,6 +1,7 @@
 """Build a signed macOS app, a ZIP, a disk image and its update archive."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,23 @@ def update_archive_name(name, version, arch):
     return f'{name}-{version}-{update_platform(arch)}.tar.gz'
 
 
+def signing_identity(team, release):
+    if not team and not release:
+        return '-'
+    if not re.fullmatch(r'[A-Z0-9]{10}', team):
+        raise ValueError('发布构建需要配置 MACOS_TEAM_ID')
+    identities = subprocess.check_output(
+        ['security', 'find-identity', '-v', '-p', 'codesigning'], text=True,
+    )
+    matches = re.findall(
+        rf'([A-Fa-f0-9]{{40}}) "Developer ID Application: [^"\n]+ \({team}\)"',
+        identities,
+    )
+    if len(matches) != 1:
+        raise ValueError(f'需要团队 {team} 的唯一有效 Developer ID Application 证书')
+    return matches[0]
+
+
 def verify_app(app):
     run('codesign', '--verify', '--deep', '--strict', app)
     resources = app / 'Contents/Resources'
@@ -44,7 +62,7 @@ def verify_app(app):
 
 def make_update_archive(app, archive, stage):
     # NSH 在写入 notices 和启动台图标前生成了更新包；这里按同样的 tar
-    # 参数重打，确保更新包与最终临时签名、许可和图标完全一致。
+    # 参数重打，确保更新包与最终签名、许可和图标完全一致。
     env = os.environ.copy()
     env['COPYFILE_DISABLE'] = '1'
     run('tar', '-czf', archive, '-C', OUT, app.name, env=env)
@@ -70,7 +88,9 @@ def main():
     # 只调整本次 macOS 发布构建，沿用 NSH runner 的 LTO、符号和 panic 设置。
     env = os.environ.copy()
     env.setdefault('CARGO_PROFILE_RUNNER_OPT_LEVEL', 'z')
-    run('nsh', 'package', '--target', 'macos', '--sign', '-', env=env)
+    team = env.get('MACOS_TEAM_ID', '')
+    identity = signing_identity(team, env.get('MACOS_RELEASE') == 'true')
+    run('nsh', 'package', '--target', 'macos', '--sign', identity, env=env)
     app = OUT / f'{name}.app'
     arch = subprocess.check_output(
         ['lipo', '-archs', app / 'Contents/MacOS' / name], text=True,
@@ -90,7 +110,14 @@ def main():
         run('plutil', '-replace', 'CFBundleIconFile', '-string', 'Launcher', app / 'Contents/Info.plist')
         # 将许可随应用安装，资源变动后重新签名，再生成 ZIP、更新包和 DMG。
         run(sys.executable, 'scripts/package-notices.py', app)
-        run('codesign', '--force', '--sign', '-', app)
+        # 保留系统默认的指定要求，让同一团队和应用 ID 的后续版本沿用权限。
+        options = ['--options', 'runtime', '--timestamp'] if team else []
+        run('codesign', '--force', '--sign', identity, *options, app)
+        if team:
+            requirement = (f'=identifier "{config["id"]}" and anchor apple generic and '
+                           f'certificate leaf[subject.OU] = "{team}" and '
+                           'certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+            run('codesign', '--verify', '--strict', '-R', requirement, app)
         run('ditto', '-c', '-k', '--norsrc', '--keepParent', app, archive)
         run('ditto', '-xk', archive, root)
         verify_app(root / app.name)

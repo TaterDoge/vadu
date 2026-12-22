@@ -6,6 +6,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 
@@ -53,6 +54,29 @@ class ArchiveNamingTest(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             notices.platform_of(Path('vadu.dmg'))
+
+
+class MacSigningTest(unittest.TestCase):
+    def test_only_local_builds_can_default_to_ad_hoc(self):
+        self.assertEqual(macos.signing_identity('', False), '-')
+        for team in ('', '-', 'invalid'):
+            with self.assertRaises(ValueError):
+                macos.signing_identity(team, True)
+
+    @patch.object(macos.subprocess, 'check_output')
+    def test_release_requires_one_developer_id_from_the_configured_team(self, output):
+        team = 'ABC1234567'
+        output.return_value = (
+            f'  1) {"A" * 40} "Apple Development: Example ({team})"\n'
+            f'  2) {"B" * 40} "Developer ID Application: Example (OTHER12345)"\n'
+        )
+        with self.assertRaises(ValueError):
+            macos.signing_identity(team, True)
+        output.return_value += f'  3) {"C" * 40} "Developer ID Application: Example ({team})"\n'
+        self.assertEqual(macos.signing_identity(team, True), 'C' * 40)
+        output.return_value += f'  4) {"D" * 40} "Developer ID Application: Example ({team})"\n'
+        with self.assertRaises(ValueError):
+            macos.signing_identity(team, True)
 
 
 class MacUpdateArchiveTest(unittest.TestCase):

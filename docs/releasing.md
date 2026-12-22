@@ -22,6 +22,12 @@
 5. 可选：需要额外说明时，提前编辑 `docs/releases/v<版本>.md`。脚本会把结构化更新内容放在前面，把手写内容放在「额外说明」下。
 6. 不要手工编辑 `CHANGELOG.md`、`changelog/current.json` 或已归档的版本记录，它们由发布脚本生成。
 
+## macOS 发布签名
+
+标签发布和补建草稿使用同一 Apple 开发团队的 **Developer ID Application** 证书。在仓库 Actions Variables 设置 `MACOS_TEAM_ID`（10 位团队 ID）。将证书和对应私钥导出为有密码的 `.p12`，把文件的 Base64 内容和导出密码分别保存到 Actions Secrets `MACOS_CERTIFICATE_P12_BASE64` 和 `MACOS_CERTIFICATE_PASSWORD`。不要提交证书私钥或在日志中输出。更新清单的 `NSH_UPDATE_SECRET` 仍需单独配置。
+
+工作流在临时钥匙串导入证书。签名身份缺失、团队不符或匹配多个证书时停止发布。续期时保留团队 ID、证书类型和应用 ID。签名校验通过不代表已完成 Apple 公证。普通手动试打包仍使用临时签名。
+
 ## 结构化更新日志
 
 - `changelog/unreleased.json`：只有 `changes`，记录下一次发布的条目。
@@ -62,7 +68,7 @@ git push origin v0.2.0
 
 推送 `v*` 标签后，Vadu 工作流会：
 
-1. 在 macOS Apple Silicon 和 Windows x64 上运行检查、测试和打包。macOS 继续使用 ad hoc 临时签名。
+1. 在 macOS Apple Silicon 和 Windows x64 上运行检查、测试和打包。macOS 使用 Developer ID Application 签名并校验团队和应用 ID。
 2. 生成最终安装包和 NSH 更新包。macOS 更新包在写入许可声明、启动台图标并重新签名后重打，包含最终应用的签名和资源；Windows ZIP 修正协议注册项，把许可声明放进 `vadu/` 应用目录，并校验 `vadu/nsh/assets/nsh-updater.json`。
 3. 聚合更新记录。工作流用 `gh api repos/<仓库>/releases --paginate` 分页读取已发布的 Release，排除草稿、预发布和未来版本，加上当前版本，生成 `{ "releases": [...] }` JSON。已发布稳定版缺少 `changelog/<版本>.json`、本地历史记录找不到对应的 GitHub Release、版本重复或当前版本已作为稳定版发布时，步骤直接失败，避免分页不全导致静默漏版。该 JSON 作为 `nsh update-manifest --notes dist/update-notes.json` 的输入写入签名清单，应用内筛选所有高于安装版本且不高于目标版本的记录，按变更类型和功能模块汇总。
 4. 由当前版本记录生成 `dist/release-notes.md`，并把 `docs/releases/v<版本>.md` 的手写内容作为额外说明。使用 `NSH_UPDATE_SECRET` 调用 `nsh update-manifest`，以 `https://github.com/TaterDoge/vadu/releases/download/<标签>` 为 `--base-url`，生成 `latest.json` 和 `latest.json.sig`。私钥仅写入运行器临时目录的 `0600` 文件，步骤结束时删除，不会出现在命令行参数或日志中；`nsh update-manifest` 会先核对私钥与 `nsh.json` 的 `updater.publicKey`。
@@ -87,7 +93,7 @@ git push origin v0.2.0
 
 1. 打开草稿，确认标签、标题、附件、`SHA256SUMS.txt` 和生成的 Release body 完整。下载并复验 DMG 和 Windows ZIP。
 2. 确认 body 中的结构化更新内容、升级影响和额外说明准确；需要补充时在草稿页面编辑。
-3. 在干净的用户环境安装上一版，使用「关于」页面检查更新，分别验证下载、立即重启和退出时安装。macOS 需要确认临时签名应用可以替换并再次启动。
+3. 在干净的用户环境安装上一版，使用「关于」页面检查更新，分别验证下载、立即重启和退出时安装。macOS 从临时签名切换到正式签名时需测试重新授权。再用同一团队签名的两个递增版本测试，旧版开启屏幕录制与辅助功能，升级后确认权限页仍显示已授权，并实际执行截图和划词。
 4. 确认无误后点击 **Publish release**。正式版不要勾选预发布；发布后确认 Releases 页面显示 **Latest**，并确认 `releases/latest/download/latest.json` 可访问。
 5. 已公开的版本有问题时发布新版本修复，不要移动或覆盖已发布标签。草稿附件有误可以删除重建草稿；已发布的签名清单不要手工修改。
 

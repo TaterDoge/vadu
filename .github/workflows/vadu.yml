@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      macos_runner:
+        description: macOS ARM64 构建环境
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
       retry_draft:
         description: 为当前版本已有标签补建发布草稿（仅 main）
         type: boolean
@@ -21,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: ${{ inputs.macos_runner == 'macos-26' && 'macos-26' || 'macos-15' }}
             platform: macos-arm64
             archive: nsh-macos-arm64.tar.gz
             sha256: cc5d47a2b914517ccf87d1077562daf8c4f1849ae2bd5a885290642f1aa50678

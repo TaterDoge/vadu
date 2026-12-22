@@ -82,7 +82,7 @@ jobs:
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
             python scripts/package-notices.py dist/*.zip
           fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         with:
           name: vadu-${{ matrix.platform }}

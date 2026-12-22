@@ -1,9 +1,3 @@
 {
-  "changes": [
-    {
-      "type": "feature",
-      "scope": "updater",
-      "description": "增加更新检测调度、翻译浮窗更新入口和设置窗口下载完成提示。"
-    }
-  ]
+  "changes": []
 }

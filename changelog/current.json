@@ -1,10 +1,10 @@
 {
-  "version": "0.2.4",
+  "version": "0.2.5",
   "changes": [
     {
-      "type": "improvement",
-      "scope": "appearance",
-      "description": "升级至 shadcn-nsh 0.27.0，调整下拉菜单的高亮样式和加载动画，使其更贴合所选主题。"
+      "type": "feature",
+      "scope": "updater",
+      "description": "增加更新检测调度、翻译浮窗更新入口和设置窗口下载完成提示。"
     }
   ]
 }

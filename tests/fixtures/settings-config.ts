@@ -58,7 +58,7 @@ export function settingsDocument(shortcuts: unknown[] = defaultShortcuts) {
       general: defaultGeneral,
       updater: {
         autoCheck: true,
-        intervalMinutes: 1440,
+        intervalMinutes: 360,
         autoDownload: true,
         skippedVersion: '',
       },

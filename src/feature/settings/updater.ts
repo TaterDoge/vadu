@@ -4,7 +4,7 @@ import { invalidConfig } from './validation';
 export const intervals = [30, 60, 360, 1440];
 export const defaultUpdater = {
   autoCheck: true,
-  intervalMinutes: 1440,
+  intervalMinutes: 360,
   autoDownload: true,
   skippedVersion: '',
 };

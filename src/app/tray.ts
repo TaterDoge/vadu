@@ -5,6 +5,7 @@ import trayIcon from '@/assets/tray-translate.svg';
 
 import { updater } from '../feature/updater';
 import { aboutRequested, openSettings } from '../windows/settings/open';
+import { checkManually } from './updater';
 
 export function setupTray() {
   effect(() => {
@@ -18,8 +19,8 @@ export function setupTray() {
           label: found ? `更新 Vadu · ${found.version}` : '检查更新…',
           onSelect: () => {
             aboutRequested.set(true);
+            if (!updater.update()) void checkManually();
             openSettings();
-            if (!updater.update()) void updater.check();
           },
         },
         { type: 'separator' },

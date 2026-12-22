@@ -55,15 +55,17 @@ export function createUpdater(
           (!prefs.autoCheck || prefs.skippedVersion === result.version))
       ) {
         phase.set(background ? 'idle' : 'current');
-        return;
+        return true;
       }
       update.set(result);
       phase.set('available');
       if (background && prefs.autoDownload && result.canInstall)
         await download();
+      return true;
     } catch {
       phase.set('idle');
       if (!background) error.set('检查失败，请检查网络或前往发布页面查看。');
+      return false;
     }
   }
 

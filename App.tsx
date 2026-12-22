@@ -49,13 +49,13 @@ function App() {
   cleanup(() => clearTimeout(reopenTimer));
 
   setupTray();
-  setupUpdater();
   setupDock();
   setupTheme();
   let created = false;
   const settings = Settings.load(() => {
     created = true;
   });
+  setupUpdater(settings);
   void settings
     .then(async () => {
       if (!(await shouldIntroduce(created))) return;

@@ -5,6 +5,7 @@ import current from '../../changelog/current.json';
 import '../../App';
 import { updater } from '../../src/feature/updater';
 import { aboutRequested, openSettings } from '../../src/windows/settings/open';
+import { openTranslateWindow } from '../../src/windows/translate/open';
 
 // 模拟用户从菜单栏明确选择「打开设置」，与系统 reopen 区分。
 host.on('open-settings', openSettings);
@@ -86,3 +87,6 @@ function showUpdate(mode: 'single' | 'many' | 'bad' = 'many') {
 host.on('show-update', () => showUpdate());
 host.on('bad-notes', () => showUpdate('bad'));
 host.on('single-update', () => showUpdate('single'));
+
+host.on('open-translate', openTranslateWindow);
+host.on('download-ready', () => updater.phase.set('ready'));

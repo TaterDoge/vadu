@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
+import { checkManually } from '../../../../app/updater';
 import { Settings } from '../../../../feature/settings';
 import {
   intervals,
@@ -124,7 +125,7 @@ export function AboutPage() {
                   variant="ghost"
                   testID="check-update"
                   disabled={!canCheck()}
-                  onPress={() => void updater.check()}
+                  onPress={() => void checkManually()}
                 >
                   检查更新
                 </Button>
@@ -185,6 +186,9 @@ export function AboutPage() {
               </TabsList>
             </Tabs>
           </View>
+          <Text class={hint}>
+            启动或打开设置时，距上次成功检查满 1 小时也会检查。
+          </Text>
           <Separator />
           <View class={row}>
             <View class="min-w-0 flex-1 gap-1">

@@ -15,6 +15,7 @@ import {
   linkedSignal,
   Scroll,
   signal,
+  Storage,
   untracked,
   View,
 } from 'nsh';
@@ -23,11 +24,13 @@ import { currentWindow } from 'nsh/desktop';
 import { Card } from '@/components/ui/card';
 import { createNavStack, NavPage, NavStack } from '@/components/ui/nav-stack';
 import { WindowResizeEdges } from '@/components/ui/title-bar';
-import { Toaster } from '@/components/ui/toast';
+import { toast, Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
+import { checkOnOpen } from '../../app/updater';
 import { toastPositions } from '../../feature/settings/appearance/config';
 import { themePreferences } from '../../feature/settings/appearance/theme';
+import { updater } from '../../feature/updater';
 import { onboardingPending } from './first-launch';
 import { Onboarding } from './Onboarding';
 import { aboutRequested } from './open';
@@ -107,7 +110,38 @@ const settingsPages = [
 
 type SettingsRoute = (typeof settingsPages)[number];
 
+function setupUpdateNotice() {
+  const window = currentWindow();
+  const visible = computed(() => {
+    const state = window.state();
+    return !!state?.visible && !state.minimized;
+  });
+  effect(() => {
+    if (visible()) untracked(() => checkOnOpen('settings'));
+  });
+  const key = 'vadu.updater.notifiedVersion';
+  const notified = signal<string | null>(null);
+  void Storage.getItem(key)
+    .then((value) => notified.set(value ?? ''))
+    .catch(() => notified.set(''));
+  effect(() => {
+    if (!visible() || updater.phase() !== 'ready') return;
+    const version = updater.update()?.version;
+    if (!version || notified() === null || notified() === version) return;
+    untracked(() => {
+      notified.set(version);
+      toast.success(`Vadu ${version} 已下载，可在「关于」中重启更新`, {
+        id: 'update-ready',
+        testID: 'update-ready',
+        duration: 5000,
+      });
+      void Storage.setItem(key, version).catch(() => {});
+    });
+  });
+}
+
 export function SettingsWindow() {
+  setupUpdateNotice();
   const nav = createNavStack<SettingsRoute>([settingsPages[0]]);
   const activePage = () => nav.routes().at(-1);
   const window = currentWindow();

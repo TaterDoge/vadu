@@ -1,3 +1,9 @@
 {
-  "changes": []
+  "changes": [
+    {
+      "type": "fix",
+      "scope": "settings",
+      "description": "修复 macOS 辅助功能或屏幕录制权限已请求但未开启时，需要点击两次「前往设置」的问题。重启 Vadu 后也可单击打开对应的系统设置。"
+    }
+  ]
 }

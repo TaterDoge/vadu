@@ -6,6 +6,8 @@
 
 设置窗口由 [settings/open.ts](../src/windows/settings/open.ts) 控制显示和聚焦。macOS 安装版独立使用本机 Storage 键 `vadu.macOnboarding`。缺失时首次普通启动自动展示引导，展示后记录 `pending`，完成或跳过写入 `done`。从链接启动时优先打开翻译浮窗，保留首次展示机会。中途退出后静默启动，用户可从菜单栏继续。其他构建首次创建配置时展示引导，由 `general.onboardingPending` 控制。[SettingsWindow](../src/windows/settings/SettingsWindow.tsx) 根据引导状态切换全窗引导与侧栏设置。引导按平台生成“权限（仅支持的平台）→全局快捷键→配置翻译服务”步骤，最后一步复用服务商工作区，至少启用一个带模型的翻译服务商才能完成。权限步骤和备份文件对话框共用 `holdSettingsFocus`，暂停失焦隐藏并临时使用普通层级，最后一次释放后恢复浮动层级。macOS 设置窗口保留隐藏的原生标题栏，让文件面板附属于设置窗口，关闭时由系统把焦点交回父窗。关闭设置时隐藏窗口，保留当前分类。macOS 的聚焦搜索与程序坞共用 `reopen` 事件，均不打开设置。其他平台延迟处理 `reopen`，避免设置窗口覆盖链接唤起的翻译浮窗。
 
+引导和权限页按权限 ID 共用本机 Storage 请求记录。安装版使用 `vadu.permissionRequested.<id>`，开发宿主使用 `vadu.devPermissionRequested.<id>`。值 `1` 仅表示发起过请求，实际授权状态始终由系统检测。
+
 跨窗口调度集中在 `src/app/`。设置页通过[快捷键状态](../src/feature/settings/shortcuts/state.ts)读取注册结果并控制录入期间的暂停。
 
 [快捷键管理器](../src/app/shortcuts.ts) 在配置加载后注册全局动作。浮窗内的操作只在浮窗聚焦时生效。录入组合键期间暂停绑定，结束后恢复。保存的键位和系统实际注册结果分别维护。

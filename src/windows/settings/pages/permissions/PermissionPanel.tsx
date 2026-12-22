@@ -1,4 +1,4 @@
-import { cleanup, signal, Text, View } from 'nsh';
+import { appInfo, cleanup, signal, Storage, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
@@ -19,11 +19,16 @@ type Status = 'checking' | 'granted' | 'denied' | 'checkFailed';
 
 const waitCheckInterval = 1_000;
 const waitTimeout = 30_000;
-// 系统提示可能异步出现，返回值只表示授权状态。引导和设置页共用本次运行的请求记录。
+// 开发宿主和安装版可能共用存储，但系统分别授权。
+const requestPrefix = appInfo().development
+  ? 'vadu.devPermissionRequested'
+  : 'vadu.permissionRequested';
+const promptDelay = 1_000;
 const requestedPermissions = new Set<PermissionDefinition['id']>();
 
 export function PermissionPanel(props: { permission: PermissionDefinition }) {
   const permission = props.permission;
+  const requestKey = `${requestPrefix}.${permission.id}`;
   const status = signal<Status>('checking');
   const pending = signal<'request' | 'settings' | null>(null);
   const requestFailed = signal(false);
@@ -97,6 +102,11 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
   cleanup(
     currentWindow().on('focusChange', ({ focused }) => {
       if (focused) recheckAfterReturn();
+      else if (pending() === 'request') {
+        // 系统提示或其他窗口接管焦点后，取消自动跳转。
+        revision++;
+        pending.set(null);
+      }
     }),
   );
   void check(revision);
@@ -107,29 +117,43 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     linkFailed.set(false);
     requestFailed.set(false);
 
-    const firstRequest = !requestedPermissions.has(permission.id);
-    pending.set(firstRequest ? 'request' : 'settings');
-    let granted = false;
-    if (firstRequest) {
+    pending.set('request');
+    const requested =
+      requestedPermissions.has(permission.id) ||
+      (await Storage.getItem(requestKey).catch(() => null)) === '1';
+    if (current !== revision) return;
+    if (!requested) {
       requestedPermissions.add(permission.id);
       try {
-        granted = await permission.request();
+        const result = permission.request();
+        void Storage.setItem(requestKey, '1').catch(() => {});
+        const granted = await result;
+        if (current !== revision) return;
+        if (granted) {
+          status.set('granted');
+          pending.set(null);
+          return;
+        }
+        // macOS 可能异步显示提示。旧安装没有请求记录且系统不再弹窗时，同一次点击继续打开设置。
+        timeout = setTimeout(() => void openIfNeeded(current), promptDelay);
+        return;
       } catch {
         if (current !== revision) return;
         requestFailed.set(true);
-        pending.set('settings');
       }
-      if (current !== revision) return;
     }
+    await openIfNeeded(current);
+  }
 
-    if (granted) status.set('granted');
-    else await check(current);
+  async function openIfNeeded(current: number) {
     if (current !== revision) return;
-    if (status() === 'granted' || pending() === 'request') {
+    await check(current);
+    if (current !== revision) return;
+    if (status() === 'granted') {
       pending.set(null);
       return;
     }
-
+    pending.set('settings');
     let opened = false;
     try {
       opened = await permission.openSettings();
@@ -157,13 +181,6 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     }
     if (pending() === 'settings') {
       return '请在系统设置中开启权限，返回后会自动检测。';
-    }
-    if (
-      !pending() &&
-      status() === 'denied' &&
-      requestedPermissions.has(permission.id)
-    ) {
-      return '已请求授权。再次点击「前往设置」可直接打开系统设置。';
     }
     return '';
   };

@@ -57,26 +57,29 @@ class ArchiveNamingTest(unittest.TestCase):
 
 
 class MacSigningTest(unittest.TestCase):
-    def test_only_local_builds_can_default_to_ad_hoc(self):
-        self.assertEqual(macos.signing_identity('', False), '-')
-        for team in ('', '-', 'invalid'):
-            with self.assertRaises(ValueError):
-                macos.signing_identity(team, True)
+    @patch.object(macos, 'run')
+    def test_only_local_builds_can_default_to_ad_hoc(self, run):
+        with self.assertRaises(ValueError):
+            macos.sign_app('app', 'id', None, True)
+        run.assert_not_called()
+        macos.sign_app('app', 'id', None, False)
+        run.assert_called_once_with('codesign', '--force', '--sign', '-', 'app')
 
+    @patch.object(macos, 'run')
     @patch.object(macos.subprocess, 'check_output')
-    def test_release_requires_one_developer_id_from_the_configured_team(self, output):
-        team = 'ABC1234567'
-        output.return_value = (
-            f'  1) {"A" * 40} "Apple Development: Example ({team})"\n'
-            f'  2) {"B" * 40} "Developer ID Application: Example (OTHER12345)"\n'
-        )
-        with self.assertRaises(ValueError):
-            macos.signing_identity(team, True)
-        output.return_value += f'  3) {"C" * 40} "Developer ID Application: Example ({team})"\n'
-        self.assertEqual(macos.signing_identity(team, True), 'C' * 40)
-        output.return_value += f'  4) {"D" * 40} "Developer ID Application: Example ({team})"\n'
-        with self.assertRaises(ValueError):
-            macos.signing_identity(team, True)
+    def test_release_pins_leaf_and_bundle_identifier(self, output, run):
+        cert = macos.RELEASE_CERTIFICATE
+        requirement = f'identifier "id" and certificate leaf = H"{cert.lower()}"'
+        output.return_value = f'Executable=app\ndesignated => {requirement}\n'
+        macos.sign_app('app', 'id', 'test.keychain', True)
+        run.assert_any_call('codesign', '--force', '--keychain', 'test.keychain',
+                            '--sign', cert, '--timestamp=none', 'app')
+        run.assert_called_with('codesign', '--verify', '--strict', '-R', '=' + requirement, 'app')
+        for dr in ('cdhash H"1234"', requirement.replace('"id"', '"other"'),
+                   requirement.replace(cert.lower(), 'a' * 40)):
+            output.return_value = f'designated => {dr}'
+            with self.assertRaises(ValueError):
+                macos.sign_app('app', 'id', 'test.keychain', True)
 
 
 class MacUpdateArchiveTest(unittest.TestCase):

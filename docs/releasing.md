@@ -105,3 +105,9 @@ python3 scripts/package-windows.py
 macOS 脚本输出 `.nsh/out/vadu-macos-arm64.dmg`、`.nsh/out/vadu-macos-arm64.zip` 和 `.nsh/out/vadu-<版本>-macos-aarch64.tar.gz`。Windows 脚本输出 `.nsh/out/vadu-windows.zip` 和 `.nsh/out/vadu-<版本>-windows-x86_64.zip`。工作流会在打包前运行 `nsh check` 和 `nsh test`，并由工作流在两个平台生成最终附件。生成的 JSON 和 Markdown 按 `bun fmt` 的格式输出，提交前应通过 `bun fmt --check`。
 
 `nsh update-manifest --help` 列出清单参数。不要把 `--base-url` 省略为相对地址：GitHub 的 `releases/latest/download/` 会随版本移动，已发出的旧清单可能下载失败。本仓库的 `--notes` 传入聚合后的 JSON，供应用内更新历史解析；GitHub Release 正文由 `--notes-file dist/release-notes.md` 单独提供。
+
+## 发布构建缓存
+
+两个打包工作流共用 `.github/actions/nsh-package`。测试结束后才恢复 Cargo 的 `runner` 目录，打包并校验成功后保存。缓存按平台、架构、NSH 和 Rust 工具链隔离。依赖清单、锁文件或打包脚本变更时，可复用相同工具链的旧依赖，由 Cargo 判断重编范围。每次仍会执行打包脚本和产物校验。
+
+GitHub Actions 的标签缓存仅对同一标签可见。首次启用缓存或升级工具链后，可以在 `main` 上手动运行 **Vadu**，保持 `retry_draft` 关闭。成功后，后续标签可读取默认分支的缓存。普通 `main` 推送只执行检查和测试。可在 `Package` 步骤中查看缓存命中情况和 `Built the release runner` 耗时。

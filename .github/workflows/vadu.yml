@@ -94,15 +94,16 @@ jobs:
           CARGO_INCREMENTAL: '0'
       - name: Package
         if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
+        uses: ./.github/actions/nsh-package
+      - name: Stage release files
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         run: |
           mkdir dist
           version=$(bun -p 'require("./nsh.json").version')
           if [[ "$RUNNER_OS" == macOS ]]; then
-            python3 scripts/package-macos.py
             cp .nsh/out/vadu-macos-arm64.dmg dist/
             cp ".nsh/out/vadu-${version}-macos-aarch64.tar.gz" dist/
           else
-            python scripts/package-windows.py
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
             cp ".nsh/out/vadu-${version}-windows-x86_64.zip" dist/
           fi

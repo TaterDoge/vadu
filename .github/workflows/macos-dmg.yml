@@ -30,7 +30,7 @@ jobs:
       - uses: ./.github/actions/nsh-test
         env:
           CARGO_INCREMENTAL: '0'
-      - run: python3 scripts/package-macos.py
+      - uses: ./.github/actions/nsh-package
       - uses: actions/upload-artifact@v7
         with:
           name: vadu-macos-arm64

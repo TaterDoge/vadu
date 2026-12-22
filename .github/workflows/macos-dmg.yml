@@ -9,6 +9,8 @@ jobs:
   package:
     runs-on: macos-15
     timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,9 +21,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            .nsh/rust -> target
-            .nsh/rust-describe -> target
-          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', '.cargo/config.toml') }}
+            . -> target
+          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', 'ext/**/Cargo.lock', '.cargo/config.toml') }}
       - name: Install NSH
         working-directory: ${{ runner.temp }}
         run: |

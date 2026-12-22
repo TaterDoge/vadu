@@ -26,6 +26,8 @@ jobs:
             sha256: 85f8fd4be215834b92863a0fe882bab6fd4a35873017730331e6d3f253d0b896
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     defaults:
       run:
         shell: bash
@@ -45,9 +47,8 @@ jobs:
         with:
           cache-on-failure: true
           workspaces: |
-            .nsh/rust -> target
-            .nsh/rust-describe -> target
-          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', '.cargo/config.toml') }}
+            . -> target
+          key: nsh-0.10.1-${{ hashFiles('ext/**/Cargo.toml', 'ext/**/Cargo.lock', '.cargo/config.toml') }}
       - name: Install NSH
         env:
           ARCHIVE: ${{ matrix.archive }}

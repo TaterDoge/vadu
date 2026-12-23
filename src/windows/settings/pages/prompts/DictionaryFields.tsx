@@ -13,6 +13,7 @@ const fields = {
   term: ['词条', '原文中的词或它的基本形式。'],
   phonetic: ['音标', '英语标注国际音标，汉语标注拼音。'],
   partOfSpeech: ['词性', '用英文标注词性，如 noun、verb。'],
+  translation: ['译文', '用目标语言给出一个对应的单词或短语。'],
   definition: ['释义', '用目标语言解释最符合指令的一个义项。'],
   example: ['例句', '用原文语言造句。浮窗会加粗匹配的词形。'],
   exampleTranslation: ['例句翻译', '只翻译上面的例句。'],
@@ -26,11 +27,11 @@ export function DictionaryFields() {
     <View class="rounded-lg border border-line p-2">
       <Collapsible>
         <CollapsibleTrigger testID="dictionary-fields" chevron="down">
-          词典输出字段（9 项）
+          词典输出字段（10 项）
         </CollapsibleTrigger>
         <CollapsibleContent>
           <Text class="text-xs leading-5 text-muted-foreground">
-            Vadu 固定使用以下文本字段。词条和释义必填，其他字段可留空。
+            Vadu 固定使用以下文本字段。词条、译文和释义必填，其他字段可留空。
           </Text>
           {Object.entries(fields).map(([name, [label, description]]) => (
             <View class="gap-1.5">

@@ -136,7 +136,13 @@ export function DictionaryPreview(props: {
               <AlertDescription>{session()?.error()}</AlertDescription>
             </Alert>
           </If>
-          <If when={pending() || session()?.entry().definition}>
+          <If
+            when={
+              pending() ||
+              session()?.entry().translation ||
+              session()?.entry().definition
+            }
+          >
             <View class="rounded-lg border border-line bg-secondary p-2">
               <DictionaryEntryView
                 entry={session()?.entry() ?? {}}

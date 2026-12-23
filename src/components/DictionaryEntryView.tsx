@@ -13,6 +13,7 @@ function exampleDocument(
   sentence: string,
   word: string,
   term: string,
+  exampleAudio?: JSX.Element,
 ): TextViewDocument {
   const content: TextViewInline[] = [];
   const match = findExampleTerm(sentence, word, term);
@@ -27,6 +28,12 @@ function exampleDocument(
       { type: 'text', text: sentence.slice(end) },
     );
   } else content.push({ type: 'text', text: sentence });
+  if (exampleAudio) {
+    content.push(
+      { type: 'text', text: ' ' },
+      { type: 'custom', name: 'example-audio' },
+    );
+  }
   return { blocks: [{ type: 'paragraph', content }] };
 }
 
@@ -72,24 +79,42 @@ export function DictionaryEntryView(props: {
       <If when={metadata()}>
         <Text class="text-sm text-muted-foreground">{metadata()}</Text>
       </If>
-      <If when={entry().definition}>
+      <If when={entry().translation}>
         <Text class="text-base font-semibold text-foreground">
+          {entry().translation}
+        </Text>
+      </If>
+      <If when={entry().definition}>
+        <Text class="text-sm leading-5 text-foreground">
           {entry().definition}
         </Text>
       </If>
-      <If when={props.pending && !entry().definition}>
+      <If when={props.pending && !entry().translation}>
         <Text class="text-sm text-muted-foreground">正在查词…</Text>
       </If>
       <If when={entry().example}>
         <View class="gap-1 rounded-md bg-card p-2">
-          <View class="flex-row items-center gap-1">
-            <Text class="text-xs font-semibold text-primary-ink">example</Text>
-            {props.exampleAudio}
-          </View>
           <TextView
             selectable
             class="text-sm leading-5 text-foreground"
-            document={exampleDocument(entry().example ?? '', word(), term())}
+            document={exampleDocument(
+              entry().example ?? '',
+              word(),
+              term(),
+              props.exampleAudio,
+            )}
+            renderCustom={(node) =>
+              node.name === 'example-audio' ? (
+                <View
+                  class="h-4 justify-center"
+                  style={{ verticalAlign: 'middle' }}
+                >
+                  {props.exampleAudio}
+                </View>
+              ) : (
+                <Text>{node.text ?? ''}</Text>
+              )
+            }
           />
           <If when={entry().exampleTranslation}>
             <Text class="text-sm text-muted-foreground">

@@ -15,7 +15,7 @@ const toolHoverStyle = () => ({
 
 export function TranslateTextToolbar(props: {
   value: string;
-  label: '原文' | '译文' | '释义';
+  label: '原文' | '译文';
   children?: JSX.Element;
   recognizing?: boolean;
   speech?: SpeechControls;

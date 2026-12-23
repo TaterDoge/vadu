@@ -1,4 +1,5 @@
 const fields = [
+  'translation',
   'definition',
   'term',
   'phonetic',
@@ -98,7 +99,13 @@ export function createDictionaryParser() {
   }
 
   function finish(): DictionaryEntry {
-    if (expected || !entry.term?.trim() || !entry.definition?.trim()) invalid();
+    if (
+      expected ||
+      !entry.term?.trim() ||
+      !entry.translation?.trim() ||
+      !entry.definition?.trim()
+    )
+      invalid();
     // 只有全部字段都已读完且没有重复，才会接受右花括号。
     return entry as DictionaryEntry;
   }

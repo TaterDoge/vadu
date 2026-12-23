@@ -31,7 +31,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
   const { speech, translation, input } = useTranslationWorkspace();
   const value = () =>
     session.dictionary()
-      ? (session.entry().definition ?? '')
+      ? (session.entry().translation ?? '')
       : session.result();
   const canSubmit = () => !session.pending() && !!input.source().trim();
   const { sentence, showAnalysis } = session;
@@ -154,7 +154,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
             <View class="-mb-2" focusable={false}>
               <TranslateTextToolbar
                 value={value()}
-                label={session.dictionary() ? '释义' : '译文'}
+                label="译文"
                 speech={speech.controls(id, value(), session.language())}
               >
                 <If when={canAnalyze()}>

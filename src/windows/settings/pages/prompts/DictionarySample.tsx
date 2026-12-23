@@ -10,7 +10,8 @@ const daily: DictionaryEntry = {
   term: 'branch',
   phonetic: '/brɑːntʃ/',
   partOfSpeech: 'noun',
-  definition: '树枝，树干上分出的部分',
+  translation: '树枝',
+  definition: '树干上分出的部分。',
   example: 'The lower branches are heavy with snow.',
   exampleTranslation: '下面的树枝被积雪压弯了。',
   etymology: '源自古法语 branche，意为树枝。',
@@ -20,7 +21,8 @@ const daily: DictionaryEntry = {
 
 const programming: DictionaryEntry = {
   ...daily,
-  definition: '代码分支，独立于主线的开发版本',
+  translation: '代码分支',
+  definition: '独立于主线的开发版本。',
   example: 'We merged the two branches after testing.',
   exampleTranslation: '测试完成后，我们合并了这两个分支。',
   etymology: 'branch 原指树枝，在版本控制中借指从主线分出的开发路线。',

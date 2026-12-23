@@ -106,7 +106,7 @@ async function runTranslation(
     terminal =
       typeof result === 'string'
         ? { requestId, type: 'done', text: result }
-        : { requestId, type: 'done', text: result.definition, entry: result };
+        : { requestId, type: 'done', text: result.translation, entry: result };
   } catch (cause) {
     terminal = { requestId, type: 'error', error: translationError(cause) };
   }

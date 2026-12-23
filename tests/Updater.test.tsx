@@ -29,7 +29,6 @@ const client = {
   installAndRestart: async () => {
     throw new Error();
   },
-  installOnQuit: async () => {},
 };
 
 test('后台忽略已跳过的版本，手动检查可重新下载；下载和安装期间不重复检查', async () => {
@@ -51,12 +50,9 @@ test('后台忽略已跳过的版本，手动检查可重新下载；下载和�
   expect(service.phase()).toBe('available');
   await Promise.all([service.download(), service.check()]);
   expect(service.phase()).toBe('ready');
-  await service.install(false);
+  await Promise.all([service.install(), service.check()]);
   expect(service.phase()).toBe('ready');
   expect(service.error()).toContain('安装失败');
-  await service.install(true);
-  await service.check();
-  expect(service.phase()).toBe('scheduled');
   expect(checks).toBe(2);
 });
 
@@ -276,7 +272,7 @@ test('启动和设置聚焦立即检查，只有定时器受间隔和失败退�
   expect(isDue(state, 'timer', 360, now - 1)).toBe(true);
 });
 
-test('浮窗更新入口直达关于，隐藏时下载完成只在设置可见后提示一次', async () => {
+test('浮窗更新入口直达关于，下载完成和重新打开设置均不弹通知', async () => {
   const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
     height: 620,
@@ -290,6 +286,7 @@ test('浮窗更新入口直达关于，隐藏时下载完成只在设置可见�
   await reopenSettings(app);
   await app.host.send('show-update');
   await app.waitFor('id:settings-about-page');
+  expect(app.shows('id:update-ready')).toBe(false);
   await app.press('id:settings-general');
   await app.wait(400);
   await app.host.send('open-translate');
@@ -302,30 +299,15 @@ test('浮窗更新入口直达关于，隐藏时下载完成只在设置可见�
   expect(app.shows('id:update-ready')).toBe(false);
   await app.press('id:translation-update');
   await app.waitFor('id:settings-about-page');
-  await app.waitFor('id:update-ready');
-  expect(!!app.storage()['vadu.updater.notifiedVersion']).toBe(true);
-  await app.wait(6000);
-  await app.host.send('open-translate');
-  await app.wait(400);
-  await app.press('id:translation-update');
-  await app.wait(400);
+  await app.waitFor('text:立即重启并更新');
+  expect(app.shows('text:退出时安装')).toBe(false);
   expect(app.shows('id:update-ready')).toBe(false);
-
-  const restarted = await open('./fixtures/SettingsApp.tsx', {
-    width: 960,
-    height: 620,
-    platform: 'macos',
-    clock: {},
-    storage: app.storage(),
-  });
-  await restarted.host.send('show-update');
-  await restarted.waitFor('id:settings-about-page');
-  await restarted.host.send('download-ready');
-  await restarted.wait(300);
-  expect(restarted.shows('id:update-ready')).toBe(false);
-  await restarted.host.send('single-update');
-  await restarted.host.send('download-ready');
-  await restarted.waitFor('id:update-ready');
+  await app.host.send('single-update');
+  await app.host.send('download-ready');
+  await app.wait(300);
+  expect(app.shows('text:立即重启并更新')).toBe(true);
+  expect(app.shows('id:update-ready')).toBe(false);
+  expect(app.storage()['vadu.updater.notifiedVersion']).toBe(undefined);
 });
 
 test('启动与设置每次聚焦立即检查，唤起翻译浮窗不检查，手动检查仍可用', async () => {

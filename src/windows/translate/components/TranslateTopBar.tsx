@@ -29,7 +29,7 @@ export function TranslateTopBar() {
         onPressedChange={togglePin}
       />
       <View class="flex-row items-center gap-1">
-        <If when={!!updater.update() && updater.phase() !== 'scheduled'}>
+        <If when={!!updater.update()}>
           <IconButton
             testID="translation-update"
             size="sm"

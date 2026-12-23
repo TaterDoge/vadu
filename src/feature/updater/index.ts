@@ -6,11 +6,7 @@ import { defaultUpdater, type UpdatePreferences } from '../settings/updater';
 
 type Client = Pick<
   typeof native,
-  | 'checkForUpdate'
-  | 'downloadUpdate'
-  | 'installAndRestart'
-  | 'installOnQuit'
-  | 'shellInfo'
+  'checkForUpdate' | 'downloadUpdate' | 'installAndRestart' | 'shellInfo'
 >;
 type Phase =
   | 'idle'
@@ -20,7 +16,6 @@ type Phase =
   | 'downloading'
   | 'ready'
   | 'installing'
-  | 'scheduled'
   | 'skipped';
 export const preferences = () => Settings.current()?.updater ?? defaultUpdater;
 
@@ -89,18 +84,14 @@ export function createUpdater(
     }
   }
 
-  async function install(onQuit: boolean) {
-    if (phase() !== 'ready' && !(phase() === 'scheduled' && !onQuit)) return;
-    const previous = phase();
+  async function install() {
+    if (phase() !== 'ready') return;
     phase.set('installing');
     error.set('');
     try {
-      if (onQuit) {
-        await client.installOnQuit();
-        phase.set('scheduled');
-      } else await client.installAndRestart();
+      await client.installAndRestart();
     } catch {
-      phase.set(previous);
+      phase.set('ready');
       error.set('安装失败，请重试或前往发布页面手动安装。');
     }
   }

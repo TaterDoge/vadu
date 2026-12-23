@@ -38,11 +38,9 @@ function status() {
       return `正在下载 ${version} · ${mb(received)}${total ? ` / ${mb(total)} (${Math.floor((received / total) * 100)}%)` : ''}`;
     }
     case 'ready':
-      return `${version} 已下载，重启后生效`;
+      return `${version} 已下载，点击「立即重启并更新」完成安装`;
     case 'installing':
       return '正在准备安装…';
-    case 'scheduled':
-      return '从托盘退出 Vadu 时安装，关闭窗口不会退出应用';
     case 'skipped':
       return `已跳过 ${preferences().skippedVersion}，手动检查可再次查看`;
   }
@@ -106,16 +104,7 @@ export function AboutPage() {
                 </Button>
               </If>
               <If when={phase() === 'ready'}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onPress={() => void updater.install(true)}
-                >
-                  退出时安装
-                </Button>
-              </If>
-              <If when={phase() === 'ready' || phase() === 'scheduled'}>
-                <Button size="sm" onPress={() => void updater.install(false)}>
+                <Button size="sm" onPress={() => void updater.install()}>
                   立即重启并更新
                 </Button>
               </If>

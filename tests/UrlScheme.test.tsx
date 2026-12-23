@@ -126,9 +126,10 @@ test('无效链接忽略，未登记的目标语种沿用通用设置', async ()
   await app.press('id:translation-source-language-popover >> text:日语');
   await app.press('id:translation-language');
   await app.press('id:translation-language-popover >> text:日语');
-  await app.openWithUrl(link(nextText));
   await app.waitUntil(() => app.requests().length === 2);
-  const nextMessages = JSON.parse(app.requests()[1].body!).messages;
+  await app.openWithUrl(link(nextText));
+  await app.waitUntil(() => app.requests().length === 3);
+  const nextMessages = JSON.parse(app.requests()[2].body!).messages;
   expect(nextMessages[0].content).toContain(
     'from English to Simplified Chinese',
   );

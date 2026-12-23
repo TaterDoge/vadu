@@ -283,8 +283,6 @@ test('今日从日语切回英语后，词条与例句仍用中文，释义按�
   await app.waitUntil(() => app.enabled(input));
   await app.press(target);
   await app.press(target + '-popover >> text:英语');
-  expect(app.requests()).toHaveLength(1);
-  await app.press(card + ' >> label:重新生成');
   await app.waitFor(card + ' >> text:today');
   await app.waitUntil(() => app.enabled(input));
   expect(app.requests()).toHaveLength(2);

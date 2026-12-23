@@ -132,6 +132,31 @@ test('手动指定的目标语言优先于自动切换', async () => {
   expect(app.shows(`${target} >> text:日语`)).toBe(true);
 });
 
+test('已有译文时切换目标语言会自动重新翻译', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: providerStorageWithKeys(readyProfile),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody('译文'),
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  const target = 'id:translation-language';
+
+  await app.paste(input, { text: 'Hello, I would like to order a coffee.' });
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1 && app.enabled(input));
+  await app.press(target);
+  await app.press(`${target}-popover >> text:日语`);
+  await app.waitUntil(() => app.requests().length === 2);
+
+  const { messages } = JSON.parse(app.requests()[1].body!);
+  expect(messages[0].content).toContain('from English to Japanese');
+});
+
 test('源语言默认自动识别，手动改选后按所选语种决定目标语言', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
@@ -491,6 +516,10 @@ test('结果卡片切换模型后只为该卡重新翻译当前原文', async ()
     },
   });
   const input = 'id:translation-source-input';
+  await app.press('id:translation-source-language');
+  await app.press('id:translation-source-language-popover >> text:英语');
+  await app.press('id:translation-language');
+  await app.press('id:translation-language-popover >> text:日语');
   await app.type(input, '初次提交');
   await app.submit(input);
   await app.waitFor(`${result} >> text:原模型译文`);
@@ -500,10 +529,6 @@ test('结果卡片切换模型后只为该卡重新翻译当前原文', async ()
   const text = '新的待翻译原文';
   await app.clear(input);
   await app.paste(input, { text });
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:英语');
-  await app.press('id:translation-language');
-  await app.press('id:translation-language-popover >> text:日语');
   await app.press('id:translation-model-ready');
   await app.press('text:model-b');
 
@@ -1108,13 +1133,13 @@ for (const sample of [
     await app.waitFor(result + ' >> label:停止朗读译文');
     expect(opened()).toEqual([
       [source, sample.ja],
-      [first, sample.zh],
+      [first, 'en'],
     ]);
     await app.endAudio();
     expect(opened()).toEqual([
       [source, sample.ja],
-      [first, sample.zh],
-      [second, sample.zh],
+      [first, 'en'],
+      [second, 'en'],
     ]);
     await app.endAudio();
     expect(app.enabled(read)).toBe(true);

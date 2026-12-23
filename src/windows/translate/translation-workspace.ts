@@ -186,7 +186,20 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       source: languages.source,
       sourceItems: languages.sourceItems,
       target: languages.target,
-      selectTarget: languages.selectTarget,
+      selectTarget(value: LanguageCode) {
+        languages.selectTarget(value);
+        if (
+          !source().trim() ||
+          translation.pending() ||
+          !translation.hasResults()
+        )
+          return;
+        speech.stop();
+        translation.submit(
+          buildInput(source(), value),
+          translation.available(),
+        );
+      },
       selectSource(value: LanguageCode | 'auto') {
         speech.stop(sourceSpeechId);
         languages.selectSource(value);

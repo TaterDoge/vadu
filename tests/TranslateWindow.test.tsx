@@ -489,6 +489,37 @@ test('并行翻译、折叠及复制互不串卡，重新展开可查看译文',
   ]);
 });
 
+test('首段译文返回前停止翻译，切换模型后自动重新翻译', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    clock: {},
+    storage: providerStorageWithKeys({
+      ...readyProfile,
+      model: ['model-a', 'model-b'],
+    }),
+    network: {
+      [completionRoute]: ({ body }) => {
+        const first = JSON.parse(body!).model === 'model-a';
+        return {
+          headers: sseHeaders,
+          delay: first ? 1200 : 0,
+          body: translationBody(first ? '原模型译文' : '新模型译文'),
+        };
+      },
+    },
+  });
+  const input = 'id:translation-source-input';
+  await app.type(input, '示例');
+  await app.submit(input);
+  await app.waitUntil(() => app.requests().length === 1);
+  await app.press(`${result} >> label:停止翻译`);
+  await app.waitFor(`${result} >> text:已取消翻译`);
+  await app.press('id:translation-model-ready');
+  await app.press('text:model-b');
+  await app.waitFor(`${result} >> text:新模型译文`);
+  expect(app.requests()).toHaveLength(2);
+});
+
 test('结果卡片切换模型后只为该卡重新翻译当前原文', async () => {
   const other = provider('other', '第二个服务', {
     baseUrl: 'https://second.example.com/v1',

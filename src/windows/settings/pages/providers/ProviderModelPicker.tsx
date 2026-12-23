@@ -14,6 +14,7 @@ import {
   Item,
   ItemActions,
   ItemContent,
+  ItemDescription,
   ItemGroup,
   ItemTitle,
 } from '@/components/ui/item';
@@ -44,7 +45,7 @@ export function ProviderModelPicker() {
             accessibilityLabel="测试模型"
             variant="secondary"
             icon={Activity}
-            disabled={model.busy() || !model.canCheckModels()}
+            disabled={model.editorBusy() || !model.canCheckModels()}
             onPress={model.openModelCheck}
           >
             测试
@@ -53,7 +54,7 @@ export function ProviderModelPicker() {
             testID="provider-model-list"
             accessibilityLabel="选择模型"
             variant="secondary"
-            disabled={model.busy()}
+            disabled={model.editorBusy()}
             onPress={() => model.changeModelPicker(true)}
           >
             <Icon icon={Layers} {...buttonGlyph('secondary')} />
@@ -70,8 +71,9 @@ export function ProviderModelPicker() {
               {(item) => (
                 <SelectedModel
                   id={item()}
+                  missing={model.missingModels().includes(item())}
                   isDefault={model.selectedModels()[0] === item()}
-                  busy={model.busy()}
+                  busy={model.editorBusy()}
                   onSetDefault={() => model.setDefaultModel(item())}
                   onRemove={() => model.removeModel(item())}
                 />
@@ -87,6 +89,35 @@ export function ProviderModelPicker() {
   );
 }
 
+function ModelListStatus() {
+  const model = useProviderModelStore();
+  return (
+    <View class="gap-1">
+      <If when={!!model.listError()}>
+        <Text
+          class="text-sm text-destructive"
+          accessibilityLiveRegion="polite"
+        >{`无法核对已选模型。${model.listError()}`}</Text>
+        <If when={model.canComparePublic()}>
+          <Button
+            variant="secondary"
+            accessibilityLabel="核对本机公开列表"
+            disabled={model.busy()}
+            onPress={() => model.fetchModels({ publicLocal: true })}
+          >
+            核对本机公开列表
+          </Button>
+        </If>
+      </If>
+      <If when={model.publicList()}>
+        <Text class={hintClass}>
+          当前为本机公开列表，可能与密钥可用的模型不同。未验证 API Key。
+        </Text>
+      </If>
+    </View>
+  );
+}
+
 function ModelPickerSheet() {
   const model = useProviderModelStore();
   const close = () => model.changeModelPicker(false);
@@ -98,7 +129,20 @@ function ModelPickerSheet() {
       <SheetContent side="right" scroll={false} accessibilityLabel="管理模型">
         <SheetHeader>
           <SheetTitle>选择模型</SheetTitle>
-          <SheetDescription>点击模型切换启用状态</SheetDescription>
+          <View class="flex-row items-center justify-between gap-1">
+            <SheetDescription>点击模型切换启用状态</SheetDescription>
+            <If when={model.missingModels().length > 0}>
+              <Button
+                size="sm"
+                variant="destructive"
+                accessibilityLabel="清理失效模型"
+                disabled={model.busy()}
+                onPress={model.clearMissingModels}
+              >
+                清理失效模型
+              </Button>
+            </If>
+          </View>
         </SheetHeader>
         <Command
           class="min-h-0 flex-1"
@@ -107,7 +151,7 @@ function ModelPickerSheet() {
           placeholder="搜索模型…"
           autoFocus
           loading={model.busy()}
-          items={model.availableModels().map((id) => ({
+          items={model.pickerModels().map((id) => ({
             id,
             label: id,
             checked: model.isSelected(id),
@@ -125,11 +169,11 @@ function ModelPickerSheet() {
           }
           empty={
             <Text class="px-3 py-2 text-sm text-muted-foreground">
-              {model.availableModels().length ? '没有匹配的模型' : '暂无模型'}
+              {model.pickerModels().length ? '没有匹配的模型' : '暂无模型'}
             </Text>
           }
           footer={
-            <If when={model.busy() && model.availableModels().length === 0}>
+            <If when={model.busy() && model.pickerModels().length === 0}>
               <Text class="px-3 py-2 text-sm text-muted-foreground">
                 正在获取模型…
               </Text>
@@ -138,6 +182,9 @@ function ModelPickerSheet() {
           onCancel={close}
           onSelect={(id) => model.toggleModel(id)}
         />
+        <If when={!!model.listError() || model.publicList()}>
+          <ModelListStatus />
+        </If>
         <View class="flex-row items-center gap-2">
           <Input
             class="min-w-0 flex-1"
@@ -170,6 +217,7 @@ function ModelPickerSheet() {
 
 function SelectedModel(props: {
   id: string;
+  missing: boolean;
   isDefault: boolean;
   busy: boolean;
   onSetDefault: () => void;
@@ -179,6 +227,9 @@ function SelectedModel(props: {
     <Item size="sm" variant="outline">
       <ItemContent>
         <ItemTitle>{props.id}</ItemTitle>
+        <If when={props.missing}>
+          <ItemDescription>上游未列出</ItemDescription>
+        </If>
       </ItemContent>
       <ItemActions>
         <Toggle

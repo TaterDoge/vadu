@@ -94,6 +94,7 @@ export function useProviderEditor(profileId: string) {
     run,
     showToast,
     showError,
+    errorMessage,
     // 地址由用户自己填写，直接连接；只补上先填密钥时缺失的地址边界。
     useAddress,
     changeModel: (model) => {
@@ -139,7 +140,12 @@ export function useProviderEditor(profileId: string) {
       draftKey.set(null);
       keyVisible.set(false);
     }
-    if (addressChanged || patch.protocol !== undefined) models.resetModels();
+    if (
+      addressChanged ||
+      patch.protocol !== undefined ||
+      patch.headers !== undefined
+    )
+      models.resetModels();
     draft.set({ ...value, ...patch });
   }
 

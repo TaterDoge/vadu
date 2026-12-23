@@ -1,0 +1,15 @@
+{
+  "version": "0.2.7",
+  "changes": [
+    {
+      "type": "fix",
+      "scope": "updater",
+      "description": "开启自动检查后，启动应用或设置窗口获得焦点时立即检查更新。检查间隔仅用于后台定时检查，打开翻译浮窗不再触发检查。"
+    },
+    {
+      "type": "improvement",
+      "scope": "translation",
+      "description": "翻译浮窗的更新入口改为圆形向上箭头图标，点击可直达「设置 → 关于」。"
+    }
+  ]
+}

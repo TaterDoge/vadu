@@ -1,20 +1,15 @@
 {
-  "version": "0.2.6",
+  "version": "0.2.7",
   "changes": [
     {
-      "type": "improvement",
-      "scope": "settings",
-      "description": "将「服务商」和「提示词」移到「通用」下方，Tab 键导航顺序也随之调整。"
-    },
-    {
-      "type": "improvement",
-      "scope": "appearance",
-      "description": "统一不同主题下的界面材质效果，恢复次要按钮的灰色背景。"
-    },
-    {
       "type": "fix",
+      "scope": "updater",
+      "description": "开启自动检查后，启动应用或设置窗口获得焦点时立即检查更新。检查间隔仅用于后台定时检查，打开翻译浮窗不再触发检查。"
+    },
+    {
+      "type": "improvement",
       "scope": "translation",
-      "description": "已有翻译结果时，切换目标语言会停止朗读并自动重译当前原文，更新译文或词典释义。翻译进行中不会重复发起请求。"
+      "description": "翻译浮窗的更新入口改为圆形向上箭头图标，点击可直达「设置 → 关于」。"
     }
   ]
 }

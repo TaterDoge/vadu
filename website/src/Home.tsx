@@ -184,7 +184,7 @@ const faq = [
   ],
   [
     '测试版支持哪些系统？',
-    '构建目标包括 macOS 14 及以上的 Apple Silicon 设备、Windows x64 和 Linux x86_64。请以 Releases 附件为准。初期构建尚无正式代码签名或 Apple 公证，系统可能阻止运行。',
+    '构建目标包括 macOS 14 及以上的 Apple Silicon 设备、Windows x64、Windows ARM64 和 Linux x86_64。请以 Releases 附件为准。初期构建尚无正式代码签名或 Apple 公证，系统可能阻止运行。',
     'install',
   ],
 ];
@@ -217,7 +217,7 @@ export function Home() {
           </Link>
         </div>
         <p className="mt-4 text-[13px] font-medium text-slate-600">
-          macOS Apple Silicon · Windows x64 · Linux x86_64
+          macOS Apple Silicon · Windows x64 / ARM64 · Linux x86_64
         </p>
         <Demo />
       </section>

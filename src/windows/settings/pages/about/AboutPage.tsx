@@ -187,7 +187,7 @@ export function AboutPage() {
             </Tabs>
           </View>
           <Text class={hint}>
-            启动或打开设置时，距上次成功检查满 1 小时也会检查。
+            间隔仅用于后台检查。启动应用或设置窗口获得焦点时会立即检查。
           </Text>
           <Separator />
           <View class={row}>

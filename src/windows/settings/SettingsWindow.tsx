@@ -27,7 +27,7 @@ import { WindowResizeEdges } from '@/components/ui/title-bar';
 import { toast, Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
-import { checkOnOpen } from '../../app/updater';
+import { checkOnSettingsFocus } from '../../app/updater';
 import { toastPositions } from '../../feature/settings/appearance/config';
 import { themePreferences } from '../../feature/settings/appearance/theme';
 import { updater } from '../../feature/updater';
@@ -116,8 +116,9 @@ function setupUpdateNotice() {
     const state = window.state();
     return !!state?.visible && !state.minimized;
   });
+  const focused = computed(() => visible() && !!window.state()?.focused);
   effect(() => {
-    if (visible()) untracked(() => checkOnOpen('settings'));
+    if (focused()) untracked(() => void checkOnSettingsFocus());
   });
   const key = 'vadu.updater.notifiedVersion';
   const notified = signal<string | null>(null);

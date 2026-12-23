@@ -2,7 +2,6 @@ import { batch, type Point } from 'nsh';
 import { displays, Window } from 'nsh/desktop';
 import { Selection } from 'vadu-pointer';
 
-import { checkOnOpen } from '../../app/updater';
 import type { LanguageCode } from '../../feature/language/catalog';
 import { pointerPosition } from '../../feature/permissions/accessibility';
 import { Settings } from '../../feature/settings';
@@ -80,7 +79,6 @@ function launchTranslation(
     );
   window.focus();
   if (request) submission.set(request);
-  checkOnOpen('translate');
   return window;
 }
 

@@ -7,7 +7,7 @@ import { updater } from '../feature/updater';
 const scheduleKey = 'vadu.updater.schedule';
 const minute = 60000;
 const retries = [5, 15, 30, 60];
-type Trigger = 'startup' | 'settings' | 'translate' | 'timer';
+type Trigger = 'startup' | 'settings' | 'timer';
 type Schedule = {
   lastSuccessAt: number;
   lastAttemptAt: number;
@@ -21,14 +21,11 @@ export function isDue(
   interval: number,
   now: number,
 ) {
+  if (trigger !== 'timer') return true;
   if (now < state.lastAttemptAt || !state.lastAttemptAt) return true;
   if (state.failures)
     return now - state.lastAttemptAt >= retries[state.failures - 1] * minute;
-  const minutes =
-    trigger === 'startup' || trigger === 'settings'
-      ? Math.min(60, interval)
-      : interval;
-  return now - state.lastSuccessAt >= minutes * minute;
+  return now - state.lastSuccessAt >= interval * minute;
 }
 
 export function afterCheck(
@@ -81,9 +78,7 @@ async function check(trigger?: Trigger) {
 }
 
 export const checkManually = () => check();
-export const checkOnOpen = (trigger: 'settings' | 'translate') => {
-  void check(trigger);
-};
+export const checkOnSettingsFocus = () => check('settings');
 
 export function setupUpdater(settings: Promise<unknown>) {
   if (!shellInfo().version) return;
@@ -93,10 +88,11 @@ export function setupUpdater(settings: Promise<unknown>) {
       if (!stopped) schedule = state;
     },
   );
-  let timer = setTimeout(() => tick('startup'), 15000);
-  function tick(trigger: 'startup' | 'timer') {
-    void check(trigger);
-    timer = setTimeout(() => tick('timer'), minute);
+  void check('startup');
+  let timer = setTimeout(tick, minute);
+  function tick() {
+    void check('timer');
+    timer = setTimeout(tick, minute);
   }
   cleanup(() => {
     stopped = true;

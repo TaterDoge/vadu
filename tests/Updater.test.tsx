@@ -250,24 +250,25 @@ test('本地日志离线可读，跨版本目录定位，异常日志不阻止�
   expect(app.shows('text:下载更新')).toBe(true);
 });
 
-test('启动和设置共用一小时冷却，浮窗与定时器遵循偏好，失败退避后恢复', () => {
+test('启动和设置聚焦立即检查，只有定时器受间隔和失败退避限制', () => {
   const minute = 60000;
   let state = { lastSuccessAt: 0, lastAttemptAt: 0, failures: 0 };
   let now = 1000;
   expect(isDue(state, 'startup', 360, now)).toBe(true);
   state = afterCheck(state, true, now);
-  expect(isDue(state, 'startup', 360, now + 59 * minute)).toBe(false);
-  expect(isDue(state, 'settings', 360, now + 60 * minute)).toBe(true);
-  expect(isDue(state, 'startup', 30, now + 30 * minute)).toBe(true);
-  expect(isDue(state, 'translate', 360, now + 359 * minute)).toBe(false);
+  expect(isDue(state, 'startup', 360, now)).toBe(true);
+  expect(isDue(state, 'settings', 360, now)).toBe(true);
+  expect(isDue(state, 'timer', 360, now + 359 * minute)).toBe(false);
   expect(isDue(state, 'timer', 360, now + 360 * minute)).toBe(true);
   now += 360 * minute;
   for (const delay of [5, 15, 30, 60, 60]) {
     state = afterCheck(state, false, now);
     expect(state.lastSuccessAt).toBe(1000);
     now += delay * minute;
-    expect(isDue(state, 'settings', 360, now - 1)).toBe(false);
-    expect(isDue(state, 'translate', 360, now)).toBe(true);
+    expect(isDue(state, 'startup', 360, now - 1)).toBe(true);
+    expect(isDue(state, 'settings', 360, now - 1)).toBe(true);
+    expect(isDue(state, 'timer', 360, now - 1)).toBe(false);
+    expect(isDue(state, 'timer', 360, now)).toBe(true);
   }
   state = afterCheck(state, true, now);
   expect(state.failures).toBe(0);
@@ -327,7 +328,7 @@ test('浮窗更新入口直达关于，隐藏时下载完成只在设置可见�
   await restarted.waitFor('id:update-ready');
 });
 
-test('启动延时检测，连续唤起翻译浮窗和设置不重复请求，手动检查绕过冷却', async () => {
+test('启动与设置每次聚焦立即检查，唤起翻译浮窗不检查，手动检查仍可用', async () => {
   let checks = 0;
   const app = await open('./fixtures/SettingsApp.tsx', {
     width: 960,
@@ -348,19 +349,25 @@ test('启动延时检测，连续唤起翻译浮窗和设置不重复请求，�
       },
     },
   });
-  await app.wait(14900);
-  expect(checks).toBe(0);
   await app.wait(300);
   expect(checks).toBe(1);
   await app.host.send('open-translate');
   await app.host.send('open-translate');
+  await app.wait(400);
+  expect(checks).toBe(1);
+  await reopenSettings(app);
+  await app.wait(400);
+  expect(checks).toBe(2);
+  await app.host.send('open-translate');
+  await app.wait(400);
+  expect(checks).toBe(2);
   await reopenSettings(app);
   await app.press('id:settings-about');
   await app.wait(400);
-  expect(checks).toBe(1);
+  expect(checks).toBe(3);
   await app.press('id:check-update');
   await app.wait(300);
-  expect(checks).toBe(2);
+  expect(checks).toBe(4);
 });
 
 test('关闭自动检查后启动、定时和开窗均不请求，手动检查仍可用', async () => {

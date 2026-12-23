@@ -37,7 +37,7 @@ defaults:
 jobs:
   check:
     name: ${{ matrix.platform }}
-    timeout-minutes: ${{ matrix.platform == 'linux' && 50 || 25 }}
+    timeout-minutes: ${{ matrix.platform == 'windows' && 25 || 50 }}
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +63,16 @@ jobs:
         uses: native-shell/setup-nsh@v1
         with:
           version: '0.10.1'
+      # macOS 冷构建时 NSH 默认对第三方依赖使用 -O3，测试会耗尽运行时间。
+      - name: Configure Cargo for macOS tests
+        if: runner.os == 'macOS'
+        run: |
+          cat >> .cargo/config.toml <<'EOF'
+
+          [profile.dev.package."*"]
+          opt-level = 0
+          debug = false
+          EOF
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.platform }}-nsh-${{ steps.nsh.outputs.cachekey }}

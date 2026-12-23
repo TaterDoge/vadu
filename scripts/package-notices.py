@@ -1,4 +1,4 @@
-"""Bundle notices in macOS app resources or beside the Windows app."""
+"""Bundle notices with the desktop application."""
 import json
 import os
 import subprocess
@@ -37,6 +37,8 @@ def platform_of(target):
         return 'macos'
     if target.suffix == '.zip':
         return 'windows'
+    if target.is_dir() and (target / 'nsh/app.json').is_file():
+        return 'linux'
     raise ValueError(f'不支持的发布包：{target}')
 
 
@@ -45,8 +47,8 @@ def add_notices(target):
     notices = ''.join(rust_notices(platform))
     files = [Path('LICENSE'), Path('NOTICE'), *sorted(Path('assets/licenses').glob('*.txt'))]
     inventory = 'assets/licenses/Rust-dependencies.txt'
-    if platform == 'macos':
-        resources = target / 'Contents/Resources'
+    if platform in ('macos', 'linux'):
+        resources = target / 'Contents/Resources' if platform == 'macos' else target
         (resources / 'assets/licenses').mkdir(parents=True, exist_ok=True)
         for path in files:
             (resources / path).write_bytes(path.read_bytes())

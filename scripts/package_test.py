@@ -55,6 +55,19 @@ class ArchiveNamingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             notices.platform_of(Path('vadu.dmg'))
 
+    @patch.object(notices, 'rust_notices', return_value=['Linux dependencies'])
+    def test_linux_notices_stay_inside_app(self, inventory):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / 'vadu'
+            (app / 'nsh').mkdir(parents=True)
+            (app / 'nsh/app.json').write_text('{}', encoding='utf-8')
+            notices.add_notices(app)
+            inventory.assert_called_once_with('linux')
+            self.assertEqual((app / 'LICENSE').read_bytes(), Path('LICENSE').read_bytes())
+            self.assertEqual((app / 'NOTICE').read_bytes(), Path('NOTICE').read_bytes())
+            self.assertEqual((app / 'assets/licenses/Rust-dependencies.txt').read_text(
+                encoding='utf-8'), 'Linux dependencies')
+
 
 class MacSigningTest(unittest.TestCase):
     @patch.object(macos, 'run')

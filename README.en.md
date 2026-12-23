@@ -11,9 +11,9 @@ The first preview targets Apple Silicon Macs and Windows x64. Check Releases for
 - On macOS, open `vadu-macos-arm64.dmg`, drag `vadu.app` to Applications, then eject the disk image and launch Vadu from Applications.
 - On Windows, extract all of `vadu-windows-x86_64.zip` and run `vadu/vadu.exe` with its adjacent files intact.
 
-Check for stable releases in Settings → About or from the tray. New installations check GitHub every six hours and automatically download updates they can install. Opening the translation window triggers a check if one is due. Starting Vadu or opening Settings also triggers a check if at least an hour has passed since the last successful check.
+Check for stable releases in Settings → About or from the tray. New installations check GitHub every six hours and automatically download updates they can install. With automatic checks enabled, Vadu checks immediately on startup and whenever Settings gains focus. The interval applies only to scheduled checks. Opening the translation window does not trigger a check.
 
-When an update is available, click **↑ 更新** in the translation toolbar to open Settings → About. Once the download finishes, a notification appears in Settings once per version. You can turn off automatic checks or downloads in Settings → About. After downloading, choose to restart now or install when quitting from the tray. Users on v0.1.0 need to install an update-enabled build manually first.
+When an update is available, click the circled up arrow in the translation toolbar to open Settings → About. Once the download finishes, a notification appears in Settings once per version. You can turn off automatic checks or downloads in Settings → About. After downloading, choose to restart now or install when quitting from the tray. Users on v0.1.0 need to install an update-enabled build manually first.
 
 Open Settings → About → Update details to review every stable release since your installed version, grouped by change type and feature. When no update is pending, the installed release notes are available offline.
 

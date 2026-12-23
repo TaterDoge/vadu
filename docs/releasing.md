@@ -24,7 +24,7 @@
 
 ## macOS 发布签名
 
-标签发布和补建草稿复用一张固定的自签名代码签名证书，无需付费 Apple 开发者账号。将加密的 `.p12` 文件的 Base64 内容和导出密码分别保存到 Actions Secrets `MACOS_CERTIFICATE_P12_BASE64` 和 `MACOS_CERTIFICATE_PASSWORD`。请分开备份并妥善保管，切勿提交私钥或密码。更新清单仍使用独立的 `NSH_UPDATE_SECRET`。
+标签发布使用一张固定的自签名代码签名证书，无需付费 Apple 开发者账号。将加密的 `.p12` 文件的 Base64 内容和导出密码分别保存到 Actions Secrets `MACOS_CERTIFICATE_P12_BASE64` 和 `MACOS_CERTIFICATE_PASSWORD`。请分开备份并妥善保管，切勿提交私钥或密码。更新清单仍使用独立的 `NSH_UPDATE_SECRET`。
 
 工作流将证书导入临时钥匙串。`scripts/package-macos.py` 用 `RELEASE_CERTIFICATE` 固定证书指纹，校验应用 ID、签名和指定要求。缺少签名身份或校验失败会停止发布。使用 `codesign -d -r- .nsh/out/vadu.app` 可核对指定要求包含应用 ID 和 `certificate leaf`。证书到期或丢失需换证时，须更新指纹并提醒用户重新授权。不要在每次 CI 构建时生成新证书。
 
@@ -61,21 +61,22 @@ bun scripts/changelog.mjs --check
 
 ## 标签发布
 
-确认本地 HEAD 是已验收的提交后创建并推送标签：
+**推送版本标签会自动发布正式版。** Release 独立于 CI，不等待交互测试。先确认目标提交的 CI 已通过，复核更新说明，并验收 `main` 上 Release 生成的安装包。确认本地 HEAD 对应已验收的提交后再创建并推送标签。
 
 ```sh
 git tag -a v0.2.0 -m 'Vadu 0.2.0'
 git push origin v0.2.0
 ```
 
-推送 `v*` 标签后，Vadu 工作流会：
+推送 `v*` 标签后，[Release 工作流](../.github/workflows/release.yml) 执行以下步骤。
 
-1. 在 macOS Apple Silicon 和 Windows x64 上运行检查、测试和打包。macOS 使用固定自签名证书并校验证书指纹及应用 ID。
+1. macOS Apple Silicon、Windows x64 和 Linux x86_64 并行校验标签版本、运行 Rust 测试并打包。macOS 使用固定自签名证书并校验证书指纹及应用 ID。
 2. 生成最终安装包和 NSH 更新包。macOS 更新包在写入许可声明、启动台图标并重新签名后重打，包含最终应用的签名和资源；Windows ZIP 修正协议注册项，把许可声明放进 `vadu/` 应用目录，并校验 `vadu/nsh/assets/nsh-updater.json`。
-3. 聚合更新记录。工作流用 `gh api repos/<仓库>/releases --paginate` 分页读取已发布的 Release，排除草稿、预发布和未来版本，加上当前版本，生成 `{ "releases": [...] }` JSON。已发布稳定版缺少 `changelog/<版本>.json`、本地历史记录找不到对应的 GitHub Release、版本重复或当前版本已作为稳定版发布时，步骤直接失败，避免分页不全导致静默漏版。该 JSON 作为 `nsh update-manifest --notes dist/update-notes.json` 的输入写入签名清单，应用内筛选所有高于安装版本且不高于目标版本的记录，按变更类型和功能模块汇总。
+   Linux 将许可声明写入 `vadu/` 后重新归档，解压检查动态库，并在 D-Bus 和 Xvfb 中启动 15 秒。提前退出或日志包含 panic、uncaught 时构建失败。
+3. 三端打包成功后聚合更新记录。工作流用 `gh api repos/<仓库>/releases --paginate` 分页读取已发布的 Release，排除草稿、预发布和未来版本，加上当前版本，生成 `{ "releases": [...] }` JSON。已发布稳定版缺少 `changelog/<版本>.json`、本地历史记录找不到对应的 GitHub Release、版本重复或当前版本已作为稳定版发布时，步骤直接失败，避免分页不全导致静默漏版。该 JSON 作为 `nsh update-manifest --notes dist/update-notes.json` 的输入写入签名清单，应用内筛选所有高于安装版本且不高于目标版本的记录，按变更类型和功能模块汇总。
 4. 由当前版本记录生成 `dist/release-notes.md`，并把 `docs/releases/v<版本>.md` 的手写内容作为额外说明。使用 `NSH_UPDATE_SECRET` 调用 `nsh update-manifest`，以 `https://github.com/TaterDoge/vadu/releases/download/<标签>` 为 `--base-url`，生成 `latest.json` 和 `latest.json.sig`。私钥仅写入运行器临时目录的 `0600` 文件，步骤结束时删除，不会出现在命令行参数或日志中；`nsh update-manifest` 会先核对私钥与 `nsh.json` 的 `updater.publicKey`。
-5. 校验清单签名、两个平台的下载地址、SHA-256、文件大小和更新说明，然后生成 `SHA256SUMS.txt`。
-6. 用 `dist/release-notes.md` 作为 Release body 创建 **draft**（草稿）GitHub Release，上传安装包、更新包、清单、签名和校验和，并核对上传后的附件列表。工作流不会自动发布，也不会创建 Latest。
+5. 校验清单签名、三个平台的下载地址、SHA-256、文件大小和更新说明，然后生成 `SHA256SUMS.txt`。
+6. 用 `dist/release-notes.md` 作为 Release body 创建 **draft**（草稿）GitHub Release，上传安装包、更新包、清单、签名和校验和，并核对上传后的附件列表。附件齐全后自动将草稿公开为正式版。若附件校验失败，工作流停止，草稿保持未发布。
 
 ## 附件
 
@@ -85,19 +86,18 @@ git push origin v0.2.0
 | `vadu-windows-x86_64.zip`          | Windows 手动下载与安装，保持原地址                 |
 | `vadu-<版本>-macos-aarch64.tar.gz` | macOS 应用内更新包                                 |
 | `vadu-<版本>-windows-x86_64.zip`   | Windows 应用内更新包，与手动 ZIP 内容一致          |
+| `vadu-linux-x86_64.tar.gz`         | Linux 手动下载与安装                               |
+| `vadu-<版本>-linux-x86_64.tar.gz`  | Linux 应用内更新包，与手动下载包内容一致           |
 | `latest.json`                      | 签名更新清单，`nsh/updater` 从 Latest Release 读取 |
 | `latest.json.sig`                  | 清单的 Ed25519 签名                                |
 | `SHA256SUMS.txt`                   | 所有附件的 SHA-256                                 |
 
-草稿不会提供给应用内更新。发布后，`nsh/updater` 只读取已发布、非预发布的 Latest Release；因此正式版发布时不要勾选 **Set as a pre-release**。GitHub 会把最新的正式发布标为 Latest。
+## 发布后验收
 
-## 审核与发布
-
-1. 打开草稿，确认标签、标题、附件、`SHA256SUMS.txt` 和生成的 Release body 完整。下载并复验 DMG 和 Windows ZIP。
-2. 确认 body 中的结构化更新内容、升级影响和额外说明准确；需要补充时在草稿页面编辑。
+1. 确认 Releases 页面显示 **Latest**，检查标签、标题、更新说明、附件和 `SHA256SUMS.txt`，下载并复验 DMG、Windows ZIP 和 Linux tar.gz。
+2. 确认 `releases/latest/download/latest.json` 可访问。`nsh/updater` 只读取已发布、非预发布的 Latest Release。
 3. 在干净的用户环境安装上一版，使用「关于」页面检查更新，分别验证下载、立即重启和退出时安装。macOS 从临时签名切换到固定自签名证书时需测试重新授权。再用同一证书签名的两个递增版本测试，旧版开启屏幕录制与辅助功能，升级后确认权限页仍显示已授权，并实际执行截图和划词。
-4. 确认无误后点击 **Publish release**。正式版不要勾选预发布；发布后确认 Releases 页面显示 **Latest**，并确认 `releases/latest/download/latest.json` 可访问。
-5. 已公开的版本有问题时发布新版本修复，不要移动或覆盖已发布标签。草稿附件有误可以删除重建草稿；已发布的签名清单不要手工修改。
+4. 已公开版本有问题时发布新版本修复，不要移动或覆盖已发布标签，也不要手工修改已发布的签名清单。
 
 ## 本地打包与测试
 
@@ -108,14 +108,15 @@ bun test scripts/*.test.mjs
 python3 -m unittest scripts/package_test.py
 python3 scripts/package-macos.py
 python3 scripts/package-windows.py
+bash scripts/package-linux.sh
 ```
 
-macOS 脚本输出 `.nsh/out/vadu-macos-arm64.dmg`、`.nsh/out/vadu-macos-arm64.zip` 和 `.nsh/out/vadu-<版本>-macos-aarch64.tar.gz`。Windows 脚本输出 `.nsh/out/vadu-windows.zip` 和 `.nsh/out/vadu-<版本>-windows-x86_64.zip`。工作流会在打包前运行 `nsh check` 和 `nsh test`，并由工作流在两个平台生成最终附件。生成的 JSON 和 Markdown 按 `bun fmt` 的格式输出，提交前应通过 `bun fmt --check`。
+macOS 脚本输出 `.nsh/out/vadu-macos-arm64.dmg`、`.nsh/out/vadu-macos-arm64.zip` 和 `.nsh/out/vadu-<版本>-macos-aarch64.tar.gz`。Windows 脚本输出 `.nsh/out/vadu-windows.zip` 和 `.nsh/out/vadu-<版本>-windows-x86_64.zip`。Linux 脚本输出 `.nsh/out/vadu-linux-x86_64.tar.gz` 和同内容的 `vadu-<版本>-linux-x86_64.tar.gz`。在对应平台运行各自的打包脚本。Release 打包前运行 Rust 测试，类型检查与无界面测试由 CI 执行。生成的 JSON 和 Markdown 按 `bun fmt` 的格式输出，提交前应通过 `bun fmt --check`。
 
 `nsh update-manifest --help` 列出清单参数。不要把 `--base-url` 省略为相对地址：GitHub 的 `releases/latest/download/` 会随版本移动，已发出的旧清单可能下载失败。本仓库的 `--notes` 传入聚合后的 JSON，供应用内更新历史解析；GitHub Release 正文由 `--notes-file dist/release-notes.md` 单独提供。
 
 ## 发布构建缓存
 
-两个打包工作流共用 `.github/actions/nsh-package`。测试结束后才恢复 Cargo 的 `runner` 目录，打包并校验成功后保存。缓存按平台、架构、NSH 和 Rust 工具链隔离。依赖清单、锁文件或打包脚本变更时，可复用相同工具链的旧依赖，由 Cargo 判断重编范围。每次仍会执行打包脚本和产物校验。
+推送应用代码到 `main` 会并行触发 CI 和 Release。PR 只触发 CI。两条工作流分别使用 `native-shell/setup-nsh` 安装 NSH、使用 `Swatinem/rust-cache` 恢复 Rust 依赖。只有 `main` 写入 Rust 缓存，CI 失败时也会尝试保存。PR 和标签可以读取 `main` 的对应缓存。
 
-GitHub Actions 的标签缓存仅对同一标签可见。首次启用缓存或升级工具链后，可以在 `main` 上手动运行 **Vadu**，保持 `retry_draft` 关闭。成功后，后续标签可读取默认分支的缓存。分支推送和 PR 均不会自动触发构建或测试。可在 `Package` 步骤中查看缓存命中情况和 `Built the release runner` 耗时。
+升级工具链或修改依赖后，等 `main` 上的 Release 打包完成再推送版本标签，便于复用新缓存。也可手动运行 Release 预热。新提交会取消同一分支上正在运行的旧打包任务，同一 PR 的旧 CI 也会取消。标签发布不会被新提交取消。

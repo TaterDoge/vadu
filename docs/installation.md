@@ -2,10 +2,13 @@
 
 打开 [Vadu Releases](https://github.com/TaterDoge/vadu/releases)，选择具体版本并展开 **Assets**。正式版本会发布为 **Latest**，预发布会在版本说明中明确标注。若页面没有对应附件，该平台暂未提供下载。GitHub 自动生成的 Source code 是源码。请使用可信来源，阅读版本说明和[隐私提示](privacy.md)。
 
-| 平台                | 下载文件                  | 启动方法                                                                     |
-| ------------------- | ------------------------- | ---------------------------------------------------------------------------- |
-| macOS Apple Silicon | `vadu-macos-arm64.dmg`    | 双击打开 DMG，将 `vadu.app` 拖到「应用程序」，推出镜像后从「应用程序」启动。 |
-| Windows x64         | `vadu-windows-x86_64.zip` | 选择「全部解压」，保留目录结构，打开 `vadu` 文件夹中的 `vadu.exe`。          |
+| 平台                | 下载文件                   | 启动方法                                                                     |
+| ------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| macOS Apple Silicon | `vadu-macos-arm64.dmg`     | 双击打开 DMG，将 `vadu.app` 拖到「应用程序」，推出镜像后从「应用程序」启动。 |
+| Windows x64         | `vadu-windows-x86_64.zip`  | 选择「全部解压」，保留目录结构，打开 `vadu` 文件夹中的 `vadu.exe`。          |
+| Linux x86_64        | `vadu-linux-x86_64.tar.gz` | 解压到可写目录，保留整个 `vadu` 文件夹，运行 `./vadu/vadu`。                 |
+
+Linux 包基于 Ubuntu 24.04 构建。若提示缺少动态库，在解压目录运行 `ldd ./vadu/vadu`，通过系统包管理器安装缺失的运行库。
 
 macOS 版要求 macOS 14 或更高版本。初期构建未配置 Apple Developer ID 签名、公证或 Windows 代码签名。系统可能警告或阻止启动。来源不明或文件受损时停止安装，勿关闭系统安全防护。
 
@@ -31,8 +34,9 @@ v0.1.0 用户需先手动安装带有更新功能的版本。之后可在「设�
 | ------------------- | ---------------------------------- |
 | macOS Apple Silicon | `vadu-<版本>-macos-aarch64.tar.gz` |
 | Windows x64         | `vadu-<版本>-windows-x86_64.zip`   |
+| Linux x86_64        | `vadu-<版本>-linux-x86_64.tar.gz`  |
 
-这些更新包由应用内部使用，不需要手动下载。若 Vadu 安装在用户无法写入的目录，应用无法自行替换程序，会提示打开发布页面手动安装。手动安装仍使用上表的 DMG 或 ZIP；不要把自动更新包直接解压使用。
+这些更新包由应用内部使用，不需要手动下载。若 Vadu 安装在用户无法写入的目录，应用无法自行替换程序，会提示打开发布页面手动安装。手动安装仍使用上表的 DMG、ZIP 或 Linux tar.gz。不要把自动更新包直接解压使用。
 
 ## 核对下载文件
 
@@ -42,6 +46,12 @@ macOS 终端
 
 ```sh
 shasum -a 256 vadu-macos-arm64.dmg
+```
+
+Linux 终端
+
+```sh
+sha256sum vadu-linux-x86_64.tar.gz
 ```
 
 Windows PowerShell

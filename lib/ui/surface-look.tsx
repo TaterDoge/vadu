@@ -1,35 +1,22 @@
 // What a section's surface looks like: the flat section finish, a themed surface and the
 // renderer of its material, the backdrop blur band, and the inset track a toolbar sits in.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type {
-  AccessibilityRole,
-  JSX,
-  StyleProp,
-  ViewProps,
-  ViewStyle,
-} from 'nsh';
-import { context, platform, split, untracked, View } from 'nsh';
+import type { JSX, StyleProp, ViewProps, ViewStyle } from 'nsh';
+import { context, split, untracked, View } from 'nsh';
 import { titleBar } from 'nsh/desktop';
 
-import { lookClasses } from './look';
+import { joinClass, lookClasses } from './look';
 import { density } from './sizes';
 import {
   CAPSULE_RADIUS,
   colors,
   control,
-  controlFace,
-  type ControlFaceRole,
-  layerSurface,
   type ResolvedSurface,
+  resolveSurface,
   rounded,
   shape,
   stroke,
-  surface,
-  surfaceBody,
   surfaceBorderWidth,
-  type SurfaceLayerName,
-  type SurfaceRole,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_GAP,
@@ -70,8 +57,8 @@ interface CardSurfaceOptions {
   padded?: boolean;
   /** The corner radius (default `shape.container`). */
   corner?: number;
-  /** Draw the card's shadow (`surface("card")`); `false` keeps the body alone
-   * where a host clips its content (`surfaceBody("card")`). */
+  /** Draw the card's shadow (`resolveSurface({ role: "card" })`); `false` keeps the body
+   * alone where a host clips its content (`resolveSurface({ role: "card", elevation: false })`). */
   elevation?: boolean;
   /** In the terminal, draw the boxed section finish (its edge and the cell
    * padding around content); `false` keeps the card face alone. */
@@ -80,7 +67,7 @@ interface CardSurfaceOptions {
 
 /**
  * The flat surface a section's content sits on (a card's): the card finish
- * (`surface("card")`: its fill, edge and shadow), one hairline edge and the
+ * (`resolveSurface({ role: "card" })`: its fill, edge and shadow), one hairline edge and the
  * container corners (`shape.container`). In the terminal a border whose row
  * and column on each side the padding fills out, so the content starts one
  * Cell inside it. Spread it into a view's `style`, then add the layout
@@ -95,8 +82,10 @@ export function cardSurface(o?: CardSurfaceOptions): ViewStyle {
       paddingHorizontal: 2 * TERMINAL_COLUMN - 1,
     };
   }
-  const card = (o?.elevation === false ? surfaceBody('card') : surface('card'))
-    .style;
+  const card = resolveSurface({
+    role: 'card',
+    elevation: o?.elevation !== false,
+  }).style;
   return {
     ...card,
     ...rounded(o?.corner ?? shape.container),
@@ -209,39 +198,18 @@ const GlassContext = context<() => boolean>(() => false);
  * `nested`).
  */
 function drawnSurface(look: ResolvedSurface, nested = false): ResolvedSurface {
-  if (!nested || look.material === null) return look;
-  if (look.layer !== undefined)
-    return layerSurface(look.layer, { nested: true });
-  if (look.role === undefined) return look;
-  return surface(look.role, { nested: true });
-}
-
-/** What a host view of a surface takes: its style and its platform material props. */
-interface HostMaterial {
-  /** Fill, edge, shadow, corners and backdrop. */
-  readonly style: ViewStyle;
-  /** Platform props to spread on the host view (`ios`, `macos`, `windows`, `android`). */
-  readonly props: ResolvedSurface['platformProps'];
-}
-
-/**
- * The material a host view carries: one read for the style a view paints and the platform props
- * its native renderer needs. The fill stays: under a platform material it is the low-alpha base the
- * theme chose, and where the platform draws nothing (a Windows backdrop in an opaque window) it is
- * the surface.
- */
-export function hostMaterial(
-  look: ResolvedSurface,
-  nested = false,
-): HostMaterial {
-  const drawn = drawnSurface(look, nested);
-  return { style: { ...drawn.materialStyle }, props: drawn.platformProps };
+  if (!nested || look.material === null || look.request === undefined)
+    return look;
+  return resolveSurface({ ...look.request, nested: true });
 }
 
 /** Props of `SurfaceFrame`: every view prop, plus the surface to paint. */
 interface SurfaceFrameProps extends Omit<ViewProps, 'children'> {
-  /** The resolved surface to paint (`surface(role)`). */
+  /** The resolved surface to paint (`resolveSurface`). */
   readonly look: ResolvedSurface;
+  /** The frame's own style; the caller's `class` and `style` go over it. Inside another glass
+   * frame its fill and glass give way to the opaque fill. */
+  readonly skin: ViewStyle;
   /** Content drawn in the surface. Read once. */
   readonly children?: JSX.Element;
 }
@@ -252,32 +220,25 @@ interface SurfaceFrameProps extends Omit<ViewProps, 'children'> {
  * outer node and the children's parent stay put when the theme changes.
  */
 export function SurfaceFrame(props: SurfaceFrameProps) {
-  const [, rest] = split(props, ['look', 'children']);
-  // Whether the frame around this one is glass; read before this frame provides its own.
+  const [, rest] = split(props, ['look', 'skin', 'class', 'style', 'children']);
+  // Whether the frame around this one is glass. Read when the frame draws, not in the body: the
+  // parent frame's provider is set only then.
   const parent = GlassContext();
   const look = () => drawnSurface(props.look, parent());
   const ownsGlass = untracked(() => props.look.material !== null);
   const inside = () => ownsGlass || parent();
-  // A nested glass frame draws the opaque fill instead of the outer tinted one, even when the
-  // caller passed the surface's own style (which still carries the glass tint and blur). Read
-  // when the frame draws, not in the body: the parent frame's provider is set only then.
-  const frameStyle = () => {
-    if (props.look.material === null || !parent()) return rest.style;
-    const resolved = look();
-    const baseStyle = Array.isArray(rest.style)
-      ? [...rest.style]
-      : rest.style != null
-        ? [rest.style]
-        : [];
-    return [
-      ...baseStyle,
-      {
-        backgroundColor: resolved.materialStyle.backgroundColor,
-        backdropFilter: resolved.materialStyle.backdropFilter,
-        glassEffect: resolved.materialStyle.glassEffect,
-        glassTintColor: resolved.materialStyle.glassTintColor,
-      },
-    ];
+  const skin = () => {
+    if (props.look.material === null || !parent())
+      return lookClasses(props.skin);
+    const { backgroundColor, backdropFilter, glassEffect, glassTintColor } =
+      look().materialStyle;
+    return lookClasses({
+      ...props.skin,
+      backgroundColor,
+      backdropFilter,
+      glassEffect,
+      glassTintColor,
+    });
   };
   return (
     <GlassContext.Provider value={inside}>
@@ -287,118 +248,12 @@ export function SurfaceFrame(props: SurfaceFrameProps) {
         windows={look().platformProps.windows}
         android={look().platformProps.android}
         {...rest}
-        style={frameStyle()}
+        class={joinClass(skin().class, props.class)}
+        style={[skin().rest, props.style ?? null]}
       >
         {props.children}
       </View>
     </GlassContext.Provider>
-  );
-}
-
-/**
- * The material a quiet button or toggle wears: the theme's face of its `secondary` or `outline`
- * variant, or of its on state. `null` for the filled and destructive variants, a bare one at
- * rest, a disabled one, and a face with no surface of its own.
- */
-export function buttonMaterial(
-  variant: string,
-  on: boolean,
-  disabled: boolean,
-): ResolvedSurface | null {
-  if (disabled || variant === 'default' || variant === 'destructive')
-    return null;
-  const button = control('button');
-  if (on) return button.pressed.face?.surface ?? null;
-  if (variant === 'outline')
-    return button.outline.resolvedFace?.surface ?? null;
-  if (variant === 'secondary') return button.secondary.face?.surface ?? null;
-  return null;
-}
-
-/** The in-flow surface roles (`card`, `inset`: on the page, not in a stacking layer). */
-export type ViewSurfaceRole = Exclude<
-  SurfaceRole,
-  'chrome' | 'glass' | 'modal' | 'overlay' | 'hint'
->;
-
-/**
- * Props of `ThemedSurface`: every view prop, naming either a role in the flow (`role`) or a
- * stacking layer (`layer`). The view's accessibility role is `accessibilityRole`, since `role` is
- * already the surface's own.
- */
-export type ThemedSurfaceProps = Omit<
-  ViewProps,
-  'role' | 'style' | 'children'
-> &
-  (
-    | {
-        /** Semantic surface the view paints (`surface(role)`), one of the in-flow roles. */
-        readonly role: ViewSurfaceRole;
-        readonly layer?: never;
-        readonly popup?: never;
-        readonly face?: never;
-      }
-    | {
-        /** Stacking layer the view paints (`layerSurface(layer)`). */
-        readonly layer: SurfaceLayerName;
-        /**
-         * The view is the panel an anchored `Overlay` floats. On the desktops that overlay is a
-         * popup window of its own, with nothing of the window behind it to blend: the panel
-         * takes the layer's popup material (the system's menu material on macOS, its blur on
-         * Windows), as an `nsh/base` popover does. Without it the panel blends with the view
-         * of the window it is laid in.
-         */
-        readonly popup?: boolean;
-        readonly role?: never;
-        readonly face?: never;
-      }
-    | {
-        /** Control face the view paints (`controlFace(face)`). */
-        readonly face: ControlFaceRole;
-        readonly role?: never;
-        readonly layer?: never;
-        readonly popup?: never;
-      }
-  ) & {
-    /** What the view is for assistive technologies (a view's `role`). */
-    readonly accessibilityRole?: AccessibilityRole | null;
-    /** Style laid over the surface's own style. */
-    readonly style?: StyleProp<ViewStyle>;
-    /** Content drawn in the surface. Read once and passed to whichever view paints it. */
-    readonly children?: JSX.Element;
-  };
-
-/** A view painted with one surface (`SurfaceFrame`), named by an in-flow `role` or a `layer`. */
-export function ThemedSurface(props: ThemedSurfaceProps) {
-  const [, rest] = split(props, [
-    'role',
-    'layer',
-    'popup',
-    'face',
-    'accessibilityRole',
-    'style',
-    'children',
-  ]);
-  const look = () =>
-    props.layer !== undefined
-      ? layerSurface(props.layer, {
-          host: props.popup && platform.desktop ? 'popup' : 'view',
-        })
-      : props.face !== undefined
-        ? controlFace(props.face)
-        : surface(props.role!);
-  // The frame follows the role or layer across theme switches. Read it in the JSX expressions, not
-  // into a local: a local snapshot keeps the first look after a theme or appearance change. Children
-  // stay inline so a nested frame reads the glass provider around them, not the default.
-  return (
-    <SurfaceFrame
-      {...rest}
-      look={look()}
-      role={props.accessibilityRole ?? undefined}
-      style={[look().materialStyle, props.style ?? null]}
-    >
-      {props.children}
-    </SurfaceFrame>
   );
 }
 

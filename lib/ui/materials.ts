@@ -1,17 +1,12 @@
 /**
- * The built-in material presets: the four CSS approximations of system materials, drawn where
- * the platform cannot draw the material itself, and the fallback each blur tier names.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+ * The material table: one definition per material, shared by every theme. A material carries the
+ * system parameters for each platform. Themes and roles name a material; a theme may override a
+ * few fields of one.
  */
 
-import type {
-  BlurMaterial,
-  MaterialPreset,
-  MaterialRecipe,
-  MaterialSpec,
-  Mode,
-} from './schema';
+import type { BackdropMaterial, MacOsBackdrop } from 'nsh';
+
+import type { AppTheme, ColorExpr, GlassEffectName, Mode } from './schema';
 
 /** The hairline glass edge, per appearance: light hairline on light, faint white on dark. */
 export const GLASS_EDGE = {
@@ -19,122 +14,186 @@ export const GLASS_EDGE = {
   dark: '#FFFFFF2E',
 } as const;
 
-/** The four named material presets: clear, frosted, satin and liquid. Colour literals live here, in the theme package. */
-export const MATERIAL_PRESETS: Readonly<Record<string, MaterialPreset>> = {
-  frosted: {
-    light: {
-      fill: '#FFFFFF59',
-      blur: 24,
-      saturate: 1.4,
-      edge: '#FFFFFF8C',
-    },
-    dark: {
-      fill: '#1C1C1E59',
-      blur: 24,
-      saturate: 1.4,
-      edge: '#FFFFFF1F',
-    },
-  },
-  liquid: {
-    light: {
-      fill: '#FFFFFF0F',
-      blur: 4,
-      saturate: 1.8,
-      sheen: [
-        { x: 0, y: 2, blur: 1, color: '#FFFFFFE6' },
-        { x: 0, y: -2, blur: 1, color: '#FFFFFF59' },
-        { x: 0, y: 0, blur: 28, color: '#FFFFFF59' },
-      ],
-    },
-    dark: {
-      fill: '#FFFFFF0A',
-      blur: 4,
-      saturate: 1.8,
-      sheen: [
-        { x: 0, y: 1, blur: 1, color: '#FFFFFF66' },
-        { x: 0, y: -1, blur: 1, color: '#FFFFFF1F' },
-        { x: 0, y: 0, blur: 24, color: '#FFFFFF1F' },
-      ],
-    },
-  },
-  satin: {
-    light: {
-      fill: '#FAF9F68C',
-      blur: 48,
-      edge: '#FFFFFF66',
-    },
-    dark: {
-      fill: '#2C2C2E8C',
-      blur: 48,
-      edge: '#FFFFFF1F',
-    },
-  },
-  clear: {
-    light: {
-      fill: '#FFFFFF0A',
-      blur: 2,
-      edge: '#FFFFFFB3',
-      sheen: [{ x: 0, y: 1, blur: 0, color: '#FFFFFF' }],
-    },
-    dark: {
-      fill: '#0000000A',
-      blur: 2,
-      edge: '#FFFFFF40',
-      sheen: [{ x: 0, y: 1, blur: 0, color: '#FFFFFF40' }],
-    },
-  },
+/** The WinUI acrylic luminosity opacity per appearance, the default when a material omits `windows`. */
+const DEFAULT_WINDOWS: WindowsMaterial = {
+  opacity: { light: 0.85, dark: 0.96 },
 };
 
-/** The fallback preset each blur tier names when the material has no `glass`. */
-export const MATERIAL_FALLBACK: Readonly<Record<BlurMaterial, string>> = {
-  ultraThin: 'clear',
-  thin: 'clear',
-  regular: 'frosted',
-  thick: 'satin',
-  chrome: 'satin',
-};
-
-/** The recipe a preset draws in `mode`. */
-export function recipeOf(preset: MaterialPreset, mode: Mode): MaterialRecipe {
-  return 'light' in preset ? preset[mode] : preset;
+/** The Windows parameters of a material. */
+export interface WindowsMaterial {
+  readonly opacity: { readonly light: number; readonly dark: number };
 }
 
-/** The preset a name resolves to for `spec`: a theme's own preset wins over a built-in. */
-export function findPreset(
-  name: string,
-  themeMaterials?: Readonly<Record<string, MaterialPreset>>,
-): MaterialPreset | undefined {
-  return themeMaterials?.[name] ?? MATERIAL_PRESETS[name];
+/** A native tint: one colour for both appearances or one per appearance. */
+export type MaterialTint =
+  ColorExpr | { readonly light: ColorExpr; readonly dark: ColorExpr };
+
+/** The fields a material definition and a theme override share. */
+export interface MaterialFields {
+  /** Platforms with Liquid Glass draw system glass; omitted draws no glass. */
+  readonly glass?: GlassEffectName;
+  /** The iOS `backdropMaterial`, drawn at full strength. */
+  readonly ios?: BackdropMaterial;
+  /** The macOS semantic material name; omitted uses the layer's name from `layers.ts`. */
+  readonly macos?: NonNullable<MacOsBackdrop['material']>;
+  /** Windows acrylic parameters; omitted uses the default opacity. */
+  readonly windows?: WindowsMaterial;
+  /** Native tint; omitted lets the system material tint itself. */
+  readonly tint?: MaterialTint;
 }
 
-/** The fallback preset name a system material derives when it falls to CSS. */
-export function fallbackOf(material: MaterialSpec): string {
-  return material.glass !== undefined
-    ? 'liquid'
-    : MATERIAL_FALLBACK[material.blur];
-}
-
-/** Whether a recipe object carries a valid recipe shape (for patch merging and validation). */
-export function isMaterialRecipe(value: unknown): value is MaterialRecipe {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return false;
-  const record = value as Record<string, unknown>;
-  if (typeof record.blur !== 'number') return false;
-  return Object.keys(record).every((key) =>
-    ['fill', 'gradient', 'blur', 'saturate', 'edge', 'sheen', 'ink'].includes(
-      key,
-    ),
+/** A material definition in the table. A root material states `ios`; a child extends one. */
+export type MaterialDefinition = MaterialFields &
+  (
+    | { readonly extends: string }
+    | {
+        readonly extends?: undefined;
+        readonly ios: BackdropMaterial;
+      }
   );
+
+/** A theme's override of an existing material: top-level fields replace whole. */
+export type MaterialOverride = MaterialFields;
+
+/** A resolved material: the table entry with its `name`, defaults filled and theme overrides applied. */
+export interface Material extends MaterialFields {
+  readonly name: string;
+  readonly ios: BackdropMaterial;
+  readonly windows: WindowsMaterial;
 }
 
-/** Whether a value is a two-appearance preset. */
-export function isPairedPreset(
-  value: unknown,
-): value is { readonly light: MaterialRecipe; readonly dark: MaterialRecipe } {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return false;
-  const record = value as Record<string, unknown>;
-  if (!Object.keys(record).every((key) => key === 'light' || key === 'dark'))
-    return false;
-  return isMaterialRecipe(record.light) && isMaterialRecipe(record.dark);
+/** Merge a material patch onto a base material or override: top-level fields replace one by one. */
+export function mergeMaterial<T extends MaterialFields>(
+  base: T,
+  patch: MaterialOverride,
+): T {
+  const out: Record<string, unknown> = { ...base } as Record<string, unknown>;
+  for (const key of ['glass', 'ios', 'macos', 'windows', 'tint'] as const) {
+    const value = patch[key];
+    if (value !== undefined) out[key] = value;
+  }
+  return out as T;
+}
+
+/**
+ * Define a material table. Keys stay literal in the returned type; `extends` names another entry of
+ * the same table, and an unknown parent or a cycle throws.
+ */
+export function defineMaterials<
+  const T extends Record<string, MaterialDefinition>,
+>(defs: T): { readonly [K in keyof T]: Material } {
+  const resolved = new Map<string, Material>();
+  const resolving = new Set<string>();
+
+  const resolve = (name: string): Material => {
+    const done = resolved.get(name);
+    if (done !== undefined) return done;
+    const def = defs[name];
+    if (def === undefined) throw new Error(`unknown material parent "${name}"`);
+    if (resolving.has(name))
+      throw new Error(`material "${name}" extends in a cycle`);
+    resolving.add(name);
+
+    let base: Material;
+    if (def.extends !== undefined) {
+      base = resolve(def.extends);
+    } else {
+      if (def.ios === undefined) {
+        throw new Error(`material "${name}" needs ios`);
+      }
+      base = {
+        name,
+        ios: def.ios,
+        windows: DEFAULT_WINDOWS,
+      };
+    }
+    const merged = mergeMaterial(base, def);
+    const out: Material = { ...merged, name };
+    resolved.set(name, out);
+    resolving.delete(name);
+    return out;
+  };
+
+  const out: Record<string, Material> = {};
+  for (const name of Object.keys(defs)) out[name] = resolve(name);
+  return out as { readonly [K in keyof T]: Material };
+}
+
+/** The built-in material table. Add an app's own material here. */
+export const materials = defineMaterials({
+  clear: {
+    ios: 'thin',
+  },
+  regular: {
+    ios: 'regular',
+  },
+  thick: {
+    ios: 'thick',
+  },
+  glass: {
+    extends: 'regular',
+    glass: 'regular',
+  },
+  'glass-clear': {
+    glass: 'clear',
+    ios: 'ultraThin',
+  },
+  'glass-tinted': {
+    glass: 'regular',
+    ios: 'regular',
+    tint: {
+      light: { color: 'card', alpha: 0.336 },
+      dark: { color: 'card', alpha: 0.36 },
+    },
+  },
+  'glass-frosted': {
+    glass: 'regular',
+    ios: 'thick',
+    tint: {
+      light: { color: 'card', alpha: 0.493 },
+      dark: { color: 'card', alpha: 0.527 },
+    },
+  },
+  'glass-bar': {
+    glass: 'regular',
+    ios: 'chrome',
+    tint: {
+      light: { color: 'card', alpha: 0.452 },
+      dark: { color: 'card', alpha: 0.484 },
+    },
+  },
+});
+
+/** Every material name in the table. */
+export type MaterialName = keyof typeof materials;
+
+/** Whether the table defines `name`. */
+export function hasMaterial(name: string): boolean {
+  return Object.hasOwn(materials, name);
+}
+
+/** The material `name` for `theme`: the entry in `table` plus that theme's override. */
+export function materialOf(
+  theme: Pick<AppTheme, 'spec'>,
+  name: string,
+  table: Readonly<Record<string, Material>> = materials,
+): Material {
+  const base = Object.hasOwn(table, name) ? table[name] : undefined;
+  if (base === undefined) throw new Error(`unknown material "${name}"`);
+  const override = (
+    theme.spec.materials as Record<string, MaterialOverride> | undefined
+  )?.[name];
+  return override === undefined ? base : mergeMaterial(base, override);
+}
+
+/** The native tint of a material in `mode`, or `undefined` when it states none. */
+export function tintOf(
+  material: Pick<MaterialFields, 'tint'>,
+  mode: Mode,
+): ColorExpr | undefined {
+  const tint = material.tint;
+  if (tint === undefined) return undefined;
+  return typeof tint === 'object' && tint !== null && 'light' in tint
+    ? tint[mode]
+    : tint;
 }

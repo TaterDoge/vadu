@@ -1,7 +1,5 @@
 /**
  * The active theme and the per-theme memo tables every runtime module derives from.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
 import type { Theme, ViewStyle } from 'nsh';
 import {
@@ -17,9 +15,10 @@ import {
   signal,
 } from 'nsh';
 
-import { withSystemAccent } from '../accent';
+import { withAccent, withSystemAccent } from '../accent';
 import { presetTheme } from '../preset';
 import type {
+  AccentChoice,
   AppTheme,
   ElevationScale,
   ModeOrFlat,
@@ -99,11 +98,21 @@ function applyTokens(theme: AppTheme | null): void {
   setTheme(next ? (next.theme as unknown as Theme) : null);
 }
 
-/** Switch the active theme at runtime (`null` restores the build-time preset). */
-export function selectTheme(theme: AppTheme | null): void {
-  selectedTheme = theme;
-  applyTokens(theme);
-  selected.set(theme);
+/**
+ * Switch the active theme at runtime (`null` restores the build-time preset). `accent` is where its
+ * primary comes from instead of what the theme states (`spec.accent`): its own palette, the
+ * platform's accent, or a colour; `null` keeps what it states.
+ */
+export function selectTheme(
+  theme: AppTheme | null,
+  accent: AccentChoice | null = null,
+): void {
+  const base = theme ?? presetTheme;
+  const chosen = accent === null ? base : withAccent(base, accent);
+  const next = chosen === base ? theme : chosen;
+  selectedTheme = next;
+  applyTokens(next);
+  selected.set(next);
 }
 
 // The system accent reaches the class tokens too: this runs once at start (a preset that follows the
@@ -151,11 +160,6 @@ interface Memo {
   readonly tints: Map<string, string>;
   readonly charts: Map<number, string>;
   readonly surfaces: Map<string, ResolvedSurface>;
-  readonly bodies: Map<string, ResolvedSurface>;
-  readonly shadows: Map<string, ViewStyle['boxShadow']>;
-  readonly edgeFlags: Map<string, boolean>;
-  readonly translucentFlags: Map<string, boolean>;
-  readonly layers: WeakMap<SurfaceLayer, Map<string, ResolvedSurface>>;
   readonly merged: WeakMap<SurfaceSpec, SurfaceLayer>;
   readonly controls: CachedControls;
   readonly washes: Map<string, ViewStyle>;
@@ -170,11 +174,6 @@ const newMemo = (): Memo => ({
   tints: new Map(),
   charts: new Map(),
   surfaces: new Map(),
-  bodies: new Map(),
-  shadows: new Map(),
-  edgeFlags: new Map(),
-  translucentFlags: new Map(),
-  layers: new WeakMap(),
   merged: new WeakMap(),
   controls: {},
   washes: new Map(),

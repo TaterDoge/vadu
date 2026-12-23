@@ -24,8 +24,8 @@ import {
   colors,
   feedback,
   motion,
+  resolveSurface,
   stroke,
-  surface,
   surfaceBorderBottom,
   tints,
   windowChrome,
@@ -297,11 +297,19 @@ function activeWindow(): WindowRef | null {
 const titleBarLook: TitleBarLook = {
   root: (): ViewStyle => {
     const edge = surfaceBorderBottom('chrome');
+    const windowed =
+      resolveSurface({ layer: 'chrome', part: 'titlebar' }).materialMode ===
+      'window';
     return {
       minHeight: Math.max(TITLE_BAR_HEIGHT, titleBar().height),
       flexShrink: 0,
       alignItems: 'stretch',
-      backgroundColor: surface('inset').style.backgroundColor,
+      ...(windowed
+        ? {}
+        : {
+            backgroundColor: resolveSurface({ role: 'inset' }).style
+              .backgroundColor,
+          }),
       ...(edge === null
         ? {}
         : { borderBottomWidth: stroke.hairline, borderBottomColor: edge }),

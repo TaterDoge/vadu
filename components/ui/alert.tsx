@@ -6,7 +6,7 @@ import { context, split, Text, View } from 'nsh';
 import { Icon, type IconSource } from '../../lib/ui/icons';
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
-import { cardSurface } from '../../lib/ui/surface';
+import { cardSurface } from '../../lib/ui/surface-look';
 import { colors, font, shape, terminal } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 

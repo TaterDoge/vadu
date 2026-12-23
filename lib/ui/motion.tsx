@@ -1,6 +1,5 @@
 // Shared motion and press feedback: CSS transitions for theme timing roles, reject shakes,
 // rolling counters, press sink transforms, and touch hit-target expansion.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextProps, TextStyle, ViewStyle } from 'nsh';
 import {

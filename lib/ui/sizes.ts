@@ -1,7 +1,6 @@
 // The sizes components and pages lay themselves out with: the page's density, the theme's sizes
 // for a list of controls, a text box's least height at the user's text size, and the width below
 // which the layout narrows.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import { computed, fontScale, windowSize } from 'nsh';
 

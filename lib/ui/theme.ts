@@ -1,53 +1,79 @@
 /**
- * Theme v7 runtime entry: the public reader for colors, shape, metrics, surfaces, feedback, motion
- * and control recipes (`docs/theme.md`). The sections live in `runtime/`.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+ * The theme module an app has as `lib/ui/theme.ts`: what a theme is written with (`defineTheme`,
+ * the spec's types, the L1 axes and seeds) and the runtime reader for colors, shape, metrics,
+ * surfaces, feedback, motion and control recipes (`docs/theme.md`). The sections live in
+ * `runtime/`. The package's entry (`index.ts`) re-exports from here, so nothing is public in one
+ * and missing in the other.
  */
 
 export type {
+  AccentChoice,
   AccentSource,
   AnyColorKey,
+  Appearance,
   AppTheme,
   ColorExpr,
+  ContrastWaiver,
   ControlFaceRole,
+  ControlFaceSpec,
+  ControlsSpec,
   CoreColorKey,
+  CorePalette,
+  DeepPartial,
+  EasingName,
   EdgeSpec,
   ElevationScale,
   FaceExpr,
+  FeedbackSpec,
+  FixedColorKey,
   GlassEffectName,
   GlassRole,
-  BlurMaterial,
-  MaterialPreset,
-  MaterialRecipe,
-  MaterialSpec,
-  RoleSurfaceSpec,
-  SheenSpec,
   GradientSpec,
   GradientStop,
+  MetricsSpec,
   Mode,
   ModeOrFlat,
+  MotionSpec,
   MotionSpringSpec,
-  SpringRole,
+  MotionSpringsSpec,
+  NshThemeFile,
+  RoleSurfaceSpec,
+  ShadeExpr,
+  ShadowExpr,
+  ShadowPart,
+  SheenSpec,
   SlotCorner,
   SlotSize,
+  SpringRole,
+  Steps,
+  SurfaceLayer,
   SurfaceRole,
   SurfaceSpec,
+  ThemeMeta,
+  ThemePatch,
   ThemeSpec,
   ThemeSwitchKind,
   Tiered,
+  TieredOrFlat,
   TimingSpec,
+  TokensSpec,
   ToneColorKey,
+  TrackSpec,
   TypeRole,
+  TypographyMetric,
   WindowBackdrop,
   WindowContentSpec,
   WindowSpec,
 } from './schema';
+export { defineTheme } from './schema';
+
+export { chooseSystemAccent, withSystemAccent } from './accent';
 
 export {
   TRANSITION_SHADERS,
   parseCssColorToRgba,
   resolveTransitionShader,
+  type Vec4,
 } from './effects';
 export { CAPSULE_RADIUS } from './corners';
 
@@ -65,15 +91,35 @@ export type {
   ThemeParadigm,
 } from './paradigm';
 export { expandParadigm } from './paradigm';
+/** The knobs a sparse patch turns instead of restating its L2 fields. */
+export type { ThemeSeeds } from './seeds';
 export { MEDIA_GROUND, MEDIA_INK } from './media';
-export { MATERIAL_FALLBACK, MATERIAL_PRESETS, fallbackOf } from './materials';
 export {
-  resolveMaterialPreset,
-  rgbCss,
-  type ResolvedMaterialPreset,
-} from './material-resolve';
+  GLASS_EDGE,
+  defineMaterials,
+  hasMaterial,
+  materialOf,
+  materials,
+  tintOf,
+  type Material,
+  type MaterialDefinition,
+  type MaterialFields,
+  type MaterialName,
+  type MaterialOverride,
+  type MaterialTint,
+  type WindowsMaterial,
+} from './materials';
 
-export { LAYERS, type Layer, type LayerSpec } from './runtime/layers';
+export {
+  LAYERS,
+  PART_MATERIALS,
+  type ChromePart,
+  type Layer,
+  type LayerPart,
+  type LayerSpec,
+  type ModalPart,
+  type PopoverPart,
+} from './runtime/layers';
 
 export {
   activeSpec,
@@ -120,17 +166,14 @@ export {
 export {
   EDGE_WIDTH,
   compileSurfaceLayer,
+  contentHeaderSurface,
   controlFace,
-  controlFaceHasEdgeLine,
-  controlFaceShadow,
   faceColor,
   fillStyle,
+  fullscreenModalSurface,
   insetEdge,
   layerHost,
-  layerIsTranslucent,
   layerRole,
-  layerSurface,
-  layerSurfaceBody,
   materialMode,
   type MaterialHost,
   type MaterialMode,
@@ -140,16 +183,13 @@ export {
   type ResolvedFace,
   type ResolvedSurface,
   resolveFaceExpr,
-  surface,
-  surfaceBody,
-  type LayerSurfaceOptions,
+  resolveSurface,
   type SurfaceLayerName,
-  type SurfaceOptions,
+  type SurfaceRequest,
   surfaceBorderBottom,
   surfaceBorderWidth,
   surfaceHasEdgeLine,
-  surfaceIsTranslucent,
-  surfaceShadow,
+  type ViewSurfaceRole,
   windowContentSurface,
   type WindowContentSurfaceOptions,
 } from './runtime/surfaces';

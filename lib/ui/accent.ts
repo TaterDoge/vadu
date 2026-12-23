@@ -12,6 +12,7 @@ import {
   rgbToOklch,
 } from './relative-color';
 import type {
+  AccentChoice,
   AccentSource,
   AppTheme,
   CorePalette,
@@ -19,7 +20,7 @@ import type {
   ThemeSpec,
   TokensSpec,
 } from './schema';
-import { compileNshTheme, resolvePalette } from './schema';
+import { compileNshTheme, defineTheme, resolvePalette } from './schema';
 
 /** Text and accent ink must reach the WCAG AA body-text ratio on every surface. */
 const TEXT_CONTRAST = 4.5;
@@ -203,4 +204,34 @@ export function withSystemAccent(
   };
   effectiveThemes.set(theme, { system: chosen, theme: effective });
   return effective;
+}
+
+const chosenThemes = new WeakMap<AppTheme, Map<AccentChoice, AppTheme>>();
+
+/**
+ * `theme` with its primary taken from `accent`: its own palette, the platform's accent, or a colour.
+ * A colour goes through the system accent's derivation (label, readable ink, ring, tint) and then
+ * stands as the theme's own primary, so the platform's accent does not replace it; one that does not
+ * parse leaves the theme's own. Made once per theme and accent, and `theme` itself when it already
+ * takes its primary from there.
+ */
+export function withAccent(theme: AppTheme, accent: AccentChoice): AppTheme {
+  if ((theme.spec.accent ?? 'theme') === accent) return theme;
+  const made = chosenThemes.get(theme) ?? new Map<AccentChoice, AppTheme>();
+  chosenThemes.set(theme, made);
+  const cached = made.get(accent);
+  if (cached) return cached;
+  const from = (base: AppTheme, source: AccentSource) =>
+    defineTheme({
+      id: theme.id,
+      label: theme.label,
+      extends: base.spec,
+      accent: source,
+    });
+  const chosen =
+    accent === 'theme' || accent === 'system'
+      ? from(theme, accent)
+      : from(withSystemAccent(from(theme, 'system'), accent), 'theme');
+  made.set(accent, chosen);
+  return chosen;
 }

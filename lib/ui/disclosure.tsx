@@ -1,6 +1,5 @@
 // The disclosure row and panel an accordion and a collapsible share: one list row that turns a
 // chevron, and the room under it.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { View } from 'nsh';

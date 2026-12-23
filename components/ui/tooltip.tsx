@@ -1,6 +1,5 @@
 // A tooltip: the parts first. Everything it paints is private; a shortcut and a rich bubble's rows
 // are props (`shortcut`, `title`, `TooltipRow`), not looks an app reaches for.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { computed, context, split, View } from 'nsh';
@@ -10,7 +9,7 @@ import {
   type TooltipProps as BaseTooltipProps,
 } from 'nsh/base';
 
-import { layerMaterial } from '../../lib/ui/layer';
+import { popupHost } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
   popInStyles,
@@ -29,7 +28,7 @@ import {
 import {
   alpha,
   font,
-  layerSurface,
+  resolveSurface,
   surfaceBorderWidth,
 } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
@@ -293,7 +292,7 @@ interface TooltipLookOptions {
 
 /**
  * A tooltip's bubble (`class` and `style`, on the view inside `nsh/base`'s `Tooltip`):
- * the tooltip layer (`layerSurface("tooltip")`), its face, shadow, edge and backdrop blur.
+ * the tooltip layer (`resolveSurface({ layer: "tooltip" })`), its face, shadow, edge and backdrop blur.
  * One line: a row 8 points apart, 8 by 4 points of padding,
  * the theme's control corners (`radius-md`); `rich`: a column, 10 points of padding, the
  * theme's container corners (`radius-lg`).
@@ -317,7 +316,7 @@ function tooltipLook(o: TooltipLookOptions | undefined, material: ViewStyle) {
     borderWidth: surfaceBorderWidth(
       typeof edge === 'string' ? edge : undefined,
     ),
-    color: layerSurface('tooltip').ink,
+    color: resolveSurface({ layer: 'tooltip' }).ink,
   });
   return {
     class: joinClass(
@@ -357,8 +356,9 @@ function tooltipTitle(): TextStyle {
  */
 function noteInk(): string {
   // A note keeps 72% of the hint ink: a share of the ink it sits on, not a colour of its own.
-  return lookClasses({ color: alpha(layerSurface('tooltip').ink, noteShare) })
-    .class;
+  return lookClasses({
+    color: alpha(resolveSurface({ layer: 'tooltip' }).ink, noteShare),
+  }).class;
 }
 
 /** A shortcut's and a note's ink: the hint ink at 72%. */
@@ -416,7 +416,9 @@ function Bubble(props: BubbleProps) {
     'offset',
     'margin',
   ]);
-  const material = computed(() => layerMaterial('tooltip'));
+  const material = computed(() =>
+    popupHost(resolveSurface({ layer: 'tooltip', host: 'popup' })),
+  );
   const look = computed(() =>
     tooltipLook({ rich: props.rich }, material().style),
   );

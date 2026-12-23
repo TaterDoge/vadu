@@ -12,12 +12,11 @@
  * L2 fields and does not store `paradigm` on the resolved `ThemeSpec`.
  */
 
-import type { BackdropMaterial } from 'nsh';
-
 import {
-  isMaterialRecipe,
-  isPairedPreset,
-  MATERIAL_PRESETS,
+  hasMaterial,
+  type MaterialName,
+  type MaterialOverride,
+  mergeMaterial,
 } from './materials';
 import { mergeSpec } from './merge-spec';
 import {
@@ -189,9 +188,6 @@ export type ShadowExpr =
 /** NSH `glassEffect`'s non-`none` values (without `interactive`). */
 export type GlassEffectName = 'regular' | 'clear';
 
-/** NSH iOS `BackdropMaterial`, as it is. */
-export type BlurMaterial = BackdropMaterial;
-
 /** One inner-light layer: an inset `boxShadow` (`inset <x> <y> <blur> <spread> <color>`). */
 export interface SheenSpec {
   readonly x?: number;
@@ -200,42 +196,6 @@ export interface SheenSpec {
   readonly spread?: number;
   readonly color: ColorExpr;
 }
-
-/** One CSS material recipe: what a preset draws where the system material is not used. */
-export interface MaterialRecipe {
-  /** Background colour, alpha included. */
-  readonly fill?: ColorExpr;
-  /** `backgroundImage`, drawn over `fill` (CSS gradient list). */
-  readonly gradient?: string;
-  /** Backdrop blur radius in points; 0 draws no blur. */
-  readonly blur: number;
-  /** Backdrop saturation multiplier; omitted draws none. */
-  readonly saturate?: number;
-  /** 1px border colour. */
-  readonly edge?: ColorExpr;
-  /** Inset highlights. */
-  readonly sheen?: readonly SheenSpec[];
-  /** Text colour on the material; omitted keeps the role's ink. */
-  readonly ink?: ColorExpr;
-}
-
-/** A material preset, either one recipe for both appearances or one per appearance. */
-export type MaterialPreset =
-  | MaterialRecipe
-  | { readonly light: MaterialRecipe; readonly dark: MaterialRecipe };
-
-/**
- * The material a surface draws: the system material first, with a CSS fallback preset derived
- * from `glass` and `blur` (`fallbackOf`).
- */
-export type MaterialSpec = {
-  /** Platforms with Liquid Glass draw system glass; omitted draws no glass. */
-  readonly glass?: GlassEffectName;
-  /** The blur tier; the system material's thickness and the CSS fallback. */
-  readonly blur: BlurMaterial;
-  /** Native tint; omitted lets the system material tint itself. */
-  readonly tint?: ColorExpr;
-};
 
 /** One colour stop of a gradient fill; `at` is a fraction of the gradient line, or a `[start, end]` pair in points. */
 export interface GradientStop {
@@ -277,7 +237,7 @@ export interface SurfaceLayer {
   /** Inner light layers, drawn as inset `boxShadow` before the layer's own shadow. */
   readonly sheen?: readonly SheenSpec[];
   /** Material on this surface (`chrome`, `overlay`, `modal`, `hint`, `glass`). */
-  readonly material?: MaterialSpec | null;
+  readonly material?: MaterialName | null;
   /** Android elevation (points). */
   readonly elevation?: number | null;
 }
@@ -292,7 +252,7 @@ export type GlassRole = 'chrome' | 'overlay' | 'modal' | 'hint' | 'glass';
 
 type SurfaceLayerFor<R extends SurfaceRole> = Omit<SurfaceLayer, 'material'> &
   (R extends GlassRole
-    ? { readonly material?: MaterialSpec | null }
+    ? { readonly material?: MaterialName | null }
     : { readonly material?: never });
 
 /** A surface role's spec: material only on the roles that allow it. */
@@ -434,13 +394,15 @@ export interface FeedbackSpec {
     readonly tint: number;
     /** The wash a destructive control takes while pressed, in `destructive`. */
     readonly destructiveTint: number;
-    /** Secondary/raised control pressed surface. */
+    /** Pressed surface of a neutral control (a secondary button or a raised surface). */
     readonly surface: SurfaceSpec;
     /** Filled primary button/control press behavior. */
     readonly primary: {
       readonly opacity: number;
-      readonly background?: ModeOrFlat<ColorExpr> | null;
-      readonly foreground?: ModeOrFlat<ColorExpr> | null;
+      /** The fill it takes while pressed; omitted, the primary face's own. */
+      readonly face?: ModeOrFlat<ColorExpr> | null;
+      /** The ink on that fill; omitted, the primary face's own. */
+      readonly ink?: ModeOrFlat<ColorExpr> | null;
     };
   };
   readonly focus: {
@@ -592,23 +554,29 @@ export interface ControlsSpec {
       readonly ink: ColorExpr;
     };
     /**
-     * A `tint` toggle's wash while on: the fill and the edge it takes, as a colour and its alpha
+     * A `tinted` toggle's wash while on: the fill and the edge it takes, as a colour and its alpha
      * share (`{ color, alpha }`), so the page shows through both.
      */
-    readonly tint: {
+    readonly tinted: {
       readonly face: ModeOrFlat<FaceExpr>;
       readonly edge: ModeOrFlat<ColorExpr>;
     };
-    /** A `{ surface }` edge takes that surface's whole stroke: `border`, `borderTop`, `borderBottom`. */
+    /**
+     * The secondary control: a neutral fill, with no edge and no shadow in any theme. `hover` and
+     * `press` are the fill in those states; `"none"` leaves them to `feedback`'s state layer.
+     */
     readonly secondary: {
-      readonly face: ModeOrFlat<FaceExpr>;
-      readonly edge: FaceExpr | 'none';
+      readonly face: ModeOrFlat<ColorExpr>;
+      readonly hover: ModeOrFlat<ColorExpr | 'none'>;
+      readonly press: ModeOrFlat<ColorExpr | 'none'>;
+      /**
+       * The fill while disabled in a theme that replaces a disabled face
+       * (`feedback.disabled.replaceFace`); `"none"` takes `feedback.disabled.surface`'s fill.
+       */
+      readonly disabled: ModeOrFlat<ColorExpr | 'none'>;
     };
-    /** The outline control's face, a transparent colour where it draws none, and its edge. */
-    readonly outline: {
-      readonly face: ModeOrFlat<FaceExpr>;
-      readonly edge: FaceExpr;
-    };
+    /** The outline control: an edge, with no fill at rest in any theme. */
+    readonly outline: { readonly edge: ModeOrFlat<ColorExpr> };
     readonly destructive: { readonly edge: ColorExpr | 'none' };
     readonly shade: ShadeExpr;
   };
@@ -627,7 +595,7 @@ export interface ControlsSpec {
   readonly field: {
     /**
      * How a picker's trigger rests: `field` is the field's own well; `button` is the standard
-     * button's face and edge (`button.outline`), and a combobox shows the field's edge only
+     * button's raised face and edge (`face.raised`), and a combobox shows the field's edge only
      * while its input has the keys.
      */
     readonly trigger: 'field' | 'button';
@@ -827,6 +795,8 @@ export interface ControlsSpec {
       readonly selectedMark: 'check' | 'pill';
       /** A chosen row's title weight (shadcn's active sidebar item is a step heavier); omitted, the rows' own. */
       readonly selectedWeight?: TieredOrFlat<number>;
+      /** A chosen row's native material where the platform draws one (`"system"`: macOS's selection backdrop replaces the selected fill on a list's and a tree's rows; a table's rows keep the fill). Omitted, every row keeps the fill. */
+      readonly selectedMaterial?: 'system';
       /** A row's least height, alone (`title`) and with a second line (`detail`), per input tier. */
       readonly rowHeight: Tiered<{
         readonly title: number;
@@ -877,12 +847,20 @@ export interface ThemeMeta {
 /** Where the theme's primary colour comes from: its own palette or the platform's system accent. */
 export type AccentSource = 'theme' | 'system';
 
+/** An accent the user chose: a source, or a colour every theme takes as its primary. */
+export type AccentChoice = AccentSource | `#${string}`;
+
 /** The window material a theme asks for, as `nsh.json`'s `window.backdrop` names it. */
 export type WindowBackdrop = 'none' | 'window' | 'sidebar' | 'popover' | 'hud';
 
 /** A theme's window material. */
 export interface WindowSpec {
   readonly backdrop: WindowBackdrop;
+  /**
+   * `"system"`: on macOS a content column's header and a full-window viewer draw the system's own
+   * material for that part. Omitted, they keep the page's fill and the opaque media ground.
+   */
+  readonly parts?: 'system';
   /** The content pane's own layer over the window material; omitted, the pane stays opaque. */
   readonly content?: WindowContentSpec;
 }
@@ -911,8 +889,8 @@ export interface ThemeSpec {
   readonly controls: ControlsSpec;
   /** The window material this theme draws its chrome over. Omitted means no content effect. */
   readonly window?: WindowSpec;
-  /** Recipes that replace built-in fallback presets (`clear`, `frosted`, `satin`, `liquid`) by name. */
-  readonly materials?: Record<string, MaterialPreset>;
+  /** Overrides of existing materials by name; each field replaces whole. */
+  readonly materials?: Partial<Record<MaterialName, MaterialOverride>>;
   readonly meta?: ThemeMeta;
 }
 
@@ -929,13 +907,9 @@ export type DeepPartial<T> = T extends readonly unknown[]
           | { readonly duration: number; readonly easing: string }
           | MotionSpringSpec
       ? T
-      : T extends MaterialPreset
-        ? T
-        : T extends MaterialSpec
-          ? T
-          : T extends object
-            ? { readonly [K in keyof T]?: DeepPartial<T[K]> }
-            : T;
+      : T extends object
+        ? { readonly [K in keyof T]?: DeepPartial<T[K]> }
+        : T;
 
 export interface ThemePatch extends Omit<
   DeepPartial<ThemeSpec>,
@@ -944,6 +918,7 @@ export interface ThemePatch extends Omit<
   readonly id: string;
   readonly label: string;
   readonly extends: ThemeSpec;
+  readonly materials?: Partial<Record<MaterialName, MaterialOverride>>;
   /**
    * L1 axes. Expanded after `extends` and before this patch's own L2 fields, which win.
    * Stripped from the resolved `ThemeSpec`.
@@ -1232,20 +1207,72 @@ function mergeTokens(
   };
 }
 
-/** A spec's `materials` only override the four built-in fallback presets, each with a valid recipe. */
+/** The fields a theme may override on a material (`MaterialFields`). */
+const MATERIAL_OVERRIDE_FIELDS = new Set([
+  'glass',
+  'ios',
+  'macos',
+  'windows',
+  'tint',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** A spec names only materials the table defines, and overrides only their known fields. */
 function validateMaterialReferences(spec: ThemeSpec): void {
-  for (const [name, preset] of Object.entries(spec.materials ?? {})) {
-    if (!(name in MATERIAL_PRESETS)) {
+  for (const [name, override] of Object.entries(spec.materials ?? {})) {
+    if (!hasMaterial(name)) {
+      throw new Error(`theme(${spec.id}): unknown material "${name}"`);
+    }
+    for (const key of Object.keys(override)) {
+      if (!MATERIAL_OVERRIDE_FIELDS.has(key)) {
+        throw new Error(
+          `theme(${spec.id}): material "${name}" has unknown field "${key}"`,
+        );
+      }
+    }
+    if (override.ios !== undefined && typeof override.ios !== 'string') {
       throw new Error(
-        `theme(${spec.id}): unknown material preset "${name}"; a theme overrides only ${Object.keys(MATERIAL_PRESETS).join(', ')}`,
+        `theme(${spec.id}): material "${name}" ios needs a material name`,
       );
     }
-    if (!isMaterialRecipe(preset) && !isPairedPreset(preset)) {
+    if (override.windows !== undefined) {
+      const opacity = override.windows?.opacity;
+      if (
+        !isRecord(opacity) ||
+        typeof opacity.light !== 'number' ||
+        typeof opacity.dark !== 'number'
+      ) {
+        throw new Error(
+          `theme(${spec.id}): material "${name}" windows needs opacity`,
+        );
+      }
+    }
+  }
+  for (const role of Object.keys(spec.surfaces) as SurfaceRole[]) {
+    const material = spec.surfaces[role]?.material;
+    if (material !== undefined && material !== null && !hasMaterial(material)) {
       throw new Error(
-        `theme(${spec.id}): material preset "${name}" is not a recipe`,
+        `theme(${spec.id}): surface "${role}" uses unknown material "${material}"`,
       );
     }
   }
+}
+
+/** Merge theme material overrides: each material's fields merge through `mergeMaterial`. */
+function mergeMaterialOverrides(
+  base: Partial<Record<MaterialName, MaterialOverride>>,
+  patch: Partial<Record<MaterialName, MaterialOverride>> | undefined,
+): Partial<Record<MaterialName, MaterialOverride>> {
+  const out: Record<string, MaterialOverride> = { ...base };
+  for (const [name, override] of Object.entries(patch ?? {})) {
+    const previous = out[name];
+    out[name] =
+      previous === undefined ? override : mergeMaterial(previous, override);
+  }
+  return out as Partial<Record<MaterialName, MaterialOverride>>;
 }
 
 /** Source patch of each theme built with `extends`, for tooling (`themePatch`). */
@@ -1261,7 +1288,10 @@ export function defineTheme(input: ThemeSpec | ThemePatch): AppTheme {
   let spec: ThemeSpec;
   if ('extends' in input) {
     const base = patchBase(input);
-    const materials = mergeSpec(base.materials ?? {}, input.materials);
+    const materials = mergeMaterialOverrides(
+      base.materials ?? {},
+      input.materials,
+    );
     const window = mergeSpec(base.window, input.window);
     spec = {
       id: input.id,

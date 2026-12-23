@@ -143,7 +143,7 @@ export const winui = defineTheme({
       dark: { border: 'oklch(0 0 0 / 0.102)' },
     },
     chrome: {
-      material: { blur: 'thick' },
+      material: 'thick',
       light: {
         background: 'oklch(0.93911 0 0)',
         border: null,
@@ -173,23 +173,23 @@ export const winui = defineTheme({
     // Flyouts, dialogs and tooltips: one stroke (`SurfaceStrokeColorFlyoutBrush`, `FLYOUT_STROKE`), no top
     // sheen: a dark hairline, not the glass chrome's white one.
     overlay: {
-      material: { blur: 'regular' },
+      material: 'regular',
       light: { border: FLYOUT_STROKE.light },
       dark: { border: FLYOUT_STROKE.dark },
     },
     modal: {
-      material: { blur: 'thick' },
+      material: 'thick',
       light: { background: 'background', border: FLYOUT_STROKE.light },
       dark: { background: 'background', border: FLYOUT_STROKE.dark },
     },
     hint: {
-      material: { blur: 'regular' },
+      material: 'regular',
       shadow: 'md',
       light: { background: 'popover', border: FLYOUT_STROKE.light },
       dark: { background: 'popover', border: FLYOUT_STROKE.dark },
     },
     glass: {
-      material: { blur: 'thin' },
+      material: 'clear',
       shadow: null,
       light: { sheen: sheen.light },
       dark: { background: 'popover', sheen: sheen.dark },
@@ -229,12 +229,12 @@ export const winui = defineTheme({
       primary: {
         opacity: 1,
         // AccentFillColorTertiary / TextOnAccentFillColorSecondary follow primary.
-        background: {
+        face: {
           light:
             'oklch(from {primary} calc(l + 0.08583) calc(c - 0.02736) calc(h - 4.588))',
           dark: 'oklch(from {primary} calc(l - 0.10374) calc(c - 0.02007) calc(h - 0.3))',
         },
-        foreground: {
+        ink: {
           light:
             'oklch(from {primary} calc(l + 0.38098) calc(c - 0.12205) calc(h - 7.591))',
           dark: 'oklch(from {primary} calc(l - 0.37697) calc(c - 0.06321) calc(h - 0.988))',
@@ -298,38 +298,48 @@ export const winui = defineTheme({
       raised: {
         shadow: null,
         light: {
+          background: controlFill.light,
           border: 'oklch(0 0 0 / 0.059)',
           borderBottom: 'oklch(0 0 0 / 0.161)',
         },
         dark: {
+          background: controlFill.dark,
           border: 'oklch(1 0 0 / 0.071)',
           borderTop: 'oklch(1 0 0 / 0.094)',
         },
       },
       primary: {
         shadow: null,
-        // WinUI's accent rims follow primary.
+        // AccentControlElevationBorder, each side a share of primary's own lightness. The light bottom
+        // line is quieter than WinUI's 40% black (1.84:1 on the default blue), which stands out on a
+        // vivid accent: about the dark appearance's strength.
         light: {
           gradient: null,
           border:
-            'oklch(from {primary} calc(l + 0.03621) calc(c - 0.00977) calc(h - 2.253))',
+            'oklch(from {primary} calc(l * 1.0737) calc(c * 0.939) calc(h - 2.253))',
           borderBottom:
-            'oklch(from {primary} calc(l - 0.14662) calc(c - 0.05338) calc(h - 1.632))',
+            'oklch(from {primary} calc(l * 0.87) calc(c * 0.9) calc(h - 1.632))',
         },
         dark: {
           gradient: null,
           border:
-            'oklch(from {primary} calc(l + 0.01329) calc(c - 0.0076) calc(h - 0.822))',
+            'oklch(from {primary} calc(l * 1.0165) calc(c * 0.938) calc(h - 0.822))',
           borderBottom:
-            'oklch(from {primary} calc(l - 0.08323) calc(c - 0.01373) calc(h - 0.155))',
+            'oklch(from {primary} calc(l * 0.8965) calc(c * 0.8875) calc(h - 0.155))',
         },
       },
     },
     button: {
       // A checked ToggleButton / AppBarToggleButton is AccentFillColorDefault with TextOnAccentFillColorPrimary.
       pressed: { face: 'primary', ink: 'primary-foreground' },
-      secondary: { face: controlFill, edge: { face: 'raised' } },
-      outline: { face: controlFill, edge: { face: 'raised' } },
+      // The disabled surface is a fill told from the page by its edge, which a secondary never has.
+      secondary: {
+        disabled: {
+          light: { color: 'foreground', alpha: 0.04 },
+          dark: { color: 'foreground', alpha: 0.06 },
+        },
+      },
+      outline: { edge: { light: 'line' } },
       destructive: { edge: 'none' },
     },
     field: {
@@ -468,7 +478,7 @@ export const winui = defineTheme({
     overview:
       "Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, glass on the chrome, reading panels and glass layer with WinUI's own sheen, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).",
     elevationNote:
-      "WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. Glass roles (`chrome`, `overlay`, `modal`, `hint`, `glass`) keep opaque role fills; `chrome` and `glass` carry WinUI's own sheen, flyouts, dialogs and tooltips one stroke (highlight `oklch(1 0 0 / 0.6)` light, `oklch(1 0 0 / 0.09)` dark); the runtime resolves native or CSS glass by platform and host; the window's Mica is the app shell's separate backdrop. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.",
+      "WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. Glass roles (`chrome`, `overlay`, `modal`, `hint`, `glass`) keep opaque role fills; `chrome` and `glass` carry WinUI's own sheen, flyouts, dialogs and tooltips one stroke (highlight `oklch(1 0 0 / 0.6)` light, `oklch(1 0 0 / 0.09)` dark); the runtime resolves the named material to a platform backdrop, Windows popup Acrylic or the role's opaque surface; the window's Mica is the app shell's separate backdrop. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.",
     dos: [
       'Use `focus.style: "double"` (2px outer ring + 1px inner separator) and WinUI decelerate motion.',
     ],
@@ -483,8 +493,8 @@ export const winui = defineTheme({
           'WinUI ControlStrokeColorDefault / TextControlBorderBrush: a 1px stroke; the field fill does not separate from a card, so the stroke stays below 3:1',
       },
       {
-        fg: 'feedback.press.primary.foreground',
-        bg: 'feedback.press.primary.background',
+        fg: 'feedback.press.primary.ink',
+        bg: 'feedback.press.primary.face',
         source:
           'WinUI TextOnAccentFillColorSecondary on AccentFillColorTertiary while pressed',
       },

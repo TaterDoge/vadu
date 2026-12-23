@@ -1,5 +1,4 @@
 // A radio group: the look (`RadioRing`) and the `RadioGroupItem` / `RadioGroup` that wear it.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { computed, context, reduceMotion, split, View } from 'nsh';
@@ -11,11 +10,13 @@ import {
 } from 'nsh/base';
 
 import {
+  CHOICE_LABEL,
   choiceDims,
   choiceFaceStyle,
   choiceHitSlop,
   choiceInvalidFocus,
   choiceLook,
+  choiceRow,
   choiceScales,
   choiceSink,
   type ChoiceSize,
@@ -269,7 +270,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
             .join(' '),
           props.class,
         )}
-        style={[tile() ? look.style : null, props.style ?? null]}
+        style={[tile() ? look.style : choiceRow(), props.style ?? null]}
         hoverStyle={[tile() ? look.hoverStyle : null, props.hoverStyle ?? null]}
         activeStyle={[
           tile() ? look.activeStyle : null,
@@ -291,7 +292,7 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
           />
         </If>
         {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-        <AsText>{readKids()}</AsText>
+        <AsText style={CHOICE_LABEL}>{readKids()}</AsText>
       </BaseRadioGroupItem>
     </RowLeadingContext.Provider>
   );

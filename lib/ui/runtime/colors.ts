@@ -1,7 +1,5 @@
 /**
  * Palette tokens, tints, tone colors, the chart ramp and `ColorExpr` resolution.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
 import type { Tokens } from 'nsh';
 import { token } from 'nsh';

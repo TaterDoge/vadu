@@ -36,7 +36,7 @@ import {
   controlHeight,
   font,
   header,
-  layerSurface,
+  resolveSurface,
   stroke,
   surfaceBorderBottom,
   tier,
@@ -173,7 +173,7 @@ export type PageHeaderProps = {
   /** The title: text, or a function of what it reads, re-read as that changes. */
   title?: Live<string>;
   /** The page's `headerRight`: the system header's trailing item, and this one's. */
-  right?: JSX.Element;
+  trailing?: JSX.Element;
   /** The page below this one, when there is one: the back button's press. */
   back?: () => void;
   /** Whether it has one: a page below the one shown. */
@@ -255,7 +255,8 @@ export function PageHeader(props: PageHeaderProps) {
   const look = navPageLook;
   const covered = () =>
     windowContentSurface() !== null ||
-    (pane != null && layerSurface('chrome').materialMode === 'window');
+    (pane != null &&
+      resolveSurface({ layer: 'chrome' }).materialMode === 'window');
   const bar = computed(() => lookClasses(look.header(covered())));
   return (
     <View
@@ -274,7 +275,7 @@ export function PageHeader(props: PageHeaderProps) {
         <BackButton onPress={() => props.back?.()} />
       </If>
       <Text style={lookClasses(look.title()).rest}>{props.title ?? ''}</Text>
-      <If when={props.right}>{props.right}</If>
+      <If when={props.trailing}>{props.trailing}</If>
     </View>
   );
 }
@@ -286,7 +287,8 @@ export function NavPage(props: NavPageProps) {
   const look = navPageLook;
   /** A `SplitView` column already handles the window material surface. */
   const handled = () =>
-    pane != null && layerSurface('chrome').materialMode === 'window';
+    pane != null &&
+    resolveSurface({ layer: 'chrome' }).materialMode === 'window';
   const content = () =>
     handled() ? null : windowContentSurface({ rounded: false });
   const [, rest] = split(props, [
@@ -357,7 +359,7 @@ export function NavPage(props: NavPageProps) {
       <If when={hasHeader()}>
         <PageHeader
           title={props.title}
-          right={
+          trailing={
             <>
               {drawnActions()}
               {props.headerRight}
@@ -806,13 +808,13 @@ interface NavStackLook {
 /**
  * The look of a stack: nothing of its own, the fill of the page. The pages are the stack's, drawn
  * one at a time by `nsh/base`; the stack itself only says what its ground is. On a window material
- * (`layerSurface("chrome").materialMode === "window"`) the stack leaves the ground to the system
+ * (`resolveSurface({ layer: "chrome" }).materialMode === "window"`) the stack leaves the ground to the system
  * window material, and each page takes the theme's `window.content` layer when it states one.
  */
 const navStackLook: NavStackLook = {
   root: (): ViewStyle => ({
     flex: 1,
-    ...(layerSurface('chrome').materialMode === 'window'
+    ...(resolveSurface({ layer: 'chrome' }).materialMode === 'window'
       ? {}
       : { backgroundColor: colors.background }),
   }),

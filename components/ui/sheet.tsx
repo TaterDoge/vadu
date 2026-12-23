@@ -1,5 +1,4 @@
 // A sheet: the panel (`sheetPanel`) and the parts that wear it. The grabber is this file's own.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type {
   JSX,
@@ -42,11 +41,11 @@ import {
   inputSource,
   type OpenState,
 } from '../../lib/ui/state';
-import { BODY_BLEED, titleBarInset } from '../../lib/ui/surface';
+import { BODY_BLEED, titleBarInset } from '../../lib/ui/surface-look';
 import {
   colors,
   cornerCurve,
-  layerSurface,
+  resolveSurface,
   shape,
   stroke,
   surfaceBorderWidth,
@@ -449,7 +448,7 @@ export function SheetDescription(props: SheetDescriptionProps) {
 
 /**
  * A sheet's panel (`nsh/base`'s `Sheet`'s `popupStyle`): the modal layer's
- * opaque face (`layerSurface("modal")`), shadow and edge (only along the inner side facing
+ * opaque face (`resolveSurface({ layer: "modal" })`), shadow and edge (only along the inner side facing
  * the screen, never along the screen edge). At the bottom (or the top) it spans
  * the width, its two inner corners on `shape.modal`, 16 points of padding at
  * its sides and its rows 14 apart, kept above the home indicator (the sheet
@@ -554,7 +553,7 @@ function sheetPanelFaceLook(): {
   if (terminal) {
     return { edgeWidth: stroke.hairline, face: { borderColor: colors.border } };
   }
-  const modal = layerSurface('modal').style;
+  const modal = resolveSurface({ layer: 'modal' }).style;
   const edge = modal.borderColor;
   return {
     edgeWidth: surfaceBorderWidth(typeof edge === 'string' ? edge : undefined),

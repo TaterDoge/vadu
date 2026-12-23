@@ -1,7 +1,6 @@
 // Shared pure component utilities that are not the look: a pointer check, reactive props
 // (`Live`, `read`), part test ids (`partTestID`), and string-to-Text child wrapping (`AsText`).
 // Look helpers live in `look.ts`.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, TextProps } from 'nsh';
 import { platform, split, Text } from 'nsh';

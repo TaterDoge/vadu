@@ -1,5 +1,4 @@
 // A number input: `NumberInput`. The well, text and steppers are private.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, ViewStyle } from 'nsh';
 import { signal, split, Text } from 'nsh';

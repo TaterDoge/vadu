@@ -42,7 +42,7 @@ import {
   createControllable,
 } from '../../lib/ui/state';
 import { colors, controlHeight, metrics, terminal } from '../../lib/ui/theme';
-import { AsText, type Live, read } from '../../lib/ui/utils';
+import { AsText, type Live, pointer, read } from '../../lib/ui/utils';
 import {
   Button,
   type ButtonProps,
@@ -179,7 +179,7 @@ export type InputClearProps = Omit<
   InputGroupButtonProps,
   'size' | 'variant' | 'children' | 'icon' | 'accessibilityLabel'
 > & {
-  /** What screen readers say. Default the library's "Clear" (`ui.input.clear`). */
+  /** What screen readers say. Default the library's "Clear" (`ui.clear`). */
   accessibilityLabel?: string;
 };
 
@@ -491,7 +491,7 @@ export function InputClear(props: InputClearProps) {
         {...props}
         variant="ghost"
         icon={X}
-        accessibilityLabel={props.accessibilityLabel ?? t('ui.input.clear')}
+        accessibilityLabel={props.accessibilityLabel ?? t('ui.clear')}
         onPress={() => {
           group.clearText();
           void props.onPress?.();
@@ -735,7 +735,7 @@ function hold(
  * An addon's look: a row (an icon by a word) that keeps its size beside the control, with
  * `fieldSize(size).pad` between its content and the frame's edge on the side it faces — the control
  * keeps its own padding on its side, as shadcn's do. A block addon spans its line, inset the
- * same on both sides, with the padding above (or below) that separates it from the control.
+ * same on both sides, and stands clear of the control's text by `blockGap()`.
  */
 function inputGroupAddonLook(
   align: InputGroupAddonAlign = 'inline-start',
@@ -750,12 +750,19 @@ function inputGroupAddonLook(
   };
   switch (align) {
     case 'block-start':
-      return { ...row, width: '100%', paddingHorizontal: pad, paddingTop: pad };
+      return {
+        ...row,
+        width: '100%',
+        paddingHorizontal: pad,
+        paddingTop: pad,
+        paddingBottom: blockGap(),
+      };
     case 'block-end':
       return {
         ...row,
         width: '100%',
         paddingHorizontal: pad,
+        paddingTop: blockGap(),
         paddingBottom: pad,
       };
     case 'inline-end':
@@ -799,6 +806,13 @@ function inputGroupTextLook(size: () => FieldSize): InputGroupTextLook {
 /** The padding an addon keeps against the frame: the field's, or one column in the terminal. */
 function addonPad(size: FieldSize = 'md'): number {
   return terminal ? metrics.control.padding : fieldSize(size).pad;
+}
+
+/** What a block addon adds between itself and the control's text. With a pointer the text keeps only 7
+ * points under it (`fieldText`), too few over a row of buttons or tabs: 6 more make it the 13 a
+ * touch screen's text already keeps. */
+function blockGap(): number {
+  return pointer && !terminal ? 6 : 0;
 }
 
 /** The gap inside an addon: 6 points, none in the terminal (the grid is the gap). */

@@ -1,7 +1,5 @@
 /**
  * Motion timings, springs, enter presets, transitions and animated-value helpers.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
 import type {
   AnimatedValue,

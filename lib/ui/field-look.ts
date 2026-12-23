@@ -1,6 +1,5 @@
 // How a field's well draws: the recipe, the classes and `fieldLook` every field control reads, its
 // text and multiline sizes, and the time field's well.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { InputStyle, KeyboardAppearance, ViewStyle } from 'nsh';
 import { reduceMotion } from 'nsh';
@@ -25,11 +24,11 @@ import {
 } from './field-edge';
 import { inkClass, lookClasses, PLACEHOLDER_ALPHA } from './look';
 import { cssMotion } from './motion';
-import { outlineFaceStyle } from './outline-look';
 import {
   alpha,
   colors,
   control,
+  controlFace,
   controlHeight,
   feedback,
   font,
@@ -58,15 +57,15 @@ export function triggerIsButton(): boolean {
 }
 
 /**
- * The standard button's resting box, for a trigger that rests as one: the outline button's face
- * and edge (`button.outline`) and the control's corners. `off` is the theme's disabled box, where
+ * The standard button's resting box, for a trigger that rests as one: the raised control face
+ * with its edge (`face.raised`) and the control's corners. `off` is the theme's disabled box, where
  * it states one: it takes the face's and the edge's place.
  */
 export function buttonTriggerFace(off?: ViewStyle | null): ViewStyle {
   return {
     borderWidth: stroke.control,
     ...rounded(shape.control),
-    ...(off ?? outlineFaceStyle()),
+    ...(off ?? controlFace('raised').style),
   };
 }
 

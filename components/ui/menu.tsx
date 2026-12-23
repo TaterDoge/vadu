@@ -1,5 +1,4 @@
 // A menu: the parts first, and the shared row and popup looks (`menuItemLook`, `menuPopup`, …) below.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type {
   JSX,
@@ -36,7 +35,7 @@ import {
   Icon,
   type IconSource,
 } from '../../lib/ui/icons';
-import { layerMaterial } from '../../lib/ui/layer';
+import { popupHost } from '../../lib/ui/layer';
 import {
   joinClass,
   lookClasses,
@@ -79,6 +78,7 @@ import {
   feedback,
   font,
   iconSize,
+  resolveSurface,
   rounded,
   shape,
   stroke,
@@ -140,22 +140,11 @@ export interface MenuPopupOptions {
   presentation?: MenuPresentation;
 }
 
-/** The props of `MenuLabel`: the title, plus every text prop (`style`, `numberOfLines`, …), spread after the label's own. */
-export type MenuLabelProps = Omit<TextProps, 'children'> & {
+/** The props of `MenuGroupLabel`: the title, plus every text prop (`style`, `numberOfLines`, …), spread after the label's own. */
+export type MenuGroupLabelProps = Omit<TextProps, 'children'> & {
   /** The title itself. */
   children?: string;
   /** Lines it up with checkable rows' labels, past the mark they hold. */
-  inset?: boolean;
-};
-
-/** The props of `SubmenuRow`: the label, its icon and its state, plus every view prop. */
-export type SubmenuRowProps = Omit<ViewProps, 'children'> & {
-  children?: string | JSX.Element;
-  /** An icon before the label. */
-  lead?: JSX.Element;
-  /** No presses: dimmed, the chevron still shown. */
-  disabled?: boolean;
-  /** The label starts where a checkable row's does (shadcn's `inset`). */
   inset?: boolean;
 };
 
@@ -331,7 +320,7 @@ export type MenuRadioGroupProps = Omit<ViewProps, 'children'> & {
     value: string,
     details: ChangeDetails<MenuRadioChangeReason>,
   ) => void;
-  /** A title for the group: drawn as `MenuLabel` and the group's name for screen readers. */
+  /** A title for the group: drawn as `MenuGroupLabel` and the group's name for screen readers. */
   label?: string;
   children?: JSX.Element;
 };
@@ -347,7 +336,7 @@ export type MenuRadioItemProps = Omit<MenuItemProps, 'checked' | 'role'> & {
 /** A group of rows: `nsh/base` has no group part, so this is the library's own view, `group` to
  * screen readers so its rows are announced as one set. */
 export type MenuGroupProps = Omit<ViewProps, 'children'> & {
-  /** A title for the group: drawn as `MenuLabel` and the group's name for screen readers. */
+  /** A title for the group: drawn as `MenuGroupLabel` and the group's name for screen readers. */
   label?: string;
   children?: JSX.Element;
 };
@@ -382,12 +371,17 @@ export type MenuSubProps = {
 
 /**
  * The row that opens a submenu: a string child is the label, anything else is drawn as given —
- * both in `SubmenuRow`'s row, with its chevron at the end. A touch screen's sheet opens with a
+ * both in the trigger's row, with its chevron at the end. A touch screen's sheet opens with a
  * back row named after a string child (`MenuSubContent`'s `back`).
  */
-export type MenuSubTriggerProps = Omit<SubmenuRowProps, 'disabled'> & {
+export type MenuSubTriggerProps = Omit<ViewProps, 'children'> & {
+  children?: string | JSX.Element;
+  /** An icon before the label. */
+  leading?: JSX.Element;
   /** No press: a `MenuSub`'s own `disabled` stands when this is left out. */
   disabled?: boolean;
+  /** The label starts where a checkable row's does (shadcn's `inset`). */
+  inset?: boolean;
 };
 
 /** The nested menu's popup: `nsh/base`'s Submenu, with the trigger `MenuSubTrigger` sets; on a touch screen its sheet opens with a back row (`back`). `sideOffset` is the gap between the row and its submenu (`nsh/base`'s `offset`). */
@@ -433,7 +427,7 @@ export type MenuButtonProps = Omit<
 };
 
 /** A group's title in a menu: not an item, nothing to press; 11 points semibold with a pointer, 13 on a touch screen, quiet. */
-export function MenuLabel(props: MenuLabelProps) {
+export function MenuGroupLabel(props: MenuGroupLabelProps) {
   const [, rest] = split(props, ['children', 'inset', 'class', 'style']);
   return (
     <Text
@@ -464,28 +458,28 @@ export function MenuLabel(props: MenuLabelProps) {
 
 /**
  * The row that opens a submenu (a `Submenu`'s `trigger`): `menuItemLook`'s
- * row, `lead` (an icon) before the label and a quiet chevron at its end;
+ * row, `leading` (an icon) before the label and a quiet chevron at its end;
  * disabled, 35%. `style` goes over the row's own, and every other view prop
  * with it. A string child is the label; anything else is drawn as given,
  * still before the chevron, so a row of the app's own (an icon, a title, a
  * value) keeps the chevron too.
  */
-export function SubmenuRow(props: SubmenuRowProps) {
+function SubmenuTriggerRow(props: MenuSubTriggerProps) {
   const [, rest] = split(props, [
     'children',
-    'lead',
+    'leading',
     'disabled',
     'inset',
     'style',
   ]);
   return (
-    <SubmenuRowFrame
+    <SubmenuTriggerFrame
       {...rest}
       disabled={props.disabled}
       inset={props.inset}
       style={props.style}
     >
-      {props.lead}
+      {props.leading}
       {(() => {
         // Read once, here where the label is drawn (`marker.tsx` reads in the same shape).
         const kids = props.children;
@@ -502,12 +496,12 @@ export function SubmenuRow(props: SubmenuRowProps) {
         tint={colors.mutedForeground}
         class={currentRowInk('tintColor')}
       />
-    </SubmenuRowFrame>
+    </SubmenuTriggerFrame>
   );
 }
 
 /** The row a touch screen's sheet shows above a submenu's items to go back (a `Submenu`'s `back`): a back chevron and the submenu's label in the accent. */
-export function SubmenuBack(
+function SubmenuBackRow(
   props: Omit<ViewProps, 'children'> & { label: string },
 ) {
   const [, rest] = split(props, ['label', 'class', 'style']);
@@ -900,7 +894,9 @@ export function MenuGroup(props: MenuGroupProps) {
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       style={props.style}
     >
-      {props.label !== undefined ? <MenuLabel>{props.label}</MenuLabel> : null}
+      {props.label !== undefined ? (
+        <MenuGroupLabel>{props.label}</MenuGroupLabel>
+      ) : null}
       {props.children}
     </View>
   );
@@ -995,7 +991,7 @@ export function MenuSubTrigger(props: MenuSubTriggerProps) {
     const kids = props.children;
     return typeof kids === 'string' ? kids : undefined;
   };
-  ctx.trigger.set(<SubmenuRow {...props} disabled={disabled} />);
+  ctx.trigger.set(<SubmenuTriggerRow {...props} disabled={disabled} />);
   return null;
 }
 
@@ -1011,7 +1007,7 @@ export function MenuSubContent(props: MenuSubContentProps) {
     props.back !== undefined ? (
       props.back
     ) : !pointer && name ? (
-      <SubmenuBack label={readName() ?? name} />
+      <SubmenuBackRow label={readName() ?? name} />
     ) : undefined;
   return (
     <BaseSubmenu
@@ -1215,7 +1211,7 @@ export function menuItemGlyph(o?: MenuItemTextOptions) {
  * (`menuIsPopup`) the popup surface every menu shares (`popupSurface`), at
  * least `minWidth` across, coming in from the trigger's `side`
  * (`popInStyles`: the theme's `popoverEnter` preset); as
- * a sheet the one that slides up, on the `modal` layer (`layerMaterial("modal")`):
+ * a sheet the one that slides up, on the `modal` layer (`resolveSurface({ layer: "modal" })`):
  * its edge and shadow, with the top corners on the modal radius and 8 points
  * under its rows, above the home indicator
  * (`env(safe-area-inset-bottom)`); the scrim behind the sheet. The
@@ -1235,7 +1231,9 @@ export function menuPopup(o?: MenuPopupOptions) {
           ...popInStyles(o?.side).style,
         };
       }
-      const modal = layerMaterial('modal').style;
+      const modal = popupHost(
+        resolveSurface({ layer: 'modal', host: 'popup' }),
+      ).style;
       return {
         ...modal,
         // The sheet leaves the window at three sides: only its top edge is drawn, the same edge the
@@ -1261,10 +1259,14 @@ export function menuPopup(o?: MenuPopupOptions) {
       return backdrop();
     },
     get popupMacos() {
-      return layerMaterial(popup() ? 'popover' : 'modal').popupMacos;
+      return popupHost(
+        resolveSurface({ layer: popup() ? 'popover' : 'modal', host: 'popup' }),
+      ).popupMacos;
     },
     get popupWindows() {
-      return layerMaterial(popup() ? 'popover' : 'modal').popupWindows;
+      return popupHost(
+        resolveSurface({ layer: popup() ? 'popover' : 'modal', host: 'popup' }),
+      ).popupWindows;
     },
   };
 }
@@ -1391,9 +1393,9 @@ function keyText(key: string): string {
   }
 }
 
-/** A submenu's row, whether `SubmenuRow` drew it or a `MenuSubTrigger`'s own
+/** A submenu's row, whether `SubmenuTriggerRow` drew it or a `MenuSubTrigger`'s own
  * children: `menuItemLook`'s row and its states, dimmed while it takes no presses. */
-function SubmenuRowFrame(
+function SubmenuTriggerFrame(
   props: Omit<ViewProps, 'children'> & {
     disabled?: boolean;
     inset?: boolean;

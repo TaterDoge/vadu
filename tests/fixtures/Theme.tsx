@@ -8,8 +8,8 @@ import {
   currentTheme,
   feedback,
   parseCssColorToRgba,
+  resolveSurface,
   shape,
-  surfaceIsTranslucent,
 } from '@/lib/ui/theme';
 
 import { accentPalettes } from '../../src/feature/settings/appearance/palette';
@@ -58,7 +58,8 @@ function ThemeFixture() {
             background: token('background'),
             buttonCorner: buttonCorner('md'),
             modalRadius: shape.modal,
-            glassOverlay: surfaceIsTranslucent('overlay'),
+            glassOverlay:
+              resolveSurface({ layer: 'toast' }).materialMode !== 'opaque',
             primary: token('primary'),
             primaryInk: token('primary-ink'),
             chartPrimary: token('chart-1'),

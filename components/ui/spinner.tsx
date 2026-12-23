@@ -1,5 +1,4 @@
 // A spinner: a ring turning with its top arc in one color, the shape of work going on.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { CanvasRenderingContext2D, ViewProps, ViewStyle } from 'nsh';
 import { Canvas, reduceMotion, split, View } from 'nsh';

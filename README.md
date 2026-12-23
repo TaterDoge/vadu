@@ -10,7 +10,7 @@ Vadu 是基于 NSH 的桌面翻译应用。你可以在浮窗里输入原文、�
 
 ## 下载与使用前须知
 
-构建平台包括 macOS Apple Silicon、Windows x64 和 Linux x86_64，实际可下载版本以 Releases 的附件为准。初期构建未配置正式代码签名或 Apple 公证。macOS 支持划词翻译，截图 OCR 在本机执行。
+构建平台包括 macOS Apple Silicon、Windows x64、Windows ARM64 和 Linux x86_64，实际可下载版本以 Releases 的附件为准。初期构建未配置正式代码签名或 Apple 公证。macOS 支持划词翻译，截图 OCR 在本机执行。
 
 使用自己的模型服务商和 API Key。**密钥在本地明文保存**，翻译文字可能发送给多个服务商。请先阅读[隐私说明](docs/privacy.md)，安全问题请[私下报告](SECURITY.md)。
 

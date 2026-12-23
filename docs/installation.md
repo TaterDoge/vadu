@@ -6,7 +6,10 @@
 | ------------------- | -------------------------- | ---------------------------------------------------------------------------- |
 | macOS Apple Silicon | `vadu-macos-arm64.dmg`     | 双击打开 DMG，将 `vadu.app` 拖到「应用程序」，推出镜像后从「应用程序」启动。 |
 | Windows x64         | `vadu-windows-x86_64.zip`  | 选择「全部解压」，保留目录结构，打开 `vadu` 文件夹中的 `vadu.exe`。          |
+| Windows ARM64       | `vadu-windows-aarch64.zip` | 选择「全部解压」，保留目录结构，打开 `vadu` 文件夹中的 `vadu.exe`。          |
 | Linux x86_64        | `vadu-linux-x86_64.tar.gz` | 解压到可写目录，保留整个 `vadu` 文件夹，运行 `./vadu/vadu`。                 |
+
+Windows 用户可在「设置 → 系统 → 系统信息」查看系统类型。使用 ARM 处理器时请选择 `aarch64`。如果当前安装的是 x64 版，先退出 Vadu，再手动解压 ARM64 版到新目录。
 
 Linux 包基于 Ubuntu 24.04 构建。若提示缺少动态库，在解压目录运行 `ldd ./vadu/vadu`，通过系统包管理器安装缺失的运行库。
 
@@ -34,6 +37,7 @@ v0.1.0 用户需先手动安装带有更新功能的版本。之后可在「设�
 | ------------------- | ---------------------------------- |
 | macOS Apple Silicon | `vadu-<版本>-macos-aarch64.tar.gz` |
 | Windows x64         | `vadu-<版本>-windows-x86_64.zip`   |
+| Windows ARM64       | `vadu-<版本>-windows-aarch64.zip`  |
 | Linux x86_64        | `vadu-<版本>-linux-x86_64.tar.gz`  |
 
 这些更新包由应用内部使用，不需要手动下载。若 Vadu 安装在用户无法写入的目录，应用无法自行替换程序，会提示打开发布页面手动安装。手动安装仍使用上表的 DMG、ZIP 或 Linux tar.gz。不要把自动更新包直接解压使用。
@@ -54,10 +58,11 @@ Linux 终端
 sha256sum vadu-linux-x86_64.tar.gz
 ```
 
-Windows PowerShell
+Windows PowerShell 中按下载的版本选择一条命令。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\vadu-windows-x86_64.zip
+Get-FileHash -Algorithm SHA256 .\vadu-windows-aarch64.zip
 ```
 
 `SHA256SUMS.txt` 也列出应用内更新包、`latest.json` 和 `latest.json.sig`，便于排查下载或镜像问题。

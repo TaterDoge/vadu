@@ -70,12 +70,12 @@ git push origin v0.2.0
 
 推送 `v*` 标签后，[Release 工作流](../.github/workflows/release.yml) 执行以下步骤。
 
-1. macOS Apple Silicon、Windows x64 和 Linux x86_64 并行校验标签版本、运行 Rust 测试并打包。macOS 使用固定自签名证书并校验证书指纹及应用 ID。
-2. 生成最终安装包和 NSH 更新包。macOS 更新包在写入许可声明、启动台图标并重新签名后重打，包含最终应用的签名和资源；Windows ZIP 修正协议注册项，把许可声明放进 `vadu/` 应用目录，并校验 `vadu/nsh/assets/nsh-updater.json`。
+1. macOS Apple Silicon、Windows x64、Windows ARM64 和 Linux x86_64 并行校验标签版本、运行 Rust 测试并打包。macOS 使用固定自签名证书并校验证书指纹及应用 ID。
+2. 生成最终安装包和 NSH 更新包。macOS 更新包在写入许可声明、启动台图标并重新签名后重打，包含最终应用的签名和资源；Windows ZIP 通过程序的 PE 文件头核对架构，ARM64 版还要在原生运行器解压并启动 15 秒。Windows 打包脚本修正协议注册项，把许可声明放进 `vadu/` 应用目录，并校验 `vadu/nsh/assets/nsh-updater.json`。
    Linux 将许可声明写入 `vadu/` 后重新归档，解压检查动态库，并在 D-Bus 和 Xvfb 中启动 15 秒。提前退出或日志包含 panic、uncaught 时构建失败。
-3. 三端打包成功后聚合更新记录。工作流用 `gh api repos/<仓库>/releases --paginate` 分页读取已发布的 Release，排除草稿、预发布和未来版本，加上当前版本，生成 `{ "releases": [...] }` JSON。已发布稳定版缺少 `changelog/<版本>.json`、本地历史记录找不到对应的 GitHub Release、版本重复或当前版本已作为稳定版发布时，步骤直接失败，避免分页不全导致静默漏版。该 JSON 作为 `nsh update-manifest --notes dist/update-notes.json` 的输入写入签名清单，应用内筛选所有高于安装版本且不高于目标版本的记录，按变更类型和功能模块汇总。
+3. 四个打包任务成功后聚合更新记录。工作流用 `gh api repos/<仓库>/releases --paginate` 分页读取已发布的 Release，排除草稿、预发布和未来版本，加上当前版本，生成 `{ "releases": [...] }` JSON。已发布稳定版缺少 `changelog/<版本>.json`、本地历史记录找不到对应的 GitHub Release、版本重复或当前版本已作为稳定版发布时，步骤直接失败，避免分页不全导致静默漏版。该 JSON 作为 `nsh update-manifest --notes dist/update-notes.json` 的输入写入签名清单，应用内筛选所有高于安装版本且不高于目标版本的记录，按变更类型和功能模块汇总。
 4. 由当前版本记录生成 `dist/release-notes.md`，并把 `docs/releases/v<版本>.md` 的手写内容作为额外说明。使用 `NSH_UPDATE_SECRET` 调用 `nsh update-manifest`，以 `https://github.com/TaterDoge/vadu/releases/download/<标签>` 为 `--base-url`，生成 `latest.json` 和 `latest.json.sig`。私钥仅写入运行器临时目录的 `0600` 文件，步骤结束时删除，不会出现在命令行参数或日志中；`nsh update-manifest` 会先核对私钥与 `nsh.json` 的 `updater.publicKey`。
-5. 校验清单签名、三个平台的下载地址、SHA-256、文件大小和更新说明，然后生成 `SHA256SUMS.txt`。
+5. 校验清单签名、四个架构的下载地址、SHA-256、文件大小和更新说明，然后生成 `SHA256SUMS.txt`。
 6. 用 `dist/release-notes.md` 作为 Release body 创建 **draft**（草稿）GitHub Release，上传安装包、更新包、清单、签名和校验和，并核对上传后的附件列表。附件齐全后自动将草稿公开为正式版。若附件校验失败，工作流停止，草稿保持未发布。
 
 ## 附件
@@ -84,8 +84,10 @@ git push origin v0.2.0
 | ---------------------------------- | -------------------------------------------------- |
 | `vadu-macos-arm64.dmg`             | macOS 手动下载与安装，保持原地址                   |
 | `vadu-windows-x86_64.zip`          | Windows 手动下载与安装，保持原地址                 |
+| `vadu-windows-aarch64.zip`         | Windows ARM64 手动下载与安装                       |
 | `vadu-<版本>-macos-aarch64.tar.gz` | macOS 应用内更新包                                 |
 | `vadu-<版本>-windows-x86_64.zip`   | Windows 应用内更新包，与手动 ZIP 内容一致          |
+| `vadu-<版本>-windows-aarch64.zip`  | Windows ARM64 应用内更新包，与手动 ZIP 内容一致    |
 | `vadu-linux-x86_64.tar.gz`         | Linux 手动下载与安装                               |
 | `vadu-<版本>-linux-x86_64.tar.gz`  | Linux 应用内更新包，与手动下载包内容一致           |
 | `latest.json`                      | 签名更新清单，`nsh/updater` 从 Latest Release 读取 |
@@ -111,7 +113,7 @@ python3 scripts/package-windows.py
 bash scripts/package-linux.sh
 ```
 
-macOS 脚本输出 `.nsh/out/vadu-macos-arm64.dmg`、`.nsh/out/vadu-macos-arm64.zip` 和 `.nsh/out/vadu-<版本>-macos-aarch64.tar.gz`。Windows 脚本输出 `.nsh/out/vadu-windows.zip` 和 `.nsh/out/vadu-<版本>-windows-x86_64.zip`。Linux 脚本输出 `.nsh/out/vadu-linux-x86_64.tar.gz` 和同内容的 `vadu-<版本>-linux-x86_64.tar.gz`。在对应平台运行各自的打包脚本。Release 打包前运行 Rust 测试，类型检查与无界面测试由 CI 执行。生成的 JSON 和 Markdown 按 `bun fmt` 的格式输出，提交前应通过 `bun fmt --check`。
+macOS 脚本输出 `.nsh/out/vadu-macos-arm64.dmg`、`.nsh/out/vadu-macos-arm64.zip` 和 `.nsh/out/vadu-<版本>-macos-aarch64.tar.gz`。Windows 脚本输出 `.nsh/out/vadu-windows-<架构>.zip` 和 `.nsh/out/vadu-<版本>-windows-x86_64.zip`。Linux 脚本输出 `.nsh/out/vadu-linux-x86_64.tar.gz` 和同内容的 `vadu-<版本>-linux-x86_64.tar.gz`。在对应平台运行各自的打包脚本。Release 打包前运行 Rust 测试，类型检查与无界面测试由 CI 执行。生成的 JSON 和 Markdown 按 `bun fmt` 的格式输出，提交前应通过 `bun fmt --check`。
 
 `nsh update-manifest --help` 列出清单参数。不要把 `--base-url` 省略为相对地址：GitHub 的 `releases/latest/download/` 会随版本移动，已发出的旧清单可能下载失败。本仓库的 `--notes` 传入聚合后的 JSON，供应用内更新历史解析；GitHub Release 正文由 `--notes-file dist/release-notes.md` 单独提供。
 

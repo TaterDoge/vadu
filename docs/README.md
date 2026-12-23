@@ -58,7 +58,7 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 [CI](../.github/workflows/ci.yml) 在推送到 `main`、向 `main` 提交 PR 或手动触发时运行。macOS、Linux 和 Windows 都执行类型检查、脚本测试和 Rust 测试。macOS 还检查格式，macOS 和 Linux 运行无界面交互测试。
 
-[Release](../.github/workflows/release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时运行。macOS Apple Silicon、Windows x64 和 Linux x86_64 并行执行 Rust 测试并打包。仅文档、网站或安装脚本变更会跳过自动检查和打包，仅 CI 工作流变更时跳过打包。标签推送不受路径过滤影响。
+[Release](../.github/workflows/release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时运行。macOS Apple Silicon、Windows x64、Windows ARM64 和 Linux x86_64 并行执行 Rust 测试并打包。仅文档、网站或安装脚本变更会跳过自动检查和打包，仅 CI 工作流变更时跳过打包。标签推送不受路径过滤影响。
 
 1. 保持 `nsh.json` 中的应用 ID `io.github.taterdoge.vadu` 稳定。确定 `version` 和 `build`，每次发新版递增构建号。
 2. 确认目标提交的 CI 通过。打开 Actions → Release，下载该提交的 Artifacts，解压外层归档后用 macOS DMG、Windows ZIP 和 Linux tar.gz 做下方原生验收。也可手动运行 Release 试打包，手动运行不会发布。公开仓库的构建产物可由登录用户下载。
@@ -82,7 +82,7 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 ## 打包与原生验收
 
 - macOS 运行 `python3 scripts/package-macos.py`。在 Apple Silicon 上，脚本会在 `.nsh/out/` 下生成 `vadu.app`、`vadu-macos-arm64.zip`、`vadu-macos-arm64.dmg` 和 `vadu-<版本>-macos-aarch64.tar.gz`。脚本将许可文件写入 `vadu.app/Contents/Resources/` 后用同一身份重新签名，解压 ZIP 后检查签名，再用 ULMO 压缩生成 DMG。脚本会校验镜像、只读挂载并复查应用签名和「应用程序」链接，逐文件比对应用和许可声明，最后卸载镜像。脚本默认将 Rust 的 `runner` 编译优化等级设为 `z`，可用 `CARGO_PROFILE_RUNNER_OPT_LEVEL=3 python3 scripts/package-macos.py` 对比 NSH 默认优化等级。只需要应用目录时可运行 `nsh package --target macos --sign -`。
-- Windows 运行 `python3 scripts/package-windows.py`。[打包脚本](../scripts/package-windows.py) 核对压缩包内的协议注册信息，确认 ZIP 仅含 `vadu/` 顶层目录，输出 `.nsh/out/vadu-windows.zip` 和同内容的 `vadu-<版本>-windows-x86_64.zip`。
+- Windows 运行 `python3 scripts/package-windows.py`。[打包脚本](../scripts/package-windows.py) 核对压缩包内的协议注册信息，确认 ZIP 仅含 `vadu/` 顶层目录，输出 `.nsh/out/vadu-windows-<架构>.zip` 和同内容的 `vadu-<版本>-windows-<架构>.zip`。架构取自包内可执行文件，为 `x86_64` 或 `aarch64`。
 - Linux x86_64 运行 `bash scripts/package-linux.sh`。Ubuntu 24.04 的构建依赖见 Release 的 `Linux system libraries` 步骤。脚本在 `.nsh/out/` 生成 `vadu-linux-x86_64.tar.gz` 和同内容的 `vadu-<版本>-linux-x86_64.tar.gz`。
 
 手动运行 Release 时，macOS 的 Artifacts 额外包含 ZIP。推送 `v*` 标签时，Release 上传 DMG 和更新归档并计算校验值。公开分发前请核对 `nsh.json` 中的应用 ID。本地默认使用临时签名。要验证正式更新，请在钥匙串安装对应证书，设置 `MACOS_SIGNING_KEYCHAIN` 和 `MACOS_RELEASE=true` 后打包，详见[发布签名](releasing.md#macos-发布签名)。

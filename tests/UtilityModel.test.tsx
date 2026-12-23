@@ -34,7 +34,8 @@ const viewport = {
   reducedMotion: true,
 } as const;
 const entry = JSON.stringify({
-  definition: '树枝',
+  translation: '树枝',
+  definition: '树干上分出的部分。',
   term: 'branch',
   phonetic: '',
   partOfSpeech: 'noun',
@@ -168,7 +169,7 @@ test('分类一次后并行查词，重新生成和换模型只提交当前卡�
   expect(classifier.messages[0].content).not.toContain('phonetic');
   for (const body of translations) {
     expect(body.response_format.json_schema.schema.required).toContain(
-      'definition',
+      'translation',
     );
     expect(body.messages[0].content).not.toContain('Translation string');
   }

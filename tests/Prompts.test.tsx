@@ -292,7 +292,7 @@ test('词典默认使用日常模板，可切换编程模板并在重新打开�
   expect(app.shows('text:编程英语')).toBe(true);
   const sample = 'id:dictionary-sample';
   expect(app.shows(sample + ' >> text:词形 branches')).toBe(true);
-  expect(app.shows(sample + ' >> text:树枝，树干上分出的部分')).toBe(true);
+  expect(app.shows(sample + ' >> text:树枝')).toBe(true);
   expect(app.layout(sample)!.x).toBeGreaterThan(
     app.layout('id:prompt-dictionary-daily')!.x,
   );
@@ -312,7 +312,7 @@ test('词典默认使用日常模板，可切换编程模板并在重新打开�
   await app.waitUntil(
     () => savedDictionary(app).activeId === 'dictionary-programming',
   );
-  await app.waitFor(sample + ' >> text:代码分支，独立于主线的开发版本');
+  await app.waitFor(sample + ' >> text:代码分支');
   expect(app.shows(sample + ' >> text:约 B1')).toBe(false);
   expect(app.requests()).toHaveLength(0);
 
@@ -352,7 +352,8 @@ test('用所选模型试查未保存的指令，修改草稿后清除结果并�
     term: 'port',
     phonetic: '',
     partOfSpeech: 'noun',
-    definition: '网络端口',
+    translation: '网络端口',
+    definition: '用于区分网络服务的逻辑端点。',
     example: 'The server listens on port 80.',
     exampleTranslation: '服务器监听 80 端口。',
     etymology: '',

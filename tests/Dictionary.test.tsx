@@ -10,7 +10,8 @@ const route = 'POST https://example.com/v1/chat/completions';
 const headers = { 'content-type': 'text/event-stream' };
 const card = 'id:translation-result-ready';
 const entry = {
-  definition: '树枝',
+  translation: '树枝',
+  definition: '树干上分出的部分。',
   term: 'branch',
   phonetic: '/brɑːntʃ/',
   partOfSpeech: '名词',
@@ -115,7 +116,8 @@ test('同一中文原文由各模型独立决定显示词条或流式译文', as
   const greeting = {
     ...entry,
     term: '你好',
-    definition: 'hello',
+    translation: 'hello',
+    definition: 'A greeting.',
     phonetic: 'nǐ hǎo',
     example: '你好，很高兴见到你。',
     exampleTranslation: 'Hello, nice to meet you.',
@@ -143,7 +145,7 @@ test('同一中文原文由各模型独立决定显示词条或流式译文', as
   await app.waitUntil(() => app.enabled(input));
   expect(app.shows('id:dictionary-entry-ready')).toBe(true);
   expect(app.shows('id:dictionary-entry-other')).toBe(false);
-  expect(app.shows(card + ' >> label:复制释义')).toBe(true);
+  expect(app.shows(card + ' >> label:复制译文')).toBe(true);
   expect(app.shows('id:translation-result-other >> label:复制译文')).toBe(true);
   expect(app.requests()).toHaveLength(2);
   for (const request of app.requests()) {
@@ -156,7 +158,7 @@ test('同一中文原文由各模型独立决定显示词条或流式译文', as
   }
 });
 
-test('单词自动查词，按当前模板构造请求，词条、例句和释义分别朗读与复制', async () => {
+test('单词自动查词，按当前模板构造请求，词条、例句和译文分别朗读与复制', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     storage: storageWithDictionary({ activeId: 'dictionary-programming' }),
@@ -189,20 +191,22 @@ test('单词自动查词，按当前模板构造请求，词条、例句和释�
     '词形 branches',
     entry.term,
     '约 B1',
+    entry.translation,
     entry.definition,
-    'example',
     '词源：' + entry.etymology,
     '近义词：' + entry.synonyms,
   ]) {
     expect(app.shows(`${card} >> text:${text}`)).toBe(true);
   }
+  expect(app.shows(card + ' >> text:example')).toBe(false);
+  expect(app.texts().join('')).toContain(entry.example);
   expect(app.texts().join('')).not.toContain('"definition"');
-  await app.press(`${card} >> label:复制释义`);
-  await app.waitUntil(() => app.clipboard() === entry.definition);
+  await app.press(`${card} >> label:复制译文`);
+  await app.waitUntil(() => app.clipboard() === entry.translation);
   for (const [name, value, language] of [
     ['词条', entry.term, 'en'],
     ['例句', entry.example, 'en'],
-    ['释义', entry.definition, 'zh-CN'],
+    ['译文', entry.translation, 'zh-CN'],
   ]) {
     await app.press(`${card} >> label:朗读${name}`);
     await app.waitFor(`${card} >> label:停止朗读${name}`);
@@ -245,12 +249,13 @@ test('词源与近义词独立显示，重新生成无内容时收起提示框',
   expect(app.shows(card + ' >> text:树枝')).toBe(true);
 });
 
-test('今日从日语切回英语后，词条与例句仍用中文，释义按本次目标语言朗读', async () => {
+test('今日从日语切回英语后，词条与例句仍用中文，译文按本次目标语言朗读', async () => {
   const today = {
     ...entry,
     term: '今日',
     phonetic: 'jīnrì',
-    definition: 'today',
+    translation: 'today',
+    definition: 'The current day.',
     example: '今日很忙。',
     exampleTranslation: 'I am busy today.',
     etymology: '',
@@ -259,7 +264,8 @@ test('今日从日语切回英语后，词条与例句仍用中文，释义按�
   const results = [
     {
       ...today,
-      definition: 'きょう',
+      translation: 'きょう',
+      definition: '今の日。',
       exampleTranslation: '今日は忙しいです。',
     },
     { ...today, example: '今日は忙しいです。' },
@@ -303,8 +309,8 @@ test('今日从日语切回英语后，词条与例句仍用中文，释义按�
     expect(new URL(call.src).searchParams.get('tl')).toBe(language);
   }
   await checkSpeech('词条', 'zh-CN');
-  await checkSpeech('释义', 'en');
-  expect(app.shows(card + ' >> text:example')).toBe(false);
+  await checkSpeech('译文', 'en');
+  expect(app.shows(card + ' >> label:朗读例句')).toBe(false);
   expect(app.texts().join('')).not.toContain('今日は忙しいです。');
   expect(prompts[1]).toContain('The source language is Simplified Chinese.');
   await app.submit(input);
@@ -316,7 +322,6 @@ test('今日从日语切回英语后，词条与例句仍用中文，释义按�
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 4 && app.enabled(input));
   expect(app.texts().join('')).toContain('今日は忙しいです。');
-  await app.waitFor(card + ' >> text:example');
   expect(
     JSON.parse(app.requests().at(-1)!.body!).messages[0].content,
   ).toContain('The source language is Japanese.');
@@ -348,7 +353,9 @@ test('自动查词按例句朗读短词，手选源语言优先', async () => {
       await app.press('id:translation-source-language-popover >> text:德语');
     }
     await app.submit(input);
-    await app.waitFor(card + ' >> text:example');
+    await app.waitUntil(() =>
+      app.texts().join('').includes('I run along the river every morning.'),
+    );
     await app.waitUntil(() => app.enabled(input));
     await app.press(card + ' >> label:朗读词条');
     await app.waitFor(card + ' >> label:停止朗读词条');
@@ -594,6 +601,7 @@ test('分段词典中断保留已完成的释义，错误不显示上游正文',
   await app.submit(input);
   await app.waitFor('text:模型返回的内容不完整或格式有误，请重新生成。');
   expect(app.shows(`${card} >> text:树枝`)).toBe(true);
+  expect(app.enabled(card + ' >> label:复制译文')).toBe(false);
   expect(app.texts().join('')).not.toContain('private-unfinished');
   expect(app.requests()).toHaveLength(1);
 });

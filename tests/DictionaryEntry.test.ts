@@ -9,6 +9,7 @@ import {
 } from '../src/feature/dictionary/entry';
 
 const FIELD_ORDER = [
+  'translation',
   'definition',
   'term',
   'phonetic',
@@ -24,6 +25,7 @@ const entry: DictionaryEntry = {
   term: 'resilient',
   phonetic: '/rɪˈzɪliənt/',
   partOfSpeech: 'adj.',
+  translation: '坚韧的',
   definition: 'able to recover quickly from difficulty',
   example: 'She stayed resilient through the changes.',
   exampleTranslation: '她在变化中始终保持坚韧。',
@@ -36,6 +38,7 @@ const blankEntry: DictionaryEntry = {
   term: 'term',
   phonetic: '',
   partOfSpeech: '',
+  translation: 'translation',
   definition: 'definition',
   example: '',
   exampleTranslation: '',
@@ -90,7 +93,7 @@ test('自动模式拒绝错误类型、不完整输出、重复字段和额外�
   }
 });
 
-test('schema 固定九个字符串字段并禁止额外字段', () => {
+test('schema 固定十个字符串字段并禁止额外字段', () => {
   expect(dictionarySchema.title).toBe('DictionaryEntry');
   expect(dictionarySchema.type).toBe('object');
   expect(dictionarySchema.additionalProperties).toBe(false);
@@ -107,6 +110,7 @@ test('纯 JSON 支持乱序字段，完整字段出现时返回累计快照', ()
     synonyms: entry.synonyms,
     difficulty: entry.difficulty,
     etymology: entry.etymology,
+    translation: entry.translation,
     definition: entry.definition,
     example: entry.example,
     phonetic: entry.phonetic,
@@ -129,7 +133,7 @@ test('逐字符分段时每完成一个字段返回一次快照，旧快照不�
   }
 
   expect(snapshots.map((snapshot) => Object.keys(snapshot).length)).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 8, 9,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
   ]);
   expect(snapshots.at(-1)).toEqual(entry);
   expect(snapshots[0]).toEqual({ term: entry.term });
@@ -149,6 +153,7 @@ test('字符串反转义覆盖引号、控制符、Unicode 与代理对', () => 
     '{"term":"caf\\u00e9 \\"quote\\" \\\\ slash\\/",' +
     '"phonetic":"/kæˈfeɪ/",' +
     '"partOfSpeech":"n.",' +
+    '"translation":"咖啡馆",' +
     '"definition":"line\\nnext\\ttab",' +
     '"example":"\\ud83d\\ude00 \\u4f60\\u597d",' +
     '"exampleTranslation":"你好","etymology":"","synonyms":"",' +
@@ -160,6 +165,7 @@ test('字符串反转义覆盖引号、控制符、Unicode 与代理对', () => 
     term: 'café "quote" \\ slash/',
     phonetic: '/kæˈfeɪ/',
     partOfSpeech: 'n.',
+    translation: '咖啡馆',
     definition: 'line\nnext\ttab',
     example: '😀 你好',
     exampleTranslation: '你好',
@@ -218,6 +224,9 @@ test('finish 校验必需字段、空值与非字符串值', () => {
 
   expect(parse(blankEntry)).toEqual(blankEntry);
   expect(() => parse({ ...blankEntry, term: '' })).toThrow('词典数据格式无效');
+  expect(() => parse({ ...blankEntry, translation: '   ' })).toThrow(
+    '词典数据格式无效',
+  );
   expect(() => parse({ ...blankEntry, definition: '   ' })).toThrow(
     '词典数据格式无效',
   );

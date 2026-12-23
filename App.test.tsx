@@ -30,14 +30,15 @@ test('侧栏显示品牌与八个分类，切换时不显示公共标题与说�
   expect(app.count('text:应用偏好设置尚未迁移。')).toBe(0);
   expect(app.count('text:设置项业务尚未迁移，暂不可编辑。')).toBe(0);
   const sidebar = app.layout('id:settings-sidebar-scroll')!;
+  let previousY = sidebar.y;
   const content = app.layout('id:settings-content')!;
   for (const [id, label] of [
     ['general', '通用'],
-    ['permissions', '权限'],
     ['providers', '服务商'],
-    ['appearance', '外观'],
-    ['shortcuts', '快捷键'],
     ['prompts', '提示词'],
+    ['shortcuts', '快捷键'],
+    ['appearance', '外观'],
+    ['permissions', '权限'],
     ['backup', '备份恢复'],
     ['about', '关于'],
   ]) {
@@ -45,6 +46,8 @@ test('侧栏显示品牌与八个分类，切换时不显示公共标题与说�
     expect(app.shows(`label:${label}`)).toBe(true);
     expect(app.shows(`id:settings-${id} >> text:${label}`)).toBe(true);
     const row = app.layout(`id:settings-${id}`)!;
+    expect(row.y).toBeGreaterThan(previousY);
+    previousY = row.y;
     const leftInset = row.x - sidebar.x;
     expect(leftInset).toBeGreaterThan(0);
     expect(content.x - (row.x + row.width)).toBe(leftInset);
@@ -262,20 +265,19 @@ test('侧栏支持 Tab 移焦、Enter 与 Space 激活', async () => {
 
   await app.keyboard.press('tab');
   await app.keyboard.press('tab');
-  await app.keyboard.press('tab');
   expect(app.count('label:通用')).toBe(2);
   await app.keyboard.press('enter');
   expect(app.count('label:服务商')).toBe(2);
   expect(app.count('label:通用')).toBe(1);
   await app.keyboard.press('tab');
   await app.keyboard.press('space');
-  expect(app.count('label:外观')).toBe(2);
+  expect(app.count('label:提示词')).toBe(2);
+  expect(app.shows('id:settings-prompts-page')).toBe(true);
   expect(app.count('label:服务商')).toBe(1);
   await app.keyboard.press('tab');
   await app.keyboard.press('tab');
   await app.keyboard.press('enter');
-  expect(app.count('label:提示词')).toBe(2);
-  expect(app.shows('id:settings-prompts-page')).toBe(true);
+  expect(app.count('label:外观')).toBe(2);
 });
 
 for (const reducedMotion of [false, true]) {

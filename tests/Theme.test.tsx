@@ -237,7 +237,7 @@ test('五套风格随浅深显示模式切换，应用各自的主色、圆角�
 
 test('界面风格在窄窗自动换列并支持方向键', async () => {
   const app = await open('./fixtures/Theme.tsx', viewport);
-  for (let index = 0; index < 4; index++) await app.keyboard.press('tab');
+  for (let index = 0; index < 5; index++) await app.keyboard.press('tab');
   await app.keyboard.press('enter');
   const rows = () =>
     new Set(themes.map(({ id }) => app.layout('id:style-' + id)!.y)).size;
@@ -246,17 +246,17 @@ test('界面风格在窄窗自动换列并支持方向键', async () => {
   await app.setViewport(424, 520);
   expect(rows()).toBe(3);
   // 越过侧栏剩余项目、折叠按钮、显示模式和主题色。
-  for (let index = 0; index < 8; index++) await app.keyboard.press('tab');
+  for (let index = 0; index < 7; index++) await app.keyboard.press('tab');
   await app.keyboard.press('right');
   expect(status(app).theme).toBe('shadcn');
 });
 
 test('外观单选组支持方向键，翻译窗口打开期间共享主题且重开不重置', async () => {
   const app = await open('./fixtures/Theme.tsx', viewport);
-  for (let index = 0; index < 4; index++) await app.keyboard.press('tab');
+  for (let index = 0; index < 5; index++) await app.keyboard.press('tab');
   await app.keyboard.press('enter');
   // 越过剩余四个分类及侧栏折叠按钮，聚焦显示模式。
-  for (let index = 0; index < 6; index++) await app.keyboard.press('tab');
+  for (let index = 0; index < 5; index++) await app.keyboard.press('tab');
   await app.keyboard.press('right');
   expect(status(app).mode).toBe('light');
   await app.keyboard.press('right');

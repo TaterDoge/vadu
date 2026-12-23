@@ -13,10 +13,21 @@
 # `%{name}` patterns that differ between them.
 #
 # A numbered family folds its number into the last part, as a key is at most three parts:
-# `ui.calendar.weekday0` … `weekday6`, `weekdayShort0` … `weekdayShort6` (`scripts/lint/boundary.test.ts` checks the shape).
+# `ui.x.step1`, `ui.x.step2` (`scripts/lint/boundary.test.ts` checks the shape). Month and weekday names
+# are not here: they come from `Intl` (`lib/date-format.ts`).
 _version: 2
 
 # The words more than one component says.
+
+ui.clear:
+  en: Clear
+  zh: 清除
+  zh-Hant: 清除
+  ja: 消去
+  ko: 지우기
+  de: Leeren
+  fr: Effacer
+  es: Borrar
 
 ui.close:
   en: Close
@@ -127,146 +138,6 @@ ui.calendar.nextMonth:
   de: Nächster Monat
   fr: Mois suivant
   es: Mes siguiente
-
-ui.calendar.weekdayShort0:
-  en: Su
-  zh: 日
-  zh-Hant: 日
-  ja: 日
-  ko: 일
-  de: So
-  fr: di
-  es: do
-
-ui.calendar.weekdayShort1:
-  en: Mo
-  zh: 一
-  zh-Hant: 一
-  ja: 月
-  ko: 월
-  de: Mo
-  fr: lu
-  es: lu
-
-ui.calendar.weekdayShort2:
-  en: Tu
-  zh: 二
-  zh-Hant: 二
-  ja: 火
-  ko: 화
-  de: Di
-  fr: ma
-  es: ma
-
-ui.calendar.weekdayShort3:
-  en: We
-  zh: 三
-  zh-Hant: 三
-  ja: 水
-  ko: 수
-  de: Mi
-  fr: me
-  es: mi
-
-ui.calendar.weekdayShort4:
-  en: Th
-  zh: 四
-  zh-Hant: 四
-  ja: 木
-  ko: 목
-  de: Do
-  fr: je
-  es: ju
-
-ui.calendar.weekdayShort5:
-  en: Fr
-  zh: 五
-  zh-Hant: 五
-  ja: 金
-  ko: 금
-  de: Fr
-  fr: ve
-  es: vi
-
-ui.calendar.weekdayShort6:
-  en: Sa
-  zh: 六
-  zh-Hant: 六
-  ja: 土
-  ko: 토
-  de: Sa
-  fr: sa
-  es: sá
-
-ui.calendar.weekday0:
-  en: Sunday
-  zh: 星期日
-  zh-Hant: 星期日
-  ja: 日曜日
-  ko: 일요일
-  de: Sonntag
-  fr: dimanche
-  es: domingo
-
-ui.calendar.weekday1:
-  en: Monday
-  zh: 星期一
-  zh-Hant: 星期一
-  ja: 月曜日
-  ko: 월요일
-  de: Montag
-  fr: lundi
-  es: lunes
-
-ui.calendar.weekday2:
-  en: Tuesday
-  zh: 星期二
-  zh-Hant: 星期二
-  ja: 火曜日
-  ko: 화요일
-  de: Dienstag
-  fr: mardi
-  es: martes
-
-ui.calendar.weekday3:
-  en: Wednesday
-  zh: 星期三
-  zh-Hant: 星期三
-  ja: 水曜日
-  ko: 수요일
-  de: Mittwoch
-  fr: mercredi
-  es: miércoles
-
-ui.calendar.weekday4:
-  en: Thursday
-  zh: 星期四
-  zh-Hant: 星期四
-  ja: 木曜日
-  ko: 목요일
-  de: Donnerstag
-  fr: jeudi
-  es: jueves
-
-ui.calendar.weekday5:
-  en: Friday
-  zh: 星期五
-  zh-Hant: 星期五
-  ja: 金曜日
-  ko: 금요일
-  de: Freitag
-  fr: vendredi
-  es: viernes
-
-ui.calendar.weekday6:
-  en: Saturday
-  zh: 星期六
-  zh-Hant: 星期六
-  ja: 土曜日
-  ko: 토요일
-  de: Samstag
-  fr: samedi
-  es: sábado
 
 ui.carousel.previous:
   en: Previous slide
@@ -1081,16 +952,6 @@ ui.imageViewer.zoomOut:
   de: Verkleinern
   fr: Zoom arrière
   es: Alejar
-
-ui.input.clear:
-  en: Clear
-  zh: 清除
-  zh-Hant: 清除
-  ja: 消去
-  ko: 지우기
-  de: Leeren
-  fr: Effacer
-  es: Borrar
 
 ui.messageScroller.toEnd:
   en: Scroll to end

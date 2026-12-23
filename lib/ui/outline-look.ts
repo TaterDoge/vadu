@@ -1,17 +1,17 @@
-// The shared outline control look: the standard button's outline face, edge, shadow and sheen.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+// The one outline look: an edge with no fill, in every theme.
 
-import { token, type ViewStyle } from 'nsh';
+import type { ViewStyle } from 'nsh';
 
-import { control, terminal } from './theme';
+import { control } from './theme';
 
 /**
- * The resting paint of the standard outline control (`controls.button.outline`): its resolved face
- * (fill, shadow and sheen) under its whole edge, shared by Button and the Select outline trigger.
+ * The resting paint of an `outline` variant, shared by `Button`, `Toggle` and `Bubble`: the theme's
+ * edge (`controls.button.outline.edge`) round no fill and no shadow.
  */
-export function outlineFaceStyle(): ViewStyle {
-  const { face, style } = control('button').outline;
-  // The terminal shows no hover until the pointer is there: a soft `secondary` band, as a ghost
-  // control's, so the outline reads as pressable.
-  return { backgroundColor: terminal ? token('secondary') : face, ...style };
+export function outlineStyle(): ViewStyle {
+  return {
+    backgroundColor: 'transparent',
+    borderColor: control('button').outlineEdge,
+    boxShadow: 'none',
+  };
 }

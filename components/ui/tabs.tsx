@@ -1,6 +1,5 @@
 // Tabs: a pill track or underlined strip of tabs, its traveling indicator, panels and the
 // `TabTitle` a tab's label is drawn with.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, ViewRef, ViewStyle } from 'nsh';
 import {

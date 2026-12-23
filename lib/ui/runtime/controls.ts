@@ -1,9 +1,7 @@
 /**
  * The 19 control recipes, resolved from the active spec by a typed resolver per slot.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
-import type { ViewStyle } from 'nsh';
+import { platform, type ViewStyle } from 'nsh';
 
 import type {
   ColorExpr,
@@ -27,29 +25,39 @@ import {
   snapStroke,
   stroke,
 } from './metrics';
-import { activeSpec, cache, readMode, readTiered } from './state';
+import { activeSpec, cache, readMode, readTiered, terminal } from './state';
 import {
   compileSurfaceLayer,
-  controlFaceShadow,
-  type EdgeSides,
+  controlFace,
   faceColor,
   mergeSurfaceSpec,
   optionalEdgeShadow,
+  type PlatformMaterialProps,
   type ResolvedFace,
   type ResolvedSurface,
-  resolveEdge,
   resolveFaceExpr,
   resolveFill,
   resolveShadow,
-  surfaceShadow,
+  resolveSurface,
 } from './surfaces';
 
 /** The shadow a shade expression draws: a structural surface's, a control face's, or none. */
 function shadeShadow(shade: ShadeExpr): ViewStyle['boxShadow'] {
   if (shade === 'none') return undefined;
-  return typeof shade === 'string'
-    ? surfaceShadow(shade)
-    : controlFaceShadow(shade.face);
+  if (typeof shade !== 'string') return controlFace(shade.face).style.boxShadow;
+  if (shade === 'card' || shade === 'inset')
+    return resolveSurface({ role: shade }).style.boxShadow;
+  const layer =
+    shade === 'chrome'
+      ? 'chrome'
+      : shade === 'glass'
+        ? 'dock'
+        : shade === 'modal'
+          ? 'modal'
+          : shade === 'overlay'
+            ? 'toast'
+            : 'tooltip';
+  return resolveSurface({ layer, host: 'view' }).style.boxShadow;
 }
 
 /** A track as a component draws it: its parts, and the style that paints them. */
@@ -167,19 +175,12 @@ const RESOLVERS: ResolverMap = {
   button(c) {
     const b = c.button;
     const shadeStyle = shadeShadow(b.shade) ?? 'none';
-    const secFace = resolveFaceExpr(readMode(b.secondary.face));
-    const secEdge =
-      b.secondary.edge === 'none' ? null : resolveEdge(b.secondary.edge);
-    const outFace = resolveFaceExpr(readMode(b.outline.face));
-    const outEdge = resolveEdge(b.outline.edge) ?? {
-      borderColor: colors.border,
-    };
-    const edgeStyle = (e: { borderColor: string } & EdgeSides): ViewStyle => ({
-      ...e,
-    });
+    const secondaryFace =
+      resolveColor(readMode(b.secondary.face)) ?? colors.secondary;
+    const outlineEdge = resolveColor(readMode(b.outline.edge)) ?? colors.border;
     const pressFace = resolveFaceExpr(readMode(b.pressed.face));
-    const tintFace = resolveFaceExpr(readMode(b.tint.face));
-    const tintEdge = resolveColor(readMode(b.tint.edge)) ?? colors.primaryInk;
+    const tintFace = resolveFaceExpr(readMode(b.tinted.face));
+    const tintEdge = resolveColor(readMode(b.tinted.edge)) ?? colors.primaryInk;
     const desEdge =
       b.destructive.edge === 'none' ? null : resolveColor(b.destructive.edge);
     return {
@@ -194,7 +195,7 @@ const RESOLVERS: ResolverMap = {
         ink: resolveColor(b.pressed.ink) ?? colors.primaryForeground,
         face: pressFace,
       },
-      tint: {
+      tinted: {
         style: {
           ...(tintFace?.style ?? {}),
           borderColor: tintEdge,
@@ -204,27 +205,17 @@ const RESOLVERS: ResolverMap = {
       },
       secondary: {
         style: {
-          ...(secFace?.style ?? {}),
-          ...(secEdge ? edgeStyle(secEdge) : { borderColor: 'transparent' }),
-          boxShadow: shadeStyle,
+          backgroundColor: secondaryFace,
+          borderColor: 'transparent',
+          boxShadow: 'none',
         } satisfies ViewStyle,
-        face: secFace,
-        /**
-         * Its content's ink: the face's own where it is a surface (`surface(role).ink`), the pair the
-         * theme names where it fills with `secondary` itself, else the text's.
-         */
-        ink:
-          secFace?.ink ??
-          pairedInk(secFace?.color, 'secondary') ??
-          colors.foreground,
+        hover: resolveColor(readMode(b.secondary.hover)),
+        press: resolveColor(readMode(b.secondary.press)),
+        disabled: resolveColor(readMode(b.secondary.disabled)),
+        /** The pair the theme names where the face is `secondary` itself, else the text's. */
+        ink: pairedInk(secondaryFace, 'secondary') ?? colors.foreground,
       },
-      outline: {
-        face: outFace?.color ?? 'transparent',
-        resolvedFace: outFace,
-        edge: edgeStyle(outEdge),
-        style: { ...(outFace?.style ?? {}), ...edgeStyle(outEdge) },
-      },
-      outlineEdge: outEdge.borderColor,
+      outlineEdge,
       destructive: {
         edge: desEdge,
         style: {
@@ -492,6 +483,11 @@ const RESOLVERS: ResolverMap = {
     const selectedHoverColor =
       resolveColor(c.list.item.selectedHover) ?? selectedColor;
     const rowHeight = readTiered(c.list.item.rowHeight);
+    const systemSelected =
+      c.list.item.selectedMaterial === 'system' &&
+      platform.os === 'macos' &&
+      !terminal;
+    const selectedClass = `${paintClass(selected, 'bg', 'selected')} ${paintClass(c.list.item.selectedHover, 'bg', 'selected:hover')}`;
     const optionHighlight = c.list.option.highlight;
     const optionSolidInk = pairedInk(resolveColor(optionHighlight), 'primary');
     const optionBgCls = paintClass(optionHighlight, 'bg', 'focus');
@@ -505,8 +501,18 @@ const RESOLVERS: ResolverMap = {
         (withEdge && edgeCls ? `${edgeCls} ` : '') + bgCls,
       // `selected:` ranks below `hover:` in the variant order, so the chosen fill is restated under
       // the pointer: a chosen row takes `selectedHover`, a step above its resting selected fill.
-      selectedClass: `${paintClass(selected, 'bg', 'selected')} ${paintClass(c.list.item.selectedHover, 'bg', 'selected:hover')}`,
+      selectedClass,
       selectedFillClass: paintClass(selected, 'bg'),
+      selectedRow: systemSelected
+        ? {
+            class: '',
+            platformProps: {
+              macos: {
+                backdrop: { material: 'selection', blending: 'withinWindow' },
+              },
+            },
+          }
+        : { class: selectedClass, platformProps: {} },
       fillClass: paintClass(highlight, 'bg'),
       /**
        * The highlight's edge with no state prefix, for a component that composes its own variant
@@ -569,27 +575,25 @@ export interface ResolvedControlMap {
       readonly ink: string;
       readonly face: ResolvedFace | null;
     };
-    /** A `tint` toggle's wash while on: the style that paints it and the edge's colour. */
-    readonly tint: {
+    /** A `tinted` toggle's wash while on: the style that paints it and the edge's colour. */
+    readonly tinted: {
       readonly style: ViewStyle;
       readonly face: ResolvedFace | null;
       readonly edge: string;
     };
     readonly secondary: {
+      /** Its resting fill, with no edge and no shadow. */
       readonly style: ViewStyle;
-      /** Its content's ink: the face's own, the `secondary-foreground` pair, or the text's. */
+      /** Its fill under the pointer; `null` where `feedback`'s state layer lies over it instead. */
+      readonly hover: string | null;
+      /** Its fill while pressed; `null` where `feedback`'s state layer lies over it instead. */
+      readonly press: string | null;
+      /** Its disabled fill where the theme replaces the face; `null` takes the disabled surface's. */
+      readonly disabled: string | null;
+      /** Its content's ink: the `secondary-foreground` pair, or the text's. */
       readonly ink: string;
-      readonly face: ResolvedFace | null;
     };
-    /** The outline button's face colour (transparent where it draws none), full resolved face, its whole edge (bevel included), and its resting paint. */
-    readonly outline: {
-      readonly face: string;
-      readonly resolvedFace: ResolvedFace | null;
-      readonly edge: ViewStyle;
-      /** The resolved face's paint (fill, shadow, sheen) under the outline edge. */
-      readonly style: ViewStyle;
-    };
-    /** The outline edge's side color, for a rule or a frame drawn beside outline buttons. */
+    /** The outline control's edge, its only paint at rest; also a rule's or a frame's beside one. */
     readonly outlineEdge: string;
     readonly destructive: {
       readonly edge: string | null;
@@ -775,6 +779,15 @@ export interface ResolvedControlMap {
     readonly selected: string;
     /** The selected-under-pointer fill as a color, for an opaque face that layers it before showing. */
     readonly selectedHover: string;
+    /**
+     * How a chosen row whose own view the component draws shows it: `class` is `selectedClass`, or
+     * empty where the platform's selection material (`platformProps`, `selectedMaterial`) takes its
+     * place. A row that takes classes only (a table's) reads `selectedClass`.
+     */
+    readonly selectedRow: {
+      readonly class: string;
+      readonly platformProps: PlatformMaterialProps;
+    };
     /**
      * The ink the highlight's fill takes: `accent-foreground` where the theme fills with `accent`
      * itself, else the text's own ink (a tint or a wash of another colour names no pair).

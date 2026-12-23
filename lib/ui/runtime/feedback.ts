@@ -1,7 +1,5 @@
 /**
  * Hover, press, focus, disabled and passive feedback drawn from the theme's `feedback` values.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
 import type { ViewStyle } from 'nsh';
 import { reduceMotion } from 'nsh';
@@ -11,12 +9,7 @@ import { alpha, colors, resolveColor } from './colors';
 import { hitTarget } from './metrics';
 import { motion } from './motion';
 import { activeSpec, cache, terminal } from './state';
-import {
-  compileSurfaceLayer,
-  controlFace,
-  controlFaceShadow,
-  mergeSurfaceSpec,
-} from './surfaces';
+import { compileSurfaceLayer, controlFace, mergeSurfaceSpec } from './surfaces';
 
 function stateLayerColor(
   kind: 'hover' | 'pressed',
@@ -142,7 +135,7 @@ export const feedback = {
     if (p.overlay > 0) {
       shade = stateLayerStyle('pressed', o?.ink ?? 'foreground');
     } else if (intent === 'primary') {
-      const pressedBg = resolveColor(p.primary.background);
+      const pressedBg = resolveColor(p.primary.face);
       if (pressedBg !== null) {
         shade = {
           ...controlFace('primary').style,
@@ -150,7 +143,7 @@ export const feedback = {
           backgroundColor: pressedBg,
           backgroundImage: 'none',
           borderColor: 'transparent',
-          boxShadow: controlFaceShadow('primary') ?? 'none',
+          boxShadow: controlFace('primary').style.boxShadow ?? 'none',
         };
       } else {
         shade = { ...controlFace('primary').style, opacity: p.primary.opacity };
@@ -180,7 +173,7 @@ export const feedback = {
   pressedInk(intent: 'primary' | 'surface'): string {
     const p = activeSpec().feedback.press;
     if (intent === 'primary') {
-      return resolveColor(p.primary.foreground) ?? controlFace('primary').ink;
+      return resolveColor(p.primary.ink) ?? controlFace('primary').ink;
     }
     return compileSurfaceLayer(mergeSurfaceSpec(p.surface)).ink;
   },

@@ -16,7 +16,7 @@ export const apple = defineTheme({
   id: 'apple',
   label: 'Apple',
   accent: 'system',
-  window: { backdrop: 'sidebar' },
+  window: { backdrop: 'sidebar', parts: 'system' },
   extends: base,
   tokens: {
     radius: { modal: 16 },
@@ -95,7 +95,7 @@ export const apple = defineTheme({
   surfaces: {
     card: { shadow: null },
     chrome: {
-      material: { blur: 'regular' },
+      material: 'regular',
       light: {
         background: 'oklch(0.96257 0.00665 286.274)',
         border: 'oklch(0 0 0 / 0.1)',
@@ -113,20 +113,20 @@ export const apple = defineTheme({
       light: { background: 'oklch(0.96257 0.00665 286.274)' },
       dark: { background: 'oklch(0.29471 0.00718 285.951)' },
     },
-    // Reading panels (menus, popovers, dialogs, tooltips) draw the system material; where the ladder
-    // falls back to CSS they draw the preset derived from their blur tier.
+    // Reading panels (menus, popovers, dialogs, tooltips) name the system material; where the
+    // platform cannot draw it they use the role's own opaque surface.
     overlay: {
-      material: { blur: 'regular' },
+      material: 'regular',
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
     modal: {
-      material: { blur: 'thick' },
+      material: 'thick',
       light: { border: 'transparent' },
       dark: { background: 'popover', border: 'transparent' },
     },
     hint: {
-      material: { blur: 'regular' },
+      material: 'regular',
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
@@ -224,17 +224,24 @@ export const apple = defineTheme({
       },
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
       pressed: { face: 'primary', ink: 'primary-foreground' },
-      outline: {
-        face: { face: 'raised' },
-        edge: { color: 'foreground', alpha: 0.14 },
+      outline: { edge: { color: 'foreground', alpha: 0.14 } },
+      secondary: {
+        face: 'secondary',
+        // Opaque steps from the fill: a wash would read lighter than the rest fill on black.
+        hover: {
+          light: 'oklch(0.915 0.002 286.3)',
+          dark: 'oklch(0.375 0.007 286)',
+        },
+        press: {
+          light: 'oklch(0.87 0.002 286.3)',
+          dark: 'oklch(0.43 0.007 286)',
+        },
       },
-      secondary: { face: 'secondary', edge: 'none' },
       destructive: { edge: 'none' },
       shade: 'none',
     },
     badge: { corner: 'full', field: { corner: 'full' } },
     field: {
-      face: { dark: 'secondary' },
       // macOS search-field quaternary fill: black 5% light, white 10% dark; hover deepens a step.
       soft: {
         face: {
@@ -246,6 +253,8 @@ export const apple = defineTheme({
           dark: { color: 'foreground', alpha: 0.14 },
         },
       },
+      // In the dark the default field is the inherited `background`: a well under the card, as
+      // NSTextField draws it, so this edge is what tells it from the page.
       edge: {
         color: { light: 'border', dark: 'input' },
         bottom: { light: 'border', dark: 'input' },
@@ -309,7 +318,9 @@ export const apple = defineTheme({
     // The gallery's neutral state layers are inherited; an app that wants AppKit's emphasized accent
     // selection sets it on the row.
     list: {
-      // An AppKit menu's current row: the solid accent under white content.
+      // A selected row in a sidebar or list is AppKit's own selection material; popup rows keep
+      // the solid accent under white content.
+      item: { selectedMaterial: 'system' },
       option: { highlight: 'primary' },
     },
     // UISegmentedControl / NSSegmentedControl: the track is `tertiarySystemFill` (rgb 118 118 128 at
@@ -346,12 +357,12 @@ export const apple = defineTheme({
   },
   meta: {
     overview:
-      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and platform glass on the chrome, reading panels and glass layer: platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, and CSS blur or opaque fills elsewhere.',
+      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and platform glass on the chrome, reading panels and glass layer: platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, and opaque role surfaces elsewhere.',
     elevationNote:
-      'Apple glass is system first: `chrome`, `overlay` and `hint` use `regular` (CSS fallback `frosted`), `modal` uses `thick` (CSS fallback `satin`), and `glass` uses system `regular` with `glass: "regular"` (CSS fallback `liquid`). Native views draw no fill unless a tint is given, macOS chrome blends behind the window, and the CSS path draws the derived fallback preset. Motion uses snappy, smooth, and bouncy springs.',
+      'Apple glass names the shared material table: `chrome`, `overlay`, `hint` and `glass` use `regular` (with system glass on `chrome` and `glass`), and `modal` uses `thick`. Native views draw the system material without a CSS fallback; where the platform cannot draw it the role keeps its opaque surface, and macOS chrome blends behind the window. Motion uses snappy, smooth, and bouncy springs.',
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
-      'Spread `hostMaterial(surface(role)).props` on views that draw glass.',
+      'Spread `resolveSurface({ role }).platformProps` on views that draw glass.',
     ],
     donts: [
       'Do not replace Retina 0.5px hairlines with thick borders or circular corners.',

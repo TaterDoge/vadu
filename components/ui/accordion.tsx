@@ -1,6 +1,5 @@
 // An accordion: the parts. The disclosure row and panel it shares with a collapsible live in
 // `lib/disclosure`.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX } from 'nsh';
 import { context, split, View } from 'nsh';
@@ -78,7 +77,7 @@ export type AccordionTriggerProps = Omit<
   /** More room before the title (a child row under a section's title). */
   start?: number;
   /** The app's leading block before the title: its width plus the row's gap. */
-  leading?: ListRowOptions['leading'];
+  leadingWidth?: ListRowOptions['leadingWidth'];
 };
 
 /**
@@ -145,7 +144,7 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
   const [, rest] = split(props, [
     'children',
     'start',
-    'leading',
+    'leadingWidth',
     'class',
     'classList',
     'style',
@@ -158,7 +157,7 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
   const itemValue = AccordionItemValueContext();
   const look = disclosureTriggerLook({
     start: props.start,
-    leading: props.leading,
+    leadingWidth: props.leadingWidth,
     open: () =>
       accordion && itemValue != null
         ? accordion.value().includes(itemValue)

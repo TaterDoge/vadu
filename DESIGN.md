@@ -158,7 +158,7 @@ components:
     height: '{spacing.height.md}'
     padding: '{spacing.density.gap}'
   button-secondary:
-    backgroundColor: '{colors.light.secondary}'
+    backgroundColor: '#10131912'
     textColor: '{colors.light.foreground}'
     typography: '{typography.label}'
     rounded: '{rounded.control}'
@@ -250,7 +250,7 @@ NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04
 
 ## Elevation & Depth
 
-Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent frosted glass (`glass`).
+Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent glass (`glass`).
 
 ## Shapes
 
@@ -266,7 +266,7 @@ Voice & Content Strategy is intentionally omitted; copy and tone belong to the h
 
 ## Components
 
-Components read semantic `surface()`, `feedback`, `motion`, and `control()` primitives.
+Components read semantic `resolveSurface()`, `feedback`, `motion`, and `control()` primitives.
 
 ## Do's and Don'ts
 

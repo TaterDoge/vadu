@@ -1,6 +1,5 @@
 // The focus ring as classes, and the disabled looks, read once from the theme's `feedback`. The
 // ring itself, as a style, is the theme's (`feedback.focusRing`).
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { ViewStyle } from 'nsh';
 

@@ -32,10 +32,10 @@ import {
   controlHeight,
   font,
   metrics,
+  resolveSurface,
   rounded,
   shape,
   stroke,
-  surface,
   terminal,
 } from '../../lib/ui/theme';
 
@@ -807,7 +807,7 @@ function iconMedia(side: number): ViewStyle {
     ...rounded(shape.control),
     borderWidth: stroke.hairline,
     borderColor: colors.border,
-    backgroundColor: surface('inset').style.backgroundColor,
+    backgroundColor: resolveSurface({ role: 'inset' }).style.backgroundColor,
     userSelect: 'none',
   };
 }
@@ -822,7 +822,7 @@ function imageMedia(side: number): ViewStyle {
     justifyContent: 'center',
     overflow: 'hidden',
     ...rounded(shape.control),
-    backgroundColor: surface('inset').style.backgroundColor,
+    backgroundColor: resolveSurface({ role: 'inset' }).style.backgroundColor,
     userSelect: 'none',
   };
 }

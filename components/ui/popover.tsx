@@ -1,6 +1,5 @@
 // A popover: the parts first. Its panel's surface is `popoverSurface` in `lib/popup`, shared with
 // a hover card and a color picker.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type {
   JSX,
@@ -17,7 +16,7 @@ import {
   type PopoverProps as BasePopoverProps,
 } from 'nsh/base';
 
-import { layerMaterial } from '../../lib/ui/layer';
+import { popupHost } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
   PopIn,
@@ -33,7 +32,7 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { control, rounded } from '../../lib/ui/theme';
+import { control, resolveSurface, rounded } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 import {
   type ButtonProps,
@@ -231,8 +230,18 @@ export function PopoverContent(props: PopoverContentProps) {
       onOpen={ctx.onOpen}
       onClose={ctx.onClose}
       onCancel={ctx.onCancel}
-      popupMacos={props.popupMacos ?? layerMaterial('popover').popupMacos}
-      popupWindows={props.popupWindows ?? layerMaterial('popover').popupWindows}
+      popupMacos={
+        props.popupMacos ??
+        popupHost(
+          resolveSurface({ layer: 'popover', host: 'popup', part: 'popover' }),
+        ).popupMacos
+      }
+      popupWindows={
+        props.popupWindows ??
+        popupHost(
+          resolveSurface({ layer: 'popover', host: 'popup', part: 'popover' }),
+        ).popupWindows
+      }
       popupStyle={{
         ...rounded(control('popup').corner),
         ...popInStyles(side()).style,

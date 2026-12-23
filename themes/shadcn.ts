@@ -129,8 +129,13 @@ export const shadcn = defineTheme({
     },
     button: {
       pressed: { face: 'accent' },
-      // shadcn's secondary is a borderless `bg-secondary shadow-xs`.
-      secondary: { edge: 'none' },
+      // shadcn's secondary is `bg-secondary`. Its `hover:bg-secondary/80` is under 1% of lightness on
+      // the page, so the hover takes a visible step instead.
+      secondary: {
+        face: 'secondary',
+        hover: { light: 'oklch(0.943 0 0)', dark: 'oklch(0.31 0 0)' },
+        press: { light: 'border', dark: 'oklch(0.34846 0 0)' },
+      },
       destructive: { edge: 'none' },
     },
     badge: { corner: 'full', field: { corner: 6 } },

@@ -1,5 +1,4 @@
 // Resizable panels: the group, the panel, and the handles the group paints.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { ViewStyle } from 'nsh';
 import { split } from 'nsh';
@@ -9,6 +8,7 @@ import {
   type ResizablePanelGroupProps as BaseGroupProps,
   type ResizablePanelProps as BasePanelProps,
 } from 'nsh/base';
+import { t } from 'nsh/i18n';
 
 import { focusRingClass } from '../../lib/ui/feedback';
 import { joinClass, lookClasses } from '../../lib/ui/look';
@@ -41,7 +41,7 @@ export function ResizablePanelGroup(props: ResizablePanelGroupProps) {
       {...rest}
       axis={props.axis}
       handleAccessibilityLabel={
-        props.handleAccessibilityLabel ?? RESIZE_HANDLE_LABEL
+        props.handleAccessibilityLabel ?? t('ui.resizable.handle')
       }
       class={props.class}
       style={props.style}
@@ -94,9 +94,6 @@ export function dividerLine(thickness: 'width' | 'height' | 'flexBasis'): {
   } as ViewStyle);
   return { class: look.class, style: look.rest ?? {} };
 }
-
-/** What a resize handle announces when its group is given no label of its own. */
-export const RESIZE_HANDLE_LABEL = 'Resize';
 
 // Private helpers & looks
 

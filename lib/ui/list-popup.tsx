@@ -1,5 +1,4 @@
 // Shared list looks: popup, rows, search, chevron, clear — used by select, combobox, calendar, date-picker.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { Text, View } from 'nsh';
@@ -14,7 +13,7 @@ import {
 } from './feedback';
 import { type FieldSize, fieldSize } from './field-look';
 import { Check, ChevronRight, Icon, X } from './icons';
-import { layerMaterial } from './layer';
+import { popupHost } from './layer';
 import {
   inkClass,
   joinClass,
@@ -42,6 +41,7 @@ import {
   control,
   cornerCurve,
   font,
+  resolveSurface,
   rounded,
   shape,
   stroke,
@@ -82,7 +82,9 @@ export function listPopup(o?: ListboxPopupOptions): ViewStyle {
       ...popInStyles().style,
     };
   }
-  const modal = layerMaterial('modal').style;
+  const modal = popupHost(
+    resolveSurface({ layer: 'modal', host: 'popup' }),
+  ).style;
   return {
     ...modal,
     borderTopWidth: surfaceBorderWidth(modal.borderColor as string | undefined),
@@ -134,8 +136,11 @@ const optionBase = (o?: ListboxPopupOptions) =>
  */
 /** The material of a list popup: the popup on a pointer, the sheet's modal surface on touch. */
 export function listPopupMaterial(o?: ListboxPopupOptions) {
-  return layerMaterial(
-    menuPresentsPopup(o?.presentation) ? 'popover' : 'modal',
+  return popupHost(
+    resolveSurface({
+      layer: menuPresentsPopup(o?.presentation) ? 'popover' : 'modal',
+      host: 'popup',
+    }),
   );
 }
 /**
@@ -238,8 +243,8 @@ interface ClearButtonOptions {
 }
 
 /**
- * A clear button's look (spread it with `cleanable` and the app's
- * `clearButtonAccessibilityLabel`): a round target lit under the pointer, an
+ * A clear button's look (spread it with `cleanable`; its name is the app's
+ * `clearButtonAccessibilityLabel`, else `ui.clear`): a round target lit under the pointer, an
  * × in the muted color (a terminal's text ×, set after the value).
  */
 export function clearButtonLook(o?: ClearButtonOptions) {
@@ -275,7 +280,7 @@ export function clearButtonLook(o?: ClearButtonOptions) {
 
 /**
  * A row's content (`renderItem`): the title with its chosen mark (`group-selected:`), without a
- * weight change; `lead` before it (a flag, a dot, a face, an icon), `detail` under it, `note`
+ * weight change; `leading` before it (a flag, a dot, a face, an icon), `description` under it, `note`
  * after it. The least height and the chosen mark come from `controls.list.item` the theme's
  * `rowHeight` and `selectedMark` — so a theme can use a leading pill and its own pointer height
  * without components branching on the trigger's look.
@@ -283,8 +288,8 @@ export function clearButtonLook(o?: ClearButtonOptions) {
 export function OptionRow(props: {
   item: SelectEntry;
   note?: string;
-  lead?: JSX.Element;
-  detail?: string;
+  leading?: JSX.Element;
+  description?: string;
 }) {
   const list = control('list');
   return (
@@ -294,13 +299,13 @@ export function OptionRow(props: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        minHeight: list.rowHeight[props.detail ? 'detail' : 'title'],
+        minHeight: list.rowHeight[props.description ? 'detail' : 'title'],
         paddingVertical: rowVerticalPad(),
         // With the popup's inset, the trigger's text inset (`triggerPadding`): a select's chosen row lies over the trigger, title on title.
         paddingHorizontal: itemSpacing.pad,
       }}
     >
-      {props.lead}
+      {props.leading}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           class={weightClass(font.weight('body'))}
@@ -308,7 +313,7 @@ export function OptionRow(props: {
         >
           {props.item.title}
         </Text>
-        <If when={props.detail}>
+        <If when={props.description}>
           <Text
             class={joinClass('text-muted-foreground', currentRowInk('color'))}
             style={{
@@ -316,7 +321,7 @@ export function OptionRow(props: {
               fontSize: font.size('detail'),
             }}
           >
-            {props.detail}
+            {props.description}
           </Text>
         </If>
       </View>

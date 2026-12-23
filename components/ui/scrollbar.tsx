@@ -1,5 +1,4 @@
 // Scrollbar: `scrollbarTheme` and the `Scrollbar` that wears it.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import { platform, reduceMotion, split } from 'nsh';
 import {

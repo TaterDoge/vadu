@@ -1,5 +1,4 @@
 // A checkbox: the look (`checkboxLook` and its companions) and the `Checkbox` that wears it.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewProps, ViewRef, ViewStyle } from 'nsh';
 import { cleanup, context, reduceMotion, signal, split, View } from 'nsh';
@@ -11,12 +10,14 @@ import {
 import {
   CheckboxMark,
   type CheckboxMarkKind,
+  CHOICE_LABEL,
   choiceDims,
   choiceFaceStyle,
   choiceHitSlop,
   choiceInvalidFocus,
   choiceLook,
   type ChoiceOptions,
+  choiceRow,
   choiceScales,
   choiceSink,
   type ChoiceSize,
@@ -397,7 +398,7 @@ export function Checkbox(props: CheckboxProps) {
           props.class,
         )}
         style={[
-          tile() ? card.style : null,
+          tile() ? card.style : choiceRow(),
           tile() ? TILE_ROW : null,
           props.style ?? null,
         ]}
@@ -426,7 +427,7 @@ export function Checkbox(props: CheckboxProps) {
         }
       >
         {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-        <AsText>{readKids()}</AsText>
+        <AsText style={CHOICE_LABEL}>{readKids()}</AsText>
       </BaseCheckbox>
     </RowLeadingContext.Provider>
   );

@@ -1,5 +1,4 @@
 // A slider: `Slider`, wearing the private `sliderLook`, with `sliderFill` for a run of your own.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { TextStyle, ViewStyle } from 'nsh';
 import { context, effect, signal, split, Text, View } from 'nsh';

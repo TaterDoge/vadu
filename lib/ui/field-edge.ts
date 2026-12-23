@@ -1,6 +1,5 @@
 // How a field's edge draws: its corners, the lines it draws at rest and with the keys, the tone
 // that lights it and the focus ring around it.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { ViewStyle } from 'nsh';
 

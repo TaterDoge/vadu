@@ -1,6 +1,5 @@
 // One geometry reader for parts measured by hand: a box's size and page position as signals, with
 // a write only when the value changes and one read of a view for presses.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { Signal, ViewRef } from 'nsh';
 import { signal } from 'nsh';

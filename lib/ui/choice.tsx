@@ -1,5 +1,4 @@
 // What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { ViewStyle } from 'nsh';
 import { reduceMotion, View } from 'nsh';
@@ -14,11 +13,11 @@ import {
   pressSink,
   Swap,
 } from './motion';
+import { controlSize } from './sizes';
 import {
   colors,
   control,
   controlFace,
-  controlFaceShadow,
   feedback,
   metrics,
   motion,
@@ -43,6 +42,17 @@ export const choiceLook = (): ChoiceLook => control('choice');
 
 /** A choice's variants: `default` a box or ring beside the label, `tile` the whole surface the control. */
 export type ChoiceVariant = 'default' | 'tile';
+
+/** The row of a box, a ring or a switch's track and its label: beside each other, the label's room what is left. An
+ * app's `style` (a `listRow`, a column) goes over it. */
+export const choiceRow = (): ViewStyle => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: controlSize.gap,
+});
+
+/** A string label in `choiceRow`: it takes the room left and wraps, rather than run past the row. */
+export const CHOICE_LABEL: ViewStyle = { flexShrink: 1, minWidth: 0 };
 
 /**
  * The fill of a box or ring that is off, as the theme's `choice.*` slots state it: a face where it
@@ -263,7 +273,7 @@ export function choiceTileLook(
             ? colors.primaryInk
             : colors.border,
       backgroundColor: on ? tints.primary : colors.secondary,
-      boxShadow: on ? 'none' : controlFaceShadow('raised'),
+      boxShadow: on ? 'none' : controlFace('raised').style.boxShadow,
       // motion: box-shadow is elevation, and the platform's indicator glide is a spring;
       // reduced motion falls back to an instant change.
       transitionProperty: reduceMotion()

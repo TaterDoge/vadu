@@ -1,6 +1,5 @@
 // What a list's rows look like: a row that is a control, its label and detail, and the hairline
 // between rows, whose hover fill bleeds past the content.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
 import {
@@ -90,7 +89,7 @@ export interface ListRowOptions {
   start?: number;
   /** The app's own leading block before the row's text: its width plus the row's gap. The row's
    * content still lays it out; `RowDivider` uses it to start at the text. */
-  leading?: Live<number | undefined>;
+  leadingWidth?: Live<number | undefined>;
   /** No hover; dimmed to 50% (`disabledClass`). Pass the same value to the control's `disabled`. */
   disabled?: Live<boolean | undefined>;
   /** More style (`flexDirection: "row-reverse"` for a switch at the trailing edge, `alignItems`), over the row's. */
@@ -127,7 +126,7 @@ interface ListRowLook {
 /**
  * Each row look's options, kept off the look itself: a look is spread onto the row's element, so
  * a field on it would reach the host as an unknown prop. `RowDivider` reads `start` and
- * `leading` here.
+ * `leadingWidth` here.
  */
 const rowOptions = new WeakMap<ListRowLook, ListRowOptions>();
 
@@ -383,7 +382,7 @@ export function itemSeparatorEnd(): number {
 
 /**
  * The hairline above a `listRow`: hidden while the row or the row above it is lit. Its left end
- * starts where the row's text starts (past its bleed, `start`, the app's `leading` block and any
+ * starts where the row's text starts (past its bleed, `start`, the app's `leadingWidth` block and any
  * marker the control draws); the right end keeps the row's bleed.
  */
 export function RowDivider(props: {
@@ -425,7 +424,7 @@ export function RowDivider(props: {
           start:
             ROW_BLEED +
             (options()?.start ?? 0) +
-            (read(options()?.leading) ?? 0) +
+            (read(options()?.leadingWidth) ?? 0) +
             builtInLeading(),
           end: ROW_BLEED,
           height: stroke.hairline,
@@ -488,15 +487,15 @@ function rowLabelLook(): {
  * beside a control. Its ink is the row's, inherited: a row states it (`listRow`'s
  * `text-foreground`, and the accent pair under the pointer), so the label follows the fill it lies on.
  */
-export function RowLabel(props: { label: string; detail?: string }) {
+export function RowLabel(props: { label: string; description?: string }) {
   const look = rowLabelLook();
   return (
     <View style={look.column}>
       <Text style={look.label}>{props.label}</Text>
-      <If when={props.detail}>
+      <If when={props.description}>
         {/* It wraps rather than lose its end to `…`. */}
         <Text class={inkClass(colors.mutedForeground)} style={look.detail}>
-          {props.detail}
+          {props.description}
         </Text>
       </If>
     </View>

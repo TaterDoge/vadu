@@ -1,6 +1,5 @@
 // A select: the trigger's look (`pickerLook`, `Picker`) and the parts of the list (`Select`,
 // `SelectTrigger`, `SelectContent`), which wear the shared popup list look.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type {
   AccessibilityState,
@@ -98,8 +97,8 @@ import {
   control,
   feedback,
   motion,
+  resolveSurface,
   stroke,
-  surfaceShadow,
   terminal,
   TERMINAL_COLUMN,
 } from '../../lib/ui/theme';
@@ -196,7 +195,7 @@ export type SelectTriggerProps = {
    * an image source, such as a set's SVG `data:` URI. */
   icon?: IconSource;
   /** Content before the title (a flag, a status's dot). */
-  lead?: JSX.Element;
+  leading?: JSX.Element;
   /** Edged in the danger tone. A wrapping `Field` is invalid too.
    * @default false
    */
@@ -250,13 +249,13 @@ export type SelectItemProps = {
   children?: string;
 };
 
-/** A section of items under `SelectLabel`'s name (the list's header). */
+/** A section of items under `SelectGroupLabel`'s name (the list's header). */
 export type SelectGroupProps = {
   children?: JSX.Element;
 };
 
 /** A section's name. It draws nothing itself: the list's header shows it. */
-export type SelectLabelProps = {
+export type SelectGroupLabelProps = {
   children?: string;
 };
 
@@ -343,7 +342,7 @@ export function SelectTrigger(props: SelectTriggerProps) {
         props.clearSpace ?? (ctx.root.cleanable && ctx.value() != null)
       }
       icon={props.icon}
-      lead={props.lead}
+      leading={props.leading}
       variant={props.variant}
       chevron={props.chevron}
       size={props.size}
@@ -452,6 +451,9 @@ export function SelectContent(props: SelectContentProps) {
           props.clearButtonStyle ?? null,
         ]}
         clearButton={props.clearButton ?? clear.clearButton}
+        clearButtonAccessibilityLabel={
+          props.clearButtonAccessibilityLabel ?? t('ui.clear')
+        }
         placeholder={ctx.prompt()}
         trigger={triggerOf(ctx)}
         // The list opens on its side of the trigger and never hides it, on every desktop alike
@@ -497,11 +499,11 @@ export function SelectContent(props: SelectContentProps) {
 }
 
 /**
- * A section of a list: its items take `SelectLabel`'s name as their group.
+ * A section of a list: its items take `SelectGroupLabel`'s name as their group.
  *
  * The children sit in a `View` because of an nsh web-target bug: a `context()` provider loses
  * its value for children that reach it through a nested array (items from a `.map()` beside the
- * `SelectLabel`), while a real element between the provider and the array keeps the scope. A
+ * `SelectGroupLabel`), while a real element between the provider and the array keeps the scope. A
  * `View` draws nothing here (labels and items do not draw) and an empty box takes no height.
  */
 export function SelectGroup(props: SelectGroupProps) {
@@ -516,7 +518,7 @@ export function SelectGroup(props: SelectGroupProps) {
 }
 
 /** A section's name: the list's header. It draws nothing itself. */
-export function SelectLabel(props: SelectLabelProps) {
+export function SelectGroupLabel(props: SelectGroupLabelProps) {
   const group = SelectGroupContext();
   effect(() => {
     // children-lint: a string for the group's rows, never drawn; re-read when it changes.
@@ -566,17 +568,17 @@ export type SelectOptionProps = {
   /** A trailing note (a count, a shortcut), in the note's type and color. */
   note?: string;
   /** Drawn before the title: a flag, a dot, a face, an `Icon`. */
-  lead?: JSX.Element;
+  leading?: JSX.Element;
   /** A second line under the title, the row taller for it. */
-  detail?: string;
+  description?: string;
 };
 
 /**
  * A row of the list, as `renderItem` draws it by default: the title with a check while chosen
- * (`group-selected:`), `lead` before it, `detail` under it and `note` after it.
+ * (`group-selected:`), `leading` before it, `description` under it and `note` after it.
  *
  * ```tsx
- * <SelectContent items={items} renderItem={(item) => <SelectOption item={item} detail={places[item.value]} />} />
+ * <SelectContent items={items} renderItem={(item) => <SelectOption item={item} description={places[item.value]} />} />
  * ```
  */
 export function SelectOption(props: SelectOptionProps) {
@@ -584,20 +586,20 @@ export function SelectOption(props: SelectOptionProps) {
     <OptionRow
       item={props.item}
       note={props.note}
-      lead={props.lead}
-      detail={props.detail}
+      leading={props.leading}
+      description={props.description}
     />
   );
 }
 
-/** The props of `SelectGroupLabel`. */
-export type SelectGroupLabelProps = {
-  /** The group the list hands `renderGroup`, named as `SelectLabel` named it. */
+/** The props of `SelectGroupHeader`. */
+export type SelectGroupHeaderProps = {
+  /** The group the list hands `renderGroup`, named as `SelectGroupLabel` named it. */
   group: SelectGroup;
 };
 
 /** A group's header, as `renderGroup` draws it by default. */
-export function SelectGroupLabel(props: SelectGroupLabelProps) {
+export function SelectGroupHeader(props: SelectGroupHeaderProps) {
   return <ListPopupHeader group={props.group} />;
 }
 
@@ -630,7 +632,7 @@ export interface PickerProps {
   /** An icon before the title, in the muted color (none in the terminal): a lucide `IconNode`, or
    * an image source, such as a set's SVG `data:` URI. */
   icon?: IconSource;
-  lead?: JSX.Element;
+  leading?: JSX.Element;
   /** The chevron at the end (the default); a date picker's trigger has none, its calendar says what opens. */
   chevron?: boolean;
   /** The trigger's step: `sm`, `md` or `lg`, matching a `Button` of the same size. */
@@ -660,7 +662,7 @@ export interface PickerProps {
 
 /**
  * A trigger (`Select`'s or `DatePicker`'s `trigger`): `pickerLook` with the
- * title (muted while it is a placeholder) and the chevron; `icon` and `lead`
+ * title (muted while it is a placeholder) and the chevron; `icon` and `leading`
  * go before the title (a calendar; a flag, a status's dot, faces). The
  * terminal's select draws its own `▾`.
  */
@@ -704,7 +706,7 @@ export function Picker(props: PickerProps) {
           tint={colors.mutedForeground}
         />
       </If>
-      {props.lead}
+      {props.leading}
       <Text
         style={{
           flex: 1,
@@ -782,7 +784,10 @@ function selectSearchLook() {
         marginBottom: 6,
         backgroundColor: field.face,
         ...fieldEdgeWidths(field),
-        ...fieldRestEdge(field, surfaceShadow('inset')),
+        ...fieldRestEdge(
+          field,
+          resolveSurface({ role: 'inset' }).style.boxShadow,
+        ),
         ...fieldCorners(field),
       };
     },

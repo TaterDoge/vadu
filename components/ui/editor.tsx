@@ -26,14 +26,7 @@ import {
 } from '../../lib/ui/look';
 import { tabularNumerals } from '../../lib/ui/numerals';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
-import { hostMaterial } from '../../lib/ui/surface';
-import {
-  control,
-  font,
-  layerSurfaceBody,
-  rounded,
-  surfaceShadow,
-} from '../../lib/ui/theme';
+import { control, font, resolveSurface, rounded } from '../../lib/ui/theme';
 import {
   InputGroup,
   InputGroupAddon,
@@ -201,7 +194,8 @@ export function EditorFindBar(props: EditorFindBarProps) {
       ? matchLabel(search(), props.result)
       : t('ui.editor.replaced', { count: replaces });
   };
-  const material = hostMaterial(layerSurfaceBody('toast'));
+  const look = resolveSurface({ layer: 'toast', elevation: false });
+  const material = { style: look.materialStyle, props: look.platformProps };
   return (
     <View
       {...material.props}
@@ -393,7 +387,7 @@ function editorFrame(): { class: string; style: ViewStyle } {
   const look = lookClasses({
     ...(field.face ? { backgroundColor: field.face } : {}),
     ...fieldEdgeWidths(field),
-    ...fieldRestEdge(field, surfaceShadow('inset')),
+    ...fieldRestEdge(field, resolveSurface({ role: 'inset' }).style.boxShadow),
     ...fieldCorners(field),
   });
   return { class: look.class, style: look.rest ?? {} };

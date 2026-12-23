@@ -1,7 +1,6 @@
 // A toggle: the `Toggle` and its look (`toggleLook`, `toggleSizes`), the label and glyph
 // helpers it shares with apps (`toggleLabel`, `toggleGlyph`), and `ToggleGroup`, a row or column of
-// them on the inset track (`toolbarTrack` in `lib/surface.tsx`).
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+// them on the inset track (`toolbarTrack` in `lib/surface-look.tsx`).
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
 import { context, split, Text } from 'nsh';
@@ -23,6 +22,7 @@ import {
   weightClass,
 } from '../../lib/ui/look';
 import { buttonStateTransition, pressSink } from '../../lib/ui/motion';
+import { outlineStyle } from '../../lib/ui/outline-look';
 import {
   pressStretch,
   PressStretchContent,
@@ -35,7 +35,7 @@ import {
   type ChangeDetails,
   createControllable,
 } from '../../lib/ui/state';
-import { toolbarTrack } from '../../lib/ui/surface';
+import { toolbarTrack } from '../../lib/ui/surface-look';
 import {
   buttonCorner,
   colors,
@@ -57,17 +57,18 @@ import { type Live, pointer, read } from '../../lib/ui/utils';
  * and over it). */
 export type ToggleSize = 'sm' | 'md' | 'lg';
 
-/** A toggle's variants: `default` bare while off, `outline` on a field's edge while off, `tinted` a
- * field's edge while off and a wash of the theme's chosen tint while on (a reaction chip). */
-export type ToggleVariant = 'default' | 'outline' | 'tinted';
+/** A toggle's variants: `ghost` (the default) has no fill and no edge while off, `outline` on a
+ * field's edge while off, `tinted` a field's edge while off and a wash of the theme's chosen tint
+ * while on (a reaction chip). */
+export type ToggleVariant = 'ghost' | 'outline' | 'tinted';
 
 /** Options of `toggleLook`, `toggleLabel` and `toggleGlyph` (the same object for all three). */
 export interface ToggleLookOptions {
-  /** Default `default`. */
+  /** Default `md`. */
   size?: Live<ToggleSize | undefined>;
-  /** `default`: bare while off, a toolbar's tool. `outline`: on a field's
+  /** Default `ghost`: no fill and no edge while off, a toolbar's tool. `outline`: on a field's
    * edge while off, a toggle standing on its own among buttons. `tinted`: on
-   * that edge while off, a wash of the theme's tint (`button.tint`) while
+   * that edge while off, a wash of the theme's tint (`button.tinted`) while
    * on, its label's ink the same in both states. */
   variant?: ToggleVariant;
   /** The pressed state's semantic tone: its filled state takes the tone's
@@ -109,9 +110,9 @@ export type ToggleProps = Omit<BaseToggleProps, 'children' | 'onChange'> & {
    * @default false
    */
   defaultPressed?: boolean;
-  /** Default `default`: bare while off. `outline`: on a field's edge while off.
+  /** Default `ghost`: no fill and no edge while off. `outline`: on a field's edge while off.
    * `tinted`: on that edge while off, a wash of the theme's tint while on.
-   * @default "default"
+   * @default "ghost"
    */
   variant?: ToggleVariant;
   /** Default `md`.
@@ -468,12 +469,12 @@ export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
 /**
  * A toggle's props: its classes and its states. A square the theme's middle height across (`sm`
  * and `lg` its steps under and over), padded at its sides when it carries text, its corners a
- * quarter of its side; a hit slop makes a touch target 44 points. Off, a default toggle is bare
- * and an `outline` or a `tinted` sits on a field's edge; on (`aria-pressed:`), a default toggle
+ * quarter of its side; a hit slop makes a touch target 44 points. Off, a `ghost` toggle has no fill
+ * and no edge and an `outline` or a `tinted` sits on a field's edge; on (`aria-pressed:`), a `ghost` toggle
  * takes the chosen ground (`control("button").pressed.style`, the accent unless a theme says
  * otherwise) and its ink (`control("button").pressed.ink`), a fill that stands off its surface in both appearances,
  * further than the hover's whisper of the text color. A `tinted` instead takes a wash of the
- * theme's tint (`control("button").tint.style`, the `primary` at two alpha shares) and keeps
+ * theme's tint (`control("button").tinted.style`, the `primary` at two alpha shares) and keeps
  * the text's ink in both states, so a colour emoji in its label stays a picture; its glyph takes
  * the `primary` while on. Pressed it sinks by `press.compactScale`
  * (none with reduced motion). Keyboard focus: `feedback.focusRing()`. Disabled: the
@@ -522,10 +523,7 @@ function toggleLook(o?: ToggleLookOptions) {
         ...rounded(buttonCorner(read(o?.size) ?? 'md')),
         borderWidth: stroke.control,
         ...(outline || tinted
-          ? {
-              borderColor: control('button').outlineEdge,
-              backgroundColor: 'transparent',
-            }
+          ? outlineStyle()
           : { borderColor: 'transparent' }),
       };
       const classes: (string | undefined)[] = [lookClasses(face).class];
@@ -650,12 +648,12 @@ export function toggleGlyph(
 
 // Private helpers
 
-/** The ground a toggle wears while on: the chosen tone's tint, a tinted variant's wash (`button.tint`), or the chosen ground (`button.pressed`), as the style that paints it. */
+/** The ground a toggle wears while on: the chosen tone's tint, a tinted variant's wash (`button.tinted`), or the chosen ground (`button.pressed`), as the style that paints it. */
 function onFill(o?: ToggleLookOptions): ViewStyle {
   const tone = read(o?.tone);
   if (tone)
     return { backgroundColor: toneTint(tone), borderColor: 'transparent' };
-  if (o?.variant === 'tinted') return { ...control('button').tint.style };
+  if (o?.variant === 'tinted') return { ...control('button').tinted.style };
   return { borderColor: 'transparent', ...control('button').pressed.style };
 }
 

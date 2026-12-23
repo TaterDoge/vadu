@@ -1,22 +1,22 @@
 // The popup families' one surface and the motion they come in with: menus, popovers, a select's
 // list, and the mark of a checkable menu item and the scrim behind what is modal.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { horizontalSizeClass, platform, reduceMotion, View } from 'nsh';
 
 import { currentRowInk } from './feedback';
 import { CheckMark } from './icons';
-import { layerFrameLook, layerMaterial } from './layer';
+import { popupContentLook, popupHost } from './layer';
 import { joinClass, lookClasses } from './look';
 import { motionClass, presetFrameStyles } from './motion';
-import { SurfaceFrame } from './surface';
+import { SurfaceFrame } from './surface-look';
 import {
   colors,
   control,
   font,
   metrics,
   motion,
+  resolveSurface,
   rounded,
   shape,
   stroke,
@@ -127,6 +127,8 @@ interface PopupSurfaceOptions {
    * palette laid inline on a page, whose shadow belongs to the container that floats it.
    */
   readonly elevation?: boolean;
+  /** The named part of the popover layer; defaults to `"menu"`. */
+  readonly part?: 'menu' | 'popover';
 }
 
 /**
@@ -137,11 +139,18 @@ interface PopupSurfaceOptions {
  * box there is its line or its fill. `{ elevation: false }` leaves the shadow
  * and Android elevation to the container that floats it.
  *
- * Style only: callers that float a host reading `layerMaterial("popover")` pass
+ * Style only: callers that float a host reading `popupHost(resolveSurface(...))` pass
  * its style and spread its platform props separately; inline hosts take this style.
  */
 export function popupSurface(o?: PopupSurfaceOptions): ViewStyle {
-  const overlay = layerMaterial('popover', o).style;
+  const overlay = popupHost(
+    resolveSurface({
+      layer: 'popover',
+      host: 'popup',
+      ...(o?.part === undefined ? {} : { part: o.part }),
+      ...(o?.elevation === false ? { elevation: false } : {}),
+    }),
+  ).style;
   // A terminal draws a popup as its line alone, over no fill of its own.
   if (terminal) {
     return {
@@ -169,7 +178,7 @@ interface PopoverSurfaceOptions {
 
 /**
  * A popover's surface (`PopoverContent`'s and `HoverCardContent`'s panel, and a color picker's):
- * the popup surface every menu shares (`popupSurface`: `layerMaterial("popover")`'s fill, edge and soft
+ * the popup surface every menu shares (`popupSurface`: the popover layer's fill, edge and soft
  * shadow, 10-point corners), 14 points of padding with a pointer and 16 on a touch screen, its
  * rows 12 apart; `compact` narrows it to 12 and 4.
  */
@@ -181,7 +190,7 @@ export function popoverSurface(o?: PopoverSurfaceOptions): ViewStyle {
       ? { padding: 12, gap: 4 }
       : // density: a popover's 14-point padding with a pointer, 16 on touch, over NSH Gallery's 12-point rows.
         { padding: platform.desktop ? 14 : 16, gap: 12 };
-  return { ...popupSurface(), ...room, width: o?.width };
+  return { ...popupSurface({ part: 'popover' }), ...room, width: o?.width };
 }
 
 /**
@@ -317,15 +326,17 @@ export function PopIn(props: {
   testID?: string;
   children: JSX.Element;
 }) {
-  const base = lookClasses(popupSurface());
   // The frame follows the popup host's overlay surface across theme switches.
   return (
     <SurfaceFrame
-      look={layerFrameLook('popover')}
+      look={popupContentLook(
+        resolveSurface({ layer: 'popover', host: 'popup', part: 'popover' }),
+      )}
+      skin={popupSurface({ part: 'popover' })}
       testID={props.testID}
-      class={joinClass(base.class, props.class)}
+      class={props.class}
       classList={props.classList}
-      style={[base.rest, props.style ?? null]}
+      style={props.style}
     >
       {props.children}
     </SurfaceFrame>

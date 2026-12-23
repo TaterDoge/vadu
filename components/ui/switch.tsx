@@ -1,5 +1,4 @@
 // A switch: the look (`switchLook`) and the `Switch` that wears it.
-// Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { reduceMotion, split, View } from 'nsh';
@@ -8,7 +7,11 @@ import {
   type SwitchProps as BaseSwitchProps,
 } from 'nsh/base';
 
-import { choiceInvalidFocus } from '../../lib/ui/choice';
+import {
+  CHOICE_LABEL,
+  choiceInvalidFocus,
+  choiceRow,
+} from '../../lib/ui/choice';
 import { disabledFadeClass } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
@@ -26,12 +29,11 @@ import {
   colors,
   control,
   controlFace,
-  controlFaceShadow,
   feedback,
   hitTarget,
   motion,
+  resolveSurface,
   stroke,
-  surfaceShadow,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_ROW,
@@ -99,6 +101,7 @@ export function Switch(props: SwitchProps) {
   const [, rest] = split(props, [
     'id',
     'class',
+    'style',
     'size',
     'invalid',
     'checked',
@@ -176,6 +179,7 @@ export function Switch(props: SwitchProps) {
                 .join(' '),
               props.class,
             )}
+            style={[alone ? null : choiceRow(), props.style ?? null]}
             thumb={
               <View class={look.thumbXClass} style={look.thumbXStyle}>
                 <View
@@ -202,7 +206,7 @@ export function Switch(props: SwitchProps) {
             thumbClass={look.thumbClass}
             thumbStyle={look.thumbStyle}
           >
-            {alone ? null : <AsText>{kids}</AsText>}
+            {alone ? null : <AsText style={CHOICE_LABEL}>{kids}</AsText>}
           </BaseSwitch>
         );
       })()}
@@ -524,8 +528,8 @@ function switchLook(
         boxShadow: offSurface
           ? 'none'
           : checked
-            ? controlFaceShadow('primary')
-            : surfaceShadow('inset'),
+            ? controlFace('primary').style.boxShadow
+            : resolveSurface({ role: 'inset' }).style.boxShadow,
         // motion: box-shadow is elevation and eases with the track's fill and edge.
         transitionProperty: reduceMotion()
           ? 'none'

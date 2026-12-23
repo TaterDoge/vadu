@@ -1,7 +1,5 @@
 /**
  * Shape, type, stroke and dimension metrics read from the active spec and `theme.json`.
- *
- * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
 import { pixelRatio, type TextStyle, type ViewStyle } from 'nsh';
 

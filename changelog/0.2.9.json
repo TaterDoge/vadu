@@ -1,0 +1,15 @@
+{
+  "version": "0.2.9",
+  "changes": [
+    {
+      "type": "feature",
+      "scope": "system",
+      "description": "新增 Windows ARM64 原生安装包，支持应用内自动更新。"
+    },
+    {
+      "type": "improvement",
+      "scope": "updater",
+      "description": "发现更新和下载完成时不再弹出通知。移除「退出时安装」，下载完成后可在「设置 → 关于」点击「立即重启并更新」。"
+    }
+  ]
+}

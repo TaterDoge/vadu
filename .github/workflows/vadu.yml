@@ -1,8 +1,6 @@
 name: Vadu
 on:
-  pull_request:
   push:
-    branches: [main, ci/release-prep]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -108,10 +106,8 @@ jobs:
         env:
           MACOS_RELEASE: ${{ github.ref_type == 'tag' || inputs.retry_draft }}
           MACOS_SIGNING_KEYCHAIN: ${{ steps.signing.outcome == 'success' && 'signing_temp.keychain' || '' }}
-        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         uses: ./.github/actions/nsh-package
       - name: Stage release files
-        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         run: |
           mkdir dist
           version=$(bun -p 'require("./nsh.json").version')
@@ -123,7 +119,6 @@ jobs:
             cp ".nsh/out/vadu-${version}-windows-x86_64.zip" dist/
           fi
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/ci/release-prep'
         with:
           name: vadu-${{ matrix.platform }}
           path: dist/*

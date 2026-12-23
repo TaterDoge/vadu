@@ -56,7 +56,7 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 更新清单签名、附件列表和草稿审核步骤见[发布流程](releasing.md)。
 
-[工作流](../.github/workflows/vadu.yml) 在 PR 和推送到 `main` 时运行 macOS Apple Silicon、Windows x64 检查和测试，macOS 另做格式检查。升级 NSH 时同步更新下载版本与三个平台工具的 SHA-256。
+[工作流](../.github/workflows/vadu.yml) 仅在推送 `v*` 标签时自动运行，也可手动触发。工作流会执行 macOS Apple Silicon、Windows x64 检查和测试，macOS 另做格式检查。升级 NSH 时同步更新下载版本与三个平台工具的 SHA-256。
 
 1. 保持 `nsh.json` 中的应用 ID `io.github.taterdoge.vadu` 稳定。修改 ID 后会切换数据目录，旧设置和凭据不会自动带入。确定 `version` 和 `build`，每次发新版递增构建号。
 2. 工作流进入默认分支后，打开 Actions → Vadu → Run workflow，选择 `main`。成功后从 Artifacts 下载并解压外层归档，使用其中的 macOS DMG 或 Windows ZIP 做下方原生验收。手动运行不会创建 Release。公开仓库的构建产物可由登录用户下载。
@@ -67,7 +67,7 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 在 `changelog/unreleased.json` 记录用户可见的变化，提交前运行 `bun scripts/changelog.mjs --check`。准备下个版本时先 `git fetch --tags`。从仓库根目录运行 `bun scripts/release.mjs patch --dry-run` 预览。工作树干净时移除 `--dry-run`，可将 `patch` 换成 `minor`、`major` 或更高的三段版本号。脚本检查本地标签，更新 `nsh.json` 的版本和构建号，执行 `nsh check`、`nsh test`。检查失败时若文件没有其他编辑则还原。它不提交、不推送、不打标签。脚本测试命令为 `bun test scripts/*.test.mjs` 和 `python3 -B -m unittest scripts/package_test.py`。
 
-发布脚本将未发布记录归档到 `changelog/<版本>.json`，同步 `changelog/current.json`，生成 [CHANGELOG](../CHANGELOG.md) 和 `docs/releases/v<版本号>.md`。工作流聚合已发布稳定版本与本次版本的结构化记录，写入签名清单。`ci/release-prep` 分支推送也会试打包。标签创建的是待审核草稿。发布稳定版时不要勾选 Pre-release，并设为 Latest，确保 `/releases/latest/download/latest.json` 能下载清单。
+发布脚本将未发布记录归档到 `changelog/<版本>.json`，同步 `changelog/current.json`，生成 [CHANGELOG](../CHANGELOG.md) 和 `docs/releases/v<版本号>.md`。工作流聚合已发布稳定版本与本次版本的结构化记录，写入签名清单。标签创建的是待审核草稿。发布稳定版时不要勾选 Pre-release，并设为 Latest，确保 `/releases/latest/download/latest.json` 能下载清单。
 
 首次公开测试后，在新增设置时用缺省值读取，验收旧配置、备份恢复和密钥地址绑定。只使用虚构凭据制作测试样本。计划破坏数据格式时先说明影响、回滚和恢复办法，单独评审迁移设计。不要静默覆盖损坏数据或将 API Key 写入普通备份。当前完整恢复要求包含更新偏好，缺少该字段的旧备份无法直接导入。升级前保留旧版和原始备份。
 

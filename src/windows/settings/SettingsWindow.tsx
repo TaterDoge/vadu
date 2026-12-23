@@ -56,15 +56,6 @@ const settingsPages = [
     scroll: true,
   },
   {
-    id: 'permissions',
-    label: '权限',
-    icon: Shield,
-    render: (onPreviewOnboarding: () => void) => (
-      <PermissionsPage onPreviewOnboarding={onPreviewOnboarding} />
-    ),
-    scroll: true,
-  },
-  {
     id: 'providers',
     label: '服务商',
     icon: Server,
@@ -72,10 +63,10 @@ const settingsPages = [
     scroll: false,
   },
   {
-    id: 'appearance',
-    label: '外观',
-    icon: Palette,
-    render: () => <AppearancePage />,
+    id: 'prompts',
+    label: '提示词',
+    icon: FileText,
+    render: () => <PromptsPage />,
     scroll: true,
   },
   {
@@ -86,10 +77,19 @@ const settingsPages = [
     scroll: true,
   },
   {
-    id: 'prompts',
-    label: '提示词',
-    icon: FileText,
-    render: () => <PromptsPage />,
+    id: 'appearance',
+    label: '外观',
+    icon: Palette,
+    render: () => <AppearancePage />,
+    scroll: true,
+  },
+  {
+    id: 'permissions',
+    label: '权限',
+    icon: Shield,
+    render: (onPreviewOnboarding: () => void) => (
+      <PermissionsPage onPreviewOnboarding={onPreviewOnboarding} />
+    ),
     scroll: true,
   },
   {

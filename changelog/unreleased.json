@@ -2,8 +2,18 @@
   "changes": [
     {
       "type": "improvement",
+      "scope": "settings",
+      "description": "将「服务商」和「提示词」移到「通用」下方，Tab 键导航顺序也随之调整。"
+    },
+    {
+      "type": "improvement",
       "scope": "appearance",
-      "description": "升级至 shadcn-nsh 0.28.0，统一各主题的材质与表面解析，次按钮恢复灰色填充样式。"
+      "description": "统一不同主题下的界面材质效果，恢复次要按钮的灰色背景。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "已有翻译结果时，切换目标语言会停止朗读并自动重译当前原文，更新译文或词典释义。翻译进行中不会重复发起请求。"
     }
   ]
 }

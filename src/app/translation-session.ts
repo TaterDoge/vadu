@@ -109,7 +109,7 @@ export function createTranslationSession(
   function selectModel(value: string | null, resubmit: () => void) {
     if (!value || value === model() || !profile().model.includes(value)) return;
     batch(() => {
-      const rerun = result() || dictionary() || waiting();
+      const rerun = result() || dictionary() || waiting() || cancelled();
       selectedModel.set(value);
       reset();
       if (rerun) resubmit();

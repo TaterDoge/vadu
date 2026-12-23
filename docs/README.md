@@ -54,20 +54,22 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 ## GitHub Actions 与版本发布
 
-更新清单签名、附件列表和草稿审核步骤见[发布流程](releasing.md)。
+更新清单签名、附件列表和发布验收步骤见[发布流程](releasing.md)。
 
-[工作流](../.github/workflows/vadu.yml) 仅在推送 `v*` 标签时自动运行，也可手动触发。工作流会执行 macOS Apple Silicon、Windows x64 检查和测试，macOS 另做格式检查。升级 NSH 时同步更新下载版本与三个平台工具的 SHA-256。
+[CI](../.github/workflows/ci.yml) 在推送到 `main`、向 `main` 提交 PR 或手动触发时运行。macOS、Linux 和 Windows 都执行类型检查、脚本测试和 Rust 测试。macOS 还检查格式，macOS 和 Linux 运行无界面交互测试。
 
-1. 保持 `nsh.json` 中的应用 ID `io.github.taterdoge.vadu` 稳定。修改 ID 后会切换数据目录，旧设置和凭据不会自动带入。确定 `version` 和 `build`，每次发新版递增构建号。
-2. 工作流进入默认分支后，打开 Actions → Vadu → Run workflow，选择 `main`。成功后从 Artifacts 下载并解压外层归档，使用其中的 macOS DMG 或 Windows ZIP 做下方原生验收。手动运行不会创建 Release。公开仓库的构建产物可由登录用户下载。
-3. 确认本地 HEAD 对应已验收的提交。以 `version` 为 `0.1.0` 为例，运行 `git tag -a v0.1.0 -m 'Vadu 0.1.0'`，再运行 `git push origin v0.1.0`。推送 `v*` 标签会校验版本、重新测试并打包。两个平台均成功后创建 GitHub Release 草稿，附 `vadu-macos-arm64.dmg`、`vadu-windows-x86_64.zip`、按版本和平台命名的更新归档、`latest.json`、`latest.json.sig` 和 `SHA256SUMS.txt`。
-4. 在 Releases 编辑草稿并复验附件。核对自动生成的更新说明、适用平台和已知限制。流水线未配置 Developer ID 签名、Apple 公证或 Windows 代码签名，用户可能遇到系统安全提示。试用版勾选 **Set as a pre-release**，确认后点击 **Publish release**。已公开版本有问题时用新版本修复，保留原标签。
+[Release](../.github/workflows/release.yml) 在推送到 `main`、推送 `v*` 标签或手动触发时运行。macOS Apple Silicon、Windows x64 和 Linux x86_64 并行执行 Rust 测试并打包。仅文档、网站或安装脚本变更会跳过自动检查和打包，仅 CI 工作流变更时跳过打包。标签推送不受路径过滤影响。
+
+1. 保持 `nsh.json` 中的应用 ID `io.github.taterdoge.vadu` 稳定。确定 `version` 和 `build`，每次发新版递增构建号。
+2. 确认目标提交的 CI 通过。打开 Actions → Release，下载该提交的 Artifacts，解压外层归档后用 macOS DMG、Windows ZIP 和 Linux tar.gz 做下方原生验收。也可手动运行 Release 试打包，手动运行不会发布。公开仓库的构建产物可由登录用户下载。
+3. **推送版本标签会自动公开正式版。** 先复核更新说明、适用平台和已知限制，再确认本地 HEAD 是已验收的提交。以 `version` 为 `0.1.0` 为例，运行 `git tag -a v0.1.0 -m 'Vadu 0.1.0'`，再运行 `git push origin v0.1.0`。标签工作流独立执行，不等待 CI。
+4. 发布后核对 GitHub Release 附件和更新清单。流水线未配置 Developer ID 签名、Apple 公证或 Windows 代码签名，用户可能遇到系统安全提示。已公开版本有问题时用新版本修复，保留原标签。
 
 ### 后续版本与数据兼容
 
 在 `changelog/unreleased.json` 记录用户可见的变化，提交前运行 `bun scripts/changelog.mjs --check`。准备下个版本时先 `git fetch --tags`。从仓库根目录运行 `bun scripts/release.mjs patch --dry-run` 预览。工作树干净时移除 `--dry-run`，可将 `patch` 换成 `minor`、`major` 或更高的三段版本号。脚本检查本地标签，更新 `nsh.json` 的版本和构建号，执行 `nsh check`、`nsh test`。检查失败时若文件没有其他编辑则还原。它不提交、不推送、不打标签。脚本测试命令为 `bun test scripts/*.test.mjs` 和 `python3 -B -m unittest scripts/package_test.py`。
 
-发布脚本将未发布记录归档到 `changelog/<版本>.json`，同步 `changelog/current.json`，生成 [CHANGELOG](../CHANGELOG.md) 和 `docs/releases/v<版本号>.md`。工作流聚合已发布稳定版本与本次版本的结构化记录，写入签名清单。标签创建的是待审核草稿。发布稳定版时不要勾选 Pre-release，并设为 Latest，确保 `/releases/latest/download/latest.json` 能下载清单。
+发布脚本将未发布记录归档到 `changelog/<版本>.json`，同步 `changelog/current.json`，生成 [CHANGELOG](../CHANGELOG.md) 和 `docs/releases/v<版本号>.md`。工作流聚合已发布稳定版本与本次版本的结构化记录，写入签名清单。发布后确认 GitHub 已标为 Latest，并确保 `/releases/latest/download/latest.json` 能下载清单。
 
 首次公开测试后，在新增设置时用缺省值读取，验收旧配置、备份恢复和密钥地址绑定。只使用虚构凭据制作测试样本。计划破坏数据格式时先说明影响、回滚和恢复办法，单独评审迁移设计。不要静默覆盖损坏数据或将 API Key 写入普通备份。当前完整恢复要求包含更新偏好，缺少该字段的旧备份无法直接导入。升级前保留旧版和原始备份。
 
@@ -75,14 +77,15 @@ macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests
 
 `nsh.json` 的 `updater.publicKey` 对应独立的 NSH 清单签名密钥。仓库 Actions Secret `NSH_UPDATE_SECRET` 保存 `.secret` 文件的原始内容，另行安全备份。切勿提交私钥或在日志中打印。更换公钥前需要让已有客户端通过原密钥签发的版本获得新公钥。
 
-`nsh run` 不检查真实更新。运行 `nsh test tests/Updater.test.tsx` 验证交互和状态转换。发布前在隔离的测试仓库或本机回环更新源用测试密钥打包两个递增版本，分别在 macOS 和 Windows 验证旧版检查、取消重试、跳过后手动检查、重启安装与退出安装。确认新版能读原设置、协议注册正常，macOS 需复核辅助功能与屏幕录制权限。再验证只读安装位置提示手动下载、断网和错误签名时不安装。不要将测试清单发布到正式更新源。
+`nsh run` 不检查真实更新。运行 `nsh test tests/Updater.test.tsx` 验证交互和状态转换。发布前在隔离的测试仓库或本机回环更新源用测试密钥打包两个递增版本，分别在 macOS、Windows 和 Linux 验证旧版检查、取消重试、跳过后手动检查、重启安装与退出安装。确认新版能读原设置、协议注册正常，macOS 需复核辅助功能与屏幕录制权限。再验证只读安装位置提示手动下载、断网和错误签名时不安装。不要将测试清单发布到正式更新源。
 
 ## 打包与原生验收
 
 - macOS 运行 `python3 scripts/package-macos.py`。在 Apple Silicon 上，脚本会在 `.nsh/out/` 下生成 `vadu.app`、`vadu-macos-arm64.zip`、`vadu-macos-arm64.dmg` 和 `vadu-<版本>-macos-aarch64.tar.gz`。脚本将许可文件写入 `vadu.app/Contents/Resources/` 后用同一身份重新签名，解压 ZIP 后检查签名，再用 ULMO 压缩生成 DMG。脚本会校验镜像、只读挂载并复查应用签名和「应用程序」链接，逐文件比对应用和许可声明，最后卸载镜像。脚本默认将 Rust 的 `runner` 编译优化等级设为 `z`，可用 `CARGO_PROFILE_RUNNER_OPT_LEVEL=3 python3 scripts/package-macos.py` 对比 NSH 默认优化等级。只需要应用目录时可运行 `nsh package --target macos --sign -`。
 - Windows 运行 `python3 scripts/package-windows.py`。[打包脚本](../scripts/package-windows.py) 核对压缩包内的协议注册信息，确认 ZIP 仅含 `vadu/` 顶层目录，输出 `.nsh/out/vadu-windows.zip` 和同内容的 `vadu-<版本>-windows-x86_64.zip`。
+- Linux x86_64 运行 `bash scripts/package-linux.sh`。Ubuntu 24.04 的构建依赖见 Release 的 `Linux system libraries` 步骤。脚本在 `.nsh/out/` 生成 `vadu-linux-x86_64.tar.gz` 和同内容的 `vadu-<版本>-linux-x86_64.tar.gz`。
 
-[macOS DMG 工作流](../.github/workflows/macos-dmg.yml) 仅供手动测试，Artifacts 中包含 ZIP、DMG 和更新归档。推送 `v*` 标签时，由 Vadu 主工作流调用同一脚本，上传 DMG 和更新归档并计算校验值。公开分发前请核对 `nsh.json` 中的应用 ID。本地默认使用临时签名。要验证正式更新，请在钥匙串安装对应证书，设置 `MACOS_SIGNING_KEYCHAIN` 和 `MACOS_RELEASE=true` 后打包，详见[发布签名](releasing.md#macos-发布签名)。
+手动运行 Release 时，macOS 的 Artifacts 额外包含 ZIP。推送 `v*` 标签时，Release 上传 DMG 和更新归档并计算校验值。公开分发前请核对 `nsh.json` 中的应用 ID。本地默认使用临时签名。要验证正式更新，请在钥匙串安装对应证书，设置 `MACOS_SIGNING_KEYCHAIN` 和 `MACOS_RELEASE=true` 后打包，详见[发布签名](releasing.md#macos-发布签名)。
 
 macOS 上打开镜像，确认仅显示 `vadu.app` 和「应用程序」快捷方式。将应用拖到独立测试目录，弹出镜像后检查启动、设置侧栏和新手引导的图标。源图 `assets/icon.png` 保持 1024 像素透明 PNG。打包脚本为启动台和访达生成白底 `Launcher.icns`，运行中的程序坞使用透明 `AppIcon.icns`。
 

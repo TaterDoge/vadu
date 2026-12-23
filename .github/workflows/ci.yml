@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '**.md'
+      - 'install.*'
+      - '.github/workflows/website.yml'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '**.md'
+      - 'install.*'
+      - '.github/workflows/website.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: '0'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: ${{ matrix.platform }}
+    timeout-minutes: ${{ matrix.platform == 'linux' && 50 || 25 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - id: nsh
+        uses: native-shell/setup-nsh@v1
+        with:
+          version: '0.10.1'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}-nsh-${{ steps.nsh.outputs.cachekey }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+          # 各模块的锁文件参与缓存键计算，NSH 的编译产物集中在根目录 target。
+          workspaces: |
+            ext/vadu-backup
+            ext/vadu-language
+            ext/vadu-llm
+            ext/vadu-ocr
+            ext/vadu-pointer
+            .nsh/rust -> ../../target
+      - run: bun install --frozen-lockfile
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libglib2.0-bin libpipewire-0.3-dev libxcb-randr0-dev \
+            libwayland-dev libdbus-1-dev libasound2-dev libegl-dev libxrandr-dev libxcb1-dev pkg-config
+      - if: runner.os == 'macOS'
+        run: bun fmt --check
+      - run: bun scripts/changelog.mjs --check
+      - run: bun test scripts/*.test.mjs
+      - name: Package script tests
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m unittest scripts/package_test.py
+          else
+            python3 -m unittest scripts/package_test.py
+          fi
+      - name: Type check & native check
+        run: nsh check
+      # nsh test 在项目根目录运行时会先执行全部 Rust 测试。
+      - name: Rust tests
+        if: runner.os == 'Windows'
+        run: |
+          unset CARGO_TARGET_DIR
+          for manifest in ext/*/Cargo.toml; do
+            cargo test --locked --lib --manifest-path "$manifest"
+          done
+      - name: Rust and headless app tests
+        if: runner.os != 'Windows'
+        run: nsh test

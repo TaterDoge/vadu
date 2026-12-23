@@ -1,139 +1,155 @@
-name: Vadu
+name: Release
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    # 标签推送不受路径过滤影响。
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '**.md'
+      - 'install.*'
+      - '.github/workflows/website.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
-    inputs:
-      macos_runner:
-        description: macOS ARM64 构建环境
-        type: choice
-        options: [macos-15, macos-26]
-        default: macos-15
-      retry_draft:
-        description: 为当前版本已有标签补建发布草稿（仅 main）
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  # 新提交取消同一分支的旧打包任务，标签发布始终跑完。
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: '0'
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  build:
-    name: Build ${{ matrix.platform }}
+  package:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ${{ inputs.macos_runner == 'macos-26' && 'macos-26' || 'macos-15' }}
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-15
             platform: macos-arm64
-            archive: nsh-macos-arm64.tar.gz
-            sha256: cc5d47a2b914517ccf87d1077562daf8c4f1849ae2bd5a885290642f1aa50678
-          - os: windows-2025
+          - os: windows-latest
             platform: windows-x86_64
-            archive: nsh-windows-x86_64.zip
-            sha256: 85f8fd4be215834b92863a0fe882bab6fd4a35873017730331e6d3f253d0b896
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.5.0'
-      - name: Verify release sources before retry
-        if: inputs.retry_draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main ]]
-          tag="v$(bun -p 'require("./nsh.json").version')"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          git fetch --depth=1 origin "refs/tags/$tag"
-          git diff --exit-code FETCH_HEAD HEAD -- . ':!.github/workflows' ':!.github/actions' ':!tests/*.test.tsx'
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists for $tag"
-            exit 1
-          fi
+      - id: nsh
+        uses: native-shell/setup-nsh@v1
+        with:
+          version: '0.10.1'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}-nsh-${{ steps.nsh.outputs.cachekey }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # 各模块的锁文件参与缓存键计算，NSH 的编译产物集中在根目录 target。
+          workspaces: |
+            ext/vadu-backup
+            ext/vadu-language
+            ext/vadu-llm
+            ext/vadu-ocr
+            ext/vadu-pointer
+            .nsh/rust-describe -> ../../target
+      - run: bun install --frozen-lockfile
       - name: Check release version
         if: github.ref_type == 'tag'
         run: |
           version=$(bun -p 'require("./nsh.json").version')
           [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
-      - name: Install NSH
-        env:
-          ARCHIVE: ${{ matrix.archive }}
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
         run: |
-          cd "$RUNNER_TEMP"
-          url=https://github.com/longbridge/nsh/releases/download/v0.10.1
-          curl -fsSL --retry 3 "$url/$ARCHIVE" -o "$ARCHIVE"
-          [[ $(openssl dgst -sha256 -r "$ARCHIVE" | awk '{print $1}') == "${{ matrix.sha256 }}" ]]
-          mkdir sdk
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            python -m zipfile -e "$ARCHIVE" sdk
-            cygpath -w "$(dirname "$(find "$PWD/sdk" -name nsh.exe -print -quit)")" >> "$GITHUB_PATH"
-          else
-            tar -xzf "$ARCHIVE" -C sdk
-            dirname "$(find "$PWD/sdk" -name nsh -type f -print -quit)" >> "$GITHUB_PATH"
-          fi
-      - run: nsh --version && rustc --version && bun install --frozen-lockfile
-      - if: runner.os == 'macOS'
-        run: bun fmt --check
-      - name: Check changelog
-        run: bun scripts/changelog.mjs --check
-      - run: bun test scripts/*.test.mjs
-      - if: runner.os == 'macOS'
-        run: python3 -m unittest scripts/package_test.py
-      - if: runner.os == 'Windows'
-        run: python -m unittest scripts/package_test.py
-      - uses: ./.github/actions/nsh-test
-        env:
-          CARGO_INCREMENTAL: '0'
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libglib2.0-bin libpipewire-0.3-dev libxcb-randr0-dev \
+            libwayland-dev libdbus-1-dev libasound2-dev libegl-dev libxrandr-dev libxcb1-dev pkg-config xvfb dbus-x11 xauth
+      - name: Rust tests
+        run: |
+          for manifest in ext/*/Cargo.toml; do
+            cargo test --locked --lib --manifest-path "$manifest"
+          done
       - name: Import fixed signing certificate for macOS releases
         id: signing
-        if: runner.os == 'macOS' && (github.ref_type == 'tag' || inputs.retry_draft)
+        if: runner.os == 'macOS' && github.event_name == 'push' && github.ref_type == 'tag'
         uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7
         with:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
           p12-password: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
       - name: Package
         env:
-          MACOS_RELEASE: ${{ github.ref_type == 'tag' || inputs.retry_draft }}
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+          MACOS_RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
           MACOS_SIGNING_KEYCHAIN: ${{ steps.signing.outcome == 'success' && 'signing_temp.keychain' || '' }}
-        uses: ./.github/actions/nsh-package
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            python3 scripts/package-macos.py
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            bash scripts/package-linux.sh
+          else
+            python scripts/package-windows.py
+          fi
       - name: Stage release files
         run: |
           mkdir dist
           version=$(bun -p 'require("./nsh.json").version')
           if [[ "$RUNNER_OS" == macOS ]]; then
             cp .nsh/out/vadu-macos-arm64.dmg dist/
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              cp .nsh/out/vadu-macos-arm64.zip dist/
+            fi
             cp ".nsh/out/vadu-${version}-macos-aarch64.tar.gz" dist/
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            cp .nsh/out/vadu-linux-x86_64.tar.gz dist/
+            cp ".nsh/out/vadu-${version}-linux-x86_64.tar.gz" dist/
           else
             cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
             cp ".nsh/out/vadu-${version}-windows-x86_64.zip" dist/
           fi
+      - name: Start the Linux package
+        if: runner.os == 'Linux'
+        run: |
+          stage=$(mktemp -d)
+          tar -xzf dist/vadu-linux-x86_64.tar.gz -C "$stage"
+          app="$stage/vadu/vadu"
+          ldd "$app" > "$stage/libs"
+          if grep 'not found' "$stage/libs"; then exit 1; fi
+          mkdir "$stage/home"
+          status=0
+          HOME="$stage/home" dbus-run-session -- xvfb-run -a timeout -k 5s 15s "$app" \
+            > "$stage/log" 2>&1 || status=$?
+          cat "$stage/log"
+          [[ "$status" == 124 ]] || { echo "Vadu exited early ($status)"; exit 1; }
+          if grep -iE 'panicked|uncaught' "$stage/log"; then exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: vadu-${{ matrix.platform }}
+          compression-level: 0
           path: dist/*
           if-no-files-found: error
 
-  draft:
-    needs: build
-    if: (github.event_name == 'push' && github.ref_type == 'tag') || (inputs.retry_draft && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
+  release:
+    needs: package
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,15 +157,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.5.0'
-      - name: Install NSH
-        working-directory: ${{ runner.temp }}
-        run: |
-          archive=nsh-linux-x86_64.tar.gz
-          curl -fsSL --retry 3 "https://github.com/longbridge/nsh/releases/download/v0.10.1/$archive" -o "$archive"
-          echo '2db39dbf996459f477d34d7ab95e730ec4af1902965fd0b6cb9ea34bc1a18ed6  nsh-linux-x86_64.tar.gz' | sha256sum -c -
-          mkdir sdk
-          tar -xzf "$archive" -C sdk
-          dirname "$(find "$PWD/sdk" -name nsh -type f -print -quit)" >> "$GITHUB_PATH"
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: '0.10.1'
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -159,6 +169,8 @@ jobs:
           version=$(bun -p 'require("./nsh.json").version')
           echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
           files=(
+            vadu-linux-x86_64.tar.gz
+            "vadu-${version}-linux-x86_64.tar.gz"
             vadu-macos-arm64.dmg
             vadu-windows-x86_64.zip
             "vadu-${version}-macos-aarch64.tar.gz"
@@ -193,6 +205,7 @@ jobs:
           trap cleanup EXIT
           (umask 077 && printf '%s' "$NSH_UPDATE_SECRET" > "$key")
           nsh update-manifest \
+            "dist/vadu-${version}-linux-x86_64.tar.gz" \
             "dist/vadu-${version}-macos-aarch64.tar.gz" \
             "dist/vadu-${version}-windows-x86_64.zip" \
             --entry . \
@@ -208,12 +221,14 @@ jobs:
             --notes dist/update-notes.json \
             --tag "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY"
-      - name: Create draft release
+      - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(bun -p 'require("./nsh.json").version')
           files=(
+            vadu-linux-x86_64.tar.gz
+            "vadu-${version}-linux-x86_64.tar.gz"
             vadu-macos-arm64.dmg
             vadu-windows-x86_64.zip
             "vadu-${version}-macos-aarch64.tar.gz"
@@ -223,13 +238,12 @@ jobs:
           )
           cd dist
           sha256sum "${files[@]}" > SHA256SUMS.txt
-          # 草稿供审核；正式版不勾选 pre-release，发布后 GitHub 自动标为 Latest，
-          # nsh/updater 也只读取已发布且非预发布的 Latest。
+          # 先核对全部附件，再将正式版公开给应用内更新。
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --notes-file release-notes.md --title "Vadu $RELEASE_TAG" \
             "${files[@]}" SHA256SUMS.txt
+          assets=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           for file in "${files[@]}" SHA256SUMS.txt; do
-            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --json assets --jq '.assets[].name' | grep -Fxq "$file" \
-              || { echo "Uploaded asset missing: $file"; exit 1; }
+            grep -Fxq "$file" <<< "$assets" || { echo "Uploaded asset missing: $file"; exit 1; }
           done
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false

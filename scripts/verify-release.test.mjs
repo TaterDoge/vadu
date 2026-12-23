@@ -47,7 +47,7 @@ test('校验 Ed25519 清单签名并拒绝被修改的清单', () => {
   ).toBe(false);
 });
 
-test('清单地址、版本、说明和两个平台包的哈希必须一致', () => {
+test('清单地址、版本、说明和三个平台包的哈希必须一致', () => {
   const dir = mkdtempSync(join(tmpdir(), 'vadu-verify-'));
   const cwd = process.cwd();
   try {
@@ -57,6 +57,7 @@ test('清单地址、版本、说明和两个平台包的哈希必须一致', ()
     const notes = join(dir, 'notes.md');
     writeFileSync(notes, '修复问题\n');
     const updates = {
+      'linux-x86_64': Buffer.from('linux archive'),
       'macos-aarch64': Buffer.from('mac archive'),
       'windows-x86_64': Buffer.from('windows archive'),
     };
@@ -90,11 +91,18 @@ test('清单地址、版本、说明和两个平台包的哈希必须一致', ()
       config,
     };
     expect(verifyRelease(args).files).toEqual([
+      'vadu-0.2.0-linux-x86_64.tar.gz',
       'vadu-0.2.0-macos-aarch64.tar.gz',
       'vadu-0.2.0-windows-x86_64.zip',
     ]);
 
     expect(() => verifyRelease({ ...args, tag: 'v0.2.1' })).toThrow('标签');
+    const missing = { ...manifest, platforms: { ...platforms } };
+    delete missing.platforms['linux-x86_64'];
+    const missingBytes = Buffer.from(JSON.stringify(missing));
+    writeFileSync(join(dist, 'latest.json'), missingBytes);
+    writeFileSync(join(dist, 'latest.json.sig'), signManifest(missingBytes));
+    expect(() => verifyRelease(args)).toThrow('缺少 linux-x86_64');
     const broken = { ...manifest, platforms: { ...platforms } };
     broken.platforms['macos-aarch64'] = {
       ...platforms['macos-aarch64'],

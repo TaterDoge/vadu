@@ -1,8 +1,8 @@
 {
   "name": "vadu",
   "id": "io.github.taterdoge.vadu",
-  "version": "0.2.9",
-  "build": 11,
+  "version": "0.2.10",
+  "build": 12,
   "updater": {
     "github": "TaterDoge/vadu",
     "publicKey": "3fdWhiqUqirSiI7Vqf1g5TQKB/wHQkttTeJtKLtP+uo="

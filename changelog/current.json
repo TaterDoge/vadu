@@ -1,15 +1,10 @@
 {
-  "version": "0.2.9",
+  "version": "0.2.10",
   "changes": [
     {
-      "type": "feature",
-      "scope": "system",
-      "description": "新增 Windows ARM64 原生安装包，支持应用内自动更新。"
-    },
-    {
-      "type": "improvement",
-      "scope": "updater",
-      "description": "发现更新和下载完成时不再弹出通知。移除「退出时安装」，下载完成后可在「设置 → 关于」点击「立即重启并更新」。"
+      "type": "fix",
+      "scope": "providers",
+      "description": "修复上游删除模型后已选模型仍残留的问题：查看服务商时自动获取模型列表，并在「选择模型」右上角提供「清理失效模型」按钮；默认模型失效时按已选顺序顺延。"
     }
   ]
 }

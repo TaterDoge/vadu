@@ -15,6 +15,7 @@ const address = 'id:provider-base-url';
 const model = 'id:provider-model';
 const modelList = 'id:provider-model-list';
 const modelSearch = 'label:搜索模型';
+const clearMissing = 'label:清理失效模型';
 const modelRefresh = 'label:刷新模型列表';
 const modelDrawer = 'label:管理模型';
 const modelDone = 'label:完成选择';
@@ -365,7 +366,9 @@ test('编辑接口地址后，迟到的旧凭据不能填回输入框', async ()
   expect(app.enabled('label:显示密钥')).toBe(false);
   await app.press(modelList);
   expect(app.enabled(modelRefresh)).toBe(false);
-  expect(app.requests()).toEqual([]);
+  expect(app.requests().map((req) => req.url)).toEqual([
+    'https://example.com/v1/models',
+  ]);
 });
 
 test('改回旧地址后重新读取原凭据，不发送未通过校验的密钥', async () => {
@@ -391,11 +394,13 @@ test('改回旧地址后重新读取原凭据，不发送未通过校验的密�
   await app.type(address, savedAddress);
   await app.press(modelList);
   await app.waitFor('label:model-a');
-  expect(app.requests()).toHaveLength(1);
-  expect(app.requests()[0]).toMatchObject({
-    url: `${savedAddress}/models`,
-    headers: { authorization: `Bearer ${savedKey}` },
-  });
+  expect(app.requests()).toHaveLength(2);
+  for (const request of app.requests()) {
+    expect(request).toMatchObject({
+      url: `${savedAddress}/models`,
+      headers: { authorization: `Bearer ${savedKey}` },
+    });
+  }
 });
 
 test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写入配置', async () => {
@@ -560,7 +565,7 @@ test('右侧模型抽屉支持多选、取消勾选和手动添加，保存后�
   expect(app.accessibility('label:model-a')?.checked).not.toBe('true');
   await app.type(manualModel, 'custom-model');
   await app.press(addModel);
-  expect(app.accessibility('label:custom-model')?.checked).toBe('true');
+  expect(app.shows(clearMissing)).toBe(true);
   await app.type(manualModel, 'custom-model');
   expect(app.enabled(addModel)).toBe(false);
   await app.press(modelDone);
@@ -576,13 +581,159 @@ test('右侧模型抽屉支持多选、取消勾选和手动添加，保存后�
   await reopened.press(modelList);
   await reopened.waitFor('label:model-b');
   expect(reopened.accessibility('label:model-b')?.checked).toBe('true');
-  expect(reopened.accessibility('label:custom-model')?.checked).toBe('true');
+  await reopened.waitFor(clearMissing);
   await reopened.setViewport(600, 400);
   expect(reopened.shows(modelSearch)).toBe(true);
   expect(reopened.shows(modelDone)).toBe(true);
   await reopened.press(modelDone);
   expect(reopened.shows(`${model} >> text:model-b`)).toBe(true);
   expect(reopened.shows(`${model} >> text:custom-model`)).toBe(true);
+});
+
+test('本机网关拒绝密钥后保留错误，用户可单独核对公开列表并清理', async () => {
+  const qwen = 'blueneo/qwen4-35b-a3b';
+  const baseUrl = 'http://localhost:3425/';
+  const storage: Record<string, string> = providerStorageWithKeys(
+    provider('one', 'magpie', {
+      baseUrl,
+      headers: '{"X-Profile":"private"}',
+      model: ['keep', qwen],
+    }),
+  );
+  let lists = 0;
+  const app = await openProviders({
+    storage,
+    clock: {},
+    network: {
+      'http://localhost:3425/models': () =>
+        ++lists === 1
+          ? { status: 403, body: 'denied' }
+          : { body: { data: [{ id: 'keep' }] } },
+    },
+  });
+  await app.press(modelList);
+  const compare = 'label:核对本机公开列表';
+  await app.waitFor(compare);
+  await app.wait(6000);
+  await app.type(modelSearch, 'qwe');
+  expect(
+    app.shows('text:无法核对已选模型。服务商拒绝访问，请检查 API Key 和权限。'),
+  ).toBe(true);
+  expect(app.shows(`label:${qwen}`)).toBe(false);
+  expect(app.shows(clearMissing)).toBe(false);
+  expect(app.requests()).toHaveLength(1);
+  await app.press(compare);
+  await app.waitFor(clearMissing);
+  expect(app.requests()[1].headers.authorization).toBe(undefined);
+  expect(app.requests()[1].headers['x-profile']).toBe(undefined);
+  expect(app.shows(`label:${qwen}`)).toBe(false);
+  await app.press(clearMissing);
+  expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
+    'keep',
+  ]);
+  expect(app.storage()['vadu.secret.one']).toBe(storage['vadu.secret.one']);
+});
+
+test('每次查看服务商只拉取一次，标题右侧一键清理失效默认模型并保留其余顺序', async () => {
+  const qwen = 'blueneo/qwen4-35b-a3b';
+  const selected = [qwen, 'old', 'z-next', 'a-last'];
+  const app = await openProviders({
+    storage: providerStorageWithKeys(
+      provider('one', 'magpie', { model: selected }),
+      provider('two', 'other', {
+        baseUrl: 'https://other.example/v1',
+        model: ['ok'],
+      }),
+    ),
+    network: {
+      'https://example.com/v1/models': {
+        body: { data: [{ id: 'a-last' }, { id: 'z-next' }] },
+      },
+      'https://other.example/v1/models': { body: { data: [{ id: 'ok' }] } },
+    },
+  });
+  await app.waitFor(`${model} >> text:上游未列出`);
+  expect(app.requests()).toHaveLength(1);
+  await app.press('label:other，已启用');
+  await app.waitUntil(() => app.requests().length === 2);
+  await app.press(modelList);
+  await app.waitFor('label:ok');
+  expect(app.shows(clearMissing)).toBe(false);
+  await app.press(modelDone);
+  await app.press('label:magpie，已启用');
+  await app.waitFor(`${model} >> text:上游未列出`);
+  await app.press(modelList);
+  await app.waitFor(clearMissing);
+  expect(app.layout(clearMissing)!.x).toBeGreaterThan(
+    app.layout('text:点击模型切换启用状态')!.x,
+  );
+  expect(app.layout(clearMissing)!.y).toBeLessThan(app.layout(modelSearch)!.y);
+  await app.type(modelSearch, 'qwe');
+  expect(app.shows(`label:${qwen}`)).toBe(false);
+  const saved = () =>
+    JSON.parse(app.storage()['vadu.config']).profiles[0].model;
+  expect(saved()).toEqual(selected);
+  await app.press(clearMissing);
+  expect(app.shows(clearMissing)).toBe(false);
+  await app.press(modelDone);
+  expect(saved()).toEqual(['z-next', 'a-last']);
+  expect(app.shows(`${model} >> label:默认模型 z-next`)).toBe(true);
+  expect(app.requests()).toHaveLength(3);
+});
+
+test('成功拉取空列表后可以清掉全部已选模型，清理之前不自动保存', async () => {
+  const app = await openProviders({
+    storage: providerStorageWithKeys(
+      provider('one', '测试', { model: ['old-default', 'old'] }),
+    ),
+    network: { 'https://example.com/v1/models': { body: { data: [] } } },
+  });
+  const saved = () =>
+    JSON.parse(app.storage()['vadu.config']).profiles[0].model;
+  await app.press(modelList);
+  await app.waitFor(clearMissing);
+  expect(saved()).toEqual(['old-default', 'old']);
+  await app.press(clearMissing);
+  expect(app.shows(clearMissing)).toBe(false);
+  await app.press(modelDone);
+  expect(app.shows(`${model} >> text:未选择模型`)).toBe(true);
+  expect(saved()).toEqual([]);
+});
+
+test('刷新后只清理上游未列出的已选模型，保留展示上限外的模型和选择顺序', async () => {
+  const selected = ['old-a', 'z-last', 'old-b', 'keep'];
+  let lists = 0;
+  const app = await openProviders({
+    storage: providerStorageWithKeys(
+      provider('one', '测试', { model: selected }),
+    ),
+    network: {
+      'https://example.com/v1/models': () => {
+        ++lists;
+        if (lists === 2) return { error: 'offline' };
+        const ids = ['keep', 'z-last'];
+        if (lists === 3)
+          ids.push(...Array.from({ length: 500 }, (_, i) => `a-${i}`));
+        return { body: { data: ids.map((id) => ({ id })) } };
+      },
+    },
+  });
+  await app.press(modelList);
+  await app.waitFor(clearMissing);
+  expect(app.shows('text:上游未列出')).toBe(true);
+  await app.press(modelRefresh);
+  await app.waitFor(`${toast} >> text:无法完成服务商请求，请检查地址和网络。`);
+  expect(app.shows(clearMissing)).toBe(false);
+  await app.press(modelRefresh);
+  await app.waitFor(clearMissing);
+  const saved = () =>
+    JSON.parse(app.storage()['vadu.config']).profiles[0].model;
+  expect(saved()).toEqual(selected);
+  await app.press(clearMissing);
+  expect(app.shows(clearMissing)).toBe(false);
+  await app.press(modelDone);
+  expect(app.shows(`${model} >> label:默认模型 z-last`)).toBe(true);
+  expect(saved()).toEqual(['z-last', 'keep']);
 });
 
 test('保存星标默认模型后，已打开的翻译窗同步选择和请求模型', async () => {
@@ -642,8 +793,9 @@ test('保存星标默认模型后，已打开的翻译窗同步选择和请求�
 
   await app.submit(input);
   await app.waitFor('id:translation-result-1 >> text:译文');
-  expect(app.requests()).toHaveLength(1);
-  expect(JSON.parse(app.requests()[0].body!).model).toBe('model-a');
+  const translations = app.requests().filter((req) => req.method === 'POST');
+  expect(translations).toHaveLength(1);
+  expect(JSON.parse(translations[0].body!).model).toBe('model-a');
 });
 
 test('已选模型可逐项移除，保存后写入配置', async () => {
@@ -733,7 +885,8 @@ for (const api of llmResponses) {
     await app.waitUntil(() => app.enabled(startCheck));
     await app.press(startCheck);
     await app.waitFor(`${checkDialog} >> text:模型 demo-model 可以正常对话。`);
-    const requests = app.requests();
+    const [initial, ...requests] = app.requests();
+    expect(initial.url).toBe('https://example.com/v1/models');
     expect(requests).toHaveLength(anthropic ? 3 : 2);
     expect(requests[0].headers).toMatchObject(api.auth);
     const check = requests.at(-1)!;
@@ -824,8 +977,9 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   expect(app.shows(`${model} >> text:model-b`)).toBe(false);
   await app.press(modelList);
   await app.waitFor('label:model-b');
+  await app.waitUntil(() => app.enabled(modelRefresh));
   expect(lists).toBe(1);
-  await app.press('label:demo-model');
+  await app.press(clearMissing);
   await app.type(modelSearch, 'MODEL-B');
   expect(app.shows('label:model-a')).toBe(false);
   await app.keyboard.press('enter');
@@ -847,16 +1001,15 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   ]);
   await app.press(modelList);
   expect(app.value(modelSearch)).toBe('');
-  expect(app.shows('label:model-b')).toBe(true);
-  expect(lists).toBe(1);
   await app.press(modelRefresh);
   await app.waitFor(`${toast} >> text:无法完成服务商请求，请检查地址和网络。`);
   expect(app.texts().join(' ')).not.toContain('fake upstream details');
-  expect(app.shows('label:model-b')).toBe(true);
+  expect(app.shows('label:model-b')).toBe(false);
+  expect(app.shows('label:核对本机公开列表')).toBe(false);
   await app.press(modelRefresh);
   await app.waitFor('label:model-c');
-  // 上游不再返回的已选模型也能继续管理。
-  expect(app.shows('label:model-b')).toBe(true);
+  expect(app.shows('label:model-b')).toBe(false);
+  expect(app.shows(clearMissing)).toBe(true);
   await app.keyboard.press('escape');
   expect(app.shows(modelSearch)).toBe(false);
   expect(app.shows(`${model} >> text:model-b`)).toBe(true);
@@ -950,7 +1103,9 @@ test('模型查询需要当前地址的密钥，并限制响应大小和等待�
   });
   const originalStorage = app.storage();
   await app.press(modelList);
-  await app.waitFor(`${toast} >> text:请在设置中为此服务商填写 API Key。`);
+  await app.waitFor(
+    'text:无法核对已选模型。请在设置中为此服务商填写 API Key。',
+  );
   expect(app.requests()).toEqual([]);
   expect(app.storage()).toEqual(originalStorage);
   await app.press(modelDone);
@@ -1016,7 +1171,13 @@ test('取消弹窗或隐藏设置窗口中止模型检测，恢复后可立即�
   await app.waitFor(success);
   await app.wait(2000);
   expect(app.shows(success)).toBe(true);
-  expect(app.requests()).toHaveLength(4);
+  expect(app.requests().map((r) => r.method)).toEqual([
+    'GET',
+    'POST',
+    'POST',
+    'GET',
+    'POST',
+  ]);
 });
 
 for (const failingKey of ['vadu.config', 'vadu.secret.1']) {
@@ -1064,7 +1225,8 @@ for (const failingKey of ['vadu.config', 'vadu.secret.1']) {
     );
     await app.press(modelList);
     await app.waitFor('label:new-model');
-    expect(app.requests()[0]).toMatchObject({
+    expect(app.requests()[0].url).toBe('https://example.com/v1/models');
+    expect(app.requests()[1]).toMatchObject({
       url: `${baseUrl}/models`,
       headers: { authorization: `Bearer ${key}` },
     });

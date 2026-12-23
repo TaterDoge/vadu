@@ -47,7 +47,7 @@ test('校验 Ed25519 清单签名并拒绝被修改的清单', () => {
   ).toBe(false);
 });
 
-test('清单地址、版本、说明和三个平台包的哈希必须一致', () => {
+test('清单地址、版本、说明和四个架构包的哈希必须一致', () => {
   const dir = mkdtempSync(join(tmpdir(), 'vadu-verify-'));
   const cwd = process.cwd();
   try {
@@ -59,6 +59,7 @@ test('清单地址、版本、说明和三个平台包的哈希必须一致', ()
     const updates = {
       'linux-x86_64': Buffer.from('linux archive'),
       'macos-aarch64': Buffer.from('mac archive'),
+      'windows-aarch64': Buffer.from('windows arm64 archive'),
       'windows-x86_64': Buffer.from('windows archive'),
     };
     const platforms = {};
@@ -93,6 +94,7 @@ test('清单地址、版本、说明和三个平台包的哈希必须一致', ()
     expect(verifyRelease(args).files).toEqual([
       'vadu-0.2.0-linux-x86_64.tar.gz',
       'vadu-0.2.0-macos-aarch64.tar.gz',
+      'vadu-0.2.0-windows-aarch64.zip',
       'vadu-0.2.0-windows-x86_64.zip',
     ]);
 

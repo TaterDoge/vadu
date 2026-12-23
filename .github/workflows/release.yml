@@ -41,6 +41,8 @@ jobs:
             platform: macos-arm64
           - os: windows-latest
             platform: windows-x86_64
+          - os: windows-11-arm
+            platform: windows-aarch64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -118,9 +120,22 @@ jobs:
             cp .nsh/out/vadu-linux-x86_64.tar.gz dist/
             cp ".nsh/out/vadu-${version}-linux-x86_64.tar.gz" dist/
           else
-            cp .nsh/out/vadu-windows.zip dist/vadu-windows-x86_64.zip
-            cp ".nsh/out/vadu-${version}-windows-x86_64.zip" dist/
+            # 打包脚本按 PE 文件头命名，架构与矩阵不符时复制会失败。
+            cp ".nsh/out/vadu-${{ matrix.platform }}.zip" dist/
+            cp ".nsh/out/vadu-${version}-${{ matrix.platform }}.zip" dist/
           fi
+      - name: Start the Windows ARM64 package
+        if: matrix.platform == 'windows-aarch64'
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'vadu-arm64'
+          Expand-Archive -Path dist/vadu-windows-aarch64.zip -DestinationPath $stage
+          $app = Start-Process -FilePath (Join-Path $stage 'vadu/vadu.exe') -PassThru
+          try {
+            if ($app.WaitForExit(15000)) { throw "Vadu exited early ($($app.ExitCode))" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
       - name: Start the Linux package
         if: runner.os == 'Linux'
         run: |
@@ -173,8 +188,10 @@ jobs:
             "vadu-${version}-linux-x86_64.tar.gz"
             vadu-macos-arm64.dmg
             vadu-windows-x86_64.zip
+            vadu-windows-aarch64.zip
             "vadu-${version}-macos-aarch64.tar.gz"
             "vadu-${version}-windows-x86_64.zip"
+            "vadu-${version}-windows-aarch64.zip"
           )
           for file in "${files[@]}"; do
             [[ -s "dist/$file" ]] || { echo "Missing release asset: $file"; exit 1; }
@@ -208,6 +225,7 @@ jobs:
             "dist/vadu-${version}-linux-x86_64.tar.gz" \
             "dist/vadu-${version}-macos-aarch64.tar.gz" \
             "dist/vadu-${version}-windows-x86_64.zip" \
+            "dist/vadu-${version}-windows-aarch64.zip" \
             --entry . \
             --key "$key" \
             --notes "$notes" \
@@ -231,8 +249,10 @@ jobs:
             "vadu-${version}-linux-x86_64.tar.gz"
             vadu-macos-arm64.dmg
             vadu-windows-x86_64.zip
+            vadu-windows-aarch64.zip
             "vadu-${version}-macos-aarch64.tar.gz"
             "vadu-${version}-windows-x86_64.zip"
+            "vadu-${version}-windows-aarch64.zip"
             latest.json
             latest.json.sig
           )

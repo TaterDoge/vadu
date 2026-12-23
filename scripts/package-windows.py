@@ -1,5 +1,6 @@
 import json
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -7,8 +8,25 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 
-def update_archive_name(name, version):
-    return f'{name}-{version}-windows-x86_64.zip'
+def executable_arch(stream):
+    # 读取 ZIP 内实际程序的 PE/COFF Machine 字段，避免仿真环境误报架构。
+    header = stream.read(64)
+    if len(header) != 64 or header[:2] != b'MZ':
+        raise RuntimeError('Windows 程序缺少 DOS 文件头')
+    offset = struct.unpack_from('<I', header, 60)[0]
+    stream.seek(offset)
+    pe = stream.read(6)
+    if len(pe) != 6 or pe[:4] != b'PE\0\0':
+        raise RuntimeError('Windows 程序缺少 PE 文件头')
+    machine = struct.unpack_from('<H', pe, 4)[0]
+    arch = {0x8664: 'x86_64', 0xAA64: 'aarch64'}.get(machine)
+    if not arch:
+        raise RuntimeError(f'不支持的 Windows 程序架构：{machine:#x}')
+    return arch
+
+
+def update_archive_name(name, version, arch):
+    return f'{name}-{version}-windows-{arch}.zip'
 
 
 def build_archive(stage, name):
@@ -55,6 +73,9 @@ def validate_archive(archive, name, version, schemes, icon, updater):
             if path not in names or not package.getinfo(path).file_size:
                 raise RuntimeError(f'Windows ZIP 缺少或包含空文件：{path}')
 
+        with package.open(f'{name}/{name}.exe') as stream:
+            return executable_arch(stream)
+
 
 def main():
     project = Path(__file__).resolve().parents[1]
@@ -89,7 +110,7 @@ def main():
             cwd=project,
             check=True,
         )
-        validate_archive(
+        arch = validate_archive(
             archive, name, version, schemes, icon, {
                 'id': config['id'],
                 'version': version,
@@ -99,9 +120,9 @@ def main():
             },
         )
 
-        manual = out / f'{name}-windows.zip'
+        manual = out / f'{name}-windows-{arch}.zip'
         archive.replace(manual)
-        update = out / update_archive_name(name, version)
+        update = out / update_archive_name(name, version, arch)
         shutil.copy2(manual, update)
         print(f'Windows ZIP: {manual}')
         print(f'Windows update ZIP: {update}')

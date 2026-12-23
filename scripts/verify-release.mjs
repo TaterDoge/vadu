@@ -5,7 +5,12 @@ import { basename, join } from 'node:path';
 // nsh/updater signs the context and the manifest, so this signature cannot
 // be replayed as another signed document.
 const CONTEXT = Buffer.from('nsh-updater-manifest\0');
-const PLATFORMS = ['linux-x86_64', 'macos-aarch64', 'windows-x86_64'];
+const PLATFORMS = [
+  'linux-x86_64',
+  'macos-aarch64',
+  'windows-aarch64',
+  'windows-x86_64',
+];
 
 export function manifestBaseUrl(repo, tag) {
   return `https://github.com/${repo}/releases/download/${tag}`;

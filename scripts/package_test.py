@@ -1,5 +1,7 @@
 import importlib.util
+import io
 import json
+import struct
 import shutil
 import sys
 import tarfile
@@ -42,8 +44,13 @@ class ArchiveNamingTest(unittest.TestCase):
 
     def test_windows_update_archive_uses_nsh_platform_name(self):
         self.assertEqual(
-            windows.update_archive_name('vadu', '0.2.0'),
+            windows.update_archive_name('vadu', '0.2.0', 'x86_64'),
             'vadu-0.2.0-windows-x86_64.zip',
+        )
+
+        self.assertEqual(
+            windows.update_archive_name('vadu', '0.2.0', 'aarch64'),
+            'vadu-0.2.0-windows-aarch64.zip',
         )
 
     def test_notices_accept_final_archive_names(self):
@@ -119,6 +126,16 @@ class MacUpdateArchiveTest(unittest.TestCase):
 
 
 class WindowsArchiveTest(unittest.TestCase):
+    @staticmethod
+    def pe(machine):
+        return b'MZ' + bytes(58) + struct.pack('<I', 128) + bytes(64) + b'PE\0\0' + struct.pack('<H', machine)
+
+    def test_executable_arch(self):
+        self.assertEqual(windows.executable_arch(io.BytesIO(self.pe(0x8664))), 'x86_64')
+        for data in (b'', self.pe(0x014c), self.pe(0xAA64)[:-1]):
+            with self.assertRaises(RuntimeError):
+                windows.executable_arch(io.BytesIO(data))
+
     def test_build_and_validate_corrected_final_zip(self):
         with tempfile.TemporaryDirectory() as directory:
             stage = Path(directory)
@@ -142,7 +159,7 @@ class WindowsArchiveTest(unittest.TestCase):
             )
             (app / 'nsh' / 'bundle.nshc').write_bytes(b'bundle')
             (app / 'nsh' / 'icon.ico').write_bytes(b'icon')
-            (app / 'vadu.exe').write_bytes(b'exe')
+            (app / 'vadu.exe').write_bytes(self.pe(0xAA64))
             (stage / 'LICENSE').write_text('MIT', encoding='utf-8')
             (stage / 'NOTICE').write_text('NOTICE', encoding='utf-8')
             (stage / 'assets' / 'licenses').mkdir(parents=True)
@@ -153,9 +170,10 @@ class WindowsArchiveTest(unittest.TestCase):
             # 许可声明追加到应用目录内，更新包只能保留一个顶层目录。
             notices.rust_notices = lambda platform: iter(['crates'])
             notices.add_notices(archive)
-            windows.validate_archive(
+            arch = windows.validate_archive(
                 archive, 'vadu', '0.2.0', ['vadu'], True, updater,
             )
+            self.assertEqual(arch, 'aarch64')
 
             bad = stage / 'bad.zip'
             shutil.copy2(archive, bad)

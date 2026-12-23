@@ -1,0 +1,10 @@
+{
+  "version": "0.2.8",
+  "changes": [
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "取消翻译后，切换模型不会再自动重新翻译当前原文。"
+    }
+  ]
+}

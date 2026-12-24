@@ -1,4 +1,4 @@
-// Text view: the `TextView` that wears the default look, and the streaming caret it draws.
+// Reading Markdown or rich text, streamed text included.
 
 import type { JSX, ViewProps } from 'nsh';
 import { split, View } from 'nsh';

@@ -1,4 +1,4 @@
-// An item: the look (`itemLook`) and the ten parts that wear it.
+// A row of a list: media, a title, a description and actions.
 
 import type { JSX, TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { cleanup, context, effect, signal, split, Text, View } from 'nsh';
@@ -36,7 +36,6 @@ import {
   rounded,
   shape,
   stroke,
-  terminal,
 } from '../../lib/ui/theme';
 
 /**
@@ -462,7 +461,7 @@ export function ItemDescription(props: ItemDescriptionProps) {
   return (
     <Text
       {...rest}
-      class={joinClass(look().class, props.class)}
+      class={joinClass(joinClass('text-pretty', look().class), props.class)}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >
@@ -551,19 +550,19 @@ interface ItemLook {
  * muted fill (`colors.muted`, shadcn's `bg-muted`): a well that reads on a
  * card and on the page, in either appearance. An icon's tile is a control's box
  * plus 12, on the well with a hairline edge; an image's frame is a square that
- * clips. The terminal draws rows one row high, with no surface and no tile.
+ * clips.
  */
 const itemLook: ItemLook = {
   get group(): ViewStyle {
-    return terminal ? terminalGroup() : pointerGroup();
+    return pointerGroup();
   },
   get separator(): ViewStyle {
-    return terminal ? terminalSeparator() : pointerSeparator();
+    return pointerSeparator();
   },
   item: (variant: ItemVariant, size: ItemSize): ViewStyle =>
-    terminal ? terminalItem() : pointerItem(variant, size),
+    pointerItem(variant, size),
   media: (variant: ItemMediaVariant, size: ItemSize): ViewStyle => {
-    if (terminal || variant === 'default') return plainMedia();
+    if (variant === 'default') return plainMedia();
     // A control's box plus 12; `lg` takes the next icon role and height step (no larger theme
     // value exists above the default tile). Read here so a theme switch redraws the tile.
     const lift = size === 'lg' ? controlHeight.lg - controlHeight.md : 0;
@@ -589,18 +588,16 @@ const itemLook: ItemLook = {
   title: (size: ItemSize): TextStyle => ({
     minWidth: 0,
     flexShrink: 1,
-    // `lg` steps from the label role to the title role; the terminal keeps its grid size.
-    fontSize:
-      size === 'lg' && !terminal ? font.size('title') : controlSize.label,
+    // `lg` steps from the label role to the title role.
+    fontSize: size === 'lg' ? font.size('title') : controlSize.label,
     fontWeight: font.weight('label'),
     color: colors.foreground,
   }),
   description: (size: ItemSize): TextStyle => ({
     minWidth: 0,
     flexShrink: 1,
-    // `lg` steps from detail to body; the terminal keeps its grid size.
-    fontSize:
-      size === 'lg' && !terminal ? font.size('body') : controlSize.detail,
+    // `lg` steps from detail to body.
+    fontSize: size === 'lg' ? font.size('body') : controlSize.detail,
     color: colors.mutedForeground,
     // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
     numberOfLines: 2,
@@ -824,35 +821,5 @@ function imageMedia(side: number): ViewStyle {
     ...rounded(shape.control),
     backgroundColor: resolveSurface({ role: 'inset' }).style.backgroundColor,
     userSelect: 'none',
-  };
-}
-
-// Terminal
-
-/** A list of items in the terminal: a column with no gap (the rows are the gap). */
-function terminalGroup(): ViewStyle {
-  return {
-    flexDirection: 'column',
-    gap: 0,
-    width: '100%',
-  };
-}
-
-/** A hairline between items, with no room around it. */
-function terminalSeparator(): ViewStyle {
-  return {
-    height: stroke.hairline,
-    backgroundColor: colors.line,
-    marginVertical: 0,
-  };
-}
-
-/** A row in the terminal: one row high, one column between its parts, no surface and no tile. */
-function terminalItem(): ViewStyle {
-  return {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: metrics.control.gap,
-    minHeight: controlSize.row,
   };
 }

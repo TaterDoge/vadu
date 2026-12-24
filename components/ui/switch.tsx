@@ -1,4 +1,4 @@
-// A switch: the look (`switchLook`) and the `Switch` that wears it.
+// A setting that takes effect at once.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { reduceMotion, split, View } from 'nsh';
@@ -34,9 +34,6 @@ import {
   motion,
   resolveSurface,
   stroke,
-  terminal,
-  TERMINAL_COLUMN,
-  TERMINAL_ROW,
 } from '../../lib/ui/theme';
 import { AsText, type Live, read } from '../../lib/ui/utils';
 
@@ -191,6 +188,7 @@ export function Switch(props: SwitchProps) {
             checked={checked()}
             onChange={change}
             disabled={field.disabled()}
+            invalid={field.invalid()}
             accessibilityLabel={fieldControl.label()}
             accessibilityDescribedBy={fieldControl.describedBy()}
             hitSlop={
@@ -310,14 +308,12 @@ interface ResolvedSwitchGeometry extends SwitchGeometry {
 }
 
 /**
- * The track and thumb of a size: the theme's `switch` recipe at this tier, or the terminal's own —
- * a shell's switch is its grid's, whatever the theme says. A small switch scales the thumb's press
- * by the thumb's own shrink, so a theme whose small thumb is its thumb keeps its feedback. `lg`
+ * The track and thumb of a size: the theme's `switch` recipe at this tier. A small switch scales the
+ * thumb's press by the thumb's own shrink, so a theme whose small thumb is its thumb keeps its feedback. `lg`
  * continues the md-to-sm difference symmetrically for width, height and thumb, because the
  * recipe has no large step; the thumb feedback ratios then scale with its thumb.
  */
 function geometry(size: SwitchSize): ResolvedSwitchGeometry {
-  if (terminal) return terminalGeometry();
   const look = control('switch');
   const small = size === 'sm';
   const large = size === 'lg';
@@ -650,35 +646,12 @@ function switchFocusStyle(size: SwitchSize = 'md'): ViewStyle {
 /**
  * The hit slop of a switch that stands alone (its track is all of it), so
  * a finger gets 44 points without the track looking bigger: none with a
- * pointer or in the terminal. Leave it off a switch that is a row with its
- * label: the row is the target, and a slop would reach into the rows next
- * to it, which take presses before it where they overlap.
+ * pointer. Leave it off a switch that is a row with its label: the row is
+ * the target, and a slop would reach into the rows next to it, which take presses before it where they overlap.
  */
 function switchHitSlop(
   size: SwitchSize = 'md',
 ): { top: number; bottom: number; left: number; right: number } | undefined {
   const hit = hitTarget();
-  return terminal || hit <= 0 ? undefined : switchSlop(geometry(size), hit);
-}
-
-// Terminal
-
-/** A shell's switch is the character grid's: five columns by one row, whatever the theme says. */
-function terminalGeometry(): ResolvedSwitchGeometry {
-  return {
-    width: 5 * TERMINAL_COLUMN,
-    height: TERMINAL_ROW,
-    border: 1,
-    inset: 0,
-    thumb: TERMINAL_ROW,
-    thumbHeight: TERMINAL_ROW,
-    onBorder: 1,
-    onThumbWidth: TERMINAL_ROW,
-    onThumbHeight: TERMINAL_ROW,
-    thumbPressWidth: TERMINAL_ROW,
-    thumbPressHeight: TERMINAL_ROW,
-    thumbHoverWidth: TERMINAL_ROW,
-    thumbHoverHeight: TERMINAL_ROW,
-    thumbPressOpacity: 1,
-  };
+  return hit <= 0 ? undefined : switchSlop(geometry(size), hit);
 }

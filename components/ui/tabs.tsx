@@ -1,5 +1,4 @@
-// Tabs: a pill track or underlined strip of tabs, its traveling indicator, panels and the
-// `TabTitle` a tab's label is drawn with.
+// Switching between the panels of one page.
 
 import type { JSX, StyleProp, ViewRef, ViewStyle } from 'nsh';
 import {
@@ -30,7 +29,7 @@ import {
   weightClass,
 } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
-import { controlSize } from '../../lib/ui/sizes';
+import { BAR_TEXT_CAP, controlSize } from '../../lib/ui/sizes';
 import {
   type ChangeDetails,
   type ChangeReport,
@@ -48,7 +47,6 @@ import {
   rounded,
   shape,
   stroke,
-  terminal,
 } from '../../lib/ui/theme';
 import { type Live, partTestID, pointer, read } from '../../lib/ui/utils';
 
@@ -308,7 +306,7 @@ export function TabsTrigger(props: TabsTriggerProps) {
   const variant = ListVariantContext();
   const size = SizeContext();
   const fill = FillContext();
-  // children-lint: re-read the tab label when its text changes. The computed value keeps a single read.
+  // Re-read the tab label when its text changes; the computed value keeps a single read.
   const children = computed(() => props.children);
   const [, rest] = split(props, [
     'value',
@@ -457,9 +455,7 @@ export const TAB_ICON_ROOM = TAB_ICON + 6;
  * the label in the row, with their own looks (an app's `Badge` for a count). It keeps its
  * natural width (never truncated) and reports it without the icon (`onWidth`):
  * the same whether the icon shows or not, so a row deciding on its icons by it
- * never flips back. `underline`: a terminal marks the selected tab of an
- * underlined strip by underlining its label, where the strip's indicator,
- * thinner than a Cell, does not show. A `name` and no icon is a labelled tab; an
+ * never flips back. A `name` and no icon is a labelled tab; an
  * icon and no `name` is the whole segment, for an icon-only tab.
  */
 export function TabTitle(props: {
@@ -500,14 +496,9 @@ export function TabTitle(props: {
       ? colors.primaryInk
       : colors.foreground;
   const away = on.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const look = () =>
-    tabTitleLook({ underline: props.underline, selected: props.selected });
   return (
     <View
-      class={joinClass(
-        [look().class, ownWeight()].filter(Boolean).join(' '),
-        props.class,
-      )}
+      class={joinClass(ownWeight(), props.class)}
       classList={props.classList}
       onLayout={({ bounds }) =>
         props.onWidth?.(bounds.size.width - (props.icon ? TAB_ICON_ROOM : 0))
@@ -543,6 +534,13 @@ export function TabTitle(props: {
           // both and an app's `class` on the tab reaches it. Its own `transition-colors` eases that
           // inherited ink between the resting and the chosen one.
           class={motionClass('colors')}
+          // The filled strip is a box its labels share, so they stop at a bar's step; an underlined
+          // row scrolls and grows, and follows the user's text size all the way.
+          maxFontSizeMultiplier={
+            listVariant() === 'line' || props.underline
+              ? undefined
+              : BAR_TEXT_CAP
+          }
           style={{
             numberOfLines: 1,
             // No type role is sized for `md` or `sm`: a tab's label is 13 in both tiers (`label`
@@ -560,16 +558,6 @@ export function TabTitle(props: {
 }
 
 // Private looks
-
-/** A tab label's classes: on a terminal an underlined strip marks the selected tab by underlining
- * its label, since the strip's indicator is thinner than a cell; the row states it so a caller's
- * `class` after it can take it back. */
-function tabTitleLook(o: { underline?: boolean; selected: boolean }): {
-  readonly class: string;
-} {
-  if (terminal) return { class: o.underline && o.selected ? 'underline' : '' };
-  return { class: '' };
-}
 
 /** The state of one tab, read where the look is applied. */
 interface TabState {

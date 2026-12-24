@@ -136,11 +136,24 @@ export const shadcn = defineTheme({
         hover: { light: 'oklch(0.943 0 0)', dark: 'oklch(0.31 0 0)' },
         press: { light: 'border', dark: 'oklch(0.34846 0 0)' },
       },
+      // The official outline button: `bg-background shadow-xs hover:bg-accent`, and in dark
+      // `bg-input/30 border-input hover:bg-input/50`.
+      outline: {
+        edge: { dark: 'input' },
+        hover: { light: 'accent' },
+        press: { light: 'oklch(0.943 0 0)' },
+        shade: { face: 'raised' },
+      },
       destructive: { edge: 'none' },
     },
     badge: { corner: 'full', field: { corner: 6 } },
     field: {
-      face: { light: 'background', dark: 'input' },
+      soft: {
+        face: { light: { color: 'foreground', alpha: 0.055 } },
+        hover: { light: { color: 'foreground', alpha: 0.08 } },
+      },
+      // `shadow-xs`: the drop the raised face carries, outside the box.
+      shade: { face: 'raised' },
       hover: { edge: 'muted-foreground' },
       focus: { shape: 'ring' },
     },

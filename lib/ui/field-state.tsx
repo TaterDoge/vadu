@@ -1,7 +1,4 @@
-// Shared field state: the state a `Field` gives its label, title, description and controls.
-// A control joins this with its own state, so the same check reads both. A control also registers
-// here as a label target: the actions it offers a `Label` while mounted, and the name the label
-// gives it for screen readers.
+// The state a `Field` shares with its label, description and control.
 
 import type { AccessibilityState, JSX, ViewRef } from 'nsh';
 import { cleanup, context, effect, signal, untracked } from 'nsh';

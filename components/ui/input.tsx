@@ -1,5 +1,4 @@
-// A text field: `Input`, wearing the shared field well (`fieldLook` and `fieldText` in
-// `lib/field-look`) as a private `inputLook`.
+// A single-line or multiline text field.
 
 import type { InputRef, InputStyle, ViewStyle } from 'nsh';
 import { signal, split } from 'nsh';
@@ -32,7 +31,7 @@ import {
   createControllable,
   inputSource,
 } from '../../lib/ui/state';
-import { control, terminal } from '../../lib/ui/theme';
+import { control } from '../../lib/ui/theme';
 import { read } from '../../lib/ui/utils';
 
 /**
@@ -95,7 +94,7 @@ export type InputProps = Omit<BaseInputProps, 'readonly' | 'onChange'> & {
 };
 
 /** The room a multiline field keeps around the text it reports: padding above and below, and the
- * well's own edge (the terminal's edge is a cell, already inside the row). */
+ * well's own edge. */
 function multilineFieldPad(size?: FieldSize): number {
   const text = fieldText({ multiline: true, size });
   const room = (value: string | number | undefined) =>
@@ -103,7 +102,7 @@ function multilineFieldPad(size?: FieldSize): number {
   return (
     room(text.paddingTop) +
     room(text.paddingBottom) +
-    (terminal ? 0 : fieldEdgeThickness(control('field')))
+    fieldEdgeThickness(control('field'))
   );
 }
 
@@ -258,7 +257,7 @@ function inputLook(o?: FieldLookOptions) {
       // A lone input is its own well: the text takes no `flex`, which a field's text has for the
       // parts beside it.
       return {
-        ...(terminal ? fieldFrame(o) : lookClasses(fieldFrame(o)).rest),
+        ...lookClasses(fieldFrame(o)).rest,
         ...text(),
         flex: undefined,
         ...read(o?.style),

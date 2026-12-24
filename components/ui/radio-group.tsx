@@ -1,4 +1,4 @@
-// A radio group: the look (`RadioRing`) and the `RadioGroupItem` / `RadioGroup` that wear it.
+// One choice among a few options that all stay visible.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { computed, context, reduceMotion, split, View } from 'nsh';
@@ -49,15 +49,7 @@ import {
   createControllable,
   inputSource,
 } from '../../lib/ui/state';
-import {
-  colors,
-  control,
-  feedback,
-  follow,
-  motion,
-  terminal,
-  TERMINAL_ROW,
-} from '../../lib/ui/theme';
+import { colors, control, feedback, follow, motion } from '../../lib/ui/theme';
 import { AsText, type Live, partTestID, read } from '../../lib/ui/utils';
 
 /** Why a set's value changed: a press on a radio or on its label, or an arrow key that reached it. */
@@ -175,6 +167,7 @@ export function RadioGroup(props: RadioGroupProps) {
     >
       <BaseRadioGroup
         {...rest}
+        invalid={field.invalid()}
         accessibilityLabel={control.label()}
         accessibilityDescribedBy={control.describedBy()}
       >
@@ -186,9 +179,6 @@ export function RadioGroup(props: RadioGroupProps) {
 
 /** One option in a `RadioGroup`. The ring sits ahead of the label. */
 export function RadioGroupItem(props: RadioGroupItemProps) {
-  // children-lint: a string label and its kind; the text is re-read when it changes.
-  const readKids = () => props.children;
-  const kids = readKids();
   const [, rest] = split(props, [
     'id',
     'value',
@@ -246,54 +236,65 @@ export function RadioGroupItem(props: RadioGroupItemProps) {
   };
   return (
     <RowLeadingContext.Provider value={() => outerLeading() + leading()}>
-      <BaseRadioGroupItem
-        {...rest}
-        testID={props.testID}
-        checked={checked()}
-        onChange={change}
-        disabled={field.disabled()}
-        // Alone (a ring with no label, not a tile or a segment) a finger gets the theme's hit target.
-        hitSlop={
-          props.hitSlop ??
-          (kids == null && !tile() && props.indicator !== false
-            ? choiceHitSlop(scale())
-            : undefined)
-        }
-        class={joinClass(
-          [
-            'group',
-            inkClass(colors.foreground),
-            tile() ? look.class : lookClasses(ring(), 'focus-visible').class,
-            tile() ? null : disabledClass(),
-          ]
-            .filter(Boolean)
-            .join(' '),
-          props.class,
-        )}
-        style={[tile() ? look.style : choiceRow(), props.style ?? null]}
-        hoverStyle={[tile() ? look.hoverStyle : null, props.hoverStyle ?? null]}
-        activeStyle={[
-          tile() ? look.activeStyle : null,
-          props.activeStyle ?? null,
-        ]}
-        focusVisibleStyle={[
-          tile() ? look.focusVisibleStyle : lookClasses(ring()).rest,
-          props.focusVisibleStyle ?? null,
-        ]}
-        disabledStyle={props.disabledStyle ?? null}
-      >
-        <If when={props.indicator ?? true}>
-          <RadioRing
-            on={checked()}
-            scale={scale}
+      {(() => {
+        const kids = computed(() => props.children);
+        return (
+          <BaseRadioGroupItem
+            {...rest}
+            testID={props.testID}
+            checked={checked()}
+            onChange={change}
             disabled={field.disabled()}
             invalid={invalid()}
-            testID={partTestID(props.testID, 'ring')}
-          />
-        </If>
-        {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-        <AsText style={CHOICE_LABEL}>{readKids()}</AsText>
-      </BaseRadioGroupItem>
+            // Alone (a ring with no label, not a tile or a segment) a finger gets the theme's hit target.
+            hitSlop={
+              props.hitSlop ??
+              (kids() == null && !tile() && props.indicator !== false
+                ? choiceHitSlop(scale())
+                : undefined)
+            }
+            class={joinClass(
+              [
+                'group',
+                inkClass(colors.foreground),
+                tile()
+                  ? look.class
+                  : lookClasses(ring(), 'focus-visible').class,
+                tile() ? null : disabledClass(),
+              ]
+                .filter(Boolean)
+                .join(' '),
+              props.class,
+            )}
+            style={[tile() ? look.style : choiceRow(), props.style ?? null]}
+            hoverStyle={[
+              tile() ? look.hoverStyle : null,
+              props.hoverStyle ?? null,
+            ]}
+            activeStyle={[
+              tile() ? look.activeStyle : null,
+              props.activeStyle ?? null,
+            ]}
+            focusVisibleStyle={[
+              tile() ? look.focusVisibleStyle : lookClasses(ring()).rest,
+              props.focusVisibleStyle ?? null,
+            ]}
+            disabledStyle={props.disabledStyle ?? null}
+          >
+            <If when={props.indicator ?? true}>
+              <RadioRing
+                on={checked()}
+                scale={scale}
+                disabled={field.disabled()}
+                invalid={invalid()}
+                testID={partTestID(props.testID, 'ring')}
+              />
+            </If>
+            {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
+            <AsText style={CHOICE_LABEL}>{kids()}</AsText>
+          </BaseRadioGroupItem>
+        );
+      })()}
     </RowLeadingContext.Provider>
   );
 }
@@ -318,7 +319,6 @@ export function RadioRing(props: {
   const scale = () => read(props.scale) ?? 1;
   const look = () => choiceLook();
   const size = () => choiceDims(scale()).control;
-  const height = () => terminalRingHeight(size());
   const border = () => look().edge.width;
   /** A theme that leaves the box empty draws its mark as the ring itself, and keeps the edge while on. */
   const ringOnly = () => look().radioStyle === null;
@@ -346,7 +346,7 @@ export function RadioRing(props: {
     const well = wellStyle();
     return {
       width: size(),
-      height: height(),
+      height: size(),
       borderRadius: size() / 2,
       alignItems: 'center',
       justifyContent: 'center',
@@ -444,11 +444,4 @@ function radioDotEdge(): ViewStyle {
   return edge === null
     ? {}
     : { borderWidth: edge.width, borderColor: edge.color };
-}
-
-// Terminal
-
-/** A ring is one character row tall in the terminal. Elsewhere it is the choice box. */
-function terminalRingHeight(box: number): number {
-  return terminal ? TERMINAL_ROW : box;
 }

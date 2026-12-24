@@ -1,4 +1,4 @@
-// An alert: a notice in a bordered surface, its icon beside its title and its note.
+// A notice in the page that stays until its cause is gone.
 
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { context, split, Text, View } from 'nsh';
@@ -7,7 +7,7 @@ import { Icon, type IconSource } from '../../lib/ui/icons';
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
 import { cardSurface } from '../../lib/ui/surface-look';
-import { colors, font, shape, terminal } from '../../lib/ui/theme';
+import { colors, font, shape } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 
 /** An alert's variants: `default`, the card's surface in the text color; `destructive`, the danger tone's ink. */
@@ -25,7 +25,7 @@ export type AlertProps = ViewProps & {
   variant?: AlertVariant;
   /** The notice's icon, drawn at the leading edge at 16 points in the notice's ink (`destructive`
    * puts it in the danger tone); left out, the notice has no icon column and its text takes the
-   * whole width. The terminal draws no icons. */
+   * whole width. */
   icon?: IconSource;
   /** Its texts are selected and copied together (default `true`); `false` leaves them to the platform, as a notice that reads as a control's label does.
    * @default true
@@ -61,8 +61,7 @@ export function Alert(props: AlertProps) {
     'style',
   ]);
   const variant = () => props.variant ?? 'default';
-  // The terminal draws no icons, so it reserves no column for one either.
-  const icon = () => props.icon !== undefined && !terminal;
+  const icon = () => props.icon !== undefined;
   // The notice's ground, edge and corners are classes, so an app's `class` restyles them.
   const look = () => lookClasses(alertLook.root(icon()));
   return (
@@ -124,7 +123,7 @@ export function AlertDescription(props: AlertDescriptionProps) {
   return (
     <View
       {...rest}
-      class={joinClass(ink().class, props.class)}
+      class={joinClass(joinClass('text-pretty', ink().class), props.class)}
       classList={props.classList}
       style={[alertLook.descriptionFrame(alert.icon()), props.style ?? null]}
     >
@@ -191,7 +190,7 @@ const alertLook: AlertLook = {
     alignItems: 'start',
     paddingHorizontal: pad,
     paddingVertical: 12,
-    ...cardSurface({ corner: shape.control, terminalBox: false }),
+    ...cardSurface({ corner: shape.control }),
   }),
   title: (variant: AlertVariant, hasIcon: boolean): TextStyle => ({
     gridColumnStart: hasIcon ? 2 : 1,

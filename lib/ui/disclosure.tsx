@@ -1,5 +1,4 @@
-// The disclosure row and panel an accordion and a collapsible share: one list row that turns a
-// chevron, and the room under it.
+// The row and panel shared by the accordion and the collapsible.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { View } from 'nsh';

@@ -1,8 +1,4 @@
-// A navigation stack: `nsh/base`'s NavStack and NavPage, and the header the desktops and the web
-// draw — a back button, the title, a trailing slot — which iOS and Android take from the system
-// instead. A page's actions are data (`NavPageActionItem`): iOS gets them as UIKit bar buttons, the
-// other platforms draw them at the header's end. The parts wear `navPageLook`; the stack's own fill
-// stays in this file.
+// Pages pushed and popped, with a header and a back button.
 
 import type { JSX, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import {
@@ -253,6 +249,7 @@ export function NavStack<R>(props: NavStackProps<R>) {
 export function PageHeader(props: PageHeaderProps) {
   const pane = WindowPaneContext();
   const look = navPageLook;
+  const trailing = computed(() => props.trailing);
   const covered = () =>
     windowContentSurface() !== null ||
     (pane != null &&
@@ -275,7 +272,7 @@ export function PageHeader(props: PageHeaderProps) {
         <BackButton onPress={() => props.back?.()} />
       </If>
       <Text style={lookClasses(look.title()).rest}>{props.title ?? ''}</Text>
-      <If when={props.trailing}>{props.trailing}</If>
+      <If when={trailing()}>{(item) => item()}</If>
     </View>
   );
 }

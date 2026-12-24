@@ -1,5 +1,4 @@
-// Command: the palette's parts (`CommandRow`, `CommandGroupLabel`, `CommandEmpty`) and the `Command`
-// that wears its look.
+// A command palette: type to find an action and run it.
 
 import type { InputStyle, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { computed, platform, signal, split, Text, View } from 'nsh';
@@ -45,7 +44,6 @@ import {
   resolveSurface,
   rounded,
   stroke,
-  terminal,
 } from '../../lib/ui/theme';
 import { typeClass } from '../../lib/ui/typography';
 import { Kbd } from './kbd';
@@ -343,17 +341,15 @@ const commandClasses = {
     return 'overflow-hidden';
   },
   /**
-   * The row of the search icon, the field and the spinner. A terminal's
-   * field is a raised band: the band spans the row, as the rows' do, and
-   * its own padding sets its text where theirs starts.
+   * The row of the search icon, the field and the spinner.
    */
-  searchBar: `flex-row flex-nowrap items-center gap-2 ${strokeWidthClass('bottom', stroke.hairline)} border-line ${terminal ? '' : 'px-3'}`,
+  searchBar: `flex-row flex-nowrap items-center gap-2 ${strokeWidthClass('bottom', stroke.hairline)} border-line px-3`,
   /**
    * The search field: shadcn/ui's `h-11` with a pointer (44) and NSH Gallery's taller `h-12` (48)
    * on a touch screen; its text is the `label` role, 14 with a pointer and 15 on touch.
    */
   get search(): string {
-    return `min-w-0 flex-1 ${terminal ? 'px-2 ' : ''}${desktop ? 'h-11' : 'h-12'} ${typeClass('label', 'body')} text-popover-foreground placeholder:${placeholderInkClass}`;
+    return `min-w-0 flex-1 ${desktop ? 'h-11' : 'h-12'} ${typeClass('label', 'body')} text-popover-foreground placeholder:${placeholderInkClass}`;
   },
   /** A section's header: its sides are the group's padding. */
   group: 'pt-2.5 pb-1',
@@ -394,8 +390,7 @@ const size = {
 /**
  * The theme's list spacing on a palette's parts (`itemSpacing`): the rows' scroll view padded by
  * `listPadding`, a row's corners concentric with the frame (`itemRadius`), a section's header
- * set where the rows' text starts, a separator spanning the list. A terminal's rows span the frame,
- * their text one Cell in.
+ * set where the rows' text starts, a separator spanning the list.
  */
 const commandStyles = {
   get list(): ViewStyle {

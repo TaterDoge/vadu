@@ -14,19 +14,45 @@ export const GLASS_EDGE = {
   dark: '#FFFFFF2E',
 } as const;
 
-/** The WinUI acrylic luminosity opacity per appearance, the default when a material omits `windows`. */
-const DEFAULT_WINDOWS: WindowsMaterial = {
-  opacity: { light: 0.85, dark: 0.96 },
-};
+/** The minimum opacity for CSS material fills on reading layers (modal, popover, toast, tooltip). */
+export const MATERIAL_READ_FLOOR = { light: 0.85, dark: 0.96 } as const;
 
-/** The Windows parameters of a material. */
-export interface WindowsMaterial {
-  readonly opacity: { readonly light: number; readonly dark: number };
+/** The minimum opacity for CSS material fills on Linux, where no blur is drawn. */
+export const MATERIAL_LINUX_FLOOR = { light: 0.92, dark: 0.96 } as const;
+
+/** The 135° highlight gradient of glass-class materials drawn in the CSS rung. */
+export const MATERIAL_CSS_GRADIENT = {
+  light:
+    'linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.04) 100%)',
+  dark: 'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.03) 100%)',
+} as const;
+
+/** The brightest alpha of the CSS highlight gradient per appearance (its 0% stop). */
+export const MATERIAL_CSS_GRADIENT_HIGHLIGHT = {
+  light: 0.1,
+  dark: 0.08,
+} as const;
+
+/** The top inner highlight of glass-class materials drawn in the CSS rung. */
+export const MATERIAL_CSS_TOP_HIGHLIGHT = {
+  light: 'rgba(255, 255, 255, 0.5)',
+  dark: 'rgba(255, 255, 255, 0.2)',
+} as const;
+
+/**
+ * What a material is tinted with: a colour, or `{ fill: alpha }` for more of the layer's own fill.
+ * An inverted layer (a dark tooltip in a light theme) keeps its ink readable only under its own fill.
+ */
+export type TintExpr = ColorExpr | { readonly fill: number };
+
+/** Whether a tint is the layer's own fill rather than a colour of its own. */
+export function isFillTint(tint: TintExpr): tint is { readonly fill: number } {
+  return typeof tint === 'object' && 'fill' in tint;
 }
 
-/** A native tint: one colour for both appearances or one per appearance. */
+/** A tint: one for both appearances or one per appearance. */
 export type MaterialTint =
-  ColorExpr | { readonly light: ColorExpr; readonly dark: ColorExpr };
+  TintExpr | { readonly light: TintExpr; readonly dark: TintExpr };
 
 /** The fields a material definition and a theme override share. */
 export interface MaterialFields {
@@ -36,30 +62,39 @@ export interface MaterialFields {
   readonly ios?: BackdropMaterial;
   /** The macOS semantic material name; omitted uses the layer's name from `layers.ts`. */
   readonly macos?: NonNullable<MacOsBackdrop['material']>;
-  /** Windows acrylic parameters; omitted uses the default opacity. */
-  readonly windows?: WindowsMaterial;
-  /** Native tint; omitted lets the system material tint itself. */
+  /** CSS rung blur radius in pixels. */
+  readonly blur?: number;
+  /** CSS rung backdrop saturation multiplier. */
+  readonly saturate?: number;
+  /** CSS rung fill opacity per appearance. */
+  readonly opacity?: { readonly light: number; readonly dark: number };
+  /** Native and CSS tint; omitted lets the system material tint itself and the CSS fill stay untinted. */
   readonly tint?: MaterialTint;
 }
 
-/** A material definition in the table. A root material states `ios`; a child extends one. */
+/** A material definition in the table. A root material states the platform and CSS fields. */
 export type MaterialDefinition = MaterialFields &
   (
     | { readonly extends: string }
     | {
         readonly extends?: undefined;
         readonly ios: BackdropMaterial;
+        readonly blur: number;
+        readonly saturate: number;
+        readonly opacity: { readonly light: number; readonly dark: number };
       }
   );
 
 /** A theme's override of an existing material: top-level fields replace whole. */
 export type MaterialOverride = MaterialFields;
 
-/** A resolved material: the table entry with its `name`, defaults filled and theme overrides applied. */
+/** A resolved material: the table entry with its `name` and theme overrides applied. */
 export interface Material extends MaterialFields {
   readonly name: string;
   readonly ios: BackdropMaterial;
-  readonly windows: WindowsMaterial;
+  readonly blur: number;
+  readonly saturate: number;
+  readonly opacity: { readonly light: number; readonly dark: number };
 }
 
 /** Merge a material patch onto a base material or override: top-level fields replace one by one. */
@@ -68,7 +103,15 @@ export function mergeMaterial<T extends MaterialFields>(
   patch: MaterialOverride,
 ): T {
   const out: Record<string, unknown> = { ...base } as Record<string, unknown>;
-  for (const key of ['glass', 'ios', 'macos', 'windows', 'tint'] as const) {
+  for (const key of [
+    'glass',
+    'ios',
+    'macos',
+    'blur',
+    'saturate',
+    'opacity',
+    'tint',
+  ] as const) {
     const value = patch[key];
     if (value !== undefined) out[key] = value;
   }
@@ -101,10 +144,21 @@ export function defineMaterials<
       if (def.ios === undefined) {
         throw new Error(`material "${name}" needs ios`);
       }
+      if (typeof def.blur !== 'number') {
+        throw new Error(`material "${name}" needs blur`);
+      }
+      if (typeof def.saturate !== 'number') {
+        throw new Error(`material "${name}" needs saturate`);
+      }
+      if (def.opacity === undefined) {
+        throw new Error(`material "${name}" needs opacity`);
+      }
       base = {
         name,
         ios: def.ios,
-        windows: DEFAULT_WINDOWS,
+        blur: def.blur,
+        saturate: def.saturate,
+        opacity: def.opacity,
       };
     }
     const merged = mergeMaterial(base, def);
@@ -122,45 +176,63 @@ export function defineMaterials<
 /** The built-in material table. Add an app's own material here. */
 export const materials = defineMaterials({
   clear: {
-    ios: 'thin',
-  },
-  regular: {
-    ios: 'regular',
-  },
-  thick: {
-    ios: 'thick',
-  },
-  glass: {
-    extends: 'regular',
-    glass: 'regular',
-  },
-  'glass-clear': {
     glass: 'clear',
     ios: 'ultraThin',
+    blur: 4,
+    saturate: 1.25,
+    opacity: { light: 0.5, dark: 0.75 },
   },
-  'glass-tinted': {
+  glass: {
     glass: 'regular',
     ios: 'regular',
-    tint: {
-      light: { color: 'card', alpha: 0.336 },
-      dark: { color: 'card', alpha: 0.36 },
-    },
+    blur: 12,
+    saturate: 1.33,
+    opacity: { light: 0.62, dark: 0.75 },
   },
-  'glass-frosted': {
-    glass: 'regular',
-    ios: 'thick',
-    tint: {
-      light: { color: 'card', alpha: 0.493 },
-      dark: { color: 'card', alpha: 0.527 },
-    },
-  },
-  'glass-bar': {
+  mist: {
     glass: 'regular',
     ios: 'chrome',
     tint: {
-      light: { color: 'card', alpha: 0.452 },
-      dark: { color: 'card', alpha: 0.484 },
+      light: { fill: 0.452 },
+      dark: { fill: 0.484 },
     },
+    blur: 18,
+    saturate: 1.31,
+    opacity: { light: 0.66, dark: 0.75 },
+  },
+  frosted: {
+    glass: 'regular',
+    ios: 'thick',
+    tint: {
+      light: { fill: 0.493 },
+      dark: { fill: 0.527 },
+    },
+    blur: 22,
+    saturate: 1.35,
+    opacity: { light: 0.74, dark: 0.8 },
+  },
+  acrylic: {
+    ios: 'regular',
+    blur: 24,
+    saturate: 1.36,
+    opacity: { light: 0.7, dark: 0.78 },
+  },
+  smoked: {
+    ios: 'thick',
+    macos: 'hudWindow',
+    tint: {
+      light: { color: 'foreground', alpha: 0.14 },
+      dark: { color: 'background', alpha: 0.3 },
+    },
+    blur: 20,
+    saturate: 1.24,
+    opacity: { light: 0.63, dark: 0.72 },
+  },
+  mica: {
+    ios: 'thick',
+    blur: 36,
+    saturate: 1.2,
+    opacity: { light: 0.88, dark: 0.92 },
   },
 });
 
@@ -186,11 +258,23 @@ export function materialOf(
   return override === undefined ? base : mergeMaterial(base, override);
 }
 
-/** The native tint of a material in `mode`, or `undefined` when it states none. */
+/** The effective CSS fill opacity of a material: reading layers and Linux raise it to their floor. */
+export function effectiveMaterialOpacity(
+  material: Pick<Material, 'opacity'>,
+  mode: Mode,
+  options: { readonly reading?: boolean; readonly linux?: boolean } = {},
+): number {
+  let opacity = material.opacity[mode];
+  if (options.reading) opacity = Math.max(opacity, MATERIAL_READ_FLOOR[mode]);
+  if (options.linux) opacity = Math.max(opacity, MATERIAL_LINUX_FLOOR[mode]);
+  return opacity;
+}
+
+/** The native and CSS tint of a material in `mode`, or `undefined` when it states none. */
 export function tintOf(
   material: Pick<MaterialFields, 'tint'>,
   mode: Mode,
-): ColorExpr | undefined {
+): TintExpr | undefined {
   const tint = material.tint;
   if (tint === undefined) return undefined;
   return typeof tint === 'object' && tint !== null && 'light' in tint

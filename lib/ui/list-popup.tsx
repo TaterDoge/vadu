@@ -1,4 +1,4 @@
-// Shared list looks: popup, rows, search, chevron, clear — used by select, combobox, calendar, date-picker.
+// The list look shared by the select, the combobox and the pickers.
 
 import type { JSX, ViewStyle } from 'nsh';
 import { Text, View } from 'nsh';

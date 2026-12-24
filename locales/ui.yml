@@ -249,16 +249,6 @@ ui.colorPicker.dropper:
   fr: "Prélever %{name} à l'écran"
   es: 'Capturar %{name} de la pantalla'
 
-ui.colorPicker.dropperShort:
-  en: Pick
-  zh: 拾取
-  zh-Hant: 拾取
-  ja: 取得
-  ko: 추출
-  de: Aufnehmen
-  fr: Prélever
-  es: Capturar
-
 ui.colorPicker.area:
   en: '%{name} saturation and brightness'
   zh: '%{name}饱和度与亮度'
@@ -1102,6 +1092,26 @@ ui.select.placeholder:
   de: Auswählen…
   fr: Sélectionner…
   es: Seleccionar…
+
+ui.shortcutInput.placeholder:
+  en: Record shortcut
+  zh: 录制快捷键
+  zh-Hant: 錄製快速鍵
+  ja: ショートカットを記録
+  ko: 단축키 기록
+  de: Tastenkürzel aufnehmen
+  fr: Enregistrer un raccourci
+  es: Grabar atajo
+
+ui.shortcutInput.recording:
+  en: Press keys…
+  zh: 请按键…
+  zh-Hant: 請按鍵…
+  ja: キーを押してください…
+  ko: 키를 누르세요…
+  de: Tasten drücken…
+  fr: Appuyez sur les touches…
+  es: Pulsa las teclas…
 
 ui.sheet.grabber:
   en: Resize sheet

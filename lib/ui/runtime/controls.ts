@@ -175,8 +175,9 @@ const RESOLVERS: ResolverMap = {
   button(c) {
     const b = c.button;
     const shadeStyle = shadeShadow(b.shade) ?? 'none';
-    const secondaryFace =
-      resolveColor(readMode(b.secondary.face)) ?? colors.secondary;
+    const secondaryFace = resolveFaceExpr(readMode(b.secondary.face));
+    const secondaryFill = secondaryFace?.color ?? colors.secondary;
+    const secondaryRaised = secondaryFace?.kind === 'surface';
     const outlineEdge = resolveColor(readMode(b.outline.edge)) ?? colors.border;
     const pressFace = resolveFaceExpr(readMode(b.pressed.face));
     const tintFace = resolveFaceExpr(readMode(b.tinted.face));
@@ -204,18 +205,34 @@ const RESOLVERS: ResolverMap = {
         edge: tintEdge,
       },
       secondary: {
-        style: {
-          backgroundColor: secondaryFace,
-          borderColor: 'transparent',
-          boxShadow: 'none',
-        } satisfies ViewStyle,
+        style: secondaryRaised
+          ? secondaryFace.style
+          : ({
+              backgroundColor: secondaryFill,
+              borderColor: 'transparent',
+              boxShadow: 'none',
+            } satisfies ViewStyle),
+        raised: secondaryRaised,
         hover: resolveColor(readMode(b.secondary.hover)),
         press: resolveColor(readMode(b.secondary.press)),
         disabled: resolveColor(readMode(b.secondary.disabled)),
-        /** The pair the theme names where the face is `secondary` itself, else the text's. */
-        ink: pairedInk(secondaryFace, 'secondary') ?? colors.foreground,
+        /** A raised face's own ink, the pair the theme names for a `secondary` fill, or the text's. */
+        ink:
+          (secondaryRaised
+            ? secondaryFace.ink
+            : pairedInk(secondaryFill, 'secondary')) ?? colors.foreground,
       },
-      outlineEdge,
+      outline: {
+        style: {
+          backgroundColor:
+            resolveColor(readMode(b.outline.face)) ?? 'transparent',
+          borderColor: outlineEdge,
+          boxShadow: shadeShadow(b.outline.shade) ?? 'none',
+        } satisfies ViewStyle,
+        edge: outlineEdge,
+        hover: resolveColor(readMode(b.outline.hover)),
+        press: resolveColor(readMode(b.outline.press)),
+      },
       destructive: {
         edge: desEdge,
         style: {
@@ -582,19 +599,29 @@ export interface ResolvedControlMap {
       readonly edge: string;
     };
     readonly secondary: {
-      /** Its resting fill, with no edge and no shadow. */
+      /** Its resting face: a flat fill, or the raised control face with its edge and shadow. */
       readonly style: ViewStyle;
+      /** Whether it rests on the raised face, whose states are `feedback`'s surfaces. */
+      readonly raised: boolean;
       /** Its fill under the pointer; `null` where `feedback`'s state layer lies over it instead. */
       readonly hover: string | null;
       /** Its fill while pressed; `null` where `feedback`'s state layer lies over it instead. */
       readonly press: string | null;
       /** Its disabled fill where the theme replaces the face; `null` takes the disabled surface's. */
       readonly disabled: string | null;
-      /** Its content's ink: the `secondary-foreground` pair, or the text's. */
+      /** Its content's ink: the raised face's, the `secondary-foreground` pair, or the text's. */
       readonly ink: string;
     };
-    /** The outline control's edge, its only paint at rest; also a rule's or a frame's beside one. */
-    readonly outlineEdge: string;
+    readonly outline: {
+      /** An outline control at rest: its edge, over a light fill or none. */
+      readonly style: ViewStyle;
+      /** The edge alone, also a rule's or a frame's beside one. */
+      readonly edge: string;
+      /** Its fill under the pointer; `null` where `feedback`'s state layer lies over it instead. */
+      readonly hover: string | null;
+      /** Its fill while pressed; `null` where `feedback`'s state layer lies over it instead. */
+      readonly press: string | null;
+    };
     readonly destructive: {
       readonly edge: string | null;
       readonly style: ViewStyle;

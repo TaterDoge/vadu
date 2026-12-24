@@ -1,5 +1,4 @@
-// A surface: a view painted as one of the theme's surfaces, a card or an inset in the page, or a
-// layer over it with the layer's material. For the panels an app draws itself.
+// A panel an app draws itself, on one of the theme's surfaces or materials.
 
 import type {
   AccessibilityRole,
@@ -41,8 +40,9 @@ type LayerSurfaceProps = {
    * `popover`, `toast` or `tooltip`. It names the look; it does not float the view. */
   readonly layer: SurfaceLayerName;
   /** The material, by its name in the theme's table (`packages/theme/materials.ts`), over the one the
-   * theme gives the layer. Where the system cannot draw it the layer's opaque fill shows. */
-  readonly material?: MaterialName;
+   * theme gives the layer; `null` draws no material and paints the layer's own Solid opaque fill.
+   * Otherwise the material follows the platform ladder: system material, CSS fill, then Solid. */
+  readonly material?: MaterialName | null;
   /** The view is the panel an anchored `Overlay` floats: on the desktops a window of its own, so it
    * takes the system's popup material rather than blending with the view it is laid in.
    * @default false
@@ -76,8 +76,8 @@ export type SurfaceProps = Omit<ViewProps, 'role' | 'style' | 'children'> &
 
 /**
  * A view painted as one of the theme's surfaces: its fill or material, its edge, its corners and its
- * shadow. It has no padding of its own. A material inside another glass surface draws its opaque
- * fill, so glass is never laid on glass.
+ * shadow. It has no padding of its own. A material inside another glass surface draws its Solid
+ * opaque fill, so glass is never laid on glass; `material={null}` draws that Solid fill directly.
  */
 export function Surface(props: SurfaceProps) {
   const [, rest] = split(props, [

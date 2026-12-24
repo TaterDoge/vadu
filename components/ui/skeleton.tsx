@@ -1,10 +1,10 @@
-// A skeleton: the shape of content that is still coming, drawn on `nsh`'s View.
+// The shape of content that is still loading.
 
 import type { ViewProps, ViewStyle } from 'nsh';
 import { createMotion, reduceMotion, split, token, View } from 'nsh';
 
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import { motion, rounded, shape, terminal } from '../../lib/ui/theme';
+import { motion, rounded, shape } from '../../lib/ui/theme';
 
 /**
  * A skeleton's props. It has no axis of its own: every `nsh` view prop passes through, and the
@@ -17,8 +17,8 @@ export type SkeletonProps = ViewProps;
 /**
  * The placeholder shadcn/ui draws while content loads: a block in the theme's `accent` fill at
  * the theme's control corners, breathing in and out (an endless motion that lands still when the
- * user asks for less motion — and a terminal, which draws no motion, shows it still). It draws no
- * text and takes no presses; its size is the caller's `style`, and `style` goes over the look's.
+ * user asks for less motion). It draws no text and takes no presses; its size is the caller's
+ * `style`, and `style` goes over the look's.
  */
 export function Skeleton(props: SkeletonProps) {
   const [, rest] = split(props, [
@@ -59,12 +59,10 @@ function skeletonLook(): ViewStyle {
 }
 
 /**
- * The breathing style: a still block in the terminal, which draws no motion; elsewhere the pulse
- * runs only while motion is allowed, read where the style is applied so a system setting turned on
- * after mount stills it.
+ * The breathing style: the pulse runs only while motion is allowed, read where the style is applied
+ * so a system setting turned on after mount stills it.
  */
 function skeletonPulseLook(): () => ViewStyle | null {
-  if (terminal) return () => null;
   const pulse = createMotion({
     enter: 'glow',
     duration: motion.pulse.duration,

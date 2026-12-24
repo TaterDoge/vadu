@@ -1,5 +1,4 @@
-// An input group: the field's frame around a control and the parts beside it (a leading icon, a
-// trailing button, a unit), after shadcn/ui's InputGroup.
+// A text field with an icon, a unit or a button beside its text.
 
 import type {
   AccessibilityState,
@@ -12,7 +11,7 @@ import type {
   ViewRef,
   ViewStyle,
 } from 'nsh';
-import { cleanup, context, signal, split, View } from 'nsh';
+import { cleanup, computed, context, signal, split, View } from 'nsh';
 import {
   Input as BaseInput,
   type InputProps as BaseInputProps,
@@ -41,7 +40,7 @@ import {
   type ControllableState,
   createControllable,
 } from '../../lib/ui/state';
-import { colors, controlHeight, metrics, terminal } from '../../lib/ui/theme';
+import { colors, controlHeight, feedback } from '../../lib/ui/theme';
 import { AsText, type Live, pointer, read } from '../../lib/ui/utils';
 import {
   Button,
@@ -233,6 +232,8 @@ export function InputGroup(props: InputGroupProps) {
     const current = control();
     if (!current || locked()) return;
     current.setValue('', { reason: 'clearPress' });
+    // What an input method is still composing would outlive the empty value otherwise.
+    input()?.commitComposition();
     current.focus();
   };
   return (
@@ -462,19 +463,19 @@ export function InputGroupButton(props: InputGroupButtonProps) {
   ]);
   // Read where it is drawn, so the button follows the group's step, its own `size` and an icon.
   const size = () => props.size ?? group.size();
-  // children-lint: whether the button has a label; re-read when its children change.
-  const readKids = () => props.children;
-  const iconOnly = () => props.icon != null && readKids() == null;
+  const kids = computed(() => props.children);
+  const iconOnly = () => props.icon != null && kids() == null;
   return (
     <Button
       {...rest}
       variant={props.variant ?? 'ghost'}
       size={groupButtonSize(size())}
+      hitSlop={props.hitSlop ?? feedback.touchSlop(groupButtonHeight(size()))}
       class={props.class}
       classList={props.classList}
       style={[groupButtonStyle(size(), iconOnly()), props.style ?? null]}
     >
-      {readKids()}
+      {kids()}
     </Button>
   );
 }
@@ -590,7 +591,7 @@ function inputGroupControlLook(o?: InputGroupControlLookOptions) {
           inWell: true,
           size: read(o?.size),
         }),
-        ...controlOutline(),
+        outlineStyle: 'none',
       };
     },
   };
@@ -741,12 +742,12 @@ function inputGroupAddonLook(
   align: InputGroupAddonAlign = 'inline-start',
   size: FieldSize = 'md',
 ): ViewStyle {
-  const pad = addonPad(size);
+  const pad = fieldSize(size).pad;
   const row: ViewStyle = {
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: addonGap(),
+    gap: 6,
   };
   switch (align) {
     case 'block-start':
@@ -789,7 +790,7 @@ function inputGroupTextLook(size: () => FieldSize): InputGroupTextLook {
       return {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: addonGap(),
+        gap: 6,
       };
     },
     get label(): TextStyle {
@@ -801,26 +802,9 @@ function inputGroupTextLook(size: () => FieldSize): InputGroupTextLook {
   };
 }
 
-// Terminal
-
-/** The padding an addon keeps against the frame: the field's, or one column in the terminal. */
-function addonPad(size: FieldSize = 'md'): number {
-  return terminal ? metrics.control.padding : fieldSize(size).pad;
-}
-
 /** What a block addon adds between itself and the control's text. With a pointer the text keeps only 7
  * points under it (`fieldText`), too few over a row of buttons or tabs: 6 more make it the 13 a
  * touch screen's text already keeps. */
 function blockGap(): number {
-  return pointer && !terminal ? 6 : 0;
-}
-
-/** The gap inside an addon: 6 points, none in the terminal (the grid is the gap). */
-function addonGap(): number {
-  return terminal ? 0 : 6;
-}
-
-/** A control in a group draws no outline of its own; the terminal has none to take off. */
-function controlOutline(): InputStyle {
-  return terminal ? {} : { outlineStyle: 'none' };
+  return pointer ? 6 : 0;
 }

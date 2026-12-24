@@ -1,6 +1,4 @@
-// Reordering rows with a pointer or the keys: shared by `Listbox` and `ItemGroup`. The app keeps
-// the order and hears `onReorder({ from, to })`; this reads where the rows are, draws the
-// insertion line, moves a row with the keys or an accessibility action, and keeps the focus on it.
+// Reordering rows by dragging or with the keys, for `Listbox` and `ItemGroup`.
 
 import type {
   JSX,

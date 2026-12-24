@@ -1,5 +1,4 @@
-// A tooltip: the parts first. Everything it paints is private; a shortcut and a rich bubble's rows
-// are props (`shortcut`, `title`, `TooltipRow`), not looks an app reaches for.
+// A short hint on what a control does.
 
 import type { JSX, StyleProp, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { computed, context, split, View } from 'nsh';
@@ -216,18 +215,18 @@ export function TooltipTrigger(props: TooltipTriggerProps) {
   // The trigger is an element, as an app hands one to `nsh/base` (a `tooltip` on the view, the
   // shape upstream's demos use): built once, here, and placed by the anchor without building it
   // again on every layout. The kind is read where the trigger draws it, so a string child and an
-  // element switch hosts live; a string child is read where it is drawn (the `Button`'s own read,
-  // through the spread's getter, so a child that reads a signal stays live), and an element is
-  // handed as it is.
-  // children-lint: a string trigger and its kind; the host is re-read when it changes.
-  const readKids = () => props.children;
+  // element switch hosts live; the trigger's children are computed once, and the `Button`
+  // receives that same computed child, so a child that reads a signal stays live and builds once.
+  const kids = computed(() => props.children);
   ctx.trigger.set(
-    <If when={typeof readKids() === 'string'} else={readKids() ?? <View />}>
+    <If when={typeof kids() === 'string'} else={kids() ?? <View />}>
       <Button
         {...props}
         variant={props.variant ?? 'secondary'}
         disabled={props.disabled}
-      />
+      >
+        {kids()}
+      </Button>
     </If>,
   );
   return null;

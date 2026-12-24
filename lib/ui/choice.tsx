@@ -1,4 +1,4 @@
-// What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
+// The look and press shared by checkboxes and radios.
 
 import type { ViewStyle } from 'nsh';
 import { reduceMotion, View } from 'nsh';

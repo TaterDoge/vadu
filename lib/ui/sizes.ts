@@ -1,6 +1,4 @@
-// The sizes components and pages lay themselves out with: the page's density, the theme's sizes
-// for a list of controls, a text box's least height at the user's text size, and the width below
-// which the layout narrows.
+// Page density, control sizes and the narrow-window width.
 
 import { computed, fontScale, windowSize } from 'nsh';
 

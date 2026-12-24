@@ -1,4 +1,4 @@
-// An empty state: a centered block that says there is nothing here yet, and what to do about it.
+// What a page or a list shows when it has nothing yet.
 
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, token, View } from 'nsh';
@@ -6,14 +6,7 @@ import { split, Text, token, View } from 'nsh';
 import { Icon, type IconSource } from '../../lib/ui/icons';
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
-import {
-  colors,
-  font,
-  rounded,
-  shape,
-  terminal,
-  TERMINAL_ROW,
-} from '../../lib/ui/theme';
+import { colors, font, rounded, shape } from '../../lib/ui/theme';
 
 /** An empty state's media: `default`, the app's own art or icon as it is; `icon`, a tinted square behind it. */
 export type EmptyMediaVariant = 'default' | 'icon';
@@ -36,7 +29,7 @@ export type EmptyMediaProps = ViewProps & {
    */
   variant?: EmptyMediaVariant;
   /** The icon the media draws: 32 points in the muted ink on `default`, 24 in the page's ink
-   * inside the `icon` variant's square. The terminal draws no icons. */
+   * inside the `icon` variant's square. */
   icon?: IconSource;
 };
 
@@ -57,7 +50,7 @@ export type EmptyContentProps = ViewProps;
  * An empty state, after shadcn/ui's `Empty`: a centered column that takes the room its parent
  * leaves it (`flexGrow: 1`), padded 24. Its parts go in order — `EmptyHeader` holding
  * `EmptyMedia`, `EmptyTitle` and `EmptyDescription`, then `EmptyContent` for what the reader can do
- * about it. In the terminal the block is its lines: no padding, and one Cell row between them.
+ * about it.
  *
  * The words are one selection (a drag or Select All takes the title and the line under it); the
  * media and the actions stay chrome, out of it (`userSelect: "none"`).
@@ -165,7 +158,7 @@ export function EmptyDescription(props: EmptyDescriptionProps) {
   return (
     <Text
       {...rest}
-      class={joinClass(look().class, props.class)}
+      class={joinClass(joinClass('text-pretty', look().class), props.class)}
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >
@@ -238,7 +231,7 @@ const centered = (step: number): ViewStyle => ({
 
 /**
  * An empty state's look, after shadcn/ui's `Empty`: a column centered in the room its parent
- * leaves, padded 24 (none in the terminal, where the block is its lines), its header a step of 8
+ * leaves, padded 24, its header a step of 8
  * apart from its content, the words no wider than 384 points. The title is medium, a step above
  * the body's size; the description is the body's, in the muted ink, centered. The media is either
  * the app's own (an avatar, an illustration) or the `icon` variant: a square of the muted fill with
@@ -255,7 +248,6 @@ const emptyLook: EmptyLook = {
     flexGrow: 1,
     minWidth: 0,
     width: '100%',
-    ...terminalEmpty(),
   }),
   header: (): ViewStyle => centered(8),
   media: (variant: EmptyMediaVariant): ViewStyle => ({
@@ -288,11 +280,3 @@ const emptyLook: EmptyLook = {
   }),
   content: (): ViewStyle => ({ ...centered(gap), userSelect: 'none' }),
 };
-
-// Terminal
-
-/** A terminal block is its lines: one Cell row between them, and no padding around them. */
-function terminalEmpty(): ViewStyle {
-  if (!terminal) return {};
-  return { gap: TERMINAL_ROW, padding: 0 };
-}

@@ -1,6 +1,4 @@
-// Stacking-layer materials and the root layer registry. A component declares the layer it draws
-// in (`resolveSurface`); the root registry draws registered layers in stacking order so a toast
-// sits above an open dialog.
+// The stacking order of popups, dialogs and toasts, and each layer's material.
 
 import type { JSX, MacOSProps, ViewStyle, WindowsProps } from 'nsh';
 import { signal } from 'nsh';

@@ -1,7 +1,4 @@
-// The look layer's pure helpers: class merging (`mergeClasses`, `joinClass`), a style's fill, edge,
-// corner, ink and opacity as classes (`lookClasses`, `lookStateClass`, `inkClass`), a class string
-// under a state (`stateClass`), a weight or a tint as a class, a stroke as a class
-// (`strokeWidthClass`, `hairlineSize`), and the `accessibilityState` a part reports (`stateProps`).
+// Helpers that turn a style into classes and merge classes.
 
 import type {
   AccessibilityState,
@@ -190,6 +187,11 @@ export function tintClass(classes?: string | null): string | undefined {
 
 /** Keys whose number is a plain number, not a length (`px`). */
 const UNITLESS = new Set<ClassKey>(['opacity', 'fontWeight']);
+
+/** Whether an app's classes give the box a fill of its own at rest. */
+export function hasFillClass(classes?: string | null): boolean {
+  return /(^|\s)bg-/.test(classes ?? '');
+}
 
 /**
  * A font weight as the class that states it: `font-[600]` for a number, `font-bold` for one of

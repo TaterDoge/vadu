@@ -76,7 +76,8 @@ export const PART_MATERIALS: {
     popover: { macos: 'popover', windows: 'popup-blur' },
   },
   modal: {
-    dialog: { macos: 'sheet', windows: 'surface' },
+    // The system's `sheet` material is opaque; `popover` is the thickest that lets the page through.
+    dialog: { macos: 'popover', windows: 'surface' },
     fullscreen: { macos: 'fullScreenUI', windows: 'surface' },
   },
 };
@@ -193,6 +194,14 @@ function supportsGlassEffect(platformOs: string, version: string): boolean {
   return platformOs === 'android' ? major >= 33 : major >= 26;
 }
 
+/** Whether the Android version draws the CSS rung: Android 12+ (API 31). An absent version counts as current. */
+function supportsCssFill(platformOs: string, version: string): boolean {
+  if (platformOs !== 'android') return false;
+  const major = Number.parseInt(version, 10);
+  if (!Number.isFinite(major) || major <= 0) return true;
+  return major >= 31;
+}
+
 /**
  * The one ladder deciding how a surface material draws, top-down, stopping at the first hit:
  *
@@ -202,11 +211,14 @@ function supportsGlassEffect(platformOs: string, version: string): boolean {
  * 2. `glass`: `spec.glass` is set, the layer allows glass (`chrome` / `dock`) and the platform
  *    draws `glassEffect` (iOS/macOS 26+, Android 13+).
  * 3. `native`: iOS `backdropMaterial`; macOS view/popup backdrop; Windows popup Acrylic.
- * 4. `opaque`: everything else — nested in another material, terminal, Android, Windows
- *    views/window-level layers, web, Linux, and an iOS popup host.
+ * 4. `css`: the platform draws no system material, so the material's tint, opacity and filter are
+ *    drawn in CSS: web (view and popup), Linux (view and popup, fill only), Windows views, and
+ *    Android 12+ (API 31+) views.
+ * 5. `opaque`: the final Solid rung — nested in another material, terminal, a layer with no
+ *    material, an iOS popup, an Android popup, Android 11 and older, and unknown platforms.
  *
  * `windowLevel` is true for a surface on the window frame itself (`chrome`), with no app content
- * beneath it.
+ * beneath it; it only opens the `window` rung and is not itself a Solid exception.
  */
 function materialLadder(
   platformOs: string,
@@ -243,9 +255,14 @@ function materialLadder(
     case 'macos':
       return 'native';
     case 'android':
-      return 'opaque';
+      return host === 'view' && supportsCssFill(platformOs, version)
+        ? 'css'
+        : 'opaque';
     case 'windows':
-      return host === 'popup' ? 'native' : 'opaque';
+      return host === 'popup' ? 'native' : 'css';
+    case 'linux':
+    case 'web':
+      return 'css';
     default:
       return 'opaque';
   }

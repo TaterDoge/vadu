@@ -1,4 +1,4 @@
-// A toast: its parts, the toaster and the stack. The item's look is private to this file.
+// A short message about something that just happened.
 
 import type {
   Component,
@@ -13,6 +13,7 @@ import {
   cleanup,
   computed,
   context,
+  keyboardFrame,
   Overlay,
   signal,
   split,
@@ -54,7 +55,6 @@ import {
   rounded,
   shape,
   surfaceBorderWidth,
-  terminal,
 } from '../../lib/ui/theme';
 import { partTestID, pointer } from '../../lib/ui/utils';
 import { Button } from './button';
@@ -282,7 +282,7 @@ export function ToastDescription(props: ToastDescriptionProps) {
   return (
     <Text
       testID={partTestID(toast.testID(), 'description')}
-      class={joinClass(look().class, tabularNumerals)}
+      class={joinClass(look().class, `text-pretty ${tabularNumerals}`)}
       style={[
         toastTextCell(toast.hasIcon(), 2),
         toastDescriptionInset,
@@ -375,6 +375,7 @@ export function ToastClose(props: ToastCloseProps) {
       role="button"
       accessibilityLabel={props.label ?? t('ui.close')}
       onPress={props.onPress}
+      hitSlop={feedback.touchSlop(CLOSE_SIDE)}
       testID={partTestID(toast.testID(), 'close')}
       class={look.class}
       style={[toastTrailingCell(toast.hasIcon(), 2), look.style]}
@@ -533,7 +534,7 @@ interface ToasterStore {
 function createStore(defaults: ToasterProps): ToasterStore {
   return {
     defaults,
-    manager: new ToastManager(terminal ? { exitDuration: 0 } : undefined),
+    manager: new ToastManager(),
     shown: signal<ToastEntry[]>([]),
     records: signal<Record<string, ToastRecord>>({}),
     expanded: signal(false),
@@ -641,11 +642,6 @@ function raise(
   if (store.records()[id]) {
     store.dismissals.delete(id);
     store.lingering.delete(id);
-  }
-  if (terminal) {
-    for (const entry of store.shown()) {
-      if (entry.id !== id) dismiss(store, entry.id, { reason: 'imperative' });
-    }
   }
   const record: ToastRecord = {
     title,
@@ -769,7 +765,11 @@ function toastOverlayEdge(side: ToastSide): ViewStyle {
   return side === 'end'
     ? {
         bottom: 0,
-        paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+        // The keyboard covers the home indicator, so its inset counts only while the keyboard is down.
+        paddingBottom:
+          keyboardFrame().height > 0
+            ? 16
+            : 'calc(env(safe-area-inset-bottom) + 16px)',
         // Above the software keyboard: a toast that arrives while a field has it would otherwise
         // sit behind the keyboard. `marginBottom` rather than padding, so the space below the
         // stack stays the keyboard's own (a padding would paint the overlay's fill over it).
@@ -822,28 +822,6 @@ function ToasterView(props: { store: ToasterStore; overrides: ToasterProps }) {
       .filter((entry) => entry.status !== 'ending')
       .at(-1);
   const draw = () => {
-    if (terminal) {
-      return (
-        <ToastStack
-          role="region"
-          accessibilityLabel={t('ui.toast.notifications')}
-          onCancel={() => {
-            const id = newest()?.id;
-            if (id) dismiss(props.store, id, { reason: 'escape' });
-          }}
-        >
-          <Each of={props.store.shown()} key={(entry) => entry.id}>
-            {(entry) => (
-              <ToastItem
-                store={props.store}
-                entry={entry()}
-                swipeDirection={toastSwipeDirection(side())}
-              />
-            )}
-          </Each>
-        </ToastStack>
-      );
-    }
     return (
       <Overlay
         style={{
@@ -872,6 +850,8 @@ function ToasterView(props: { store: ToasterStore; overrides: ToasterProps }) {
             props.store.expanded.set(open);
             emit(props.store, { phase: 'expanded', expanded: open });
           }}
+          // A toast on its way out leaves Escape to what is under it.
+          closeOnEscape={newest() !== undefined}
           onCancel={() => {
             const id = newest()?.id;
             if (id) dismiss(props.store, id, { reason: 'escape' });
@@ -890,9 +870,9 @@ function ToasterView(props: { store: ToasterStore; overrides: ToasterProps }) {
       </Overlay>
     );
   };
-  if (!terminal) cleanup(registerLayer('toast', draw));
+  cleanup(registerLayer('toast', draw));
   // An open dialog's layer draws this overlay itself, above its card; the root copy stands down.
-  return <>{() => (!terminal && hasModalRoot() ? null : draw())}</>;
+  return <>{() => (hasModalRoot() ? null : draw())}</>;
 }
 
 /** One toast in the stack: the look, the parts, and what its record says they show. */
@@ -1027,6 +1007,9 @@ function toastText(): TextStyle {
  */
 const toastActionInset: ViewStyle = { paddingHorizontal: 10 };
 
+/** The side of a toast's close button. */
+const CLOSE_SIDE = 24;
+
 /** A toast's close button (its cross): a circle 24 points across (the theme's
  * `radius-lg` corners, half its side in the NSH Gallery theme), bare until the
  * pointer is over it, sinking by `press.compactScale` while pressed (none with reduced
@@ -1034,8 +1017,8 @@ const toastActionInset: ViewStyle = { paddingHorizontal: 10 };
 function toastCloseLook() {
   const look = () =>
     lookClasses({
-      width: 24,
-      height: 24,
+      width: CLOSE_SIDE,
+      height: CLOSE_SIDE,
       alignItems: 'center',
       justifyContent: 'center',
       ...rounded(shape.container),

@@ -1,5 +1,4 @@
-// A type role's classes: its size, leading, tracking and weight, read from the theme in use, so
-// class-drawn text follows a theme switch and a tier the way a `font.size(...)` style does.
+// A type role as classes.
 
 import { weightClass } from './look';
 import type { TypeRole } from './theme';

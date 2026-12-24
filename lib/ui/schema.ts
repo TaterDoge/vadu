@@ -562,11 +562,13 @@ export interface ControlsSpec {
       readonly edge: ModeOrFlat<ColorExpr>;
     };
     /**
-     * The secondary control: a neutral fill, with no edge and no shadow in any theme. `hover` and
-     * `press` are the fill in those states; `"none"` leaves them to `feedback`'s state layer.
+     * The secondary control. A colour is a flat fill with no edge and no shadow: `hover` and
+     * `press` are the fill in those states, and `"none"` leaves them to `feedback`'s state layer.
+     * `{ face: "raised" }` is the raised control face whole, with its edge and shadow; its states are
+     * `feedback.hover.surface` and `feedback.press.surface`, so `hover` and `press` are `"none"`.
      */
     readonly secondary: {
-      readonly face: ModeOrFlat<ColorExpr>;
+      readonly face: ModeOrFlat<FaceExpr>;
       readonly hover: ModeOrFlat<ColorExpr | 'none'>;
       readonly press: ModeOrFlat<ColorExpr | 'none'>;
       /**
@@ -575,8 +577,18 @@ export interface ControlsSpec {
        */
       readonly disabled: ModeOrFlat<ColorExpr | 'none'>;
     };
-    /** The outline control: an edge, with no fill at rest in any theme. */
-    readonly outline: { readonly edge: ModeOrFlat<ColorExpr> };
+    /**
+     * The outline control: always an edge, over a light fill or none. `face`, `hover` and `press`
+     * are the fill in each state; `"none"` is no fill at rest, and `feedback`'s state layer for the
+     * other two. A theme with a `face` states all three, or the state layer would replace the fill.
+     */
+    readonly outline: {
+      readonly face: ModeOrFlat<ColorExpr | 'none'>;
+      readonly edge: ModeOrFlat<ColorExpr>;
+      readonly hover: ModeOrFlat<ColorExpr | 'none'>;
+      readonly press: ModeOrFlat<ColorExpr | 'none'>;
+      readonly shade: ShadeExpr;
+    };
     readonly destructive: { readonly edge: ColorExpr | 'none' };
     readonly shade: ShadeExpr;
   };
@@ -1212,7 +1224,9 @@ const MATERIAL_OVERRIDE_FIELDS = new Set([
   'glass',
   'ios',
   'macos',
-  'windows',
+  'blur',
+  'saturate',
+  'opacity',
   'tint',
 ]);
 
@@ -1238,15 +1252,28 @@ function validateMaterialReferences(spec: ThemeSpec): void {
         `theme(${spec.id}): material "${name}" ios needs a material name`,
       );
     }
-    if (override.windows !== undefined) {
-      const opacity = override.windows?.opacity;
+    if (override.blur !== undefined && typeof override.blur !== 'number') {
+      throw new Error(
+        `theme(${spec.id}): material "${name}" blur needs a number`,
+      );
+    }
+    if (
+      override.saturate !== undefined &&
+      typeof override.saturate !== 'number'
+    ) {
+      throw new Error(
+        `theme(${spec.id}): material "${name}" saturate needs a number`,
+      );
+    }
+    if (override.opacity !== undefined) {
+      const opacity = override.opacity;
       if (
         !isRecord(opacity) ||
         typeof opacity.light !== 'number' ||
         typeof opacity.dark !== 'number'
       ) {
         throw new Error(
-          `theme(${spec.id}): material "${name}" windows needs opacity`,
+          `theme(${spec.id}): material "${name}" opacity needs light and dark`,
         );
       }
     }

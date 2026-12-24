@@ -1,5 +1,4 @@
-// A desktop window's title bar and the window controls it holds: the bar that drags a window whose
-// title bar is hidden, the window buttons of a frameless window, and the edges that resize it.
+// A custom title bar and window buttons for a desktop window.
 
 import type { StyleProp, ViewProps, ViewStyle } from 'nsh';
 import { computed, reduceMotion, split, View } from 'nsh';

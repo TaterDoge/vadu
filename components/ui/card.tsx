@@ -1,11 +1,11 @@
-// A card: the look (`cardLook`) and the seven parts that wear it.
+// A framed block for one subject, with a header, content and a footer.
 
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, Text, View } from 'nsh';
 
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
-import { colors, font, terminal, TERMINAL_GAP } from '../../lib/ui/theme';
+import { colors, font } from '../../lib/ui/theme';
 import { Surface } from './surface';
 
 /**
@@ -45,8 +45,7 @@ export type CardActionProps = ViewProps;
 export type CardContentProps = ViewProps & {
   /**
    * Drop the side padding and pull the body through the card's bottom padding, so a picture
-   * meets the rim and the card's radius clips it. The header stays padded. Off in the terminal,
-   * where the card has no padding of its own.
+   * meets the rim and the card's radius clips it. The header stays padded.
    */
   flush?: boolean;
 };
@@ -113,7 +112,7 @@ export function CardDescription(props: CardDescriptionProps) {
   return (
     <Text
       {...rest}
-      class={joinClass(look().class, props.class)}
+      class={joinClass(joinClass('text-pretty', look().class), props.class)}
       style={[look().rest, props.style ?? null]}
     >
       {props.children}
@@ -167,9 +166,6 @@ export function CardFooter(props: CardFooterProps) {
 const pad = () => density.pad;
 const gap = () => density.gap + 4;
 
-/** The room either side of a card's rows, none in a terminal (its text sits at the edge). */
-const sidePad = () => (terminal ? 0 : pad());
-
 /** The space between a card's title, description and action. */
 const headGap = 6;
 
@@ -190,8 +186,8 @@ interface CardLook {
   readonly chrome: ViewStyle;
   /** What the card is about: a column of parts a `gap` apart. */
   readonly content: ViewStyle;
-  /** A flush body meeting the card's side and bottom edges; none in the terminal. */
-  readonly contentFlush: ViewStyle | null;
+  /** A flush body meeting the card's side and bottom edges. */
+  readonly contentFlush: ViewStyle;
   /** What goes under the content: a wrapping row, centred, `8` apart. */
   readonly footer: ViewStyle;
 }
@@ -205,16 +201,14 @@ interface CardLook {
  * the top and the bottom, each part padded by it on the sides. The header is
  * a grid of two columns: the title over the description in the first, the
  * action at the trailing edge spanning both. The title is `density.body + 2`
- * points, semibold; the description one step down in the muted colour. In the
- * terminal the surface's own border is the card's, its padding the parts', and
- * the parts keep no padding of their own.
+ * points, semibold; the description one step down in the muted colour.
  */
 const cardLook: CardLook = {
   get card(): ViewStyle {
     return {
-      ...(terminal
-        ? { gap: TERMINAL_GAP }
-        : { paddingVertical: pad(), overflow: 'hidden', gap: gap() }),
+      paddingVertical: pad(),
+      overflow: 'hidden',
+      gap: gap(),
       flexDirection: 'column',
     };
   },
@@ -226,7 +220,7 @@ const cardLook: CardLook = {
       alignItems: 'start',
       columnGap: 12,
       rowGap: headGap,
-      paddingHorizontal: sidePad(),
+      paddingHorizontal: pad(),
     };
   },
   get title(): TextStyle {
@@ -260,13 +254,12 @@ const cardLook: CardLook = {
   },
   get content(): ViewStyle {
     return {
-      paddingHorizontal: sidePad(),
-      ...(terminal ? {} : { gap: gap() }),
+      paddingHorizontal: pad(),
+      gap: gap(),
       flexDirection: 'column',
     };
   },
-  get contentFlush(): ViewStyle | null {
-    if (terminal) return null;
+  get contentFlush(): ViewStyle {
     return { paddingHorizontal: 0, marginBottom: -pad() };
   },
   get footer(): ViewStyle {
@@ -275,7 +268,7 @@ const cardLook: CardLook = {
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: 8,
-      paddingHorizontal: sidePad(),
+      paddingHorizontal: pad(),
     };
   },
 };

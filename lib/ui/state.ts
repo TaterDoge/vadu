@@ -1,5 +1,4 @@
-// Reactive composition state shared across controls: controlled/uncontrolled open state, part
-// slots, registered list items, and timed clipboard copy confirmation.
+// Controlled state, part slots, item registration and copy confirmation.
 
 import { cleanup, inputModality, type Signal, signal } from 'nsh';
 
@@ -193,6 +192,7 @@ export function createReactiveSlot<T = unknown>(): Slot<T> {
 export type RegisteredItem = {
   value: string;
   title: string;
+  keywords?: string[];
   disabled?: boolean;
   group?: string | null;
 };
@@ -213,9 +213,12 @@ export function createItemRegistry<T extends RegisteredItem>(
   initial: T[] = [],
 ): ItemRegistry<T> {
   const items = signal<T[]>(initial);
+  const sameKeywords = (a: string[] = [], b: string[] = []) =>
+    a.length === b.length && a.every((word, index) => word === b[index]);
   const same = (a: T, b: T) =>
     a.value === b.value &&
     a.title === b.title &&
+    sameKeywords(a.keywords, b.keywords) &&
     a.disabled === b.disabled &&
     a.group === b.group;
   return {

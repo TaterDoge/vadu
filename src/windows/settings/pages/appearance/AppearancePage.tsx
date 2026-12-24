@@ -39,9 +39,6 @@ export function AppearancePage() {
 
   return (
     <View testID="settings-appearance-page" class="gap-6">
-      <Text class="text-xs leading-5 text-muted-foreground">
-        主题应用于所有窗口，通知位置仅用于设置窗口。
-      </Text>
       <If when={error()}>
         <Alert variant="destructive">
           <AlertDescription>{error()}</AlertDescription>

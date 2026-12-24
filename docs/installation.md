@@ -13,7 +13,7 @@ Windows 用户可在「设置 → 系统 → 系统信息」查看系统类型�
 
 Linux 包基于 Ubuntu 24.04 构建。若提示缺少动态库，在解压目录运行 `ldd ./vadu/vadu`，通过系统包管理器安装缺失的运行库。
 
-macOS 版要求 macOS 14 或更高版本。初期构建未配置 Apple Developer ID 签名、公证或 Windows 代码签名。系统可能警告或阻止启动。来源不明或文件受损时停止安装，勿关闭系统安全防护。
+macOS 版要求搭载 Apple Silicon 的 Mac 和 macOS 15 或更高版本。初期构建未配置 Apple Developer ID 签名、公证或 Windows 代码签名。系统可能警告或阻止启动。来源不明或文件受损时停止安装，勿关闭系统安全防护。
 
 ## macOS 更新后权限失效
 

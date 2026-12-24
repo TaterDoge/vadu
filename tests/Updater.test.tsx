@@ -381,7 +381,13 @@ test('关闭自动检查后启动、定时和开窗均不请求，手动检查�
   await app.press('id:settings-about');
   await app.wait(400);
   expect(checks).toBe(0);
+  const detailsY = app.layout('label:查看更新内容')!.y;
   await app.press('id:check-update');
-  await app.wait(300);
+  await app.waitFor('text:已是最新版本');
   expect(checks).toBe(1);
+  const version = app.layout('text:版本')!;
+  const status = app.layout('text:已是最新版本')!;
+  expect(status.x).toBeGreaterThan(version.x + version.width);
+  expect(status.y).toBeLessThan(version.y + version.height);
+  expect(app.layout('label:查看更新内容')!.y).toBe(detailsY);
 });

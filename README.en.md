@@ -28,6 +28,6 @@ Open Settings → About → Update details to review every stable release since 
 
 ## Development
 
-Install Rust, NSH 0.10.1 and Bun 1.5.0. Run `bun install --frozen-lockfile`, then `nsh run`. Check changes with `bun fmt --check`, `nsh check` and `nsh test`. See the [development guide](docs/README.md) and [contribution guide](CONTRIBUTING.md) in Chinese.
+Install Rust, NSH 0.11.0 and Bun 1.5.0. Run `bun install --frozen-lockfile`, then `nsh run`. Check changes with `bun fmt --check`, `nsh check` and `nsh test`. See the [development guide](docs/README.md) and [contribution guide](CONTRIBUTING.md) in Chinese.
 
 Vadu's original code is available under the [MIT License](LICENSE). [Third-party notices](NOTICE) apply separately.

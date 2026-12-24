@@ -1,3 +1,9 @@
 {
-  "changes": []
+  "changes": [
+    {
+      "type": "improvement",
+      "scope": "providers",
+      "description": "已选模型失效时，模型名称后会显示红点和「模型已失效」提示。"
+    }
+  ]
 }

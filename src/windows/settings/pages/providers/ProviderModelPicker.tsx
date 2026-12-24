@@ -14,7 +14,6 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemGroup,
   ItemTitle,
 } from '@/components/ui/item';
@@ -26,6 +25,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Status } from '@/components/ui/status';
 import { Toggle } from '@/components/ui/toggle';
 import { Icon } from '@/lib/ui/icons';
 
@@ -225,10 +225,17 @@ function SelectedModel(props: {
 }) {
   return (
     <Item size="sm" variant="outline">
-      <ItemContent>
+      <ItemContent
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+      >
         <ItemTitle>{props.id}</ItemTitle>
         <If when={props.missing}>
-          <ItemDescription>上游未列出</ItemDescription>
+          <Status
+            tone="destructive"
+            label="模型已失效"
+            accessibilityLabel={`${props.id} 模型已失效`}
+            class="shrink-0"
+          />
         </If>
       </ItemContent>
       <ItemActions>

@@ -6,5 +6,11 @@
     "ui": "./components/ui",
     "lib": "./lib/ui",
     "theme": "./lib/ui/theme"
+  },
+  "files": {
+    "components/ui/status.tsx": "2f014632134dbce2",
+    "lib/ui/NOTICE": "3a428c8c4672c897",
+    "lib/ui/corners.ts": "d0290d00d4a61075",
+    "lib/ui/terminal-metrics.ts": "d92308ed528d5f25"
   }
 }

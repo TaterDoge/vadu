@@ -652,7 +652,21 @@ test('每次查看服务商只拉取一次，标题右侧一键清理失效默�
       'https://other.example/v1/models': { body: { data: [{ id: 'ok' }] } },
     },
   });
-  await app.waitFor(`${model} >> text:上游未列出`);
+  const missing = (id: string) => `${model} >> label:${id} 模型已失效`;
+  await app.waitFor(missing(qwen));
+  expect(app.shows(`${model} >> text:上游未列出`)).toBe(false);
+  expect(app.shows(missing('z-next'))).toBe(false);
+  expect(app.spanStyle(`${missing('old')} >> text:模型已失效`).color).toBe(
+    '#d43a4aff',
+  );
+  const title = app.layout(`${model} >> text:old`)!;
+  const status = app.layout(missing('old'))!;
+  const star = app.layout(`${model} >> label:将 old 设为默认模型`)!;
+  expect(status.x - (title.x + title.width)).toBe(8);
+  expect(
+    Math.abs(status.y + status.height / 2 - (title.y + title.height / 2)),
+  ).toBeLessThanOrEqual(1);
+  expect(status.x + status.width).toBeLessThan(star.x);
   expect(app.requests()).toHaveLength(1);
   await app.press('label:other，已启用');
   await app.waitUntil(() => app.requests().length === 2);
@@ -661,7 +675,7 @@ test('每次查看服务商只拉取一次，标题右侧一键清理失效默�
   expect(app.shows(clearMissing)).toBe(false);
   await app.press(modelDone);
   await app.press('label:magpie，已启用');
-  await app.waitFor(`${model} >> text:上游未列出`);
+  await app.waitFor(missing(qwen));
   await app.press(modelList);
   await app.waitFor(clearMissing);
   expect(app.layout(clearMissing)!.x).toBeGreaterThan(
@@ -720,7 +734,7 @@ test('刷新后只清理上游未列出的已选模型，保留展示上限外�
   });
   await app.press(modelList);
   await app.waitFor(clearMissing);
-  expect(app.shows('text:上游未列出')).toBe(true);
+  expect(app.shows('label:old-a 模型已失效')).toBe(true);
   await app.press(modelRefresh);
   await app.waitFor(`${toast} >> text:无法完成服务商请求，请检查地址和网络。`);
   expect(app.shows(clearMissing)).toBe(false);

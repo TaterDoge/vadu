@@ -26,6 +26,7 @@
     "components/ui/menu.tsx": "e04b4627b95ea54f",
     "components/ui/nav-stack.tsx": "266fa9e69dbd0228",
     "components/ui/number-input.tsx": "16491934bcd443a8",
+    "components/ui/password-input.tsx": "9359b081666468ab",
     "components/ui/popover.tsx": "5ea2ee9eda31178c",
     "components/ui/radio-group.tsx": "bcba1bb2f037d5e8",
     "components/ui/resizable.tsx": "8dba6502f41f4dd1",

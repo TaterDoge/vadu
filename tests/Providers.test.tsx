@@ -295,6 +295,13 @@ test('新输入的 API Key 可切换显示，切换服务商后恢复隐藏', as
   expect(app.value(keyInput)).toBe(key);
 
   await app.press(showKey);
+  await app.type(keyInput, '-more');
+  expect(app.accessibility(hideKey)?.pressed).toBe('true');
+  await app.clear(keyInput);
+  expect(app.enabled(showKey)).toBe(false);
+  await app.type(keyInput, key);
+  expect(app.accessibility(showKey)?.pressed).toBe('false');
+  await app.press(showKey);
   await app.press('label:aaa，已启用');
   expect(app.value(keyInput)).toBe('');
   expect(app.shows(showKey)).toBe(true);
@@ -1490,8 +1497,12 @@ test('API Key 写入 NSH Storage 独立键，不进入普通配置', async () =>
   await app.press(category);
   await app.waitUntil(() => app.shows('text:未设置 API Key'));
   await app.type(keyInput, key);
+  await app.press('label:显示密钥');
+  expect(app.shows('label:隐藏密钥')).toBe(true);
+  expect(app.storage()['vadu.secret.1']).toBeUndefined();
   await app.keyboard.press('shift+tab');
   await app.waitUntil(() => app.shows('text:已保存 API Key'));
+  expect(app.shows('label:显示密钥')).toBe(true);
   const stored = app.storage();
   expect(JSON.parse(stored['vadu.secret.1']).key).toBe(key);
   expect(stored['vadu.config']).not.toContain(key);

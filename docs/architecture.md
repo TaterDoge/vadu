@@ -54,7 +54,7 @@
 
 ## 截图识别
 
-[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，通过 [vadu-ocr](../ext/vadu-ocr/src/) 的 xcap 冻结各显示器画面。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
+[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，[vadu-ocr](../ext/vadu-ocr/src/) 冻结各显示器画面。macOS 使用 xcap 的 `capture_image_hdr()`，由 ScreenCaptureKit 在取图时排除系统鼠标指针。冻结帧转换为 SDR 后立即清零临时 HDR 像素。Windows 和 Linux 使用 `capture_image()`。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
 
 `vadu-ocr` 统一使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 

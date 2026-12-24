@@ -81,8 +81,6 @@ function OcrCaptureFixture() {
       ...capture,
       displays: displays().map((display) => ({
         src: transparentPng,
-        width: Math.round(display.bounds.size.width * display.scaleFactor),
-        height: Math.round(display.bounds.size.height * display.scaleFactor),
         scale: display.scaleFactor,
         x: display.bounds.origin.x,
         y: display.bounds.origin.y,

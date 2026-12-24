@@ -51,9 +51,17 @@ impl SafeError {
 static REQUESTS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-static FROZEN: LazyLock<Mutex<Option<(String, capture::FrozenSnapshot)>>> =
-    LazyLock::new(|| Mutex::new(None));
+static FROZEN: Mutex<Option<(String, capture::FrozenSnapshot)>> = Mutex::new(None);
 static NEXT_FREEZE: AtomicU64 = AtomicU64::new(1);
+
+// 识别和取消都只能取走自己的冻结帧，迟到的旧任务不能清掉新帧。
+fn take_frozen(id: &str) -> Option<capture::FrozenSnapshot> {
+    FROZEN
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .take_if(|(current, _)| current == id)
+        .map(|(_, snapshot)| snapshot)
+}
 
 struct RequestGuard {
     request_id: String,
@@ -145,17 +153,8 @@ impl Ocr {
         request_id: String,
     ) -> Result<String, JsError> {
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
-        let snapshot = {
-            let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
-            if frozen.as_ref().is_some_and(|(current, _)| current == &id) {
-                frozen.take().map(|(_, snapshot)| snapshot)
-            } else {
-                None
-            }
-        };
-        let Some(snapshot) = snapshot else {
-            return Err(capture_error(capture::CaptureError::Failed));
-        };
+        let snapshot =
+            take_frozen(&id).ok_or_else(|| capture_error(capture::CaptureError::Failed))?;
         blocking(move || {
             let guard = guard;
             recognize::check_cancelled(&guard.cancelled).map_err(SafeError::into_js)?;
@@ -178,63 +177,14 @@ fn native(registry: &mut Registry) {
 #[module]
 pub struct ScreenCapture;
 
-/// CGWindowListCreateImage 不支持按应用排除窗口；截图期间临时关闭共享，之后恢复原值。
-#[cfg(target_os = "macos")]
-fn exclude_app_windows_from_capture() -> Vec<(isize, objc2_app_kit::NSWindowSharingType)> {
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSApplication, NSWindowSharingType};
-
-    let Some(mtm) = MainThreadMarker::new() else {
-        return Vec::new();
-    };
-    NSApplication::sharedApplication(mtm)
-        .windows()
-        .iter()
-        .map(|window| {
-            let sharing_type = window.sharingType();
-            window.setSharingType(NSWindowSharingType::None);
-            (window.windowNumber(), sharing_type)
-        })
-        .collect()
-}
-
-#[cfg(target_os = "macos")]
-fn restore_app_window_sharing(previous: Vec<(isize, objc2_app_kit::NSWindowSharingType)>) {
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::NSApplication;
-
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
-    for window in NSApplication::sharedApplication(mtm).windows().iter() {
-        if let Some((_, sharing_type)) = previous
-            .iter()
-            .find(|(number, _)| *number == window.windowNumber())
-        {
-            window.setSharingType(*sharing_type);
-        }
-    }
-}
-
 #[module]
 impl ScreenCapture {
     /// 冻结所有显示器画面；框选遮罩显示该静态图片，OCR 只从冻结像素裁切。
     pub async fn freeze() -> Result<capture::FrozenCapture, JsError> {
-        #[cfg(target_os = "macos")]
-        let previous_sharing = run_on_main_thread(exclude_app_windows_from_capture)
+        let (displays, snapshot) = blocking(capture::freeze_displays)
             .await
-            .map_err(|_| capture_error(capture::CaptureError::Failed))?;
-
-        let captured = blocking(capture::freeze_displays)
-            .await
-            .map_err(|_| capture_error(capture::CaptureError::Failed));
-
-        #[cfg(target_os = "macos")]
-        run_on_main_thread(move || restore_app_window_sharing(previous_sharing))
-            .await
-            .map_err(|_| capture_error(capture::CaptureError::Failed))?;
-
-        let (displays, snapshot) = captured?.map_err(capture_error)?;
+            .map_err(|_| capture_error(capture::CaptureError::Failed))?
+            .map_err(capture_error)?;
         let id = format!("frozen-{}", NEXT_FREEZE.fetch_add(1, Ordering::Relaxed));
         *FROZEN.lock().unwrap_or_else(|error| error.into_inner()) = Some((id.clone(), snapshot));
         Ok(capture::FrozenCapture { id, displays })
@@ -242,13 +192,7 @@ impl ScreenCapture {
 
     /// 放弃未裁切的冻结画面，释放截图像素。
     pub fn release_frozen(id: String) -> bool {
-        let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
-        if frozen.as_ref().is_some_and(|(current, _)| current == &id) {
-            frozen.take();
-            true
-        } else {
-            false
-        }
+        take_frozen(&id).is_some()
     }
 
     /// 屏幕录制权限是否已授予；非 macOS 恒为 true。
@@ -260,7 +204,7 @@ impl ScreenCapture {
     pub async fn request_screen_recording() -> bool {
         #[cfg(target_os = "macos")]
         {
-            run_on_main_thread(capture::request_screen_recording)
+            run_on_main_thread(|| objc2_core_graphics::CGRequestScreenCaptureAccess())
                 .await
                 .unwrap_or(false)
         }
@@ -273,8 +217,21 @@ impl ScreenCapture {
 
 #[cfg(test)]
 mod tests {
-    use super::{RequestGuard, SafeError, cancel_request};
+    use super::{FROZEN, RequestGuard, SafeError, ScreenCapture, cancel_request, take_frozen};
     use std::sync::atomic::Ordering;
+
+    #[test]
+    fn only_the_matching_task_can_consume_or_release_a_frame_once() {
+        *FROZEN.lock().unwrap() = Some(("current".into(), Default::default()));
+        assert!(!ScreenCapture::release_frozen("previous".into()));
+        assert!(take_frozen("previous").is_none());
+        assert!(take_frozen("current").is_some());
+        assert!(!ScreenCapture::release_frozen("current".into()));
+
+        *FROZEN.lock().unwrap() = Some(("next".into(), Default::default()));
+        assert!(ScreenCapture::release_frozen("next".into()));
+        assert!(take_frozen("next").is_none());
+    }
 
     #[test]
     fn request_ids_must_be_present_and_bounded() {

@@ -9,8 +9,8 @@ mod plan;
 use super::sensitive::{SensitiveBytes, SensitiveRgbaImage};
 use plan::{CapturePlan, plan_capture};
 
-pub const MAX_CAPTURE_PIXELS: u64 = 40_000_000;
-pub const MAX_CAPTURE_PNG_BYTES: usize = 32 * 1024 * 1024;
+const MAX_CAPTURE_PIXELS: u64 = 40_000_000;
+const MAX_CAPTURE_PNG_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CaptureError {
@@ -33,8 +33,6 @@ pub struct ScreenRegion {
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct FrozenDisplay {
     pub src: String,
-    pub width: u32,
-    pub height: u32,
     pub scale: f64,
     pub x: f64,
     pub y: f64,
@@ -49,6 +47,7 @@ pub struct FrozenCapture {
 }
 
 /// 原生侧保留的冻结像素；裁切后立即释放并清零。
+#[derive(Default)]
 pub(crate) struct FrozenSnapshot {
     displays: Vec<DisplayInfo>,
     images: Vec<SensitiveRgbaImage>,
@@ -131,17 +130,6 @@ pub(crate) fn screen_recording_granted() -> bool {
     }
 }
 
-pub(crate) fn request_screen_recording() -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        objc2_core_graphics::CGRequestScreenCaptureAccess()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        true
-    }
-}
-
 fn encode_png(image: &SensitiveRgbaImage) -> Result<SensitiveBytes, CaptureError> {
     let (width, height) = image.image().dimensions();
     let mut png = SensitiveBytes::new(Vec::new());
@@ -164,16 +152,54 @@ fn encode_png(image: &SensitiveRgbaImage) -> Result<SensitiveBytes, CaptureError
     Ok(png)
 }
 
-/// 快捷键按下时立即冻结所有显示器，返回遮罩图片与可裁切的原生像素。
+fn check_image_size(width: u32, height: u32) -> Result<(), CaptureError> {
+    if width == 0 || height == 0 {
+        return Err(CaptureError::Failed);
+    }
+    if u64::from(width) * u64::from(height) > MAX_CAPTURE_PIXELS {
+        return Err(CaptureError::TooLarge);
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn freeze_hdr(image: xcap::HdrImage) -> Result<SensitiveRgbaImage, CaptureError> {
+    // 框选与 OCR 只需要同一份 RGBA。转换后立即清零临时 HDR 像素。
+    let result = check_image_size(image.width(), image.height())
+        .map(|()| SensitiveRgbaImage::new(image.to_sdr()));
+    image.into_bytes().fill(0);
+    result
+}
+
+fn capture_monitor(monitor: &xcap::Monitor) -> Result<SensitiveRgbaImage, CaptureError> {
+    #[cfg(target_os = "macos")]
+    {
+        // xcap 的 HDR 截图通过 ScreenCaptureKit 关闭光标合成。普通截图可能把 I 形指针截进文字。
+        let hdr = monitor
+            .capture_image_hdr()
+            .map_err(|_| CaptureError::Failed)?;
+        freeze_hdr(hdr)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let image =
+            SensitiveRgbaImage::new(monitor.capture_image().map_err(|_| CaptureError::Failed)?);
+        check_image_size(image.image().width(), image.image().height())?;
+        Ok(image)
+    }
+}
+
+/// 先冻结全部显示器再编码，避免多屏之间因 PNG 编码产生时间差。
 pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), CaptureError> {
     if !screen_recording_granted() {
         return Err(CaptureError::PermissionDenied);
     }
     let monitors = xcap::Monitor::all().map_err(|_| CaptureError::Failed)?;
+    if monitors.is_empty() {
+        return Err(CaptureError::Failed);
+    }
     let mut displays = Vec::with_capacity(monitors.len());
     let mut images = Vec::with_capacity(monitors.len());
-
-    // 先抓完全部显示器，再编码；避免多屏之间因 PNG 编码产生时间差。
     for monitor in &monitors {
         let display = DisplayInfo {
             x: f64::from(monitor.x().map_err(|_| CaptureError::Failed)?),
@@ -182,33 +208,15 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
             height: f64::from(monitor.height().map_err(|_| CaptureError::Failed)?),
             scale: f64::from(monitor.scale_factor().map_err(|_| CaptureError::Failed)?),
         };
-        let image =
-            SensitiveRgbaImage::new(monitor.capture_image().map_err(|_| CaptureError::Failed)?);
-        let width = image.image().width();
-        let height = image.image().height();
-        if width == 0 || height == 0 {
-            return Err(CaptureError::Failed);
-        }
-        if u64::from(width) * u64::from(height) > MAX_CAPTURE_PIXELS {
-            return Err(CaptureError::TooLarge);
-        }
+        images.push(capture_monitor(monitor)?);
         displays.push(display);
-        images.push(image);
-    }
-
-    if displays.is_empty() {
-        return Err(CaptureError::Failed);
     }
 
     let mut frozen = Vec::with_capacity(displays.len());
     for (display, image) in displays.iter().zip(&images) {
-        let width = image.image().width();
-        let height = image.image().height();
         let png = encode_png(image)?;
         frozen.push(FrozenDisplay {
             src: format!("data:image/png;base64,{}", STANDARD.encode(png.as_slice())),
-            width,
-            height,
             scale: display.scale,
             x: display.x,
             y: display.y,
@@ -408,6 +416,23 @@ mod tests {
             };
             assert_eq!(pixel.0, expected);
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn hdr_freeze_preserves_native_size_and_rgb_channels() {
+        // 半精度线性 RGB，第一行红、绿，第二行蓝、白。
+        let one = 0x3c00u16;
+        let samples = [one, 0, 0, 0, one, 0, 0, 0, one, one, one, one];
+        let bytes = samples.into_iter().flat_map(u16::to_le_bytes).collect();
+        let image = freeze_hdr(xcap::HdrImage::new(2, 2, bytes, 80.0)).unwrap();
+        assert_eq!(image.image().dimensions(), (2, 2));
+        assert_eq!(
+            image.image().as_raw(),
+            &[
+                255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+            ]
+        );
     }
 
     #[test]

@@ -1,13 +1,10 @@
-import { Eye, EyeOff } from 'lucide';
-import { computed, effect, type Signal, signal, Text, View } from 'nsh';
+import { computed, effect, linkedSignal, signal, Text, View } from 'nsh';
+import { currentWindow } from 'nsh/desktop';
 
-import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@/components/ui/input-group';
-import { Icon } from '@/lib/ui/icons';
+  PasswordInput,
+  PasswordInputToggle,
+} from '@/components/ui/password-input';
 
 import { Settings, settingsErrorMessage } from '../../../../feature/settings';
 import { apiKeyError } from '../../../../feature/settings/providers/config';
@@ -22,20 +19,34 @@ export function ProviderKeyField(props: {
   draftKey: string | null;
   onChange: (value: string) => void;
   onBlur: () => void;
-  keyVisible: Signal<boolean>;
 }) {
-  const { keyVisible } = props;
+  const window = currentWindow();
+  const windowActive = computed(() => {
+    const state = window.state();
+    return !state || (state.visible && state.focused);
+  });
   const saved = signal<{ key: string; status: string }>();
   const apiKey = () => props.draftKey ?? saved()?.key ?? '';
+  const hasKey = computed(() => !!apiKey());
+  // 清空、保存、切换地址或窗口失焦时收起明文，继续输入时保留显示状态。
+  const keyVisible = linkedSignal(() => {
+    windowActive();
+    hasKey();
+    void props.baseUrl;
+    void props.keyVersion;
+    return false;
+  });
   const keyStatus = () =>
-    props.baseUrl ? (saved()?.status ?? '正在读取本地存储…') : '';
+    windowActive() && props.baseUrl
+      ? (saved()?.status ?? '正在读取本地存储…')
+      : '';
   const issue = computed(() =>
     props.draftKey === null ? '' : apiKeyError(props.draftKey.trim()),
   );
 
   effect(() => {
     const baseUrl = props.baseUrl;
-    if (!baseUrl) return;
+    if (!windowActive() || !baseUrl) return;
     void props.keyVersion;
     let current = true;
     void Settings.readProfileKey(props.profileId, baseUrl)
@@ -60,38 +71,30 @@ export function ProviderKeyField(props: {
     };
   });
 
-  function changeKey(value: string) {
-    props.onChange(value);
-    if (!value) keyVisible.set(false);
-  }
-
   return (
-    <View class="gap-1.5">
+    <View class="gap-1.5" onFocusOut={props.onBlur}>
       <Text class={providerHeadingClass}>
         API Key<Text class="text-destructive"> *</Text>
       </Text>
-      <InputGroup invalid={!!issue()} onFocusOut={props.onBlur}>
-        <InputGroupInput
-          testID="provider-api-key"
-          accessibilityLabel="API Key（必填）"
-          masked={!keyVisible()}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={2048}
-          value={apiKey()}
-          onValueChange={(value) => changeKey(value)}
-          disabled={props.busy}
+      <PasswordInput
+        testID="provider-api-key"
+        accessibilityLabel="API Key（必填）"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={2048}
+        invalid={!!issue()}
+        disabled={props.busy}
+        value={apiKey()}
+        onValueChange={props.onChange}
+        visible={keyVisible()}
+        onVisibleChange={keyVisible.set}
+      >
+        <PasswordInputToggle
+          accessibilityLabel={keyVisible() ? '隐藏密钥' : '显示密钥'}
+          disabled={props.busy || !hasKey()}
         />
-        <InputGroupAddon align="inline-end" style={{ paddingEnd: 1 }}>
-          <IconButton
-            accessibilityLabel={keyVisible() ? '隐藏密钥' : '显示密钥'}
-            disabled={props.busy || !apiKey()}
-            onPress={() => keyVisible.set(!keyVisible())}
-          >
-            <Icon icon={keyVisible() ? EyeOff : Eye} {...iconButtonGlyph()} />
-          </IconButton>
-        </InputGroupAddon>
-      </InputGroup>
+      </PasswordInput>
       <Text class={hintClass}>密钥在本机明文保存，不包含在配置备份中。</Text>
       <Text
         class={issue() ? 'text-xs text-destructive' : hintClass}

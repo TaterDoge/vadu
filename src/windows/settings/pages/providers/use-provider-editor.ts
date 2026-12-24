@@ -1,7 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { cleanup, computed, linkedSignal, signal } from 'nsh';
-import { currentWindow } from 'nsh/desktop';
+import { cleanup, computed, signal } from 'nsh';
 
 import { toast } from '@/components/ui/toast';
 
@@ -47,18 +46,6 @@ export function useProviderEditor(profileId: string) {
   const keyAddress = computed(() => {
     const address = saved()?.baseUrl;
     return address === draft().baseUrl.trim() ? address : null;
-  });
-  const window = currentWindow();
-  const windowActive = computed(() => {
-    const state = window.state();
-    return !state || (state.visible && state.focused);
-  });
-  // 连接、凭据或焦点变化时收起明文。无关字段的保存不打断录入。
-  const keyVisible = linkedSignal(() => {
-    windowActive();
-    keyAddress();
-    keyVersion();
-    return false;
   });
   const connection = () => {
     const profile = saved();
@@ -138,7 +125,6 @@ export function useProviderEditor(profileId: string) {
       patch.baseUrl !== undefined && patch.baseUrl !== value.baseUrl;
     if (addressChanged && (draftKey()?.baseUrl || saved())) {
       draftKey.set(null);
-      keyVisible.set(false);
     }
     if (
       addressChanged ||
@@ -185,7 +171,6 @@ export function useProviderEditor(profileId: string) {
     const key = draftKey();
     if (!draft().id || key === null) return;
     const value = key.value.trim();
-    keyVisible.set(false);
     if (!apiKeyError(value)) models.resetModels();
     const result = Settings.saveProfile(
       profileId,
@@ -214,7 +199,6 @@ export function useProviderEditor(profileId: string) {
         showError(issue);
         return;
       }
-      keyVisible.set(false);
       draftKey.set(null);
       const profile = await Settings.saveProfile(profileId, fields, true, key);
       if (!mounted) return;
@@ -250,10 +234,9 @@ export function useProviderEditor(profileId: string) {
   return {
     busy,
     draft,
-    keyAddress: () => (windowActive() ? keyAddress() : null),
+    keyAddress,
     keyVersion,
     draftKey,
-    keyVisible,
     models,
     deleteName,
     patchDraft,

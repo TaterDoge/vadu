@@ -34,7 +34,6 @@ export function ProviderEditor(props: { profileId: string }) {
     keyAddress,
     keyVersion,
     draftKey,
-    keyVisible,
     models,
     deleteName,
     patchDraft,
@@ -151,7 +150,6 @@ export function ProviderEditor(props: { profileId: string }) {
           draftKey.set({ value, baseUrl: draft().baseUrl.trim() })
         }
         onBlur={saveKey}
-        keyVisible={keyVisible}
       />
       <ProviderModelsContext.Provider value={models}>
         <ProviderModelPicker />

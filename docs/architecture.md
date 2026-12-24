@@ -71,13 +71,13 @@
 
 界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词、词典模板或长难句模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
-| 位置                                 | 内容与生命周期                                                                                                                                                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词、词典设置 `dictionary`、长难句模板 `sentencePrompts` 和工具引用 `utilityModel`，`profiles` 保存服务商配置。 |
-| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。                                           |
-| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                                                       |
-| 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                                                |
-| 用户选择的 JSON 文件                 | [备份保存模块](../ext/vadu-backup/src/lib.rs) 使用 NSH `pick_save_path`，默认定位到文稿目录。JS 不能指定路径。仅在确认后写同目录临时文件并重命名。导入使用 `Picker.pickFiles`。     |
+| 位置                                 | 内容与生命周期                                                                                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词、词典设置 `dictionary`、长难句模板 `sentencePrompts` 和工具引用 `utilityModel`，`profiles` 保存服务商配置。    |
+| Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。                                              |
+| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                                                          |
+| 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                                                   |
+| 用户选择的 JSON 文件                 | [备份保存模块](../ext/vadu-backup/src/lib.rs) 使用 NSH `FileDialog::save_file`，默认定位到文稿目录。JS 不能指定路径。仅在确认后写同目录临时文件并重命名。导入使用 `Picker.pickFiles`。 |
 
 应用 ID 决定数据目录。登录启动状态从系统登录项读取。macOS 程序坞图标由 `general.showDockIcon` 控制，默认显示。应用启动时恢复偏好，修改保存后立即切换 AppKit 激活策略。隐藏图标时，若应用在前台且有窗口持有键盘焦点，原生模块立即请求恢复激活，避免短暂失焦触发设置窗口自动隐藏。日志和错误报告应排除密钥、授权头、原文、译文和上游响应正文。磁盘恢复与网络断连的验证步骤见[开发指南](README.md)。
 

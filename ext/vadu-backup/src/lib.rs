@@ -4,13 +4,13 @@ use std::{
 };
 
 use nsh_core::{
-    file_dialog::{FileFilter, SaveDialog},
+    file_dialog::{FileDialog, FileFilter},
     prelude::*,
 };
 use tempfile::NamedTempFile;
 
-fn save_dialog() -> SaveDialog {
-    let dialog = SaveDialog::new()
+fn save_dialog() -> FileDialog {
+    let dialog = FileDialog::new()
         .title("导出备份")
         .file_name("vadu-backup.json")
         .filter(FileFilter::new("JSON", ["json"]));
@@ -45,7 +45,7 @@ impl BackupFile {
     /// 仅向用户在系统对话框确认的 JSON 文件写入备份。取消时返回空值。
     pub async fn save(json: String) -> Result<Option<String>, JsError> {
         let failed = || JsError::Error("无法保存备份".to_owned());
-        let Some(path) = pick_save_path(save_dialog()).await.map_err(|_| failed())? else {
+        let Some(path) = save_dialog().save_file().await.map_err(|_| failed())? else {
             return Ok(None);
         };
         blocking(move || write_backup(&path, &json))

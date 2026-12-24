@@ -85,7 +85,7 @@ export function TranslateTextToolbar(props: {
         accessibilityLabel={(copied() ? '已复制' : '复制') + props.label}
         hoverStyle={toolHoverStyle()}
         disabled={!hasText()}
-        onPress={copy}
+        onPress={() => void copy()}
       >
         <Icon
           icon={copied() ? Check : Copy}

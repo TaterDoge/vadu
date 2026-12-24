@@ -1,6 +1,5 @@
 // Built-in UI icon paths derived from lucide (ISC). See NOTICE.
-// Icons: lucide's nodes drawn on a canvas, the check mark as one color's SVG, and any icon as an
-// image (`iconImage`) for what takes one (a native menu item).
+// The built-in icons, and `Icon`, which draws them.
 
 import { Canvas, Image, Path2D, Text } from 'nsh';
 
@@ -600,11 +599,32 @@ export type IconProps = {
   class?: string;
 };
 
+/** An icon's drawing is decoration: no screen reader stops on it. */
+const HIDDEN = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: 'no-hide-descendants',
+} as const;
+
+/** The built-in nodes that stand for a glyph in the terminal, which draws no icons. */
+const TERMINAL_GLYPHS = new Map<IconSource, string>([
+  [Check, '✓'],
+  [X, '×'],
+  [ChevronLeft, '‹'],
+  [ChevronRight, '›'],
+  [ChevronDown, '▾'],
+  [ChevronUp, '▴'],
+  [Plus, '+'],
+  [Minus, '−'],
+  [Ellipsis, '…'],
+  [Star, '★'],
+]);
+
 /**
  * An icon, drawn in `tint` at `size`: a lucide node stroked in its 24-unit box, or an image (an
- * icon set's SVG) tinted through its alpha. In the terminal, which draws no icons, a check is a
- * mark (`✓`) for the states it stands for (a chosen option, the command in effect, a step done);
- * any other icon, node or image, shows nothing there.
+ * icon set's SVG) tinted through its alpha. In the terminal, which draws no icons, a built-in node
+ * in `TERMINAL_GLYPHS` draws its glyph as text; any other icon, node or image, shows nothing there.
+ * It is hidden from assistive technologies: the control or the row it stands in has the name, and
+ * an icon that says something alone goes in a view with an `accessibilityLabel`.
  */
 export function Icon(props: IconProps) {
   /** The image to draw: the app's own, or a node's drawing when a class colours it. */
@@ -618,12 +638,13 @@ export function Icon(props: IconProps) {
     directional.has(props.icon as IconNode) ? 'rtl:-scale-x-100' : undefined;
   return (
     <If
-      when={terminal && props.icon === Check}
+      when={terminal && TERMINAL_GLYPHS.has(props.icon)}
       else={
         <If
           when={image() !== null}
           else={
             <Canvas
+              {...HIDDEN}
               class={mirrored()}
               style={{
                 pointerEvents: 'none',
@@ -648,6 +669,7 @@ export function Icon(props: IconProps) {
           {/* The terminal lays out no image. */}
           <If when={!terminal}>
             <Image
+              {...HIDDEN}
               src={image()!}
               class={joinClass(
                 joinClass(
@@ -666,7 +688,9 @@ export function Icon(props: IconProps) {
         </If>
       }
     >
-      <Text style={{ color: props.tint }}>✓</Text>
+      <Text style={{ color: props.tint }}>
+        {TERMINAL_GLYPHS.get(props.icon)}
+      </Text>
     </If>
   );
 }

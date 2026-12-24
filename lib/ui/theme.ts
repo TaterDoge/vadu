@@ -107,7 +107,7 @@ export {
   type MaterialName,
   type MaterialOverride,
   type MaterialTint,
-  type WindowsMaterial,
+  type TintExpr,
 } from './materials';
 
 export {

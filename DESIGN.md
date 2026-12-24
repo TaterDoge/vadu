@@ -158,7 +158,7 @@ components:
     height: '{spacing.height.md}'
     padding: '{spacing.density.gap}'
   button-secondary:
-    backgroundColor: '#10131912'
+    backgroundColor: '{colors.light.secondary}'
     textColor: '{colors.light.foreground}'
     typography: '{typography.label}'
     rounded: '{rounded.control}'
@@ -171,7 +171,7 @@ components:
     rounded: '{rounded.container}'
     padding: '{spacing.density.pad}'
   input-field:
-    backgroundColor: '{colors.light.card}'
+    backgroundColor: '{colors.light.background}'
     textColor: '{colors.light.foreground}'
     typography: '{typography.label}'
     rounded: '{rounded.control}'

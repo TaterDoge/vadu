@@ -1,9 +1,7 @@
-// A toggle: the `Toggle` and its look (`toggleLook`, `toggleSizes`), the label and glyph
-// helpers it shares with apps (`toggleLabel`, `toggleGlyph`), and `ToggleGroup`, a row or column of
-// them on the inset track (`toolbarTrack` in `lib/surface-look.tsx`).
+// A button that stays pressed, alone or in a group.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
-import { context, split, Text } from 'nsh';
+import { computed, context, split, Text } from 'nsh';
 import {
   Toggle as BaseToggle,
   ToggleGroup as BaseToggleGroup,
@@ -22,7 +20,7 @@ import {
   weightClass,
 } from '../../lib/ui/look';
 import { buttonStateTransition, pressSink } from '../../lib/ui/motion';
-import { outlineStyle } from '../../lib/ui/outline-look';
+import { outlineHover, outlineStyle } from '../../lib/ui/outline-look';
 import {
   pressStretch,
   PressStretchContent,
@@ -46,7 +44,6 @@ import {
   iconSize,
   rounded,
   stroke,
-  terminal,
   type Tone,
   toneColor,
   toneTint,
@@ -57,8 +54,8 @@ import { type Live, pointer, read } from '../../lib/ui/utils';
  * and over it). */
 export type ToggleSize = 'sm' | 'md' | 'lg';
 
-/** A toggle's variants: `ghost` (the default) has no fill and no edge while off, `outline` on a
- * field's edge while off, `tinted` a field's edge while off and a wash of the theme's chosen tint
+/** A toggle's variants: `ghost` (the default) has no fill and no edge while off, `outline` wears
+ * an outline button's look while off, `tinted` its edge alone while off and a wash of the theme's chosen tint
  * while on (a reaction chip). */
 export type ToggleVariant = 'ghost' | 'outline' | 'tinted';
 
@@ -66,8 +63,8 @@ export type ToggleVariant = 'ghost' | 'outline' | 'tinted';
 export interface ToggleLookOptions {
   /** Default `md`. */
   size?: Live<ToggleSize | undefined>;
-  /** Default `ghost`: no fill and no edge while off, a toolbar's tool. `outline`: on a field's
-   * edge while off, a toggle standing on its own among buttons. `tinted`: on
+  /** Default `ghost`: no fill and no edge while off, a toolbar's tool. `outline`: an
+   * outline button's look while off, a toggle standing on its own among buttons. `tinted`: on
    * that edge while off, a wash of the theme's tint (`button.tinted`) while
    * on, its label's ink the same in both states. */
   variant?: ToggleVariant;
@@ -110,8 +107,8 @@ export type ToggleProps = Omit<BaseToggleProps, 'children' | 'onChange'> & {
    * @default false
    */
   defaultPressed?: boolean;
-  /** Default `ghost`: no fill and no edge while off. `outline`: on a field's edge while off.
-   * `tinted`: on that edge while off, a wash of the theme's tint while on.
+  /** Default `ghost`: no fill and no edge while off. `outline`: an outline button's look while
+   * off. `tinted`: its edge alone while off, a wash of the theme's tint while on.
    * @default "ghost"
    */
   variant?: ToggleVariant;
@@ -132,9 +129,7 @@ export type ToggleProps = Omit<BaseToggleProps, 'children' | 'onChange'> & {
    */
   text?: boolean;
   /** An icon before the label (or alone): a lucide `IconNode`, or an image source, such as a set's
-   * SVG `data:` URI. Drawn in `toggleGlyph`'s size and ink, the label's color while on. The
-   * terminal draws no icon: a toggle with no label there shows its `accessibilityLabel` instead,
-   * or nothing. */
+   * SVG `data:` URI. Drawn in `toggleGlyph`'s size and ink, the label's color while on. */
   icon?: IconSource;
   /**
    * The `icon` draws filled while pressed, stroked while off (`Icon`'s `fill`, in the glyph's own
@@ -258,14 +253,13 @@ export function Toggle(props: ToggleProps) {
     if (!props.disabled && pressed() !== event.pressed) selectionHaptic();
     state.setValue(event.pressed, baseChange());
   };
-  // children-lint: a string label and its kind; padding and drawn text are re-read when it changes.
-  const readKids = () => props.children;
+  const kids = computed(() => props.children);
   const options: ToggleLookOptions = {
     size: () => props.size,
     variant: props.variant,
     tone: props.tone,
     get text() {
-      return props.text ?? typeof readKids() === 'string';
+      return props.text ?? typeof kids() === 'string';
     },
     on: pressed,
     disabled: () => props.disabled,
@@ -288,7 +282,7 @@ export function Toggle(props: ToggleProps) {
         host={[look.style, props.style ?? null]}
         hostClass={props.class}
       >
-        {toggleContent(props, options)}
+        {toggleContent(props, options, kids)}
       </PressStretchContent>
     </BaseToggle>
   );
@@ -372,35 +366,29 @@ export function ToggleGroup(props: ToggleGroupProps) {
  * What a toggle draws: its icon (`toggleGlyph`), its string label (`toggleLabel`) or both, in the
  * row `TOGGLE_CONTENT` lays out. Custom children are drawn as given, after the icon; a string
  * child follows its signal, and an element label that needs the label's padding sets `text`.
- *
- * The terminal draws no icons: an icon-only toggle shows its `accessibilityLabel` there, in the
- * label's type, or nothing when it has no name.
  */
-function toggleContent(props: ToggleProps, options: ToggleLookOptions) {
-  // Called from the toggle's reactive child, so the string is re-read when it changes.
-  const kids = props.children;
+function toggleContent(
+  props: ToggleProps,
+  options: ToggleLookOptions,
+  kids: () => ToggleProps['children'],
+) {
+  const value = kids();
   const icon = props.icon;
-  // The terminal draws no icons: an icon-only toggle shows its name, or nothing.
-  if (terminal && icon && typeof kids !== 'string') {
-    return props.accessibilityLabel ? (
-      <Text style={toggleLabel(options)}>{props.accessibilityLabel}</Text>
-    ) : null;
-  }
   const glyph = icon ? (
     <Icon icon={icon} {...toggleGlyph(() => !!read(options.on), options)} />
   ) : null;
-  if (typeof kids === 'string') {
+  if (typeof value === 'string') {
     return (
       <>
         {glyph}
-        <Text style={toggleLabel(options)}>{kids}</Text>
+        <Text style={toggleLabel(options)}>{value}</Text>
       </>
     );
   }
   return (
     <>
       {glyph}
-      {kids}
+      {value}
     </>
   );
 }
@@ -470,7 +458,7 @@ export const toggleSizes: Record<ToggleSize, ToggleDimensions> = {
  * A toggle's props: its classes and its states. A square the theme's middle height across (`sm`
  * and `lg` its steps under and over), padded at its sides when it carries text, its corners a
  * quarter of its side; a hit slop makes a touch target 44 points. Off, a `ghost` toggle has no fill
- * and no edge and an `outline` or a `tinted` sits on a field's edge; on (`aria-pressed:`), a `ghost` toggle
+ * and no edge, an `outline` wears the theme's outline and a `tinted` its edge alone; on (`aria-pressed:`), a `ghost` toggle
  * takes the chosen ground (`control("button").pressed.style`, the accent unless a theme says
  * otherwise) and its ink (`control("button").pressed.ink`), a fill that stands off its surface in both appearances,
  * further than the hover's whisper of the text color. A `tinted` instead takes a wash of the
@@ -488,16 +476,11 @@ function toggleLook(o?: ToggleLookOptions) {
   // The hover and press looks, split in `class` and `rest` where the toggle reads them.
   const hover = (): ViewStyle | undefined => {
     if (read(o?.disabled)) return undefined;
+    if (!read(o?.on)) return outline ? outlineHover() : feedback.hoverStyle();
     // A tinted or a tone's wash is the state itself: nothing hovers it while it is on.
-    if (tinted || read(o?.tone)) {
-      return read(o?.on) ? undefined : feedback.hoverStyle();
-    }
-    if (feedback.hoverOverlay > 0) {
-      return read(o?.on)
-        ? feedback.hoverStyle('primary-foreground')
-        : feedback.hoverStyle();
-    }
-    return read(o?.on) ? undefined : feedback.hoverStyle();
+    if (tinted || read(o?.tone) || feedback.hoverOverlay === 0)
+      return undefined;
+    return feedback.hoverStyle('primary-foreground');
   };
   const active = (): ViewStyle | undefined => {
     if (read(o?.disabled)) return undefined;
@@ -512,6 +495,15 @@ function toggleLook(o?: ToggleLookOptions) {
         : pressSink({ compact: true }).activeStyle;
     return pressStretchOwnsPress() ? withoutPressTransform(pressed) : pressed;
   };
+  // The off ground: the outline look, a tinted's edge alone, or nothing.
+  const ground = (): ViewStyle => {
+    if (outline) return outlineStyle();
+    if (!tinted) return { borderColor: 'transparent' };
+    return {
+      backgroundColor: 'transparent',
+      borderColor: control('button').outline.edge,
+    };
+  };
   return {
     get class(): string {
       const on = !!read(o?.on);
@@ -522,9 +514,7 @@ function toggleLook(o?: ToggleLookOptions) {
       const face: ViewStyle = {
         ...rounded(buttonCorner(read(o?.size) ?? 'md')),
         borderWidth: stroke.control,
-        ...(outline || tinted
-          ? outlineStyle()
-          : { borderColor: 'transparent' }),
+        ...ground(),
       };
       const classes: (string | undefined)[] = [lookClasses(face).class];
       if (!split) classes.push(lookClasses(onFill(o), 'aria-pressed').class);
@@ -547,13 +537,13 @@ function toggleLook(o?: ToggleLookOptions) {
       classes.push(weightClass(font.weight('label')));
       if (split) {
         // The theme's disabled face: an on toggle takes it whole, a bare one stays bare and an
-        // outline or tinted keeps the theme's edge, as the material path does.
+        // outline or tinted keeps its ground in the disabled face's edge.
         const off = feedback.disabled.style;
         const replaced = on
           ? off
           : outline || tinted
             ? {
-                backgroundColor: 'transparent',
+                ...ground(),
                 borderColor:
                   typeof off.borderColor === 'string'
                     ? off.borderColor
@@ -577,14 +567,13 @@ function toggleLook(o?: ToggleLookOptions) {
     get style(): ViewStyle {
       const dims = dimensions(o);
       return {
-        // The terminal sizes it to its label, which it never breaks: a
-        // track too narrow for its tools wraps them instead.
-        minWidth: terminal ? undefined : dims.side,
-        minHeight: terminal ? undefined : dims.side,
-        flexShrink: terminal ? 0 : undefined,
+        minWidth: dims.side,
+        minHeight: dims.side,
         paddingHorizontal: o?.text ? dims.pad : 0,
         ...TOGGLE_CONTENT,
         ...buttonStateTransition(),
+        // The outline's shade, the one part of the ground no class draws.
+        ...lookClasses(ground()).rest,
         ...read(o?.style),
       };
     },

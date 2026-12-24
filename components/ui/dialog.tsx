@@ -1,5 +1,4 @@
-// A card dialog: the parts that wear the look (`dialogCard`, `dialogTitle`, `dialogText`), then the
-// look below. `nsh/base`'s `Dialog` is the box; what this file adds is its card.
+// A modal card for a short task over the page.
 
 import type {
   JSX,
@@ -12,6 +11,7 @@ import type {
 } from 'nsh';
 import {
   cleanup,
+  computed,
   context,
   effect,
   keyboardFrame,
@@ -42,19 +42,17 @@ import {
 import {
   BODY_BLEED,
   dialogPage,
+  flattened,
   SurfaceFrame,
   titleBarInset,
 } from '../../lib/ui/surface-look';
 import {
-  colors,
   motion,
   type ResolvedSurface,
   resolveSurface,
   rounded,
   shape,
-  stroke,
   surfaceBorderWidth,
-  terminal,
 } from '../../lib/ui/theme';
 import { AsText, partTestID, pointer } from '../../lib/ui/utils';
 import { type ButtonProps, type ButtonSize, triggerAction } from './button';
@@ -298,7 +296,7 @@ export function DialogContent(props: DialogContentProps) {
   // exit so closing mid-entrance reverses it from the current opacity/transform.
   const phase = signal<'closed' | 'starting' | 'open' | 'ending'>('closed');
   const instant = () =>
-    props.animation === 'none' || presented() || terminal || reduceMotion();
+    props.animation === 'none' || presented() || reduceMotion();
   const root = {};
   let openSeen = false;
   let enterFrame: number | undefined;
@@ -362,26 +360,27 @@ export function DialogContent(props: DialogContentProps) {
     if (current === 'ending') return frames().ending ?? null;
     return null;
   };
+  // `scroll={false}` draws the children as given: the body is the app's own.
+  const Body = props.scroll === false ? Unscrolled : Scroll;
   // The header and the footer stay where they are while the body scrolls under them.
-  // children-lint: the branches below place the same child, re-read when it changes.
-  const readBody = () => props.children;
   const content = (
     <>
       {ctx.header()}
-      {props.scroll === false ? (
-        <View style={CARD_BODY_FILL}>{readBody()}</View>
-      ) : (
-        // A drag on the body puts the keyboard away (a form's fields come and go in a dialog; the
-        // body is where a finger lands when the reader wants to see what is under it).
-        <Scroll
+      {() => (
+        // Made at opening, not with the closed dialog. One position draws it, scrolling or not. A drag on it puts the keyboard away (a
+        // form's fields come and go in a dialog; the body is where a finger lands when the reader
+        // wants to see what is under it).
+        <Body
           scrollsToTop={false}
           style={{ ...CARD_BODY_FILL, margin: -BODY_BLEED }}
           contentStyle={{ gap: 12, padding: BODY_BLEED }}
           keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
           fadingEdgeLength={props.fadingEdgeLength ?? 0}
         >
-          {readBody()}
-        </Scroll>
+          {/* children-lint: a host tag held in a variable reads its children twice; an insert is read once. */}
+          {() => props.children}
+        </Body>
       )}
       {ctx.footer()}
     </>
@@ -502,13 +501,11 @@ export function DialogTitle(props: DialogTitleProps) {
     'classList',
     'style',
   ]);
-  // children-lint: a string title and its kind; the text is re-read when it changes.
-  const readKids = () => props.children;
-  const kids = readKids();
-  const text = typeof kids === 'string' ? kids : null;
+  const kids = computed(() => props.children);
+  const text = typeof kids() === 'string' ? (kids() as string) : null;
   if (ctx.title() !== text) ctx.setTitle(text);
   effect(() => {
-    const next = readKids();
+    const next = kids();
     ctx.setTitle(typeof next === 'string' ? next : null);
   });
   return (
@@ -520,7 +517,7 @@ export function DialogTitle(props: DialogTitleProps) {
       classList={props.classList}
       style={[dialogTitle().rest, props.style ?? null]}
     >
-      {readKids()}
+      {kids()}
     </AsText>
   );
 }
@@ -530,23 +527,24 @@ export function DialogTitle(props: DialogTitleProps) {
 export function DialogDescription(props: DialogDescriptionProps) {
   const ctx = useDialog();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
-  // children-lint: a string description and its kind; the text is re-read when it changes.
-  const readKids = () => props.children;
-  const kids = readKids();
-  const text = typeof kids === 'string' ? kids : null;
+  const kids = computed(() => props.children);
+  const text = typeof kids() === 'string' ? (kids() as string) : null;
   if (ctx.description() !== text) ctx.setDescription(text);
   effect(() => {
-    const next = readKids();
+    const next = kids();
     ctx.setDescription(typeof next === 'string' ? next : null);
   });
   return (
     <AsText
       {...rest}
-      class={joinClass(dialogText().class, props.class)}
+      class={joinClass(
+        joinClass('text-pretty', dialogText().class),
+        props.class,
+      )}
       classList={props.classList}
       style={[dialogText().rest, props.style ?? null]}
     >
-      {readKids()}
+      {kids()}
     </AsText>
   );
 }
@@ -592,6 +590,11 @@ export function DialogFooter(props: DialogFooterProps) {
 /** The card's body takes the room the card leaves between its header and footer, and can shrink
  * below its content's height so the body scrolls or clips instead of pushing the card open. */
 const CARD_BODY_FILL = { flexGrow: 1, flexShrink: 1, minHeight: 0 } as const;
+
+/** The body of a dialog with `scroll={false}`: the children in the card's free height. */
+function Unscrolled(props: { children?: JSX.Element }) {
+  return <View style={CARD_BODY_FILL}>{props.children}</View>;
+}
 
 /** A card's width where the app gives none: 360 points with a pointer, 320 on a touch screen
  * (upstream's dialog demo, `el-dialog`; never wider than 90% of the window).
@@ -655,28 +658,24 @@ function clampedBoxStyle(style: StyleProp<ViewStyle>): ViewStyle {
 /**
  * A dialog's card, filling its box over the backdrop's scrim: the modal face (`finish.modal`: the
  * card's colour, the border's edge and the floating shadow of a menu), the theme's card radius, 20
- * points of padding, its rows 12 apart. A terminal draws its edge alone. `DialogContent` draws its
- * fill, edge and radius as classes (so an app's `class` restyles them); the shadow, the material and
- * the blur stay in the style.
+ * points of padding, its rows 12 apart. `DialogContent` draws its fill, edge and radius as classes
+ * (so an app's `class` restyles them); the shadow, the material and the blur stay in the style.
  */
 function dialogCard(): ViewStyle {
   // The card is a view that carries the modal's platform material (`SurfaceFrame`), not a popup box.
-  const modal = terminal
-    ? null
-    : resolveSurface({ layer: 'modal' }).materialStyle;
-  const edge = modal?.borderColor;
+  const modal = resolveSurface({ layer: 'modal' }).materialStyle;
+  const edge = modal.borderColor;
   return {
     flexGrow: 1,
     flexShrink: 1,
     minHeight: 0,
     ...rounded(shape.modal),
-    borderWidth: terminal
-      ? stroke.hairline
-      : surfaceBorderWidth(typeof edge === 'string' ? edge : undefined),
+    borderWidth: surfaceBorderWidth(
+      typeof edge === 'string' ? edge : undefined,
+    ),
     padding: 20,
     gap: 12,
-    ...(modal ?? {}),
-    ...(terminal ? { borderColor: colors.border } : null),
+    ...modal,
   };
 }
 
@@ -685,21 +684,6 @@ function cardSurface(modal: ResolvedSurface, own: ViewStyle): ResolvedSurface {
   return own.backgroundColor === undefined
     ? modal
     : { ...modal, platformProps: {} };
-}
-
-/** A caller's `style` as one object, for the look it decides: an app's own fill replaces the
- * card's material. The layers themselves go on the card as given. */
-function flattened(style: StyleProp<ViewStyle>): ViewStyle {
-  const one: Record<string, unknown> = {};
-  const add = (layer: unknown) => {
-    if (Array.isArray(layer)) {
-      for (const inner of layer) add(inner);
-    } else if (layer && typeof layer === 'object') {
-      Object.assign(one, layer);
-    }
-  };
-  add(style);
-  return one as ViewStyle;
 }
 
 type DialogContextValue = OpenState<DialogOpenChangeReason> &

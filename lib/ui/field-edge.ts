@@ -1,5 +1,4 @@
-// How a field's edge draws: its corners, the lines it draws at rest and with the keys, the tone
-// that lights it and the focus ring around it.
+// A field's corners, edge, tone and focus ring.
 
 import type { ViewStyle } from 'nsh';
 

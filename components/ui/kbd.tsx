@@ -1,19 +1,12 @@
-// A keyboard key, alone or in a group of them, on `nsh`'s own View and Text.
+// A keyboard key or a shortcut in text.
 
 import type { JSX, TextStyle, ViewProps, ViewStyle } from 'nsh';
 import { split, token, View } from 'nsh';
 
+import { kbdKeyText } from '../../lib/ui/kbd-look';
 import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { BAR_TEXT_CAP, capsuleHeight } from '../../lib/ui/sizes';
-import {
-  colors,
-  font,
-  rounded,
-  shape,
-  stroke,
-  terminal,
-  TERMINAL_ROW,
-} from '../../lib/ui/theme';
+import { colors, rounded, shape, stroke } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 
 /** A key's props: a string is its name, drawn in the look's type; anything else (an icon) is drawn as given. */
@@ -28,8 +21,7 @@ export type KbdGroupProps = ViewProps;
 /**
  * A keyboard key, after shadcn/ui's: a small cap in the muted fill with a hairline edge, for the
  * stroke a shortcut takes. Every `nsh` view prop passes through; `class` and `classList` follow
- * the look, and `style` goes over it. In a terminal the key is its name in the monospaced face,
- * with no cap around it.
+ * the look, and `style` goes over it.
  */
 export function Kbd(props: KbdProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
@@ -83,16 +75,15 @@ interface KbdLook {
 const side = 20;
 
 /**
- * A key's look, after shadcn/ui's `Kbd`: one line high (20 points with a pointer, one Cell row in
- * the terminal), as wide as its name with a padding either side and at least a square, the theme's
+ * A key's look, after shadcn/ui's `Kbd`: one line high (20 points), as wide as its name with a
+ * padding either side and at least a square, the theme's
  * small corners, a hairline edge and the `muted` fill, the name small (12 points), medium and in
  * the muted ink. A key cap cannot grow, so its name stops at `BAR_TEXT_CAP` and the cap grows with
- * it. The terminal draws no fill and no edge, its keys standing in the row as their names in the
- * monospaced face.
+ * it.
  */
 const kbdLook: KbdLook = {
   get kbd() {
-    const cap = lookClasses(terminal ? terminalCap() : capStyle());
+    const cap = lookClasses(capStyle());
     // The cap's ink is a class like its fill, on the cap itself: an app's `class` after it restyles
     // the key's name, which inherits it.
     return {
@@ -101,14 +92,14 @@ const kbdLook: KbdLook = {
     };
   },
   get text() {
-    return lookClasses(terminal ? terminalKeyText() : keyText());
+    return lookClasses(kbdKeyText());
   },
   get group(): ViewStyle {
-    return terminal ? terminalGroup() : keyGroup();
+    return keyGroup();
   },
 };
 
-/** The cap on a pointer or a touch screen: 20 points, a hairline, the muted fill. */
+/** The cap: 20 points, a hairline, the muted fill. */
 function capStyle(): ViewStyle {
   return {
     // A key cap cannot grow: its name takes the capped system step, and the cap grows with it.
@@ -126,60 +117,12 @@ function capStyle(): ViewStyle {
   };
 }
 
-/** The key's name on that cap: the detail role, medium. */
-function keyText(): TextStyle {
-  return {
-    fontSize: font.size('detail'),
-    fontWeight: font.weight('label'),
-    numberOfLines: 1,
-  };
-}
-
 /** Keys in a row, four points apart. */
 function keyGroup(): ViewStyle {
   return {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flexShrink: 0,
-  };
-}
-
-// Terminal
-
-/** A key in the terminal: one Cell row, no fill and no edge. */
-function terminalCap(): ViewStyle {
-  return {
-    height: TERMINAL_ROW,
-    minWidth: undefined,
-    paddingHorizontal: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    borderWidth: 0,
-    borderColor: colors.line,
-    backgroundColor: 'transparent',
-  };
-}
-
-/** The key's name on the character grid: 14, in the monospaced face. */
-function terminalKeyText(): TextStyle {
-  return {
-    // font: the terminal's character grid, not a type role.
-    fontSize: 14,
-    fontWeight: font.weight('label'),
-    fontFamily: font.mono,
-    numberOfLines: 1,
-  };
-}
-
-/** Keys in a terminal row sit against each other: the grid is the gap. */
-function terminalGroup(): ViewStyle {
-  return {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 0,
     flexShrink: 0,
   };
 }

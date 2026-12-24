@@ -1,4 +1,4 @@
-// A slider: `Slider`, wearing the private `sliderLook`, with `sliderFill` for a run of your own.
+// Choosing a number or a range by dragging.
 
 import type { TextStyle, ViewStyle } from 'nsh';
 import { context, effect, signal, split, Text, View } from 'nsh';
@@ -14,6 +14,7 @@ import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { impactHaptic, selectionHaptic } from '../../lib/ui/haptics';
 import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
+import { formatNumber } from '../../lib/ui/number-format';
 import { tabularNumerals } from '../../lib/ui/numerals';
 import {
   baseChange,
@@ -216,7 +217,7 @@ const SliderContext = context<SliderContextValue | null>(null);
  * them with an en dash.
  */
 export function SliderValue(props: {
-  /** How each number reads, over `String`. */
+  /** How each number reads, over its form in the user's language (`0.5`, `0,5`). */
   format?: (value: number) => string;
   /** The label's classes, after the column's own (a width, an ink). */
   class?: string | null;
@@ -238,7 +239,8 @@ export function SliderValue(props: {
       {() => {
         const value = ctx?.value();
         if (value === undefined) return '';
-        const one = (n: number) => (props.format ? props.format(n) : String(n));
+        const one = (n: number) =>
+          props.format ? props.format(n) : formatNumber(n);
         return Array.isArray(value) ? value.map(one).join('–') : one(value);
       }}
     </Text>

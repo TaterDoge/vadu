@@ -1,7 +1,15 @@
-// A checkbox: the look (`checkboxLook` and its companions) and the `Checkbox` that wears it.
+// A choice that is on or off, alone or in a group of several.
 
 import type { JSX, ViewProps, ViewRef, ViewStyle } from 'nsh';
-import { cleanup, context, reduceMotion, signal, split, View } from 'nsh';
+import {
+  cleanup,
+  computed,
+  context,
+  reduceMotion,
+  signal,
+  split,
+  View,
+} from 'nsh';
 import {
   Checkbox as BaseCheckbox,
   type CheckboxProps as BaseCheckboxProps,
@@ -245,9 +253,6 @@ export function CheckboxGroup(props: CheckboxGroupProps) {
  * tile) it takes `choiceHitSlop`, so a finger gets the theme's hit target.
  */
 export function Checkbox(props: CheckboxProps) {
-  // children-lint: a string label and its kind; the text is re-read when it changes.
-  const readKids = () => props.children;
-  const kids = readKids();
   const [, rest] = split(props, [
     'id',
     'checked',
@@ -373,62 +378,75 @@ export function Checkbox(props: CheckboxProps) {
   };
   return (
     <RowLeadingContext.Provider value={() => outerLeading() + leading()}>
-      <BaseCheckbox
-        {...rest}
-        checked={checked() === true}
-        indeterminate={indeterminate()}
-        onChange={change}
-        disabled={field.disabled()}
-        invalid={field.invalid()}
-        accessibilityLabel={control.label()}
-        accessibilityDescribedBy={control.describedBy()}
-        hitSlop={
-          props.hitSlop ??
-          (kids == null && !tile() ? choiceHitSlop(scale()) : undefined)
-        }
-        class={joinClass(
-          [
-            'group',
-            inkClass(colors.foreground),
-            tile() ? card.class : lookClasses(ring(), 'focus-visible').class,
-            tile() ? null : disabledClass(),
-          ]
-            .filter(Boolean)
-            .join(' '),
-          props.class,
-        )}
-        style={[
-          tile() ? card.style : choiceRow(),
-          tile() ? TILE_ROW : null,
-          props.style ?? null,
-        ]}
-        hoverStyle={[tile() ? card.hoverStyle : null, props.hoverStyle ?? null]}
-        activeStyle={[
-          tile() ? card.activeStyle : null,
-          props.activeStyle ?? null,
-        ]}
-        focusVisibleStyle={[
-          tile() ? card.focusVisibleStyle : lookClasses(ring()).rest,
-          props.focusVisibleStyle ?? null,
-        ]}
-        disabledStyle={props.disabledStyle ?? null}
-        indicatorClass={joinClass(look.indicatorClass, props.indicatorClass)}
-        indicatorStyle={[look.indicatorStyle, props.indicatorStyle ?? null]}
-        indicator={
-          props.indicator ?? (
-            <CheckboxMark
-              testID={partTestID(props.testID, 'box')}
-              // Read here, where the mark is made, so it follows a value the app changes.
-              mark={markOf(checked())}
-              scale={scale}
-              round={round}
-            />
-          )
-        }
-      >
-        {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-        <AsText style={CHOICE_LABEL}>{readKids()}</AsText>
-      </BaseCheckbox>
+      {(() => {
+        const kids = computed(() => props.children);
+        return (
+          <BaseCheckbox
+            {...rest}
+            checked={checked() === true}
+            indeterminate={indeterminate()}
+            onChange={change}
+            disabled={field.disabled()}
+            invalid={field.invalid()}
+            accessibilityLabel={control.label()}
+            accessibilityDescribedBy={control.describedBy()}
+            hitSlop={
+              props.hitSlop ??
+              (kids() == null && !tile() ? choiceHitSlop(scale()) : undefined)
+            }
+            class={joinClass(
+              [
+                'group',
+                inkClass(colors.foreground),
+                tile()
+                  ? card.class
+                  : lookClasses(ring(), 'focus-visible').class,
+                tile() ? null : disabledClass(),
+              ]
+                .filter(Boolean)
+                .join(' '),
+              props.class,
+            )}
+            style={[
+              tile() ? card.style : choiceRow(),
+              tile() ? TILE_ROW : null,
+              props.style ?? null,
+            ]}
+            hoverStyle={[
+              tile() ? card.hoverStyle : null,
+              props.hoverStyle ?? null,
+            ]}
+            activeStyle={[
+              tile() ? card.activeStyle : null,
+              props.activeStyle ?? null,
+            ]}
+            focusVisibleStyle={[
+              tile() ? card.focusVisibleStyle : lookClasses(ring()).rest,
+              props.focusVisibleStyle ?? null,
+            ]}
+            disabledStyle={props.disabledStyle ?? null}
+            indicatorClass={joinClass(
+              look.indicatorClass,
+              props.indicatorClass,
+            )}
+            indicatorStyle={[look.indicatorStyle, props.indicatorStyle ?? null]}
+            indicator={
+              props.indicator ?? (
+                <CheckboxMark
+                  testID={partTestID(props.testID, 'box')}
+                  // Read here, where the mark is made, so it follows a value the app changes.
+                  mark={markOf(checked())}
+                  scale={scale}
+                  round={round}
+                />
+              )
+            }
+          >
+            {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
+            <AsText style={CHOICE_LABEL}>{kids()}</AsText>
+          </BaseCheckbox>
+        );
+      })()}
     </RowLeadingContext.Provider>
   );
 }

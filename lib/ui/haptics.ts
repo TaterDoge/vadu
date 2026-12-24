@@ -1,6 +1,4 @@
-// Shared haptics for controls that change a selection, gesture outcomes and task results: the
-// platform's own feedback, guarded where the module is absent, so drawn controls feel like the
-// system controls next to them. The platform honors the user's haptic setting.
+// Haptic feedback for selections, gestures and results.
 
 import {
   type HapticImpact,

@@ -1,5 +1,4 @@
-// A separator: a hairline between two groups of content, the look (`separatorLook`) and the
-// `Separator` that wears it.
+// A line between two groups of content.
 
 import type { ViewProps } from 'nsh';
 import { split, View } from 'nsh';

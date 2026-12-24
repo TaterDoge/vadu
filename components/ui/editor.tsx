@@ -1,4 +1,4 @@
-// Editor: the `Editor` on the field's well, and the `EditorFindBar` that finds in it.
+// Editing code or plain text, with find.
 
 import type { InputRef, StyleProp, ViewStyle } from 'nsh';
 import { cleanup, signal, split, Text, View } from 'nsh';
@@ -121,7 +121,14 @@ export type {
   EditorStyles,
   EditorTextPressEvent,
   EditorToken,
+  PasteBehavior,
 } from 'nsh/base';
+
+/** What the user pasted into an editor (`onPaste`), from `nsh`. */
+export type { PasteEvent } from 'nsh';
+
+/** A point in the root view, for `EditorRef.offsetAt`, from `nsh`. */
+export type { Point } from 'nsh';
 
 /**
  * An editor on the field's well. Pass `language` for the highlighting and the editing rules

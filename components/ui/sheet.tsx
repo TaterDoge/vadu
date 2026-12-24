@@ -1,4 +1,4 @@
-// A sheet: the panel (`sheetPanel`) and the parts that wear it. The grabber is this file's own.
+// A panel from the window's edge for a task beside the page.
 
 import type {
   JSX,
@@ -10,6 +10,7 @@ import type {
 } from 'nsh';
 import {
   cleanup,
+  computed,
   context,
   effect,
   keyboardFrame,
@@ -27,7 +28,7 @@ import {
 } from 'nsh/base';
 import { t } from 'nsh/i18n';
 
-import { joinClass, lookClasses } from '../../lib/ui/look';
+import { hasFillClass, joinClass, lookClasses } from '../../lib/ui/look';
 import {
   backdrop,
   dialogText,
@@ -41,15 +42,18 @@ import {
   inputSource,
   type OpenState,
 } from '../../lib/ui/state';
-import { BODY_BLEED, titleBarInset } from '../../lib/ui/surface-look';
 import {
-  colors,
+  BODY_BLEED,
+  flattened,
+  MaterialBacking,
+  surfaceHere,
+  titleBarInset,
+} from '../../lib/ui/surface-look';
+import {
   cornerCurve,
   resolveSurface,
   shape,
-  stroke,
   surfaceBorderWidth,
-  terminal,
 } from '../../lib/ui/theme';
 import { AsText } from '../../lib/ui/utils';
 import { type ButtonProps, type ButtonSize, triggerAction } from './button';
@@ -277,7 +281,25 @@ export function SheetContent(props: SheetContentProps) {
   const side = () => props.side ?? 'bottom';
   // The panel's and the grabber's looks as classes, read where each is drawn (a theme switch
   // re-reads them); the material, the shadow and the blur stay in the style.
-  const panel = () => lookClasses(sheetPanel(side()));
+  const modal = surfaceHere(() => resolveSurface({ layer: 'modal' }));
+  // The app's own fill replaces the theme's material.
+  const ownFill = () =>
+    flattened(props.style ?? null).backgroundColor !== undefined ||
+    hasFillClass(props.class);
+  const material = () =>
+    ownFill() || modal().materialMode === 'opaque' || modal().material === null
+      ? null
+      : modal();
+  // The base's panel takes no platform material: `MaterialBacking` draws it inside, and the panel
+  // keeps its edge and its shadow over it.
+  const panel = () => {
+    const look = sheetPanel(side());
+    return lookClasses(
+      material() === null
+        ? look
+        : { ...look, backgroundColor: undefined, backdropFilter: undefined },
+    );
+  };
   const grabber = () => lookClasses(sheetGrabber());
   cleanup(() => {
     ctx.setTitle(null);
@@ -318,16 +340,22 @@ export function SheetContent(props: SheetContentProps) {
       popupStyle={[panel().rest, props.style ?? null]}
       footer={ctx.footer()}
     >
-      {ctx.header()}
-      {/* One position draws the body, scrolling or not, so the children are made inside it and
-          the panel's ink reaches their text. */}
-      <Body
-        style={{ flexGrow: 1, flexShrink: 1, margin: -BODY_BLEED }}
-        contentStyle={{ gap: 14, padding: BODY_BLEED }}
-        keyboardDismissMode="on-drag"
-      >
-        {props.children}
-      </Body>
+      <MaterialBacking look={material()} box={materialBox(side())}>
+        {/* Read in its own insert: the header arrives while the children are made, and must not
+            build them again. */}
+        {() => ctx.header()}
+        {/* One position draws the body, scrolling or not, so the children are made inside it and
+            the panel's ink reaches their text. */}
+        <Body
+          style={{ flexGrow: 1, flexShrink: 1, margin: -BODY_BLEED }}
+          contentStyle={{ gap: 14, padding: BODY_BLEED }}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* children-lint: a host tag held in a variable reads its children twice; an insert is read once. */}
+          {() => props.children}
+        </Body>
+      </MaterialBacking>
     </BaseSheet>
   );
 }
@@ -406,9 +434,8 @@ export function SheetTitle(props: SheetTitleProps) {
     'classList',
     'style',
   ]);
-  // children-lint: a string title and its kind; the text is re-read when it changes.
-  const readKids = () => props.children;
-  syncSheetText(() => ctx.title(), ctx.setTitle, readKids);
+  const kids = computed(() => props.children);
+  syncSheetText(() => ctx.title(), ctx.setTitle, kids);
   return (
     <AsText
       {...rest}
@@ -418,7 +445,7 @@ export function SheetTitle(props: SheetTitleProps) {
       classList={props.classList}
       style={[dialogTitle().rest, props.style ?? null]}
     >
-      {readKids()}
+      {kids()}
     </AsText>
   );
 }
@@ -428,17 +455,19 @@ export function SheetTitle(props: SheetTitleProps) {
 export function SheetDescription(props: SheetDescriptionProps) {
   const ctx = useSheet();
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
-  // children-lint: a string description and its kind; the text is re-read when it changes.
-  const readKids = () => props.children;
-  syncSheetText(() => ctx.description(), ctx.setDescription, readKids);
+  const kids = computed(() => props.children);
+  syncSheetText(() => ctx.description(), ctx.setDescription, kids);
   return (
     <AsText
       {...rest}
-      class={joinClass(dialogText().class, props.class)}
+      class={joinClass(
+        joinClass('text-pretty', dialogText().class),
+        props.class,
+      )}
       classList={props.classList}
       style={[dialogText().rest, props.style ?? null]}
     >
-      {readKids()}
+      {kids()}
     </AsText>
   );
 }
@@ -544,15 +573,11 @@ export function sheetPanel(side: SheetSide): ViewStyle {
 
 // Private helpers
 
-/** A sheet panel's face and edge: the modal layer's face in a window; a terminal draws its edge
- * alone, with no material. */
+/** A sheet panel's face and edge: the modal layer's face in a window. */
 function sheetPanelFaceLook(): {
   readonly edgeWidth: number;
   readonly face: ViewStyle;
 } {
-  if (terminal) {
-    return { edgeWidth: stroke.hairline, face: { borderColor: colors.border } };
-  }
   const modal = resolveSurface({ layer: 'modal' }).style;
   const edge = modal.borderColor;
   return {
@@ -561,18 +586,30 @@ function sheetPanelFaceLook(): {
   };
 }
 
+/** The box a panel's material fills. macOS rounds a material only with one radius for all four
+ * corners, so the box runs past the window's edge by the radius and the square end stays unseen. */
+function materialBox(side: SheetSide): ViewStyle {
+  if (side === 'left' || side === 'right') return {};
+  return {
+    borderRadius: shape.modal,
+    ...cornerCurve,
+    ...(side === 'bottom' ? { bottom: -shape.modal } : { top: -shape.modal }),
+  };
+}
+
 /** Keeps a sheet's dialog title or description in step with its string child, now and when it changes. */
 function syncSheetText(
   current: () => string | null,
   set: (text: string | null) => void,
-  readKids: () => string | JSX.Element | undefined,
+  kids: () => string | JSX.Element | undefined,
 ): void {
-  const kids = readKids();
-  const text = typeof kids === 'string' ? kids : null;
-  if (current() !== text) set(text);
+  const text = (): string | null => {
+    const value = kids();
+    return typeof value === 'string' ? value : null;
+  };
+  if (current() !== text()) set(text());
   effect(() => {
-    const next = readKids();
-    set(typeof next === 'string' ? next : null);
+    set(text());
   });
 }
 

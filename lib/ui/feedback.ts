@@ -1,5 +1,4 @@
-// The focus ring as classes, and the disabled looks, read once from the theme's `feedback`. The
-// ring itself, as a style, is the theme's (`feedback.focusRing`).
+// The focus ring and disabled looks as classes.
 
 import type { ViewStyle } from 'nsh';
 

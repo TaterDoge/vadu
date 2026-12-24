@@ -1,5 +1,4 @@
-// A select: the trigger's look (`pickerLook`, `Picker`) and the parts of the list (`Select`,
-// `SelectTrigger`, `SelectContent`), which wear the shared popup list look.
+// Choosing from a short list opened from a field.
 
 import type {
   AccessibilityState,
@@ -11,6 +10,7 @@ import type {
 } from 'nsh';
 import {
   cleanup,
+  computed,
   context,
   effect,
   inputModality,
@@ -71,7 +71,6 @@ import {
   inkClass,
   joinClass,
   lookClasses,
-  type LookState,
   placeholderInkClass,
 } from '../../lib/ui/look';
 import { cssMotion } from '../../lib/ui/motion';
@@ -99,8 +98,6 @@ import {
   motion,
   resolveSurface,
   stroke,
-  terminal,
-  TERMINAL_COLUMN,
 } from '../../lib/ui/theme';
 import { typeClass } from '../../lib/ui/typography';
 import { type Live, pointer, read } from '../../lib/ui/utils';
@@ -191,7 +188,7 @@ export type SelectTriggerProps = {
   id?: string;
   /** A `SelectValue` (its placeholder); a string is the placeholder itself. */
   children?: string | JSX.Element;
-  /** An icon before the title, in the muted color (none in the terminal): a lucide `IconNode`, or
+  /** An icon before the title, in the muted color: a lucide `IconNode`, or
    * an image source, such as a set's SVG `data:` URI. */
   icon?: IconSource;
   /** Content before the title (a flag, a status's dot). */
@@ -243,6 +240,8 @@ export type SelectValueProps = {
 /** One choice: the string child is its title and what the trigger shows while it is chosen. */
 export type SelectItemProps = {
   value: string;
+  /** More words search matches besides the title (synonyms, an English name for a translated title). */
+  keywords?: string[];
   disabled?: boolean;
   /** Its section, when it is not inside a `SelectGroup`. */
   group?: string;
@@ -360,16 +359,15 @@ export function SelectTrigger(props: SelectTriggerProps) {
   );
   // A string child is the placeholder, as `SelectValue` sets it; anything else is drawn where the
   // part sits. Both follow a child that changes kind.
-  // children-lint: a string child is the placeholder; re-read when it changes.
-  const readKids = () => props.children;
-  const kids = readKids();
-  if (typeof kids === 'string') ctx.setPrompt(kids);
+  const kids = computed(() => props.children);
+  const value = kids();
+  if (typeof value === 'string') ctx.setPrompt(value);
   effect(() => {
-    const next = readKids();
+    const next = kids();
     if (typeof next === 'string') ctx.setPrompt(next);
   });
   return (
-    <If when={typeof readKids() === 'string'} else={readKids()}>
+    <If when={typeof kids() === 'string'} else={kids()}>
       {null}
     </If>
   );
@@ -500,11 +498,6 @@ export function SelectContent(props: SelectContentProps) {
 
 /**
  * A section of a list: its items take `SelectGroupLabel`'s name as their group.
- *
- * The children sit in a `View` because of an nsh web-target bug: a `context()` provider loses
- * its value for children that reach it through a nested array (items from a `.map()` beside the
- * `SelectGroupLabel`), while a real element between the provider and the array keeps the scope. A
- * `View` draws nothing here (labels and items do not draw) and an empty box takes no height.
  */
 export function SelectGroup(props: SelectGroupProps) {
   const group: SelectGroupValue = {
@@ -512,7 +505,7 @@ export function SelectGroup(props: SelectGroupProps) {
   };
   return (
     <SelectGroupContext.Provider value={group}>
-      <View>{props.children}</View>
+      {props.children}
     </SelectGroupContext.Provider>
   );
 }
@@ -537,6 +530,7 @@ export function SelectItem(props: SelectItemProps) {
   ctx.items.register({
     value: previous,
     title: previous,
+    keywords: props.keywords,
     disabled: props.disabled,
     group: props.group ?? group?.label(),
   });
@@ -549,6 +543,7 @@ export function SelectItem(props: SelectItemProps) {
       value,
       // children-lint: a string the list shows, never drawn; re-read when it changes.
       title: props.children ?? value,
+      keywords: props.keywords,
       disabled: props.disabled,
       group: props.group ?? group?.label(),
     });
@@ -629,7 +624,7 @@ export interface PickerProps {
   /** The app's own clear button lies over the end: room for it. */
   clearSpace?: boolean;
   invalid?: boolean;
-  /** An icon before the title, in the muted color (none in the terminal): a lucide `IconNode`, or
+  /** An icon before the title, in the muted color: a lucide `IconNode`, or
    * an image source, such as a set's SVG `data:` URI. */
   icon?: IconSource;
   leading?: JSX.Element;
@@ -663,8 +658,7 @@ export interface PickerProps {
 /**
  * A trigger (`Select`'s or `DatePicker`'s `trigger`): `pickerLook` with the
  * title (muted while it is a placeholder) and the chevron; `icon` and `leading`
- * go before the title (a calendar; a flag, a status's dot, faces). The
- * terminal's select draws its own `▾`.
+ * go before the title (a calendar; a flag, a status's dot, faces).
  */
 export function Picker(props: PickerProps) {
   const options: PickerLookOptions = {
@@ -698,8 +692,7 @@ export function Picker(props: PickerProps) {
       class={joinClass(look.class, props.class)}
       classList={props.classList}
     >
-      {/* The terminal draws no icon: its title alone names the trigger. */}
-      <If when={props.icon && !terminal}>
+      <If when={props.icon}>
         <Icon
           icon={props.icon!}
           size={triggerIcon}
@@ -712,15 +705,13 @@ export function Picker(props: PickerProps) {
           flex: 1,
           numberOfLines: 1,
           fontSize: fieldSize(props.size).font,
-          ...look.titleStyle,
         }}
       >
         {props.title}
       </Text>
-      {/* The terminal draws its own ▾ in place of the chevron. */}
       <Chevron
         open={props.open}
-        hidden={props.clearSpace || props.chevron === false || terminal}
+        hidden={props.clearSpace || props.chevron === false}
       />
     </View>
   );
@@ -827,14 +818,11 @@ function pickerLook(o?: PickerLookOptions) {
     paddingStart:
       (triggerIsButton() ? itemSpacing.pad : triggerPadding()) +
       fieldPadStep(read(o?.size)),
-    // Room for the clear button, which goes over the trigger's end in place of the chevron. In the terminal the
-    // select's own marks go over the end, each in a slot of three Cells: ` ▾ `, or ` ×  ▾ `.
-    paddingEnd: terminal
-      ? (read(o?.clearSpace) ? 6 : 3) * TERMINAL_COLUMN
-      : read(o?.clearSpace)
-        ? clearInset() + controlSize.clear + 8
-        : (button() ? triggerPadding() + stroke.control : triggerPadding()) +
-          fieldPadStep(read(o?.size)),
+    // Room for the clear button, which goes over the trigger's end in place of the chevron.
+    paddingEnd: read(o?.clearSpace)
+      ? clearInset() + controlSize.clear + 8
+      : (button() ? triggerPadding() + stroke.control : triggerPadding()) +
+        fieldPadStep(read(o?.size)),
   });
 
   const field = () =>
@@ -894,16 +882,15 @@ function pickerLook(o?: PickerLookOptions) {
 
   return {
     get class(): string {
-      if (terminal) return field().class;
       if (button()) {
         return [
           pickerInk(o),
-          splitLook(buttonRest()).class,
-          splitLook(buttonHover(), 'hover').class,
-          splitLook(pressed(), 'active').class,
-          splitLook(expanded(), 'aria-expanded').class,
-          splitLook(buttonOff(), 'disabled').class,
-          splitLook(feedback.focusRing(), 'focus-visible').class,
+          lookClasses(buttonRest()).class,
+          lookClasses(buttonHover(), 'hover').class,
+          lookClasses(pressed(), 'active').class,
+          lookClasses(expanded(), 'aria-expanded').class,
+          lookClasses(buttonOff(), 'disabled').class,
+          lookClasses(feedback.focusRing(), 'focus-visible').class,
           fieldDisabledClass(),
         ]
           .filter(Boolean)
@@ -914,29 +901,18 @@ function pickerLook(o?: PickerLookOptions) {
           pickerInk(o),
           [
             field().class,
-            splitLook(pressed(), 'active').class,
-            splitLook(expanded(), 'aria-expanded').class,
+            lookClasses(pressed(), 'active').class,
+            lookClasses(expanded(), 'aria-expanded').class,
           ]
             .filter(Boolean)
             .join(' '),
         ) ?? ''
       );
     },
-    /** The title's ink in the terminal, where the trigger draws no ink classes; empty otherwise. */
-    get titleStyle() {
-      if (terminal) return { color: pickerTextInk(o) };
-      return {};
-    },
     get style(): ViewStyle {
-      if (terminal) {
-        return {
-          ...field().style,
-          ...flatStyle(read(o?.style) ?? {}),
-        };
-      }
       if (button()) {
         return {
-          ...(splitLook(buttonRest()).rest ?? {}),
+          ...(lookClasses(buttonRest()).rest ?? {}),
           transitionProperty: reduceMotion()
             ? 'none'
             : 'border-color, background-color, outline-color, opacity',
@@ -950,21 +926,21 @@ function pickerLook(o?: PickerLookOptions) {
       };
     },
     get hoverStyle(): ViewStyle | undefined {
-      return button() ? splitLook(buttonHover()).rest : field().hoverStyle;
+      return button() ? lookClasses(buttonHover()).rest : field().hoverStyle;
     },
     get activeStyle(): ViewStyle | undefined {
-      return splitLook(pressed()).rest;
+      return lookClasses(pressed()).rest;
     },
     // The border with the outline, which not every platform draws over it; `focus-visible` is above `hover` in the
     // states' order. Only for the keyboard: a click's focus, and the focus a closing list gives back, draw nothing.
     get focusVisibleStyle(): ViewStyle | undefined {
       return button()
-        ? splitLook(feedback.focusRing()).rest
+        ? lookClasses(feedback.focusRing()).rest
         : field().focusVisibleStyle;
     },
     // What no class says of the open and the disabled looks: they follow the trigger's own state.
     get expandedStyle(): ViewStyle | undefined {
-      return splitLook(expanded()).rest;
+      return lookClasses(expanded()).rest;
     },
   };
 }
@@ -1001,21 +977,6 @@ function pickerInk(o?: PickerLookOptions): string {
       ? inkClass(feedback.disabled.ink, 'disabled')
       : '',
   );
-}
-
-/** A trigger's title ink where it is style (a terminal's): the muted prompt, or the theme's disabled ink. */
-function pickerTextInk(o?: PickerLookOptions): string {
-  if (read(o?.disabled) && feedback.disabled.replaceFace)
-    return feedback.disabled.ink;
-  return read(o?.muted) ? colors.mutedForeground : colors.foreground;
-}
-
-/** A look split in two: classes on desktop and touch screens, the whole look in style in the terminal. */
-function splitLook(
-  style: ViewStyle | undefined,
-  state?: LookState,
-): { class: string; rest: ViewStyle | undefined } {
-  return terminal ? { class: '', rest: style } : lookClasses(style, state);
 }
 
 /**

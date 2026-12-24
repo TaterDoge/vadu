@@ -1,5 +1,4 @@
-// The popup families' one surface and the motion they come in with: menus, popovers, a select's
-// list, and the mark of a checkable menu item and the scrim behind what is modal.
+// The surface, motion and scrim shared by menus, popovers and dialogs.
 
 import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
 import { horizontalSizeClass, platform, reduceMotion, View } from 'nsh';

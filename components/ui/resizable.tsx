@@ -1,4 +1,4 @@
-// Resizable panels: the group, the panel, and the handles the group paints.
+// Panels the user resizes by dragging the edge between them.
 
 import type { ViewStyle } from 'nsh';
 import { split } from 'nsh';

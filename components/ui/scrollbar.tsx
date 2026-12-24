@@ -1,4 +1,4 @@
-// Scrollbar: `scrollbarTheme` and the `Scrollbar` that wears it.
+// A scroll bar in the theme's look, for a custom scroll area.
 
 import { platform, reduceMotion, split } from 'nsh';
 import {

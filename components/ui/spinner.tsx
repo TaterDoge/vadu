@@ -1,15 +1,11 @@
-// A spinner: a ring turning with its top arc in one color, the shape of work going on.
+// Work in progress of unknown length.
 
 import type { CanvasRenderingContext2D, ViewProps, ViewStyle } from 'nsh';
-import { Canvas, reduceMotion, split, View } from 'nsh';
+import { Canvas, split, View } from 'nsh';
 
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import {
-  alpha,
-  control,
-  iconSize,
-  motion as themeMotion,
-} from '../../lib/ui/theme';
+import { loopMotionStyle } from '../../lib/ui/motion';
+import { alpha, control, iconSize } from '../../lib/ui/theme';
 
 /** A spinner's size, on the theme's icon tiers: the ring's diameter is `iconSize`'s `sm`, `md` or
  * `lg` (12 / 16 / 20 points with a pointer, 16 / 20 / 24 on a touch screen). */
@@ -99,16 +95,6 @@ function grooveColor(tint: string): string {
   return opacity <= 0 ? 'transparent' : alpha(tint, opacity);
 }
 
-/** The theme's turning motion, shared by every spinner shape; none when motion is reduced. */
-function spinnerTurn(): ViewStyle {
-  return {
-    animationName: reduceMotion() ? undefined : 'spin',
-    animationDuration: themeMotion.spin.duration,
-    animationTimingFunction: themeMotion.spin.cssTimingFunction ?? 'linear',
-    animationIterationCount: 'infinite',
-  };
-}
-
 /** The ring: `diameter` across, its top arc in `tint`, turning unless motion is reduced. */
 function spinnerRing(
   diameter: number,
@@ -122,7 +108,7 @@ function spinnerRing(
     borderWidth: stroke,
     borderColor: grooveColor(tint),
     borderTopColor: tint,
-    ...spinnerTurn(),
+    ...loopMotionStyle('spin'),
   };
 }
 
@@ -131,7 +117,7 @@ function spinnerDrawn(diameter: number): ViewStyle {
   return {
     width: diameter,
     height: diameter,
-    ...spinnerTurn(),
+    ...loopMotionStyle('spin'),
   };
 }
 

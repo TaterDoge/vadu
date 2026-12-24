@@ -1,5 +1,4 @@
-// Press stretch and follow: a control that grows along a mouse drag and leans toward the pointer
-// while pressed, read from the theme's `feedback.press.stretch` / `feedback.press.follow`.
+// A control that stretches and follows the pointer while pressed.
 import type {
   AnimatedValue,
   JSX,
@@ -9,7 +8,7 @@ import type {
   ViewRef,
   ViewStyle,
 } from 'nsh';
-import { createAnimatedValue, reduceMotion, View } from 'nsh';
+import { computed, createAnimatedValue, reduceMotion, View } from 'nsh';
 
 import { createMeasure, type Measure } from './measure';
 import { motion, press, terminal } from './theme';
@@ -468,14 +467,13 @@ export function PressStretchContent(props: {
   hostClass?: string;
   children?: JSX.Element;
 }) {
-  // children-lint: the same child is drawn inside the counter-scale or bare, re-read when it changes.
-  const readContent = () => props.children;
+  const kids = computed(() => props.children);
   const classes = () =>
     [props.layoutClass, hostLayoutClass(props.hostClass)]
       .filter(Boolean)
       .join(' ') || undefined;
   return terminal ? (
-    <>{readContent()}</>
+    <>{kids()}</>
   ) : (
     <View
       class={classes()}
@@ -485,7 +483,7 @@ export function PressStretchContent(props: {
         props.stretch.contentStyle,
       ]}
     >
-      {readContent()}
+      {kids()}
     </View>
   );
 }

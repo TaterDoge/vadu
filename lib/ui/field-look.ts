@@ -1,5 +1,4 @@
-// How a field's well draws: the recipe, the classes and `fieldLook` every field control reads, its
-// text and multiline sizes, and the time field's well.
+// The look every field control reads.
 
 import type { InputStyle, KeyboardAppearance, ViewStyle } from 'nsh';
 import { reduceMotion } from 'nsh';

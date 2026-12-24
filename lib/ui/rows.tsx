@@ -1,5 +1,4 @@
-// What a list's rows look like: a row that is a control, its label and detail, and the hairline
-// between rows, whose hover fill bleeds past the content.
+// The look of a list's rows and the lines between them.
 
 import type { JSX, TextStyle, ViewStyle } from 'nsh';
 import {

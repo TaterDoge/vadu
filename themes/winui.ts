@@ -143,7 +143,7 @@ export const winui = defineTheme({
       dark: { border: 'oklch(0 0 0 / 0.102)' },
     },
     chrome: {
-      material: 'thick',
+      material: 'mica',
       light: {
         background: 'oklch(0.93911 0 0)',
         border: null,
@@ -173,23 +173,23 @@ export const winui = defineTheme({
     // Flyouts, dialogs and tooltips: one stroke (`SurfaceStrokeColorFlyoutBrush`, `FLYOUT_STROKE`), no top
     // sheen: a dark hairline, not the glass chrome's white one.
     overlay: {
-      material: 'regular',
+      material: 'acrylic',
       light: { border: FLYOUT_STROKE.light },
       dark: { border: FLYOUT_STROKE.dark },
     },
     modal: {
-      material: 'thick',
+      material: 'mica',
       light: { background: 'background', border: FLYOUT_STROKE.light },
       dark: { background: 'background', border: FLYOUT_STROKE.dark },
     },
     hint: {
-      material: 'regular',
+      material: 'acrylic',
       shadow: 'md',
       light: { background: 'popover', border: FLYOUT_STROKE.light },
       dark: { background: 'popover', border: FLYOUT_STROKE.dark },
     },
     glass: {
-      material: 'clear',
+      material: 'acrylic',
       shadow: null,
       light: { sheen: sheen.light },
       dark: { background: 'popover', sheen: sheen.dark },
@@ -332,14 +332,14 @@ export const winui = defineTheme({
     button: {
       // A checked ToggleButton / AppBarToggleButton is AccentFillColorDefault with TextOnAccentFillColorPrimary.
       pressed: { face: 'primary', ink: 'primary-foreground' },
-      // The disabled surface is a fill told from the page by its edge, which a secondary never has.
-      secondary: {
-        disabled: {
-          light: { color: 'foreground', alpha: 0.04 },
-          dark: { color: 'foreground', alpha: 0.06 },
-        },
+      // A standard Button is the base's raised face: ControlFillColorDefault in ControlElevationBorder.
+      // An edge alone: every fill of WinUI's is the standard button's, which `secondary` is.
+      outline: {
+        face: 'none',
+        edge: { light: 'line' },
+        hover: 'none',
+        press: 'none',
       },
-      outline: { edge: { light: 'line' } },
       destructive: { edge: 'none' },
     },
     field: {
@@ -353,11 +353,10 @@ export const winui = defineTheme({
           dark: { color: 'foreground', alpha: 0.06 },
         },
         hover: {
+          light: { color: 'foreground', alpha: 0.08 },
           dark: { color: 'foreground', alpha: 0.09 },
         },
       },
-      // TextBox draws no inner shadow.
-      shade: 'none',
       hover: {
         face: {
           light: 'oklch(0.98211 0 0 / 0.502)',
@@ -478,7 +477,7 @@ export const winui = defineTheme({
     overview:
       "Windows 11 WinUI 3: crisp 4px control corners, bevel elevation strokes, glass on the chrome, reading panels and glass layer with WinUI's own sheen, double focus rings, and critically damped motion (83/167/250/333 ms, zeta >= 1, no press spring).",
     elevationNote:
-      "WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. Glass roles (`chrome`, `overlay`, `modal`, `hint`, `glass`) keep opaque role fills; `chrome` and `glass` carry WinUI's own sheen, flyouts, dialogs and tooltips one stroke (highlight `oklch(1 0 0 / 0.6)` light, `oklch(1 0 0 / 0.09)` dark); the runtime resolves the named material to a platform backdrop, Windows popup Acrylic or the role's opaque surface; the window's Mica is the app shell's separate backdrop. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.",
+      "WinUI 3 soft ambient elevation (`md`, `lg`, `xl`) and beveled 1px strokes on raised controls. Material roles name `mica` on `chrome` and `modal`, `acrylic` on `overlay`, `hint` and `glass`; `chrome` and `glass` carry WinUI's own sheen, and flyouts, dialogs and tooltips keep one stroke (highlight `oklch(1 0 0 / 0.6)` light, `oklch(1 0 0 / 0.09)` dark). The runtime draws the material through the ladder — native platform backdrop, CSS fill where the view has no system material, or Solid last; the window's Mica is the app shell's separate backdrop. Motion uses critically damped snappy, smooth, and bouncy springs; press stays a color change.",
     dos: [
       'Use `focus.style: "double"` (2px outer ring + 1px inner separator) and WinUI decelerate motion.',
     ],

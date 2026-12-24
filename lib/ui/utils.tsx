@@ -1,6 +1,4 @@
-// Shared pure component utilities that are not the look: a pointer check, reactive props
-// (`Live`, `read`), part test ids (`partTestID`), and string-to-Text child wrapping (`AsText`).
-// Look helpers live in `look.ts`.
+// Small helpers for props, test ids and text children.
 
 import type { JSX, TextProps } from 'nsh';
 import { platform, split, Text } from 'nsh';

@@ -95,7 +95,7 @@ export const apple = defineTheme({
   surfaces: {
     card: { shadow: null },
     chrome: {
-      material: 'regular',
+      material: 'acrylic',
       light: {
         background: 'oklch(0.96257 0.00665 286.274)',
         border: 'oklch(0 0 0 / 0.1)',
@@ -113,20 +113,20 @@ export const apple = defineTheme({
       light: { background: 'oklch(0.96257 0.00665 286.274)' },
       dark: { background: 'oklch(0.29471 0.00718 285.951)' },
     },
-    // Reading panels (menus, popovers, dialogs, tooltips) name the system material; where the
-    // platform cannot draw it they use the role's own opaque surface.
+    // Reading panels (menus, popovers, dialogs, tooltips) name the shared material; the runtime
+    // ladder draws it as the system material, CSS fill or final Solid fill.
     overlay: {
-      material: 'regular',
+      material: 'acrylic',
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
     modal: {
-      material: 'thick',
+      material: 'mica',
       light: { border: 'transparent' },
       dark: { background: 'popover', border: 'transparent' },
     },
     hint: {
-      material: 'regular',
+      material: 'acrylic',
       light: { border: 'transparent' },
       dark: { border: 'transparent' },
     },
@@ -224,7 +224,20 @@ export const apple = defineTheme({
       },
       // On is the system blue with white, as NSSegmentedControl and a toolbar's selected tool draw it.
       pressed: { face: 'primary', ink: 'primary-foreground' },
-      outline: { edge: { color: 'foreground', alpha: 0.14 } },
+      // The raised bezel's white (a lifted grey in dark) and its drop, inside a thin edge.
+      outline: {
+        face: { light: 'oklch(1 0 0)', dark: 'oklch(0.36 0.004 286.1)' },
+        edge: { color: 'foreground', alpha: 0.14 },
+        hover: {
+          light: 'oklch(0.962 0.0013 286.4)',
+          dark: 'oklch(0.4 0.005 286.1)',
+        },
+        press: {
+          light: 'oklch(0.925 0.0018 286.3)',
+          dark: 'oklch(0.45 0.006 286.1)',
+        },
+        shade: { face: 'raised' },
+      },
       secondary: {
         face: 'secondary',
         // Opaque steps from the fill: a wash would read lighter than the rest fill on black.
@@ -242,6 +255,8 @@ export const apple = defineTheme({
     },
     badge: { corner: 'full', field: { corner: 'full' } },
     field: {
+      face: { light: 'card', dark: 'background' },
+      shade: 'inset',
       // macOS search-field quaternary fill: black 5% light, white 10% dark; hover deepens a step.
       soft: {
         face: {
@@ -253,7 +268,7 @@ export const apple = defineTheme({
           dark: { color: 'foreground', alpha: 0.14 },
         },
       },
-      // In the dark the default field is the inherited `background`: a well under the card, as
+      // In the dark the default field is `background`: a well under the card, as
       // NSTextField draws it, so this edge is what tells it from the page.
       edge: {
         color: { light: 'border', dark: 'input' },
@@ -357,9 +372,9 @@ export const apple = defineTheme({
   },
   meta: {
     overview:
-      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and platform glass on the chrome, reading panels and glass layer: platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, and opaque role surfaces elsewhere.',
+      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and the material ladder on the chrome, reading panels and glass layer: native platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, CSS fill where the platform has no system material, and Solid last.',
     elevationNote:
-      'Apple glass names the shared material table: `chrome`, `overlay`, `hint` and `glass` use `regular` (with system glass on `chrome` and `glass`), and `modal` uses `thick`. Native views draw the system material without a CSS fallback; where the platform cannot draw it the role keeps its opaque surface, and macOS chrome blends behind the window. Motion uses snappy, smooth, and bouncy springs.',
+      "Apple names the shared material table: `chrome`, `overlay` and `hint` use `acrylic`, `modal` uses `mica`, and `glass` stays on the glass layer. Native views draw the system material, the CSS rung draws the material's tint, opacity and filter where the platform cannot, and Solid paints the layer's own opaque fill last; macOS chrome still blends behind the window. Motion uses snappy, smooth, and bouncy springs.",
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
       'Spread `resolveSurface({ role }).platformProps` on views that draw glass.',

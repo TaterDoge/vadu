@@ -11,7 +11,11 @@ import { platform } from 'nsh';
 
 import { parseCssColorToRgba } from '../effects';
 import {
+  effectiveMaterialOpacity,
+  isFillTint,
   type Material,
+  MATERIAL_CSS_GRADIENT,
+  MATERIAL_CSS_TOP_HIGHLIGHT,
   type MaterialName,
   materialOf,
   tintOf,
@@ -65,8 +69,8 @@ export const EDGE_WIDTH = 1;
 /** Where a material surface is drawn: in a view or a popup. */
 export type MaterialHost = 'view' | 'popup';
 
-/** How a material surface draws: the window material, system glass, native material, or its opaque fill. */
-export type MaterialMode = 'window' | 'glass' | 'native' | 'opaque';
+/** How a material surface draws: the window material, system glass, native material, CSS fill, or the Solid opaque fill. */
+export type MaterialMode = 'window' | 'glass' | 'native' | 'css' | 'opaque';
 
 /**
  * Extra context of `materialMode`: the terminal draws none, `touch` overrides the run's input tier,
@@ -120,14 +124,15 @@ export interface PlatformMaterialProps {
 export interface ResolvedSurface {
   /**
    * The standalone style of the surface: a single-channel view stays visible without platform
-   * material props (native/glass fall back to the layer's opaque background). Read
+   * material props (native/glass/css fall back to the layer's opaque background). Read
    * `materialStyle` when the view also carries the platform material props (`SurfaceFrame`,
    * `popupHost`).
    */
   readonly style: ViewStyle;
   /**
-   * The style of the material itself: under native/glass it is the bare material (tint when the
-   * theme gives one, nothing otherwise), while `style` paints the standalone opaque surface.
+   * The style of the material itself: under native/glass/css it is the material as drawn (tint,
+   * opacity and filter under css; the bare material under native/glass), while `style` paints the
+   * standalone Solid surface.
    */
   readonly materialStyle: ViewStyle;
   readonly ink: string;
@@ -146,7 +151,7 @@ export interface ResolvedSurface {
   readonly request?: SurfaceRequest;
   /** The material this layer declares, resolved for the active appearance; `null` when it declares none. */
   readonly material: Material | null;
-  /** How the material draws in this host, or `"opaque"` when there is no material to draw. */
+  /** How the material draws in this host, or `"opaque"` (Solid) when there is no material to draw. */
   readonly materialMode: MaterialMode;
 }
 
@@ -231,6 +236,13 @@ export function edgeSides(layer: SurfaceLayer): EdgeSides {
 /** NSH's full-strength system material blur radius in points. */
 const IOS_MATERIAL_BLUR_PX = 30;
 
+/**
+ * NSH picks the light or dark variant of an iOS material from the view's background, and none
+ * reads as light. A material without a tint lays its layer's own fill this faintly: enough to
+ * name the variant, too little to see.
+ */
+const IOS_MATERIAL_SCHEME_ALPHA = 0.01;
+
 interface CompileOptions {
   /** Draw the elevation (shadow). Default `true`. */
   readonly elevation?: boolean;
@@ -254,6 +266,56 @@ const ROLE_INK: Partial<Record<SurfaceRole, AnyColorKey>> = {
   card: 'card-foreground',
   overlay: 'popover-foreground',
 };
+
+/** Layers that read page content beneath them and so keep the reading opacity floor. */
+const READING_LAYERS: ReadonlySet<Layer> = new Set([
+  'modal',
+  'popover',
+  'toast',
+  'tooltip',
+]);
+
+/** The colour a material tints `layer` with in `scheme`, or `null` when it states none. */
+function materialTintColor(
+  layer: SurfaceLayer,
+  material: Material,
+  scheme: 'light' | 'dark',
+): string | null {
+  const tint = tintOf(material, scheme);
+  if (tint === undefined) return null;
+  if (isFillTint(tint)) {
+    const fill = resolveColor(layer.background) ?? colors.background;
+    const [r, g, b] = parseCssColorToRgba(fill, 1);
+    return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${tint.fill})`;
+  }
+  return resolveColor(tint);
+}
+
+/** The translucent fill of the CSS rung and of a Windows popup: the material's tint composited over
+ * the layer's own background, times opacity. */
+function materialFillColor(
+  layer: SurfaceLayer,
+  material: Material,
+  scheme: 'light' | 'dark',
+  opacity: number,
+): string {
+  const fill = resolveColor(layer.background) ?? colors.background;
+  const [fr, fg, fb, fa] = parseCssColorToRgba(fill, 1);
+  let r = fr;
+  let g = fg;
+  let b = fb;
+  let own = fa;
+  const tintColor = materialTintColor(layer, material, scheme);
+  if (tintColor !== null) {
+    const [tr, tg, tb, ta] = parseCssColorToRgba(tintColor, 1);
+    own = ta + fa * (1 - ta);
+    r = (tr * ta + fr * fa * (1 - ta)) / own;
+    g = (tg * ta + fg * fa * (1 - ta)) / own;
+    b = (tb * ta + fb * fa * (1 - ta)) / own;
+  }
+  const alpha = own * opacity;
+  return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`;
+}
 
 function compileSurfaceLayerAt(
   layer: SurfaceLayer,
@@ -284,37 +346,32 @@ function compileSurfaceLayerAt(
   );
 
   const scheme = isDark() ? 'dark' : 'light';
-  if (material !== null && (mode === 'glass' || mode === 'native')) {
-    const tint = tintOf(material, scheme);
-    if (mode === 'native' && platform.os === 'windows') {
-      // Windows' backdrop is a bare blur of what is behind the window, with no tint of its own.
-      // Acrylic is that blur under the surface's own fill at the luminosity opacity of WinUI's
-      // `AcrylicBackgroundFillColorDefaultBrush`, so a flyout reads near-solid as the system's.
-      const fill = resolveColor(layer.background) ?? colors.background;
-      const [fr, fg, fb, fa] = parseCssColorToRgba(fill, 1);
-      let r = fr;
-      let g = fg;
-      let b = fb;
-      let own = fa;
-      if (tint !== undefined) {
-        const tintColor = resolveColor(tint);
-        if (tintColor !== null) {
-          const [tr, tg, tb, ta] = parseCssColorToRgba(tintColor, 1);
-          own = ta + fa * (1 - ta);
-          r = (tr * ta + fr * fa * (1 - ta)) / own;
-          g = (tg * ta + fg * fa * (1 - ta)) / own;
-          b = (tb * ta + fb * fa * (1 - ta)) / own;
-        }
-      }
-      const alpha = own * material.windows.opacity[scheme];
-      style.backgroundColor = `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`;
-    } else if (mode === 'native' && tint !== undefined) {
+  if (
+    material !== null &&
+    (mode === 'glass' || mode === 'native' || mode === 'css')
+  ) {
+    const tintColor = materialTintColor(layer, material, scheme);
+    if (mode === 'css' || (mode === 'native' && platform.os === 'windows')) {
+      // CSS paints the material's own tint and opacity over the layer fill; Windows' popup backdrop
+      // is a bare blur under that same fill, so the shared opacity floor keeps both readable.
+      const opacity = effectiveMaterialOpacity(material, scheme, {
+        reading: READING_LAYERS.has(place.layer),
+        linux: platform.os === 'linux',
+      });
+      style.backgroundColor = materialFillColor(
+        layer,
+        material,
+        scheme,
+        opacity,
+      );
+    } else if (mode === 'native' && tintColor !== null) {
       // System glass takes its tint itself (`glassTintColor`): a fill as well would lay it twice.
-      const tintColor = resolveColor(tint);
-      if (tintColor !== null) {
-        const [r, g, b, own] = parseCssColorToRgba(tintColor, 1);
-        style.backgroundColor = `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${own})`;
-      }
+      const [r, g, b, own] = parseCssColorToRgba(tintColor, 1);
+      style.backgroundColor = `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${own})`;
+    } else if (mode === 'native' && platform.os === 'ios') {
+      const fill = resolveColor(layer.background) ?? colors.background;
+      const [r, g, b] = parseCssColorToRgba(fill, 1);
+      style.backgroundColor = `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${IOS_MATERIAL_SCHEME_ALPHA})`;
     }
   } else if (mode !== 'window') {
     const bg = resolveColor(layer.background);
@@ -322,6 +379,16 @@ function compileSurfaceLayerAt(
   }
   if (mode !== 'window' && layer.gradient) {
     style.backgroundImage = resolveTokenAliases(layer.gradient);
+  }
+  if (mode === 'css' && material !== null) {
+    if (material.glass !== undefined && layer.gradient === undefined) {
+      style.backgroundImage = MATERIAL_CSS_GRADIENT[scheme];
+    }
+    if (platform.os === 'web' || platform.os === 'windows') {
+      style.backdropFilter = `blur(${material.blur}px) saturate(${material.saturate})`;
+    } else if (platform.os === 'android') {
+      style.backdropFilter = `blur(${material.blur}px)`;
+    }
   }
   const boxShadow =
     elevation && mode !== 'window' ? resolveShadow(layer.shadow) : undefined;
@@ -339,11 +406,8 @@ function compileSurfaceLayerAt(
       interactive && material.glass
         ? `${material.glass} interactive`
         : material.glass;
-    const tint = tintOf(material, scheme);
-    if (tint !== undefined) {
-      const tintColor = resolveColor(tint);
-      if (tintColor !== null) style.glassTintColor = tintColor;
-    }
+    const tintColor = materialTintColor(layer, material, scheme);
+    if (tintColor !== null) style.glassTintColor = tintColor;
   } else if (material !== null && mode === 'native') {
     switch (platform.os) {
       case 'ios': {
@@ -386,6 +450,19 @@ function compileSurfaceLayerAt(
     } else {
       style.boxShadow = highlight;
     }
+  } else if (
+    mode === 'css' &&
+    material !== null &&
+    material.glass !== undefined &&
+    (layer.sheen ?? []).length === 0
+  ) {
+    const highlight = `inset 0 1px 0 ${MATERIAL_CSS_TOP_HIGHLIGHT[scheme]}`;
+    const existing = style.boxShadow;
+    if (typeof existing === 'string' && existing !== 'none') {
+      style.boxShadow = `${highlight}, ${resolveTokenAliases(existing)}`;
+    } else {
+      style.boxShadow = highlight;
+    }
   }
 
   const ink =
@@ -394,12 +471,15 @@ function compileSurfaceLayerAt(
     colors.foreground;
   const materialStyle: ViewStyle = style;
   const standaloneStyle: ViewStyle =
-    material !== null && (mode === 'glass' || mode === 'native')
+    material !== null &&
+    (mode === 'glass' || mode === 'native' || mode === 'css')
       ? {
           ...style,
           backgroundColor: resolveColor(layer.background) ?? colors.background,
         }
       : style;
+  // The CSS blur would only be drawn behind an opaque fill.
+  if (mode === 'css') delete standaloneStyle.backdropFilter;
   return {
     style: standaloneStyle,
     materialStyle,

@@ -1,5 +1,4 @@
-// A collapsible: `nsh/base`'s Collapsible in the shared disclosure look (`lib/disclosure`) — a
-// trigger row and the panel it reveals.
+// One section that opens and closes in place.
 
 import type { JSX, StyleProp, ViewStyle } from 'nsh';
 import { context, split, View } from 'nsh';

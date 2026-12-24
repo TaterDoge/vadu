@@ -1,5 +1,4 @@
-// Shared motion and press feedback: CSS transitions for theme timing roles, reject shakes,
-// rolling counters, press sink transforms, and touch hit-target expansion.
+// Shared transitions, press feedback and hit-target expansion.
 
 import type { JSX, StyleProp, TextProps, TextStyle, ViewStyle } from 'nsh';
 import {
@@ -171,6 +170,7 @@ export function motionClass(
 /**
  * A looping theme animation as an inline style: the spinner's `spin`, or the `pulse` of a skeleton
  * and a pending title, over the theme's `motion.spin` / `motion.pulse`, still under reduced motion.
+ * At `LOOP_FRAME_RATE`: a loop runs for as long as it shows, and a small one looks the same there.
  */
 export function loopMotionStyle(name: 'spin' | 'pulse'): ViewStyle {
   if (reduceMotion()) return {};
@@ -180,8 +180,12 @@ export function loopMotionStyle(name: 'spin' | 'pulse'): ViewStyle {
     animationDuration: timing.duration,
     animationTimingFunction: timing.cssTimingFunction ?? 'linear',
     animationIterationCount: 'infinite',
+    animationFrameRate: LOOP_FRAME_RATE,
   };
 }
+
+/** The frames a second a small loop (a turn, a pulse) asks for; without it a ProMotion screen runs at 120. */
+const LOOP_FRAME_RATE = 30;
 
 /**
  * A `style`'s transition for a press's sink: `transform`, and `also` (more

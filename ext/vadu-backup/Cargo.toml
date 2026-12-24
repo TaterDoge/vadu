@@ -5,5 +5,5 @@ edition = "2024"
 
 [dependencies]
 dirs = "5"
-nsh-core = "0.9"
+nsh-core = "0.11"
 tempfile = "3"

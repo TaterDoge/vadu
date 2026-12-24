@@ -1,5 +1,5 @@
 //! 仅计算屏幕逻辑坐标与冻结图像像素的对应关系，不读取屏幕或图像。
-use super::{CaptureError, DisplayInfo, MAX_CAPTURE_PIXELS, ScreenRegion};
+use super::{CaptureError, DisplayInfo, ScreenRegion, check_image_size};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RectF {
@@ -89,9 +89,7 @@ pub(super) fn plan_capture(
         .fold(0.0_f64, f64::max);
     let width = pixel_dimension(region.width, scale)?;
     let height = pixel_dimension(region.height, scale)?;
-    if u64::from(width) * u64::from(height) > MAX_CAPTURE_PIXELS {
-        return Err(CaptureError::TooLarge);
-    }
+    check_image_size(width, height)?;
 
     let covered = union_area(
         &intersections

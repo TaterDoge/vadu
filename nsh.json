@@ -10,6 +10,11 @@
   "icon": "assets/icon.png",
   "theme": "./theme.json",
   "appearance": "system",
+  "macos": {
+    "infoPlist": {
+      "LSMinimumSystemVersion": "15.0"
+    }
+  },
   "schemes": ["vadu"],
   "capabilities": {
     "network": {

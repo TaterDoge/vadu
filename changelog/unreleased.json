@@ -1,6 +1,16 @@
 {
   "changes": [
     {
+      "type": "breaking",
+      "scope": "system",
+      "description": "Mac 版现在需要 Apple Silicon 和 macOS 15 或更高版本。"
+    },
+    {
+      "type": "fix",
+      "scope": "ocr",
+      "description": "修复 macOS 截图识别时鼠标箭头或 I 形指针遮挡文字的问题。"
+    },
+    {
       "type": "improvement",
       "scope": "providers",
       "description": "已选模型失效时，模型名称后会显示红点和「模型已失效」提示。"

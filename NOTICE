@@ -92,10 +92,10 @@ Upstream PaddleOCR license: https://github.com/PaddlePaddle/PaddleOCR/blob/main/
 Model files are downloaded by rusto-rs on first use and are not distributed in
 this repository. Re-verify weight-file licensing before packaging bundled models.
 
-xcap 0.9.11
+xcap 0.11.0
 Source: https://github.com/nashaofu/xcap
 License: Apache License, Version 2.0
-https://github.com/nashaofu/xcap/blob/v0.9.11/LICENSE
+https://github.com/nashaofu/xcap/blob/v0.11.0/LICENSE
 
 
 The built-in UI icons in `packages/ui/lib/icons.tsx` are path data from lucide:

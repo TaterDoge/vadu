@@ -73,10 +73,19 @@ export function AboutPage() {
       <Card style={{ paddingVertical: 0 }}>
         <CardContent style={{ gap: 0, paddingHorizontal: 16 }}>
           <View class={row}>
-            <View class="gap-1">
+            <View class="min-w-32 flex-1 flex-row items-center gap-2">
               <Text class={label}>版本</Text>
               <If when={status()}>
-                <Text class={hint}>{status()}</Text>
+                <Text
+                  class={hint}
+                  style={{
+                    flexShrink: 1,
+                    numberOfLines: 1,
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {status()}
+                </Text>
               </If>
             </View>
             <View class="flex-row flex-wrap items-center gap-1">

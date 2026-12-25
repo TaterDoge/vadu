@@ -685,8 +685,9 @@ test('译文超过屏幕高度时窗口不再撑高并在窗内滚动，底部�
 
   await app.waitUntil(() => app.enabled(input));
   const button = app.layout(backToTop)!;
+  const regenerate = app.layout('label:重新生成')!;
   expect(button.clipped).toBe(false);
-  expect(button.y + button.height).toBeGreaterThan(frame()!.size.height - 20);
+  expect(button.y + button.height).toBeLessThanOrEqual(regenerate.y);
   await app.scroll(list, -200);
   expect(app.layout(backToTop)).toEqual(button);
   await app.press(backToTop);

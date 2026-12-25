@@ -24,6 +24,11 @@
       "type": "fix",
       "scope": "translation",
       "description": "修复翻译浮窗内容超出时滚动条始终显示的问题，滚动或悬停时显示并在停止操作后自动隐藏。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "修复翻译浮窗「回到顶部」按钮遮挡「重新生成」按钮的问题，并改用圆形图标。"
     }
   ]
 }

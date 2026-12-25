@@ -1,8 +1,8 @@
-import { ArrowUpToLine, Languages } from 'lucide';
+import { Languages } from 'lucide';
 import { type Point, Scroll, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, RoundButton } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -12,6 +12,8 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { scrollbarTheme } from '@/components/ui/scrollbar';
+
+import { KubaiIcon } from '../../components/KubaiIcon';
 
 import '../../feature/settings/appearance/theme';
 import { openSettings } from '../settings/open';
@@ -142,12 +144,17 @@ export function TranslateWindow(props: {
           </View>
         </Scroll>
         <If when={viewport.showBackToTop()}>
-          <RoundButton
-            variant="secondary"
-            size="lg"
-            icon={ArrowUpToLine}
+          <KubaiIcon.Button
+            name="circle-arrow-up"
+            iconSize={26}
             accessibilityLabel="回到顶部"
-            style={{ position: 'absolute', right: 16, bottom: 8, zIndex: 1 }}
+            style={{
+              position: 'absolute',
+              right: 16,
+              bottom: 48,
+              zIndex: 1,
+              borderRadius: 999,
+            }}
             onPress={viewport.scrollToTop}
           />
         </If>

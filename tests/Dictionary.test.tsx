@@ -193,11 +193,11 @@ test('单词自动查词，按当前模板构造请求，词条、例句和译�
     '约 B1',
     entry.translation,
     entry.definition,
-    '词源：' + entry.etymology,
     '近义词：' + entry.synonyms,
   ]) {
     expect(app.shows(`${card} >> text:${text}`)).toBe(true);
   }
+  expect(app.texts().join('')).toContain('词源：' + entry.etymology);
   expect(app.shows(card + ' >> text:example')).toBe(false);
   expect(app.texts().join('')).toContain(entry.example);
   expect(app.texts().join('')).not.toContain('"definition"');
@@ -238,11 +238,14 @@ test('词源与近义词独立显示，重新生成无内容时收起提示框',
   });
   await app.type(input, word);
   await app.submit(input);
-  await app.waitFor(notes + ' >> text:词源：' + entry.etymology);
-  expect(app.texts().some((text) => text.startsWith('近义词：'))).toBe(false);
+  await app.waitFor(notes);
+  await app.waitUntil(() =>
+    app.texts(notes).some((text) => text.includes('词源：' + entry.etymology)),
+  );
+  expect(app.texts().some((text) => text.includes('近义词：'))).toBe(false);
   await app.press('label:重新生成');
   await app.waitFor(notes + ' >> text:近义词：' + entry.synonyms);
-  expect(app.texts().some((text) => text.startsWith('词源：'))).toBe(false);
+  expect(app.texts().some((text) => text.includes('词源：'))).toBe(false);
   await app.press('label:重新生成');
   await app.waitUntil(() => app.requests().length === 3 && app.enabled(input));
   expect(app.shows(notes)).toBe(false);

@@ -939,6 +939,9 @@ test('清空原文同时清除译文并收起结果卡片', async () => {
   await app.clear(input);
   expect(app.value(input)).toBe('');
   expect(app.enabled('label:清空原文')).toBe(true);
+  expect(app.viewStyle('label:清空原文')?.opacity).toBe(
+    app.viewStyle('label:复制原文')?.opacity,
+  );
   await app.press('label:清空原文');
   expect(app.shows(`${result} >> text:待清除译文`)).toBe(false);
   expect(app.accessibility(disclosure)?.expanded).toBe(false);

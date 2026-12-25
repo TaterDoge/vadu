@@ -1,10 +1,9 @@
-import { Languages } from 'lucide';
 import { cleanup, computed, effect, type Point, untracked } from 'nsh';
+import { Button } from 'nsh/base';
 import { displays, Window, type WindowRef } from 'nsh/desktop';
 import { Selection, type TextSelection } from 'vadu-pointer';
 
-import { IconButton } from '@/components/ui/button';
-
+import { KubaiIcon } from '../../components/KubaiIcon';
 import { detectLanguage } from '../../feature/language/detection';
 import { accessibilitySupported } from '../../feature/permissions/accessibility';
 import { Settings } from '../../feature/settings';
@@ -15,7 +14,7 @@ import {
 import { openTranslationForSelection } from '../translate/open';
 import { atSelection } from '../translate/position';
 
-const size = { width: 32, height: 32 };
+const size = { width: 28, height: 28 };
 
 export function setupSelectionTranslation(source = Selection) {
   if (!accessibilitySupported) return;
@@ -92,10 +91,8 @@ export function setupSelectionTranslation(source = Selection) {
       }
       panel = Window.open(
         () => (
-          <IconButton
-            size="sm"
-            variant="secondary"
-            icon={Languages}
+          <Button
+            style={{ ...size, alignItems: 'center', justifyContent: 'center' }}
             accessibilityLabel="翻译所选文字"
             testID="selection-translate"
             onMouseEnter={() => {
@@ -109,7 +106,9 @@ export function setupSelectionTranslation(source = Selection) {
             onPress={() => {
               if (displayed) openFor(displayed.id);
             }}
-          />
+          >
+            <KubaiIcon name="book-text" size={20} />
+          </Button>
         ),
         {
           id: 'selection-icon',

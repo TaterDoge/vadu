@@ -87,7 +87,7 @@ const right = {
 };
 
 test('浮标靠近边缘时留在末字符所在屏，缺少范围时在鼠标松开处翻转', () => {
-  const size = { width: 32, height: 32 };
+  const size = { width: 28, height: 28 };
   expect(
     atSelection(
       { x: 1901, y: 60, width: 14, height: 20 },
@@ -95,10 +95,10 @@ test('浮标靠近边缘时留在末字符所在屏，缺少范围时在鼠标�
       size,
       [main, right],
     ),
-  ).toEqual({ x: 1863, y: 54 });
+  ).toEqual({ x: 1865, y: 64 });
   expect(atSelection(null, { x: 3190, y: 980 }, size, [main, right])).toEqual({
-    x: 3152,
-    y: 942,
+    x: 3154,
+    y: 944,
   });
 });
 

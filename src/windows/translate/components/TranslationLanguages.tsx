@@ -1,9 +1,8 @@
-import { ArrowRight } from 'lucide';
 import { View } from 'nsh';
 
-import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../components/KubaiIcon';
 import { LanguagePicker } from '../../../components/LanguagePicker';
 import { isLanguage, languages } from '../../../feature/language/catalog';
 import { useTranslationWorkspace } from '../translation-workspace';
@@ -24,7 +23,11 @@ export function TranslationLanguages() {
         accessibilityLabel="源语言"
       />
       <View testID="translation-language-arrow" focusable={false}>
-        <Icon icon={ArrowRight} size={14} tint={colors.mutedForeground} />
+        <KubaiIcon
+          name="arrow-right"
+          size={14}
+          primary={colors.mutedForeground}
+        />
       </View>
       <LanguagePicker
         items={languages}

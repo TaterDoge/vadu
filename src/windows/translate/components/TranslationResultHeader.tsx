@@ -1,12 +1,10 @@
-import { BookOpen, CirclePause, Server } from 'lucide';
 import { Text, View } from 'nsh';
 
-import { IconButton } from '@/components/ui/button';
 import { Select, SelectContent, SelectTrigger } from '@/components/ui/select';
-import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../../../app/translation-session';
+import { KubaiIcon } from '../../../components/KubaiIcon';
 import { useTranslationWorkspace } from '../translation-workspace';
 
 export function TranslationResultHeader(props: {
@@ -20,10 +18,11 @@ export function TranslationResultHeader(props: {
     <View class="min-w-0 flex-row items-center gap-2" style={{ paddingEnd: 8 }}>
       <View class="min-w-0 flex-1 flex-row items-center gap-2">
         <View class="h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
-          <Icon
-            icon={session.dictionary() ? BookOpen : Server}
+          <KubaiIcon
+            name={session.dictionary() ? 'book-text' : 'server'}
+            background={colors.primary}
             size={14}
-            tint={colors.primaryForeground}
+            primary={colors.primaryForeground}
           />
         </View>
         <View class="min-w-0 shrink" style={{ maxWidth: '50%' }}>
@@ -64,11 +63,11 @@ export function TranslationResultHeader(props: {
         </If>
       </View>
       <If when={session.pending()}>
-        <IconButton
+        <KubaiIcon.Button
           size="sm"
-          variant="destructive"
+          controlVariant="destructive"
           accessibilityLabel={session.dictionary() ? '停止查词' : '停止翻译'}
-          icon={CirclePause}
+          name="stop"
           onPress={() => session.cancel()}
         />
       </If>

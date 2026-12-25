@@ -194,6 +194,33 @@ test('分批到达只为新增片段描线，原主干保持终态', () => {
   expect(marks[3].start).toBe(0);
 });
 
+test('分析按钮悬停时逐步向左展开，移出后恢复图标宽度', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    reducedMotion: false,
+    clock: {},
+    storage: providerStorageWithKeys(ready),
+    network: { [route]: translation },
+  });
+  await app.type(input, sentence);
+  await app.submit(input);
+  await app.waitFor('label:分析原句');
+  await app.clock!.pause();
+  const closed = app.layout(action)!;
+  await app.hover(action);
+  await app.clock!.runFor(64);
+  const middle = app.layout(action)!;
+  await app.clock!.runFor(400);
+  const expanded = app.layout(action)!;
+  expect(middle.width).toBeGreaterThan(closed.width);
+  expect(expanded.width).toBeGreaterThan(middle.width);
+  expect(expanded.x + expanded.width).toBe(closed.x + closed.width);
+  expect(app.shows('text:分析原句')).toBe(true);
+  await app.hover(input);
+  await app.clock!.runFor(400);
+  expect(app.layout(action)!.width).toBe(closed.width);
+});
+
 test('尾包未到先显示主干和从句，停止后丢弃部分结果和迟到的响应', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
@@ -229,14 +256,14 @@ test('尾包未到先显示主干和从句，停止后丢弃部分结果和迟�
   for (const cancel of [true, false]) {
     await app.press(action);
     await app.waitFor('id:sentence-marks');
-    expect(app.shows('text:停止分析')).toBe(true);
+    expect(app.shows('label:停止分析')).toBe(true);
     expect(app.shows('id:sentence-label-4')).toBe(false);
     await app.clock!.runFor(3100);
     await app.waitFor('id:sentence-label-4');
-    expect(app.shows('text:停止分析')).toBe(true);
+    expect(app.shows('label:停止分析')).toBe(true);
     if (cancel) await app.press(action);
     await app.clock!.runFor(3100);
-    if (!cancel) await app.waitFor('text:收起分析');
+    if (!cancel) await app.waitFor('label:收起分析');
     expect(app.shows(result)).toBe(!cancel);
     expect(app.shows('text:原有译文')).toBe(true);
   }
@@ -613,7 +640,7 @@ test('标注出错时不泄露响应，保留译文，可重试并在拒绝 Sche
   await app.submit(input);
   await app.waitFor(action);
   await app.press(action);
-  await app.waitFor('text:重新分析');
+  await app.waitFor('label:重新分析');
   expect(app.texts().join('')).not.toContain('private-raw');
   expect(app.shows('text:原有译文')).toBe(true);
   await app.press(action);
@@ -643,7 +670,7 @@ test('停止分析、换模型和清空原文丢弃在途标注，分析期间�
     const count = app.requests().length;
     await app.press(action);
     await app.waitUntil(() => app.requests().length > count);
-    await app.waitFor('text:停止分析');
+    await app.waitFor('label:停止分析');
     expect(app.shows('text:正在分析原句…')).toBe(true);
     expect(app.enabled(input)).toBe(true);
     await app.press(stop);

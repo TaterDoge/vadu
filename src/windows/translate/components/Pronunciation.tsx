@@ -1,9 +1,7 @@
-import { Square, Volume2 } from 'lucide';
 import { cleanup, effect, Text, untracked } from 'nsh';
 
-import { IconButton } from '@/components/ui/button';
-
 import type { TranslationSession } from '../../../app/translation-session';
+import { KubaiIcon } from '../../../components/KubaiIcon';
 import { useTranslationWorkspace } from '../translation-workspace';
 
 export function Pronunciation(props: {
@@ -22,10 +20,9 @@ export function Pronunciation(props: {
   });
   return (
     <>
-      <IconButton
+      <KubaiIcon.Button
+        name={controls()?.playing ? 'stop' : 'play'}
         size="sm"
-        variant="ghost"
-        icon={controls()?.playing ? Square : Volume2}
         disabled={!controls() || !props.text}
         accessibilityLabel={
           (controls()?.playing ? '停止朗读' : '朗读') + props.label

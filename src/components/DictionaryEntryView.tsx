@@ -1,19 +1,18 @@
-import { Lightbulb } from 'lucide';
 import { type JSX, Text, View } from 'nsh';
 import type { TextViewDocument, TextViewInline } from 'nsh/base';
 
 import { TextView } from '@/components/ui/text-view';
-import { Icon } from '@/lib/ui/icons';
-import { colors, tints } from '@/lib/ui/theme';
+import { tints } from '@/lib/ui/theme';
 
 import type { DictionaryEntry } from '../feature/dictionary/entry';
 import { findExampleTerm } from '../feature/dictionary/lookup';
+import { KubaiIcon } from './KubaiIcon';
 
 function exampleDocument(
   sentence: string,
   word: string,
   term: string,
-  exampleAudio?: JSX.Element,
+  audio: boolean,
 ): TextViewDocument {
   const content: TextViewInline[] = [];
   const match = findExampleTerm(sentence, word, term);
@@ -28,13 +27,77 @@ function exampleDocument(
       { type: 'text', text: sentence.slice(end) },
     );
   } else content.push({ type: 'text', text: sentence });
-  if (exampleAudio) {
+  if (audio) {
     content.push(
       { type: 'text', text: ' ' },
       { type: 'custom', name: 'example-audio' },
     );
   }
   return { blocks: [{ type: 'paragraph', content }] };
+}
+
+function DictionaryExample(props: {
+  example: string;
+  translation?: string;
+  word: string;
+  term: string;
+  audio?: JSX.Element;
+}) {
+  return (
+    <View class="gap-1 rounded-md bg-card p-2">
+      <TextView
+        selectable
+        class="text-sm leading-5 text-foreground"
+        document={exampleDocument(
+          props.example,
+          props.word,
+          props.term,
+          Boolean(props.audio),
+        )}
+        renderCustom={(node) =>
+          node.name === 'example-audio' ? (
+            <View
+              class="h-4 justify-center"
+              style={{ verticalAlign: 'middle' }}
+            >
+              {props.audio}
+            </View>
+          ) : (
+            <Text>{node.text ?? ''}</Text>
+          )
+        }
+      />
+      <If when={props.translation}>
+        <Text class="text-sm text-muted-foreground">{props.translation}</Text>
+      </If>
+    </View>
+  );
+}
+
+function DictionaryNotes(props: {
+  testID?: string;
+  etymology?: string;
+  synonyms?: string;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      class="gap-1.5 rounded-md p-2"
+      style={{ backgroundColor: tints.warning }}
+    >
+      <If when={props.etymology}>
+        <Text class="text-sm leading-5 text-foreground">
+          <KubaiIcon name="lightbulb" size={16} verticalAlign="-10%" />
+          {'词源：' + props.etymology}
+        </Text>
+      </If>
+      <If when={props.synonyms}>
+        <Text class="text-sm leading-5 text-foreground">
+          {'近义词：' + props.synonyms}
+        </Text>
+      </If>
+    </View>
+  );
 }
 
 export function DictionaryEntryView(props: {
@@ -55,7 +118,7 @@ export function DictionaryEntryView(props: {
   return (
     <View
       testID={props.profileId && 'dictionary-entry-' + props.profileId}
-      class="gap-2 p-1"
+      class="gap-2 px-1"
       focusable={false}
     >
       <View class="flex-row items-center gap-2">
@@ -93,58 +156,20 @@ export function DictionaryEntryView(props: {
         <Text class="text-sm text-muted-foreground">正在查词…</Text>
       </If>
       <If when={entry().example}>
-        <View class="gap-1 rounded-md bg-card p-2">
-          <TextView
-            selectable
-            class="text-sm leading-5 text-foreground"
-            document={exampleDocument(
-              entry().example ?? '',
-              word(),
-              term(),
-              props.exampleAudio,
-            )}
-            renderCustom={(node) =>
-              node.name === 'example-audio' ? (
-                <View
-                  class="h-4 justify-center"
-                  style={{ verticalAlign: 'middle' }}
-                >
-                  {props.exampleAudio}
-                </View>
-              ) : (
-                <Text>{node.text ?? ''}</Text>
-              )
-            }
-          />
-          <If when={entry().exampleTranslation}>
-            <Text class="text-sm text-muted-foreground">
-              {entry().exampleTranslation}
-            </Text>
-          </If>
-        </View>
+        <DictionaryExample
+          example={entry().example ?? ''}
+          translation={entry().exampleTranslation}
+          word={word()}
+          term={term()}
+          audio={props.exampleAudio}
+        />
       </If>
       <If when={etymology() || synonyms()}>
-        <View
+        <DictionaryNotes
           testID={props.profileId && 'dictionary-notes-' + props.profileId}
-          class="flex-row items-start gap-2 rounded-md p-2"
-          style={{ backgroundColor: tints.warning }}
-        >
-          <View class="pt-0.5">
-            <Icon icon={Lightbulb} size={16} tint={colors.warning} />
-          </View>
-          <View class="min-w-0 flex-1 gap-1.5">
-            <If when={etymology()}>
-              <Text class="text-sm leading-5 text-foreground">
-                {'词源：' + etymology()}
-              </Text>
-            </If>
-            <If when={synonyms()}>
-              <Text class="text-sm leading-5 text-foreground">
-                {'近义词：' + synonyms()}
-              </Text>
-            </If>
-          </View>
-        </View>
+          etymology={etymology()}
+          synonyms={synonyms()}
+        />
       </If>
     </View>
   );

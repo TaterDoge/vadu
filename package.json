@@ -1,6 +1,7 @@
 {
   "private": true,
   "dependencies": {
+    "kubai-icons": "0.33.1",
     "lucide": "^1.94.0"
   },
   "devDependencies": {

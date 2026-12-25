@@ -1,4 +1,3 @@
-import { Server } from 'lucide';
 import { Scroll, signal, View } from 'nsh';
 
 import { Button } from '@/components/ui/button';
@@ -11,6 +10,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import {
   createProviderWorkspaceStore,
   ProviderWorkspaceContext,
@@ -62,7 +62,9 @@ function ProviderEmptyState(props: { onAdd: () => void }) {
   return (
     <Empty testID="providers-empty">
       <EmptyHeader>
-        <EmptyMedia variant="icon" icon={Server} />
+        <EmptyMedia variant="icon">
+          <KubaiIcon name="server" size={24} />
+        </EmptyMedia>
         <EmptyTitle>暂无翻译服务商</EmptyTitle>
         <EmptyDescription>
           新增服务商后，即可配置接口地址、模型和 API Key。
@@ -81,7 +83,9 @@ function ProviderPickerEmptyState() {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyMedia variant="icon" icon={Server} />
+        <EmptyMedia variant="icon">
+          <KubaiIcon name="server" size={24} />
+        </EmptyMedia>
         <EmptyTitle>选择或新增服务商</EmptyTitle>
         <EmptyDescription>
           在这里配置接口地址、模型和 API Key。

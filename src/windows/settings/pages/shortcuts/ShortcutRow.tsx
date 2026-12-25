@@ -1,12 +1,7 @@
-import { RotateCcw } from 'lucide';
 import { keymap, type Signal, Text, View, type ViewRef } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  buttonLook,
-  IconButton,
-  iconButtonGlyph,
-} from '@/components/ui/button';
+import { buttonLook, iconButtonGlyph } from '@/components/ui/button';
 import {
   Item,
   ItemActions,
@@ -17,15 +12,9 @@ import {
 } from '@/components/ui/item';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import { Icon } from '@/lib/ui/icons';
-import {
-  colors,
-  controlHeight,
-  feedback,
-  rounded,
-  shape,
-} from '@/lib/ui/theme';
+import { controlHeight, feedback, rounded, shape } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import {
   isGlobalShortcut,
   type ShortcutBinding,
@@ -74,7 +63,7 @@ export function ShortcutRow(props: {
         style={{ flexWrap: 'wrap' }}
       >
         <ItemMedia variant="icon">
-          <Icon icon={shortcut().icon} size={18} tint={colors.foreground} />
+          <KubaiIcon name={shortcut().icon} size={18} />
         </ItemMedia>
         <ItemContent style={{ flexBasis: 128 }}>
           <ItemTitle style={{ fontSize: 14 }}>{shortcut().title}</ItemTitle>
@@ -148,13 +137,13 @@ export function ShortcutRow(props: {
             </If>
           </View>
           <If when={isGlobal()}>
-            <IconButton
+            <KubaiIcon.Button
+              name="rotate-ccw"
+              iconSize={iconButtonGlyph().size}
               disabled={!props.ready || props.busy}
               onPress={() => props.onReset(id())}
               accessibilityLabel={'重置' + shortcut().title + '快捷键'}
-            >
-              <Icon icon={RotateCcw} {...iconButtonGlyph()} />
-            </IconButton>
+            />
           </If>
           <Switch
             testID={'shortcut-' + id() + '-enabled'}

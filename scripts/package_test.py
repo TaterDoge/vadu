@@ -72,6 +72,8 @@ class ArchiveNamingTest(unittest.TestCase):
             inventory.assert_called_once_with('linux')
             self.assertEqual((app / 'LICENSE').read_bytes(), Path('LICENSE').read_bytes())
             self.assertEqual((app / 'NOTICE').read_bytes(), Path('NOTICE').read_bytes())
+            kubai = Path('assets/licenses/Kubai-Icons-LICENSE.txt')
+            self.assertEqual((app / kubai).read_bytes(), kubai.read_bytes())
             self.assertEqual((app / 'assets/licenses/Rust-dependencies.txt').read_text(
                 encoding='utf-8'), 'Linux dependencies')
 

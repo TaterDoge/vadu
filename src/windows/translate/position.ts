@@ -35,7 +35,8 @@ export function atSelection(
   size: Rect['size'],
   screens: readonly Screen[],
 ) {
-  const gap = 6;
+  // 命中区域四周各留 4 点，图形距选区仍为 12 点。
+  const gap = 8;
   const center = bounds && {
     x: bounds.x + bounds.width / 2,
     y: bounds.y + bounds.height / 2,
@@ -49,7 +50,7 @@ export function atSelection(
         ? bounds.x - size.width - gap
         : right;
     return fit(
-      { x, y: center.y - size.height / 2 },
+      { x, y: center.y - size.height / 2 + 8 },
       size,
       selectionScreen || undefined,
     );

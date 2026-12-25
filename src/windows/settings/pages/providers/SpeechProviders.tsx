@@ -1,4 +1,3 @@
-import { Volume2 } from 'lucide';
 import { Scroll, signal } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,9 +15,8 @@ import {
   SelectItem,
   SelectTrigger,
 } from '@/components/ui/select';
-import { Icon } from '@/lib/ui/icons';
-import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import {
   Settings,
   type SpeechProvider,
@@ -53,7 +51,7 @@ export function SpeechProviders() {
     >
       <Item variant="outline">
         <ItemMedia variant="icon">
-          <Icon icon={Volume2} size={18} tint={colors.foreground} />
+          <KubaiIcon name="volume-1" size={18} />
         </ItemMedia>
         <ItemContent>
           <ItemTitle>朗读服务</ItemTitle>

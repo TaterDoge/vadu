@@ -47,7 +47,8 @@ test('浮标定位在选区末尾且不抢焦点，悬停直接提交翻译', as
   await app.waitFor(icon);
   const panel = app.window('selection-icon');
   expect(panel.state()?.focused).toBe(false);
-  expect(panel.state()?.bounds.origin).toEqual({ x: 118, y: 80 });
+  expect(panel.state()?.bounds.size).toEqual({ width: 28, height: 28 });
+  expect(panel.state()?.bounds.origin).toEqual({ x: 120, y: 90 });
 
   await app.hover(icon);
   await app.clock!.runFor(100);
@@ -91,7 +92,7 @@ test('浮标唤起翻译时按设置的鼠标模式定位在选区', async () =>
   await app.press(icon);
   const window = app.window('translate');
   await app.waitUntil(() => window.state()?.visible === true);
-  expect(window.state()?.bounds.origin).toEqual({ x: 118, y: 80 });
+  expect(window.state()?.bounds.origin).toEqual({ x: 120, y: 90 });
 });
 
 test('悬停期间选区失效时不打开翻译窗口', async () => {

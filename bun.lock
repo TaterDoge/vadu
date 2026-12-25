@@ -4,6 +4,7 @@
   "workspaces": {
     "": {
       "dependencies": {
+        "kubai-icons": "0.33.1",
         "lucide": "^1.94.0",
       },
       "devDependencies": {
@@ -12,6 +13,8 @@
     },
   },
   "packages": {
+    "kubai-icons": ["kubai-icons@0.33.1", "", {}, "sha512-KJollGlSRpUJacsCAbFLsPdsIf8p+gySQWO6/PRIx8HRDd8N4rc3F0sEk4FeUjiDXc636/pkR/wo9ZtbilfAww=="],
+
     "lucide": ["lucide@1.94.0", "", {}, "sha512-6a4rhydWOAAtbpOF2hZ8ngxpKsTk7Cy6M7KUcDVp+FZgSp13HvSsOAr8DMZoboFz4rwC/PnDe2A8LCsLkiV53A=="],
 
     "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],

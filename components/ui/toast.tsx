@@ -31,15 +31,7 @@ import {
 import { t } from 'nsh/i18n';
 
 import { notificationHaptic } from '../../lib/ui/haptics';
-import {
-  CircleCheck,
-  CircleX,
-  Icon,
-  type IconNode,
-  Info,
-  TriangleAlert,
-  X,
-} from '../../lib/ui/icons';
+import { Icon, X } from '../../lib/ui/icons';
 import { hasModalRoot, registerLayer } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass, pressTransition } from '../../lib/ui/motion';
@@ -57,6 +49,7 @@ import {
   surfaceBorderWidth,
 } from '../../lib/ui/theme';
 import { partTestID, pointer } from '../../lib/ui/utils';
+import { KubaiIcon, type KubaiIconName } from '../../src/components/KubaiIcon';
 import { Button } from './button';
 import { Spinner } from './spinner';
 
@@ -231,7 +224,11 @@ export function ToastIcon() {
                 testID={partTestID(toast.testID(), 'icon')}
                 style={toastIconCell}
               >
-                <Icon icon={entry().icon} size={18} tint={entry().tint()} />
+                <KubaiIcon
+                  name={entry().icon}
+                  size={18}
+                  primary={entry().tint()}
+                />
               </View>
             )}
           </If>
@@ -503,12 +500,12 @@ interface ToastRecord {
 
 const kinds: Record<
   Exclude<ToastType, 'loading'>,
-  { icon: IconNode; tint: () => string }
+  { icon: KubaiIconName; tint: () => string }
 > = {
-  success: { icon: CircleCheck, tint: () => colors.success },
-  error: { icon: CircleX, tint: () => colors.destructive },
-  warning: { icon: TriangleAlert, tint: () => colors.warning },
-  info: { icon: Info, tint: () => colors.info },
+  success: { icon: 'circle-check', tint: () => colors.success },
+  error: { icon: 'circle-x', tint: () => colors.destructive },
+  warning: { icon: 'triangle-alert', tint: () => colors.warning },
+  info: { icon: 'info', tint: () => colors.info },
 };
 
 /** What one toaster owns: the manager holding its toasts, and the records of what they say. */

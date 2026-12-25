@@ -1,15 +1,13 @@
-import { Check, Copy, Eraser, Square, Volume2 } from 'lucide';
 import { cleanup, Clipboard, type JSX, signal, Text, View } from 'nsh';
 
-import { IconButton, iconButtonGlyph } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { Icon } from '@/lib/ui/icons';
-import { alpha, colors } from '@/lib/ui/theme';
+import { alpha, colors, feedback } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../components/KubaiIcon';
 import type { SpeechControls } from '../hooks/use-translation-speech';
 
 // Gallery 的默认悬停色与灰底面板同色。
-const toolHoverStyle = () => ({
+export const toolHoverStyle = () => ({
   backgroundColor: alpha(colors.foreground, 0.05),
 });
 
@@ -27,7 +25,8 @@ export function TranslateTextToolbar(props: {
   let copyVersion = 0;
   cleanup(resetCopyFeedback);
   const copied = () => copiedFor() === props.value;
-  const copyGlyph = iconButtonGlyph({ size: 'sm' });
+  const background = () =>
+    props.label === '原文' ? colors.muted : colors.secondary;
   const hasText = () => !!props.value.trim();
   const error = () =>
     copyFailedFor() === props.value
@@ -66,7 +65,9 @@ export function TranslateTextToolbar(props: {
 
   return (
     <View class="mx-1 shrink-0 flex-row items-center gap-1" focusable={false}>
-      <IconButton
+      <KubaiIcon.Button
+        background={background()}
+        name={props.speech?.playing ? 'stop' : 'play'}
         size="sm"
         accessibilityLabel={
           (props.speech?.playing ? '停止朗读' : '朗读') + props.label
@@ -74,25 +75,17 @@ export function TranslateTextToolbar(props: {
         hoverStyle={toolHoverStyle()}
         disabled={!hasText() || !props.speech}
         onPress={() => props.speech?.toggle()}
-      >
-        <Icon
-          icon={props.speech?.playing ? Square : Volume2}
-          {...iconButtonGlyph({ size: 'sm' })}
-        />
-      </IconButton>
-      <IconButton
+      />
+      <KubaiIcon.Button
+        background={background()}
+        name={copied() ? 'circle-check' : 'copy'}
+        primary={copied() ? colors.success : colors.primaryInk}
         size="sm"
         accessibilityLabel={(copied() ? '已复制' : '复制') + props.label}
         hoverStyle={toolHoverStyle()}
         disabled={!hasText()}
         onPress={() => void copy()}
-      >
-        <Icon
-          icon={copied() ? Check : Copy}
-          {...copyGlyph}
-          tint={copied() ? colors.success : copyGlyph.tint}
-        />
-      </IconButton>
+      />
       <View class="min-w-0 flex-1">
         <If when={props.recognizing}>
           <View
@@ -111,18 +104,24 @@ export function TranslateTextToolbar(props: {
         </If>
       </View>
       <If when={props.clear}>
-        <IconButton
+        <KubaiIcon.Button
+          background={background()}
+          name="circle-x"
           size="sm"
           accessibilityLabel={`清空${props.label}`}
           hoverStyle={toolHoverStyle()}
+          // 原文为空时与复制按钮同样淡化，仍可点击清除剩余译文。
+          style={
+            !hasText()
+              ? { opacity: feedback.disabled.contentOpacity }
+              : undefined
+          }
           disabled={props.clear?.disabled}
           onPress={() => {
             resetCopyFeedback();
             props.clear?.onPress();
           }}
-        >
-          <Icon icon={Eraser} {...iconButtonGlyph({ size: 'sm' })} />
-        </IconButton>
+        />
       </If>
       {props.children}
     </View>

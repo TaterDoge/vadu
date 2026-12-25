@@ -137,3 +137,7 @@ Source code: https://crates.io/api/v1/crates/option-ext/0.2.0/download
 License: https://www.mozilla.org/MPL/2.0/
 Release archives include a Rust inventory and available license texts in
 assets/licenses/Rust-dependencies.txt.
+
+Kubai Icons
+Copyright (c) 2026 Kubai087 and the Kubai Icons contributors
+MIT License, see assets/licenses/Kubai-Icons-LICENSE.txt.

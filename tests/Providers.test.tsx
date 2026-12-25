@@ -788,11 +788,15 @@ test('保存星标默认模型后，已打开的翻译窗同步选择和请求�
   await app.host.send('open-settings');
 
   expect(app.shows(defaultA)).toBe(true);
+  expect(app.accessibility(defaultA)?.pressed).toBe('true');
+  expect(app.accessibility(star('model-b'))?.pressed).toBe('false');
   expect(app.layout(star('model-b'))!.x).toBeLessThan(app.layout(removeB)!.x);
   expect(app.layout(star('model-b'))!.y).toBe(app.layout(removeB)!.y);
   await app.press(star('model-b'));
   expect(app.shows(defaultA)).toBe(false);
   expect(app.shows(defaultB)).toBe(true);
+  expect(app.accessibility(defaultB)?.pressed).toBe('true');
+  expect(app.accessibility(star('model-a'))?.pressed).toBe('false');
   expect(JSON.parse(app.storage()['vadu.config']).profiles[0].model).toEqual([
     'model-b',
     'model-a',

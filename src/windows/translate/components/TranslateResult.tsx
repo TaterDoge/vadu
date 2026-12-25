@@ -1,8 +1,6 @@
-import { CircleAlert, RotateCw } from 'lucide';
-import { effect, Text, untracked, View } from 'nsh';
+import { computed, effect, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Collapsible,
@@ -10,9 +8,11 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { RowGroup } from '@/lib/ui/rows';
-import { colors } from '@/lib/ui/theme';
+import { colors, isDark } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../../../app/translation-session';
+import { KubaiIcon } from '../../../components/KubaiIcon';
+import { kubaiIconSource } from '../../../components/KubaiIcon/glyph';
 import {
   SentenceAnalysisView,
   SentencePending,
@@ -22,7 +22,7 @@ import { useTranslationWorkspace } from '../translation-workspace';
 import { DictionaryResult } from './DictionaryResult';
 import { Pronunciation } from './Pronunciation';
 import { StreamingTextView } from './StreamingTextView';
-import { TranslateTextToolbar } from './TranslateTextToolbar';
+import { toolHoverStyle, TranslateTextToolbar } from './TranslateTextToolbar';
 import { TranslationResultHeader } from './TranslationResultHeader';
 
 export function TranslateResult(props: { session: TranslationSession }) {
@@ -33,8 +33,18 @@ export function TranslateResult(props: { session: TranslationSession }) {
     session.dictionary()
       ? (session.entry().translation ?? '')
       : session.result();
+  const alertIcon = computed(() =>
+    kubaiIconSource({ name: 'circle-alert', size: 16 }, isDark()),
+  );
   const canSubmit = () => !session.pending() && !!input.source().trim();
   const { sentence, showAnalysis } = session;
+  const analysisAction = computed(() => {
+    if (sentence.pending()) return { name: 'stop', label: '停止分析' } as const;
+    if (sentence.error()) return { name: 'sync', label: '重新分析' } as const;
+    if (sentence.result() && showAnalysis())
+      return { name: 'minimize', label: '收起分析' } as const;
+    return { name: 'invoice', label: '分析原句' } as const;
+  });
   const canAnalyze = () =>
     !session.pending() &&
     !session.dictionary() &&
@@ -84,10 +94,10 @@ export function TranslateResult(props: { session: TranslationSession }) {
           >
             <TranslationResultHeader session={session} />
           </CollapsibleTrigger>
-          <CollapsibleContent>
-            <View class="gap-1 px-2 py-1" focusable={false}>
+          <CollapsibleContent class="p-1">
+            <View class="gap-1 px-1 pt-1" focusable={false}>
               <If when={session.error()}>
-                <Alert variant="destructive" icon={CircleAlert}>
+                <Alert variant="destructive" icon={alertIcon()}>
                   <AlertDescription>{session.error()}</AlertDescription>
                 </Alert>
               </If>
@@ -106,7 +116,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
                   <SentencePending text={session.input()?.text ?? ''} />
                 </If>
                 <If when={sentence.error()}>
-                  <Alert variant="destructive" icon={CircleAlert}>
+                  <Alert variant="destructive" icon={alertIcon()}>
                     <AlertDescription>{sentence.error()}</AlertDescription>
                   </Alert>
                 </If>
@@ -151,16 +161,18 @@ export function TranslateResult(props: { session: TranslationSession }) {
                 />
               </If>
             </View>
-            <View class="-mb-2" focusable={false}>
+            <View focusable={false} class="-mb-3">
               <TranslateTextToolbar
                 value={value()}
                 label="译文"
                 speech={speech.controls(id, value(), session.language())}
               >
                 <If when={canAnalyze()}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <KubaiIcon.RevealButton
+                    background={colors.secondary}
+                    name={analysisAction().name}
+                    accessibilityLabel={analysisAction().label}
+                    hoverStyle={toolHoverStyle()}
                     testID={'sentence-action-' + id}
                     onPress={() => {
                       if (sentence.pending()) {
@@ -170,22 +182,15 @@ export function TranslateResult(props: { session: TranslationSession }) {
                         showAnalysis.update((shown) => !shown);
                       else session.analyze();
                     }}
-                  >
-                    {sentence.pending()
-                      ? '停止分析'
-                      : sentence.error()
-                        ? '重新分析'
-                        : sentence.result() && showAnalysis()
-                          ? '收起分析'
-                          : '分析原句'}
-                  </Button>
+                  />
                 </If>
                 <If when={session.input()}>
-                  <IconButton
+                  <KubaiIcon.Button
+                    name="rotate-cw"
+                    background={colors.secondary}
                     size="sm"
-                    variant="ghost"
-                    icon={RotateCw}
                     accessibilityLabel="重新生成"
+                    hoverStyle={toolHoverStyle()}
                     disabled={!canSubmit()}
                     onPress={() => translation.resubmit(session)}
                   />

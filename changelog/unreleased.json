@@ -14,6 +14,11 @@
       "type": "improvement",
       "scope": "providers",
       "description": "已选模型失效时，模型名称后会显示红点和「模型已失效」提示。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "修复翻译结果卡片标题栏中服务商或模型名称过长时停止和折叠按钮被挤出容器的问题。"
     }
   ]
 }

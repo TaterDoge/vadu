@@ -11,6 +11,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { scrollbarTheme } from '@/components/ui/scrollbar';
 
 import '../../feature/settings/appearance/theme';
 import { openSettings } from '../settings/open';
@@ -59,6 +60,16 @@ export function TranslateWindow(props: {
           role="region"
           accessibilityLabel="翻译结果"
           ref={viewport.setScrollRef}
+          scrollbar={{
+            ...scrollbarTheme,
+            mode: 'scrolling',
+            motion: {
+              ...scrollbarTheme.motion,
+              idle: 800,
+              enter: 150,
+              exit: 250,
+            },
+          }}
           onWheel={viewport.stopReturnToTop}
           onScrollDragStart={viewport.stopReturnToTop}
           onScroll={viewport.onScroll}

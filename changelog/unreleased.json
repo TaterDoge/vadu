@@ -19,6 +19,11 @@
       "type": "fix",
       "scope": "translation",
       "description": "修复翻译结果卡片标题栏中服务商或模型名称过长时停止和折叠按钮被挤出容器的问题。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "修复翻译浮窗内容超出时滚动条始终显示的问题，滚动或悬停时显示并在停止操作后自动隐藏。"
     }
   ]
 }

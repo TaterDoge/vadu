@@ -75,7 +75,7 @@ export function UtilityModelSettings() {
           </ItemTitle>
           <ItemDescription>判断应查词还是翻译。</ItemDescription>
         </ItemContent>
-        <ItemActions style={{ flexBasis: 256, flexGrow: 1, flexShrink: 1 }}>
+        <ItemActions style={{ width: 200 }}>
           <Select
             value={optionValue(reference())}
             disabled={!ready() || pending()}

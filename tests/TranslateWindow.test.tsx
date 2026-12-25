@@ -426,6 +426,62 @@ test('结果卡标题上下留白一致，模型选择框与折叠箭头之间�
   );
 });
 
+for (const multiple of [false, true]) {
+  test(`结果卡${multiple ? '多' : '单'}模型长名称不挤占右侧停止和折叠按钮`, async () => {
+    const longModel = 'raccoon/sn-sensenova-6-8-flash-lite'.repeat(3);
+    const other = provider('other', 'magpie (副本)', {
+      baseUrl: 'https://second.example.com/v1',
+      model: multiple ? [longModel, 'short'] : [longModel],
+    });
+    const response = () => ({
+      headers: sseHeaders,
+      body: translationBody('译文'),
+      delay: 3000,
+    });
+    const app = await open('./fixtures/Translate.tsx', {
+      ...viewport,
+      height: 520,
+      clock: {},
+      storage: providerStorageWithKeys(
+        provider('ready', '短名称', { model: ['mini', 'other'] }),
+        other,
+      ),
+      network: {
+        [completionRoute]: response,
+        [`POST ${other.baseUrl}/chat/completions`]: response,
+      },
+    });
+    const input = 'id:translation-source-input';
+    const otherResult = 'id:translation-result-other';
+    const stopOther = `${otherResult} >> label:停止翻译`;
+    const disclosure = `${otherResult} >> label:magpie (副本)翻译内容`;
+    await app.type(input, 'hello');
+    await app.submit(input);
+    await app.waitFor(stopOther);
+    const card = app.layout(otherResult)!;
+    const first = app.layout(`${result} >> label:停止翻译`)!;
+    const second = app.layout(stopOther)!;
+    const shortSelect = app.layout('id:translation-model-ready')!;
+    expect(first.x).toBe(second.x);
+    expect(first.width).toBe(second.width);
+    // 折叠箭头和两侧留白至少占 28 点，停止按钮应紧靠这个区域。
+    const rightInset = card.x + card.width - second.x - second.width;
+    expect(rightInset).toBeGreaterThanOrEqual(28);
+    expect(rightInset).toBeLessThanOrEqual(36);
+    expect(first.x - shortSelect.x - shortSelect.width).toBeGreaterThan(8);
+    if (multiple) {
+      const longSelect = app.layout('id:translation-model-other')!;
+      expect(longSelect.width).toBeGreaterThan(shortSelect.width);
+      expect(longSelect.x + longSelect.width).toBeLessThanOrEqual(second.x - 8);
+    }
+    await app.press(disclosure);
+    expect(app.accessibility(disclosure)?.expanded).toBe(false);
+    await app.press(disclosure);
+    await app.press(stopOther);
+    await app.waitFor(`${otherResult} >> text:已取消翻译`);
+  });
+}
+
 test('并行翻译、折叠及复制互不串卡，重新展开可查看译文', async () => {
   const other = provider('other', '第二个服务', {
     baseUrl: 'https://second.example.com/v1',

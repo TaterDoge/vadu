@@ -47,7 +47,7 @@ export function TranslationResultHeader(props: {
               accessibilityLabel={profile().name + '模型'}
               style={{
                 minWidth: 0,
-                flex: 1,
+                flexShrink: 1,
                 height: 26,
                 backgroundColor: colors.background,
               }}
@@ -63,13 +63,15 @@ export function TranslationResultHeader(props: {
         </If>
       </View>
       <If when={session.pending()}>
-        <KubaiIcon.Button
-          size="sm"
-          controlVariant="destructive"
-          accessibilityLabel={session.dictionary() ? '停止查词' : '停止翻译'}
-          name="stop"
-          onPress={() => session.cancel()}
-        />
+        <View class="shrink-0">
+          <KubaiIcon.Button
+            size="sm"
+            iconSize={22}
+            accessibilityLabel={session.dictionary() ? '停止查词' : '停止翻译'}
+            name="stop"
+            onPress={() => session.cancel()}
+          />
+        </View>
       </If>
     </View>
   );

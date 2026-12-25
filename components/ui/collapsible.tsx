@@ -173,7 +173,14 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
       disabledStyle={props.disabledStyle ?? null}
     >
       <RowDivider row={look.row} testID={partTestID(props.testID, 'divider')} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexGrow: 1 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexGrow: 1,
+          flexShrink: 1,
+        }}
+      >
         {(() => {
           // Read once, here where the row is drawn (`marker.tsx` reads in the same shape): a
           // string is the row's label, anything else presses where it lies.

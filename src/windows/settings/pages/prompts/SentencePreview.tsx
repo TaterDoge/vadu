@@ -1,11 +1,11 @@
-import { Play, Square } from 'lucide';
 import { cleanup, computed, effect, signal, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonGlyph } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 import { createSentenceTask } from '../../../../api/sentence';
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import {
   SentenceAnalysisView,
   SentencePending,
@@ -34,6 +34,8 @@ export function SentencePreview(props: {
   const pending = () => task.pending();
   const analysis = () => task.result();
   const error = () => task.error();
+  const startIcon = KubaiIcon.interaction();
+  const stopIcon = KubaiIcon.interaction();
 
   function reset() {
     task.reset();
@@ -101,20 +103,31 @@ export function SentencePreview(props: {
                 <Button
                   testID="sentence-preview-run"
                   variant="outline"
-                  icon={Play}
+                  {...startIcon.events}
                   disabled={!choice() || !text().trim() || props.busy}
                   onPress={analyze}
                 >
+                  <KubaiIcon
+                    name="play"
+                    size={buttonGlyph('outline').size}
+                    interaction={startIcon}
+                    disabled={!choice() || !text().trim() || props.busy}
+                  />
                   试用
                 </Button>
               }
             >
               <Button
                 variant="outline"
-                icon={Square}
+                {...stopIcon.events}
                 onPress={reset}
                 accessibilityLabel="停止试用"
               >
+                <KubaiIcon
+                  name="stop"
+                  size={buttonGlyph('outline').size}
+                  interaction={stopIcon}
+                />
                 停止
               </Button>
             </If>

@@ -1,4 +1,3 @@
-import { Cpu } from 'lucide';
 import { computed, signal, Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,9 +15,9 @@ import {
   SelectItem,
   SelectTrigger,
 } from '@/components/ui/select';
-import { Icon } from '@/lib/ui/icons';
 import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { Settings } from '../../../../feature/settings';
 import type { UtilityModel } from '../../../../feature/settings/providers/config';
 import { useSettingsPage } from '../../hooks/use-settings-page';
@@ -68,7 +67,7 @@ export function UtilityModelSettings() {
     >
       <Item variant="outline">
         <ItemMedia variant="icon">
-          <Icon icon={Cpu} size={18} tint={colors.foreground} />
+          <KubaiIcon name="cpu" size={18} />
         </ItemMedia>
         <ItemContent style={{ flexBasis: 180 }}>
           <ItemTitle role="header" accessibilityLevel={2}>

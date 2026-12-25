@@ -1,8 +1,7 @@
-import { Play, Square } from 'lucide';
 import { cleanup, computed, effect, signal, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonGlyph } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -10,6 +9,7 @@ import {
   type TranslationSession,
 } from '../../../../app/translation-session';
 import { DictionaryEntryView } from '../../../../components/DictionaryEntryView';
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { getLanguage } from '../../../../feature/language/catalog';
 import { Settings } from '../../../../feature/settings';
 import type { PromptTemplate } from '../../../../feature/settings/prompts/config';
@@ -28,6 +28,8 @@ export function DictionaryPreview(props: {
   const word = signal(sampleWord);
   const session = signal<TranslationSession | null>(null);
   const pending = () => session()?.pending() ?? false;
+  const startIcon = KubaiIcon.interaction();
+  const stopIcon = KubaiIcon.interaction();
 
   function reset() {
     session()?.cancel();
@@ -97,20 +99,31 @@ export function DictionaryPreview(props: {
                 <Button
                   testID="dictionary-preview-run"
                   variant="outline"
-                  icon={Play}
+                  {...startIcon.events}
                   disabled={!choice() || !word().trim() || props.busy}
                   onPress={lookup}
                 >
+                  <KubaiIcon
+                    name="play"
+                    size={buttonGlyph('outline').size}
+                    interaction={startIcon}
+                    disabled={!choice() || !word().trim() || props.busy}
+                  />
                   试查
                 </Button>
               }
             >
               <Button
                 variant="outline"
-                icon={Square}
+                {...stopIcon.events}
                 onPress={reset}
                 accessibilityLabel="停止试查"
               >
+                <KubaiIcon
+                  name="stop"
+                  size={buttonGlyph('outline').size}
+                  interaction={stopIcon}
+                />
                 停止
               </Button>
             </If>

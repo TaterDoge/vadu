@@ -10,9 +10,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { CircleCheck, Icon } from '@/lib/ui/icons';
 import { toneColor, toneTint } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import type { PermissionDefinition } from './permission-definitions';
 
 type Status = 'checking' | 'granted' | 'denied' | 'checkFailed';
@@ -27,6 +27,7 @@ const promptDelay = 1_000;
 const requestedPermissions = new Set<PermissionDefinition['id']>();
 
 export function PermissionPanel(props: { permission: PermissionDefinition }) {
+  const checkIcon = KubaiIcon.interaction();
   const permission = props.permission;
   const requestKey = `${requestPrefix}.${permission.id}`;
   const status = signal<Status>('checking');
@@ -208,10 +209,16 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
             }
           >
             <View
+              {...checkIcon.events}
               class="flex-row items-center gap-1 rounded-md px-1.5 py-0.5"
               style={{ backgroundColor: toneTint('success') }}
             >
-              <Icon icon={CircleCheck} size={12} tint={toneColor('success')} />
+              <KubaiIcon
+                name="circle-check"
+                size={12}
+                primary={toneColor('success')}
+                interaction={checkIcon}
+              />
               <Text
                 accessibilityLiveRegion="polite"
                 class="text-xs leading-4 font-medium"

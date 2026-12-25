@@ -1,17 +1,8 @@
 import {
-  FileText,
-  History,
-  Info,
-  Keyboard,
-  Palette,
-  Server,
-  Settings as SettingsIcon,
-  Shield,
-} from 'lucide';
-import {
   type Bounds,
   computed,
   effect,
+  type JSX,
   linkedSignal,
   Scroll,
   signal,
@@ -43,48 +34,54 @@ import { ShortcutsPage } from './pages/shortcuts/ShortcutsPage';
 import {
   SETTINGS_SIDEBAR_BREAKPOINT,
   SettingsSidebar,
+  type SettingsSidebarPage,
 } from './SettingsSidebar';
+
+type SettingsPage = SettingsSidebarPage & {
+  render: (onPreviewOnboarding: () => void) => JSX.Element;
+  scroll: boolean;
+};
 
 const settingsPages = [
   {
     id: 'general',
     label: '通用',
-    icon: SettingsIcon,
+    icon: { name: 'settings' },
     render: () => <GeneralPage />,
     scroll: true,
   },
   {
     id: 'providers',
     label: '服务商',
-    icon: Server,
+    icon: { name: 'server' },
     render: () => <ProvidersPage />,
     scroll: false,
   },
   {
     id: 'prompts',
     label: '提示词',
-    icon: FileText,
+    icon: { name: 'file-text' },
     render: () => <PromptsPage />,
     scroll: true,
   },
   {
     id: 'shortcuts',
     label: '快捷键',
-    icon: Keyboard,
+    icon: { name: 'keyboard' },
     render: () => <ShortcutsPage />,
     scroll: true,
   },
   {
     id: 'appearance',
     label: '外观',
-    icon: Palette,
+    icon: { name: 'appearance' },
     render: () => <AppearancePage />,
     scroll: true,
   },
   {
     id: 'permissions',
     label: '权限',
-    icon: Shield,
+    icon: { name: 'shield' },
     render: (onPreviewOnboarding: () => void) => (
       <PermissionsPage onPreviewOnboarding={onPreviewOnboarding} />
     ),
@@ -93,18 +90,18 @@ const settingsPages = [
   {
     id: 'backup',
     label: '备份恢复',
-    icon: History,
+    icon: { name: 'history' },
     render: () => <BackupPage />,
     scroll: true,
   },
   {
     id: 'about',
     label: '关于',
-    icon: Info,
+    icon: { name: 'info' },
     render: () => <AboutPage />,
     scroll: true,
   },
-] as const;
+] as const satisfies readonly SettingsPage[];
 
 type SettingsRoute = (typeof settingsPages)[number];
 

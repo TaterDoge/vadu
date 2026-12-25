@@ -1,10 +1,9 @@
-import { PanelLeft } from 'lucide';
 import { Scroll, Text, View } from 'nsh';
 
-import { Button, IconButton } from '@/components/ui/button';
-import { Icon, type IconNode } from '@/lib/ui/icons';
+import { Button } from '@/components/ui/button';
 import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon, type KubaiIconProps } from '../../components/KubaiIcon';
 import { Logo } from '../../components/Logo';
 
 /** 展开时的宽度；折叠时只留图标一列。 */
@@ -13,10 +12,10 @@ const SETTINGS_SIDEBAR_WIDTH = 216;
 const SETTINGS_SIDEBAR_COLLAPSED_WIDTH = 72;
 const SETTINGS_SIDEBAR_ROW_HEIGHT = 40;
 
-type SettingsSidebarPage = {
+export type SettingsSidebarPage = {
   readonly id: string;
   readonly label: string;
-  readonly icon: IconNode;
+  readonly icon: Pick<KubaiIconProps, 'name' | 'primary' | 'secondary'>;
 };
 
 /**
@@ -57,8 +56,10 @@ export function SettingsSidebar(props: {
         >
           {props.pages.map((page) => {
             const active = () => props.activeId() === page.id;
+            const interaction = KubaiIcon.interaction();
             return (
               <Button
+                {...interaction.events}
                 testID={`settings-${page.id}`}
                 role="link"
                 variant="ghost"
@@ -75,13 +76,14 @@ export function SettingsSidebar(props: {
                   ...(active() ? { backgroundColor: colors.accent } : {}),
                 }}
               >
-                {expanded() ? (
-                  <>
-                    <Icon icon={page.icon} size={20} tint={colors.foreground} />
-                    <Text class="text-sm text-foreground">{page.label}</Text>
-                  </>
-                ) : (
-                  <Icon icon={page.icon} size={20} tint={colors.foreground} />
+                <KubaiIcon
+                  {...page.icon}
+                  size={20}
+                  interaction={interaction}
+                  background={active() ? colors.accent : colors.background}
+                />
+                {expanded() && (
+                  <Text class="text-sm text-foreground">{page.label}</Text>
                 )}
               </Button>
             );
@@ -92,9 +94,9 @@ export function SettingsSidebar(props: {
         class="p-3"
         style={{ alignItems: expanded() ? 'flex-end' : 'center' }}
       >
-        <IconButton
+        <KubaiIcon.Button
           accessibilityLabel={expanded() ? '折叠侧栏' : '展开侧栏'}
-          icon={PanelLeft}
+          name="sidebar"
           size="lg"
           onPress={props.onToggle}
         />

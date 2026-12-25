@@ -1,13 +1,13 @@
 import { appInfo, Text, View } from 'nsh';
 
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Icon } from '@/lib/ui/icons';
-import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { supportedPermissions } from './permission-definitions';
 import { PermissionPanel } from './PermissionPanel';
 
 export function PermissionsPage(props: { onPreviewOnboarding: () => void }) {
+  const arrow = KubaiIcon.interaction();
   return (
     <View testID="settings-permissions-page" class="gap-4">
       <View class="flex-row flex-wrap items-center">
@@ -16,6 +16,7 @@ export function PermissionsPage(props: { onPreviewOnboarding: () => void }) {
         </Text>
         <If when={appInfo().development}>
           <Button
+            {...arrow.events}
             testID="preview-onboarding"
             accessibilityLabel="重新打开新手引导"
             size="sm"
@@ -25,7 +26,7 @@ export function PermissionsPage(props: { onPreviewOnboarding: () => void }) {
           >
             <View class="flex-row items-center gap-1">
               <Text class="text-xs text-foreground">重新打开新手引导</Text>
-              <Icon icon={ArrowRight} size={14} tint={colors.foreground} />
+              <KubaiIcon name="arrow-right" size={14} interaction={arrow} />
             </View>
           </Button>
         </If>

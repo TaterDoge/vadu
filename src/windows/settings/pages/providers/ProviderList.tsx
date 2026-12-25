@@ -1,8 +1,8 @@
-import { Funnel, GripVertical, Inbox, Server } from 'lucide';
+import { GripVertical, Inbox } from 'lucide';
 import { computed, Scroll, signal, Text, View } from 'nsh';
 import { Select } from 'nsh/base';
 
-import { Button, buttonLook, IconButton } from '@/components/ui/button';
+import { Button, buttonLook } from '@/components/ui/button';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import {
   InputGroup,
@@ -13,6 +13,7 @@ import { Icon } from '@/lib/ui/icons';
 import { listPopupProps, OptionRow } from '@/lib/ui/list-popup';
 import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { Settings } from '../../../../feature/settings';
 import type { ProviderProfile } from '../../../../feature/settings/providers/config';
 import { useProviderWorkspace } from './provider-workspace-store';
@@ -26,6 +27,7 @@ const filters = [
 export function ProviderList(props: { compact: boolean }) {
   const { visibleProfiles, query, filter, selectedId, add } =
     useProviderWorkspace();
+  const addIcon = KubaiIcon.interaction();
   const scrollY = signal(0);
   const pointerY = signal(0);
   const drag = signal<{
@@ -110,10 +112,11 @@ export function ProviderList(props: { compact: boolean }) {
             align="end"
             cover={false}
             trigger={
-              <IconButton
+              <KubaiIcon.Button
+                iconSize={22}
                 accessibilityLabel="按启用状态筛选"
-                icon={Funnel}
-                variant={filter() !== 'all' ? 'secondary' : 'ghost'}
+                name="filter"
+                controlVariant={filter() !== 'all' ? 'secondary' : 'ghost'}
               />
             }
             renderItem={(item) => <OptionRow item={item} />}
@@ -201,7 +204,7 @@ export function ProviderList(props: { compact: boolean }) {
                     tint={colors.mutedForeground}
                   />
                 </View>
-                <Icon icon={Server} size={16} tint={colors.foreground} />
+                <KubaiIcon name="server" size={16} />
                 <Text
                   class="min-w-0 flex-1 text-xs text-foreground"
                   classList={{
@@ -223,12 +226,13 @@ export function ProviderList(props: { compact: boolean }) {
         </Scroll>
       </If>
       <Button
+        {...addIcon.events}
         accessibilityLabel="新增翻译服务商"
         onPress={add}
         variant="secondary"
         style={{ flexShrink: 0 }}
       >
-        新增翻译服务商
+        <KubaiIcon name="circle-plus" size={18} interaction={addIcon} />
       </Button>
     </View>
   );

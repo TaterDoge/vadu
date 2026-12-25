@@ -30,6 +30,7 @@ test('外观保存后重开，在进入外观页前应用已保存的主题', as
   await app.press('id:accent-blue');
   await app.press('id:style-material');
   await app.press('id:toast-bottom-left');
+  expect(app.texts().includes('图标风格')).toBe(false);
   const storage = app.storage();
   const appearance = {
     toastPosition: 'bottom-left',
@@ -208,6 +209,12 @@ test('五套风格随浅深显示模式切换，应用各自的主色、圆角�
         modalRadius: radius,
         glassOverlay: glass,
       });
+      if (id === 'material' || id === 'winui') {
+        expect(selected.disabledIcon.primary).toBe(
+          selected.disabledIcon.secondary,
+        );
+        expect(selected.disabledIcon.primary).toBe(selected.disabledInk);
+      }
       expect(selected.neutral).toBe(selected.primary);
       palettes.add(JSON.stringify([selected.background, selected.primary]));
     }

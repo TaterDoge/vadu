@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import type { ProviderProfile } from '../../../../feature/settings/providers/config';
 import { DeleteProviderDialog } from './DeleteProviderDialog';
 import { hintClass, providerHeadingClass } from './provider-styles';
@@ -162,15 +163,13 @@ export function ProviderEditor(props: { profileId: string }) {
       />
       <View class="flex-row items-center justify-between gap-2">
         <If when={draft().id !== undefined}>
-          <Button
+          <KubaiIcon.RevealButton
+            name="copy"
             testID="provider-copy"
             accessibilityLabel="复制"
             disabled={busy()}
             onPress={requestDuplicate}
-            variant="outline"
-          >
-            复制
-          </Button>
+          />
         </If>
         <If
           when={draft().id !== undefined}
@@ -186,14 +185,12 @@ export function ProviderEditor(props: { profileId: string }) {
             </View>
           }
         >
-          <Button
+          <KubaiIcon.RevealButton
+            name="trash"
             accessibilityLabel="删除"
             disabled={busy()}
             onPress={requestDelete}
-            variant="destructive"
-          >
-            删除
-          </Button>
+          />
         </If>
       </View>
       <DeleteProviderDialog

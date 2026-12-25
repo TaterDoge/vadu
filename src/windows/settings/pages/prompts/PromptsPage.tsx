@@ -1,8 +1,7 @@
-import { Eye, Plus } from 'lucide';
 import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonGlyph } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Item,
@@ -14,6 +13,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import type { TranslationPrompt } from '../../../../feature/settings/prompts/config';
 import { DictionarySample } from './DictionarySample';
 import { PromptEditor } from './PromptEditor';
@@ -22,6 +22,9 @@ import { promptModes, usePromptsPage } from './use-prompts-page';
 
 export function PromptsPage() {
   const page = usePromptsPage();
+  const addIcon = KubaiIcon.interaction();
+  const addLabel = () =>
+    page.isDictionary() || page.isSentence() ? '新建模板' : '新建提示词';
   return (
     <View testID="settings-prompts-page" class="gap-5">
       <View class="flex-row justify-center">
@@ -64,13 +67,20 @@ export function PromptsPage() {
           <View class="flex-row flex-wrap gap-2">
             <Button
               testID={page.section().addId}
-              icon={Plus}
+              {...addIcon.events}
+              accessibilityLabel={addLabel()}
               disabled={page.busy()}
               onPress={() => page.showEditor({ kind: page.mode() })}
             >
-              {page.isDictionary() || page.isSentence()
-                ? '新建模板'
-                : '新建提示词'}
+              <KubaiIcon
+                name="plus"
+                size={buttonGlyph().size}
+                primary={buttonGlyph().tint}
+                background={colors.primary}
+                interaction={addIcon}
+                disabled={page.busy()}
+              />
+              {addLabel()}
             </Button>
           </View>
         </View>
@@ -213,6 +223,7 @@ function PromptRow(props: {
   onOpen: () => void;
   onSelect: () => void;
 }) {
+  const viewIcon = KubaiIcon.interaction();
   return (
     <>
       <If when={props.divided}>
@@ -265,13 +276,21 @@ function PromptRow(props: {
           <Button
             variant="outline"
             size="sm"
-            icon={props.builtin ? Eye : undefined}
+            {...viewIcon.events}
             disabled={props.busy}
             accessibilityLabel={
               (props.builtin ? '查看' : '编辑') + props.prompt.name
             }
             onPress={props.onOpen}
           >
+            <If when={props.builtin}>
+              <KubaiIcon
+                name="eye"
+                size={buttonGlyph('outline', { size: 'sm' }).size}
+                interaction={viewIcon}
+                disabled={props.busy}
+              />
+            </If>
             {props.builtin ? '查看' : '编辑'}
           </Button>
         </View>

@@ -1,8 +1,7 @@
-import { Download, Upload } from 'lucide';
 import { cleanup, signal, Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonGlyph, type ButtonProps } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { Settings } from '../../../../feature/settings';
 import {
   pickBackup,
@@ -128,23 +128,21 @@ export function BackupPage() {
             文件未加密，不含 API Key 和 WebDAV 账号信息。
           </Text>
           <View class="flex-row flex-wrap gap-2">
-            <Button
+            <BackupButton
               testID="backup-export"
-              icon={Download}
+              name="cloud-download"
               disabled={disabled()}
               onPress={() => void perform(exportFile)}
-            >
-              导出 JSON
-            </Button>
-            <Button
+              label="导出 JSON"
+            />
+            <BackupButton
               testID="backup-import"
               variant="outline"
-              icon={Upload}
+              name="cloud-upload"
               disabled={disabled()}
               onPress={() => void perform(importFile)}
-            >
-              导入 JSON
-            </Button>
+              label="导入 JSON"
+            />
           </View>
         </CardContent>
       </Card>
@@ -198,23 +196,21 @@ export function BackupPage() {
             </View>
           </View>
           <View class="flex-row flex-wrap gap-2">
-            <Button
+            <BackupButton
               testID="backup-upload"
-              icon={Upload}
+              name="cloud-upload"
               disabled={disabled()}
               onPress={() => pending.set('upload')}
-            >
-              上传备份
-            </Button>
-            <Button
+              label="上传备份"
+            />
+            <BackupButton
               testID="backup-download"
-              icon={Download}
+              name="cloud-download"
               variant="outline"
               disabled={disabled()}
               onPress={() => void perform(() => transfer(false))}
-            >
-              从 WebDAV 恢复
-            </Button>
+              label="从 WebDAV 恢复"
+            />
           </View>
         </CardContent>
       </Card>
@@ -261,5 +257,34 @@ export function BackupPage() {
         </DialogContent>
       </Dialog>
     </View>
+  );
+}
+
+function BackupButton(
+  props: Pick<ButtonProps, 'testID' | 'variant' | 'disabled' | 'onPress'> & {
+    name: 'cloud-download' | 'cloud-upload';
+    label: string;
+  },
+) {
+  const interaction = KubaiIcon.interaction();
+  const glyph = buttonGlyph(props.variant);
+  return (
+    <Button
+      testID={props.testID}
+      variant={props.variant}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      accessibilityLabel={props.label}
+      {...interaction.events}
+    >
+      <KubaiIcon
+        name={props.name}
+        size={glyph.size}
+        primary={glyph.tint}
+        interaction={interaction}
+        disabled={props.disabled}
+      />
+      {props.label}
+    </Button>
   );
 }

@@ -12,6 +12,7 @@ import {
   shape,
 } from '@/lib/ui/theme';
 
+import { iconColors } from '../../src/components/KubaiIcon/glyph';
 import { accentPalettes } from '../../src/feature/settings/appearance/palette';
 import {
   themePreferences,
@@ -35,6 +36,16 @@ function ThemeFixture() {
         .padStart(2, '0');
     return `#${hex(r)}${hex(g)}${hex(b)}${hex(a)}`;
   };
+  const disabledIcon = () => {
+    const palette = iconColors(
+      { name: 'copy', disabled: true },
+      scheme() === 'dark',
+    );
+    return {
+      primary: color(palette.primary),
+      secondary: color(palette.secondary),
+    };
+  };
   return (
     <View class="flex-1">
       <SettingsWindow />
@@ -55,6 +66,8 @@ function ThemeFixture() {
             ...themePreferences(),
             scheme: colorScheme(),
             theme: currentTheme(),
+            disabledIcon: disabledIcon(),
+            disabledInk: color(feedback.disabled.ink),
             background: token('background'),
             buttonCorner: buttonCorner('md'),
             modalRadius: shape.modal,

@@ -1,12 +1,6 @@
-import { Activity, Layers, Minus, Plus, RefreshCw, Star } from 'lucide';
 import { Text, View } from 'nsh';
 
-import {
-  Button,
-  buttonGlyph,
-  IconButton,
-  iconButtonGlyph,
-} from '@/components/ui/button';
+import { Button, buttonGlyph, iconButtonGlyph } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Command } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
@@ -26,38 +20,45 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Status } from '@/components/ui/status';
-import { Toggle } from '@/components/ui/toggle';
-import { Icon } from '@/lib/ui/icons';
+import { colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { ModelCheckDialog } from './ModelCheckDialog';
 import { hintClass, providerHeadingClass } from './provider-styles';
 import { useProviderModelStore } from './use-provider-models';
 
 export function ProviderModelPicker() {
+  const pickerIcon = KubaiIcon.interaction();
   const model = useProviderModelStore();
   return (
     <View class="gap-1.5">
       <View class="flex-row items-center justify-between gap-2">
         <Text class={`${providerHeadingClass} shrink-0`}>模型</Text>
-        <View class="min-w-0 flex-row flex-wrap justify-end gap-1.5">
-          <Button
+        <View class="min-w-0 flex-row flex-wrap items-center justify-end gap-1.5">
+          <KubaiIcon.RevealButton
+            name="heart-pulse"
+            size="md"
+            controlVariant="secondary"
             testID="provider-health-check"
             accessibilityLabel="测试模型"
-            variant="secondary"
-            icon={Activity}
+            label="测试"
             disabled={model.editorBusy() || !model.canCheckModels()}
             onPress={model.openModelCheck}
-          >
-            测试
-          </Button>
+          />
           <Button
+            {...pickerIcon.events}
             testID="provider-model-list"
             accessibilityLabel="选择模型"
             variant="secondary"
             disabled={model.editorBusy()}
             onPress={() => model.changeModelPicker(true)}
           >
-            <Icon icon={Layers} {...buttonGlyph('secondary')} />
+            <KubaiIcon
+              name="layers"
+              size={buttonGlyph('secondary').size}
+              disabled={model.editorBusy()}
+              interaction={pickerIcon}
+            />
             选择模型
           </Button>
           <ModelPickerSheet />
@@ -158,14 +159,15 @@ function ModelPickerSheet() {
             disabled: model.busy(),
           }))}
           listStyle={{ flex: 1, minHeight: 0 }}
+          searchPrefix={<KubaiIcon name="search" size={16} />}
           searchSuffix={
-            <IconButton
+            <KubaiIcon.Button
+              name="sync"
+              iconSize={iconButtonGlyph().size}
               accessibilityLabel="刷新模型列表"
               disabled={model.busy() || !model.canFetchModels()}
               onPress={() => model.fetchModels()}
-            >
-              <Icon icon={RefreshCw} {...iconButtonGlyph()} />
-            </IconButton>
+            />
           }
           empty={
             <Text class="px-3 py-2 text-sm text-muted-foreground">
@@ -185,7 +187,7 @@ function ModelPickerSheet() {
         <If when={!!model.listError() || model.publicList()}>
           <ModelListStatus />
         </If>
-        <View class="flex-row items-center gap-2">
+        <View class="flex-row items-center gap-1">
           <Input
             class="min-w-0 flex-1"
             accessibilityLabel="手动输入模型 ID"
@@ -196,11 +198,11 @@ function ModelPickerSheet() {
             onValueChange={(value) => model.manualModel.set(value)}
             onSubmit={model.addModel}
           />
-          <IconButton
+          <KubaiIcon.Button
+            name="plus-square"
             accessibilityLabel="添加模型"
-            variant="secondary"
             size="lg"
-            icon={Plus}
+            iconSize={28}
             disabled={!model.canAddModel()}
             onPress={model.addModel}
           />
@@ -239,24 +241,25 @@ function SelectedModel(props: {
         </If>
       </ItemContent>
       <ItemActions>
-        <Toggle
-          icon={Star}
-          iconFill
-          size="sm"
-          pressed={props.isDefault}
+        <KubaiIcon.RevealButton
+          name="star"
+          accessibilityState={{ pressed: props.isDefault }}
+          primary={props.isDefault ? undefined : colors.accentForeground}
+          class={props.isDefault ? 'bg-accent' : undefined}
+          label={props.isDefault ? '默认模型' : '设为默认'}
           accessibilityLabel={
             props.isDefault
               ? `默认模型 ${props.id}`
               : `将 ${props.id} 设为默认模型`
           }
           disabled={props.busy}
-          onPressedChange={(pressed) => {
-            if (pressed) props.onSetDefault();
+          onPress={() => {
+            if (!props.isDefault) props.onSetDefault();
           }}
         />
-        <IconButton
-          icon={Minus}
-          size="sm"
+        <KubaiIcon.RevealButton
+          name="trash"
+          label="移除"
           accessibilityLabel={`移除模型 ${props.id}`}
           disabled={props.busy}
           onPress={props.onRemove}

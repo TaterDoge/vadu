@@ -67,7 +67,7 @@ export function TranslateTextToolbar(props: {
     <View class="mx-1 shrink-0 flex-row items-center gap-1" focusable={false}>
       <KubaiIcon.Button
         background={background()}
-        name={props.speech?.playing ? 'stop' : 'play'}
+        name={props.speech?.playing ? 'stop' : 'volume-1'}
         size="sm"
         accessibilityLabel={
           (props.speech?.playing ? '停止朗读' : '朗读') + props.label

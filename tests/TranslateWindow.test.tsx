@@ -1733,16 +1733,16 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
     storage: providerStorage(readyProfile),
   });
 
-  expect(app.spanStyle('text:英语').color).toBe('#457f00ff');
+  expect(app.spanStyle('text:英语').color).toBe('#171717ff');
   const disclosure = 'id:translation-result-ready >> label:本轮服务翻译内容';
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
   await app.press(disclosure);
-  expect(app.spanStyle('text:翻译结果').color).toBe('#5f636aff');
-  expect(app.viewStyle(result)?.backgroundColor).toBe('#f3f4f7ff');
+  expect(app.spanStyle('text:翻译结果').color).toBe('#737373ff');
+  expect(app.viewStyle(result)?.backgroundColor).toBe('#f5f5f5ff');
   await app.setColorScheme('dark');
-  expect(app.spanStyle('text:英语').color).toBe('#c4ec6aff');
-  expect(app.spanStyle('text:翻译结果').color).toBe('#9a9ea5ff');
-  expect(app.viewStyle(result)?.backgroundColor).toBe('#33353bff');
+  expect(app.spanStyle('text:英语').color).toBe('#e5e5e5ff');
+  expect(app.spanStyle('text:翻译结果').color).toBe('#a1a1a1ff');
+  expect(app.viewStyle(result)?.backgroundColor).toBe('#262626ff');
 });
 
 test('缩放后整窗随内容滚动，仍可操作输入并看到最后一张卡片', async () => {

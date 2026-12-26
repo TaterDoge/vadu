@@ -36,11 +36,8 @@ function ThemeFixture() {
         .padStart(2, '0');
     return `#${hex(r)}${hex(g)}${hex(b)}${hex(a)}`;
   };
-  const disabledIcon = () => {
-    const palette = iconColors(
-      { name: 'copy', disabled: true },
-      scheme() === 'dark',
-    );
+  const disabledIcon = (name: 'copy' | 'circle-x') => {
+    const palette = iconColors({ name, disabled: true }, scheme() === 'dark');
     return {
       primary: color(palette.primary),
       secondary: color(palette.secondary),
@@ -66,7 +63,8 @@ function ThemeFixture() {
             ...themePreferences(),
             scheme: colorScheme(),
             theme: currentTheme(),
-            disabledIcon: disabledIcon(),
+            disabledIcon: disabledIcon('copy'),
+            disabledClear: disabledIcon('circle-x'),
             disabledInk: color(feedback.disabled.ink),
             background: token('background'),
             buttonCorner: buttonCorner('md'),

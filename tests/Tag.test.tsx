@@ -10,22 +10,24 @@ const viewport = {
 test('Tag 使用六种主题配色，随系统切换深浅模式', async () => {
   const app = await open('./fixtures/Tag.tsx', viewport);
   const inks = {
-    neutral: '#101319ff',
-    primary: '#457f00ff',
-    info: '#3d63d1ff',
-    success: '#138a5aff',
-    warning: '#b26a00ff',
-    destructive: '#d43a4aff',
+    neutral: '#0a0a0aff',
+    primary: '#171717ff',
+    info: '#155dfcff',
+    success: '#007a55ff',
+    warning: '#bb4d00ff',
+    destructive: '#e7000bff',
   };
   for (const [tone, ink] of Object.entries(inks)) {
     const tag = `text:${tone}`;
     expect(app.spanStyle(tag).color).toBe(ink);
     expect(app.viewStyle(tag)?.backgroundColor).toBeDefined();
   }
-  expect(app.viewStyle('text:neutral')?.cornerRadii).toEqual([8, 8, 8, 8]);
+  expect(app.viewStyle('text:neutral')?.cornerRadii).toEqual([
+    999, 999, 999, 999,
+  ]);
   const light = app.viewStyle('text:destructive')?.backgroundColor;
   await app.setColorScheme('dark');
-  expect(app.spanStyle('text:destructive').color).toBe('#ff6170ff');
+  expect(app.spanStyle('text:destructive').color).toBe('#ff6467ff');
   expect(app.viewStyle('text:destructive')?.backgroundColor).not.toBe(light);
 });
 

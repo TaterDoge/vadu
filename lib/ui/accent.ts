@@ -11,6 +11,7 @@ import {
   readableForeground,
   rgbToOklch,
 } from './relative-color';
+import { compileNshTheme, defineTheme, resolvePalette } from './schema';
 import type {
   AccentChoice,
   AccentSource,
@@ -19,8 +20,7 @@ import type {
   Mode,
   ThemeSpec,
   TokensSpec,
-} from './schema';
-import { compileNshTheme, defineTheme, resolvePalette } from './schema';
+} from './spec';
 
 /** Text and accent ink must reach the WCAG AA body-text ratio on every surface. */
 const TEXT_CONTRAST = 4.5;
@@ -92,7 +92,7 @@ function meets(
  * already passes it is returned unchanged, so a readable system accent stays exactly the platform
  * colour. Otherwise lightness moves in OKLCH, preserving hue and chroma.
  */
-export function readableAccent(
+function readableAccent(
   color: string,
   surfaces: readonly string[],
   minimum: number,
@@ -165,7 +165,7 @@ function accentTints(tokens: TokensSpec, chosen: string): TokensSpec['tints'] {
 }
 
 /** A resolved spec whose primary comes from `chosen`, with every primary-derived token following it. */
-export function applySystemAccent(spec: ThemeSpec, chosen: string): ThemeSpec {
+function applySystemAccent(spec: ThemeSpec, chosen: string): ThemeSpec {
   const tokens: TokensSpec = {
     ...spec.tokens,
     light: accentPalette(spec.tokens.light, chosen),

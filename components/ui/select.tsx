@@ -1,26 +1,24 @@
 // Choosing from a short list opened from a field.
 
-import type {
-  AccessibilityState,
-  InputStyle,
-  JSX,
-  StyleProp,
-  ViewRef,
-  ViewStyle,
-} from 'nsh';
 import {
+  type AccessibilityState,
   cleanup,
   computed,
   context,
   effect,
   inputModality,
+  type InputStyle,
+  type JSX,
   platform,
   reduceMotion,
   type Signal,
   signal,
   split,
+  type StyleProp,
   Text,
   View,
+  type ViewRef,
+  type ViewStyle,
 } from 'nsh';
 import {
   type OpenChangeReason,
@@ -34,13 +32,10 @@ import { t } from 'nsh/i18n';
 
 import {
   fieldCorners,
-  fieldDrawn,
   fieldEdgeWidths,
-  fieldHasUniformEdge,
   fieldRestEdge,
 } from '../../lib/ui/field-edge';
 import {
-  buttonTriggerEdge,
   buttonTriggerFace,
   fieldDisabledClass,
   fieldLook,
@@ -49,6 +44,7 @@ import {
   fieldSize,
   type FieldVariant,
   triggerIsButton,
+  triggerOpenStyle,
 } from '../../lib/ui/field-look';
 import {
   controlAccessibilityState,
@@ -319,7 +315,7 @@ export function SelectTrigger(props: SelectTriggerProps) {
   });
   const pickerRef = signal<ViewRef | undefined>(undefined);
   // A `FieldLabel` or a `Label htmlFor` names the trigger; the app's own name wins.
-  const control = useFieldControl(props, {
+  const fieldControl = useFieldControl(props, {
     focus: () => {
       if (!field.disabled()) pickerRef()?.focus();
     },
@@ -352,8 +348,8 @@ export function SelectTrigger(props: SelectTriggerProps) {
         pickerRef.set(picker);
       }}
       testID={props.testID}
-      accessibilityLabel={control.label()}
-      accessibilityDescribedBy={control.describedBy()}
+      accessibilityLabel={fieldControl.label()}
+      accessibilityDescribedBy={fieldControl.describedBy()}
       accessibilityState={controlAccessibilityState(field, props)}
     />,
   );
@@ -801,9 +797,7 @@ function selectSearchLook() {
  */
 function pickerLook(o?: PickerLookOptions) {
   const variant = (): FieldVariant => read(o?.variant) ?? 'default';
-  // Only `default` follows a theme that rests its pickers as standard buttons; `soft` and `ghost`
-  // draw as `Input`'s in every theme.
-  const button = () => triggerIsButton() && variant() === 'default';
+  const button = () => triggerIsButton(variant());
   const box = (): ViewStyle => ({
     flexDirection: 'row',
     alignItems: 'center',
@@ -835,17 +829,10 @@ function pickerLook(o?: PickerLookOptions) {
       style: box,
     });
 
-  const buttonFace = (disabled: boolean, invalid: boolean): ViewStyle => {
-    const off =
-      disabled && feedback.disabled.replaceFace
-        ? feedback.disabled.style
-        : null;
-    return {
-      ...box(),
-      ...buttonTriggerFace(off),
-      ...(invalid ? buttonTriggerEdge(colors.destructive) : {}),
-    };
-  };
+  const buttonFace = (disabled: boolean, invalid: boolean): ViewStyle => ({
+    ...box(),
+    ...buttonTriggerFace({ disabled, invalid }),
+  });
   const buttonRest = () =>
     buttonFace(false, !read(o?.disabled) && !!read(o?.invalid));
   const buttonHover = (): ViewStyle | undefined =>
@@ -865,20 +852,7 @@ function pickerLook(o?: PickerLookOptions) {
       : read(o?.disabled)
         ? undefined
         : { opacity: feedback.passive.pressedOpacity };
-  // While the list is open: `default` lights its edge, `soft` keeps the hover fill, `ghost` stays quiet.
-  const expanded = (): ViewStyle | undefined => {
-    if (button() || read(o?.disabled) || read(o?.invalid)) return undefined;
-    if (variant() === 'ghost') return undefined;
-    const drawn = fieldDrawn(control('field'));
-    if (variant() === 'soft') {
-      return drawn.softHoverFace
-        ? { backgroundColor: drawn.softHoverFace }
-        : undefined;
-    }
-    return fieldHasUniformEdge(drawn) && drawn.hoverEdge !== null
-      ? { borderColor: drawn.hoverEdge }
-      : undefined;
-  };
+  const expanded = () => triggerOpenStyle(variant(), o);
 
   return {
     get class(): string {
@@ -912,7 +886,7 @@ function pickerLook(o?: PickerLookOptions) {
     get style(): ViewStyle {
       if (button()) {
         return {
-          ...(lookClasses(buttonRest()).rest ?? {}),
+          ...lookClasses(buttonRest()).rest,
           transitionProperty: reduceMotion()
             ? 'none'
             : 'border-color, background-color, outline-color, opacity',
@@ -984,7 +958,7 @@ function pickerInk(o?: PickerLookOptions): string {
  * view, the select's box in the app's layout, which `nsh/base`'s Select fills: the trigger alone
  * could take neither the room a row leaves nor less room than its look asks for.
  */
-const triggerLayoutKeys: readonly string[] = [
+const triggerLayoutKeys: ReadonlySet<string> = new Set([
   'flex',
   'flexGrow',
   'flexShrink',
@@ -1001,14 +975,20 @@ const triggerLayoutKeys: readonly string[] = [
   'marginLeft',
   'marginStart',
   'marginEnd',
-];
+]);
+
+function isStyleList(
+  style: StyleProp<ViewStyle>,
+): style is readonly StyleProp<ViewStyle>[] {
+  return Array.isArray(style);
+}
 
 /** A style list as the one style its entries make, each over the last: the object a split reads keys of. */
 function flatStyle(style: StyleProp<ViewStyle>): ViewStyle {
   const one: Record<string, unknown> = {};
   const merge = (part: StyleProp<ViewStyle>) => {
     if (!part) return;
-    if (Array.isArray(part)) {
+    if (isStyleList(part)) {
       for (const entry of part) merge(entry);
       return;
     }
@@ -1032,7 +1012,7 @@ function splitTriggerStyle(style: StyleProp<ViewStyle>): {
   const layout: Record<string, unknown> = {};
   const look: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(flat)) {
-    (triggerLayoutKeys.includes(key) ? layout : look)[key] = value;
+    (triggerLayoutKeys.has(key) ? layout : look)[key] = value;
   }
   if (flat.minWidth !== undefined) {
     layout.minWidth = flat.minWidth;

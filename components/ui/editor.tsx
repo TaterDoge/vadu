@@ -24,9 +24,9 @@ import {
   mergeClasses,
   placeholderInkClass,
 } from '../../lib/ui/look';
-import { tabularNumerals } from '../../lib/ui/numerals';
 import { baseChange, type ChangeDetails } from '../../lib/ui/state';
 import { control, font, resolveSurface, rounded } from '../../lib/ui/theme';
+import { tabularNumerals } from '../../lib/ui/typography';
 import {
   InputGroup,
   InputGroupAddon,

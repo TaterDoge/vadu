@@ -327,7 +327,7 @@ function tooltipLook(o: TooltipLookOptions | undefined, material: ViewStyle) {
     // Shadows, the material's backdrop and its native glass stay in style.
     style: {
       ...rest,
-      ...(face.rest ?? {}),
+      ...face.rest,
       boxShadow: material.boxShadow ?? 'none',
     } as ViewStyle,
   };

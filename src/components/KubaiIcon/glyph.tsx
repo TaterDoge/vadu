@@ -51,8 +51,14 @@ function secondaryInk(props: KubaiIconProps, primary: string, dark: boolean) {
 export function iconColors(props: KubaiIconProps, dark: boolean) {
   // 替换控件表面的主题不再整体降透明度。禁用色可能半透明，不参与双色混合。
   if (props.disabled && feedback.disabled.replaceFace) {
-    const ink = css(resolveColour(feedback.disabled.ink, {}));
-    return { primary: ink, secondary: ink };
+    const ink = resolveColour(feedback.disabled.ink, {});
+    const primary = css(ink);
+    // 清除图标的叉号叠在实心圆上，同色会让叉号消失。
+    const secondary =
+      props.name === 'circle-x'
+        ? css({ ...ink, a: (ink.a ?? 1) * feedback.disabled.contentOpacity })
+        : primary;
+    return { primary, secondary };
   }
   const primary = props.primary ?? colors[iconSpec(props.name).hue];
   const secondary = props.secondary ?? secondaryInk(props, primary, dark);

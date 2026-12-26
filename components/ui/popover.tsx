@@ -31,7 +31,14 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import { control, resolveSurface, rounded } from '../../lib/ui/theme';
+import { SurfaceFrame } from '../../lib/ui/surface-look';
+import {
+  control,
+  layerHost,
+  resolveSurface,
+  rounded,
+} from '../../lib/ui/theme';
+import { typeClass } from '../../lib/ui/typography';
 import { AsText } from '../../lib/ui/utils';
 import {
   type ButtonProps,
@@ -116,7 +123,32 @@ export type PopoverTriggerProps = Omit<ButtonProps, 'children' | 'size'> & {
   children?: string | JSX.Element;
 };
 
-/** The header block of a panel (not an `nsh/base` part): the app's layout and type. */
+/** Every view prop of a panel: its style, classes, layout and accessibility reach the view. */
+export type PopoverPanelProps = ViewProps;
+
+/**
+ * The panel an app floats itself (in an `Overlay` anchored to a caret, a selection or a rect, or
+ * in an editor's bubble): the popover layer's material, edge, corner, shadow and terminal line,
+ * without a trigger or placement. It is the same panel `PopoverContent` draws; `class` and `style`
+ * go over its look (`padding`, `gap`, `width`), and all other view props pass through.
+ */
+export function PopoverPanel(props: PopoverPanelProps) {
+  const [, rest] = split(props, ['class', 'style', 'children']);
+  const host = () => layerHost('popover');
+  return (
+    <SurfaceFrame
+      {...rest}
+      look={resolveSurface({ layer: 'popover', part: 'popover', host: host() })}
+      skin={popoverSurface({ host: host() })}
+      class={props.class}
+      style={props.style}
+    >
+      {props.children}
+    </SurfaceFrame>
+  );
+}
+
+/** The header block of a panel (not an `nsh/base` part): its title over its description. */
 export type PopoverHeaderProps = Omit<ViewProps, 'children'> & {
   children?: JSX.Element;
 };
@@ -253,13 +285,13 @@ export function PopoverContent(props: PopoverContentProps) {
   );
 }
 
-/** The block around a panel's title and its description. */
+/** The block around a panel's title and its description, a small gap apart. */
 export function PopoverHeader(props: PopoverHeaderProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <View
       {...rest}
-      class={joinClass(undefined, props.class)}
+      class={joinClass('gap-1', props.class)}
       classList={props.classList}
       style={props.style}
     >
@@ -268,13 +300,16 @@ export function PopoverHeader(props: PopoverHeaderProps) {
   );
 }
 
-/** A panel's title; a string child is `Text` (give it the app's type with `style`). */
+/** A panel's title, in the popup's ink at the label size and the title weight. */
 export function PopoverTitle(props: PopoverTitleProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <AsText
       {...rest}
-      class={joinClass(undefined, props.class)}
+      class={joinClass(
+        `${typeClass('label', 'title')} text-popover-foreground`,
+        props.class,
+      )}
       classList={props.classList}
       style={props.style}
     >
@@ -283,13 +318,16 @@ export function PopoverTitle(props: PopoverTitleProps) {
   );
 }
 
-/** A panel's text under the title; as `PopoverTitle`. */
+/** A panel's text under the title, at the label size in the muted ink. */
 export function PopoverDescription(props: PopoverDescriptionProps) {
   const [, rest] = split(props, ['children', 'class', 'classList', 'style']);
   return (
     <AsText
       {...rest}
-      class={joinClass('text-pretty', props.class)}
+      class={joinClass(
+        `text-pretty ${typeClass('label', 'body')} text-muted-foreground`,
+        props.class,
+      )}
       classList={props.classList}
       style={props.style}
     >

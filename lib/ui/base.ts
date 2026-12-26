@@ -3,7 +3,7 @@
  * inherit sparsely from (`docs/theme.md`).
  */
 import { GLASS_EDGE } from './materials';
-import { defineTheme, type ThemeSpec } from './schema';
+import { defineTheme } from './schema';
 
 // The official gallery's neutral `on` ground (light `#dbdce0`, dark `#4b4f57`): what it draws
 // under a chosen tool, and here under a pressed button and a list's chosen row.
@@ -12,7 +12,7 @@ const ON = {
   dark: 'oklch(0.42689 0.01421 264.414)',
 };
 
-export const baseSpec: ThemeSpec = {
+export const base = defineTheme({
   id: 'nsh-gallery',
   label: 'NSH Gallery',
   accent: 'theme',
@@ -185,11 +185,11 @@ export const baseSpec: ThemeSpec = {
       border: 'border',
       shadow: 'lg',
     },
-    glass: {
+    dock: {
       foreground: 'foreground',
       border: 'border',
       shadow: ['edgeSurface', 'sm'],
-      material: 'glass',
+      material: 'glass-regular',
       light: { background: 'popover', border: GLASS_EDGE.light },
       dark: { background: 'card', border: GLASS_EDGE.dark },
     },
@@ -199,6 +199,7 @@ export const baseSpec: ThemeSpec = {
       overlay: 0,
       fill: { color: 'foreground', alpha: 0.05 },
       faceOpacity: 0.94,
+      primary: { face: 'none' },
       destructiveTint: 0.16,
       grow: 1.1,
       surface: {
@@ -214,6 +215,7 @@ export const baseSpec: ThemeSpec = {
     press: {
       scale: 0.97,
       compactScale: 0.9,
+      translateX: 0,
       translateY: 0,
       stretch: 0,
       follow: 0,
@@ -310,15 +312,10 @@ export const baseSpec: ThemeSpec = {
       // The gallery's tinted chip: the accent at a wash and an edge over it.
       tinted: {
         face: { color: 'primary', alpha: 0.12 },
-        edge: { color: 'primary-ink', alpha: 0.45 },
+        edge: { color: 'primary-line', alpha: 0.45 },
       },
       // The gallery's raised finish: a light fill in an edge, lit at the top, with a line of shadow.
-      secondary: {
-        face: { face: 'raised' },
-        hover: 'none',
-        press: 'none',
-        disabled: 'none',
-      },
+      secondary: { face: { face: 'raised' }, hover: 'none', press: 'none' },
       // A flat light fill inside the edge: `secondary` is the raised face, with its shadow.
       outline: {
         face: { light: 'card', dark: { color: 'input', alpha: 0.3 } },
@@ -358,7 +355,13 @@ export const baseSpec: ThemeSpec = {
       },
       shade: 'none',
       edge: { sides: true, color: 'input', bottom: 'input' },
-      focus: { line: false, width: 3, shape: 'edge', face: 'none' },
+      focus: {
+        line: false,
+        width: 3,
+        color: 'primary-line',
+        shape: 'edge',
+        face: 'none',
+      },
     },
     choice: {
       size: { pointer: 16, touch: 22 },
@@ -378,14 +381,17 @@ export const baseSpec: ThemeSpec = {
     // The ring a 16 / 22 ring leaves round its 6 / 8 dot.
     dot: { inset: { pointer: 5, touch: 7 } },
     switch: {
+      corner: 'full',
       size: { pointer: [36, 20], touch: [44, 24] },
       trackOffFace: { surface: 'inset' },
+      trackOffShade: 'inset',
       small: {
         size: { pointer: [28, 16], touch: [36, 20] },
         thumb: { pointer: 12, touch: 16 },
       },
       edge: { off: 1, on: 1, color: 'border' },
       thumb: {
+        corner: 'full',
         size: { pointer: 16, touch: 20 },
         on: 'same',
         press: { pointer: 18, touch: 22 },
@@ -424,6 +430,7 @@ export const baseSpec: ThemeSpec = {
       },
       shade: 'inset',
       edge: { color: 'border', width: 1 },
+      corner: 'full',
     },
     // The official gallery's finish.fill: the citrus run's gradient, its edge and its inner highlight.
     fill: {
@@ -448,6 +455,7 @@ export const baseSpec: ThemeSpec = {
       height: { pointer: 6, touch: 8 },
       band: { pointer: 20, touch: 32 },
       thumb: {
+        corner: 'full',
         size: { pointer: 14, touch: 20 },
         dragging: { pointer: 16, touch: 32 },
         face: {
@@ -471,8 +479,6 @@ export const baseSpec: ThemeSpec = {
       sweep: 'single',
     },
     scrollbar: { thickness: { pointer: 6, touch: 3 } },
-    splitter: { handleWidth: 3 },
-    chart: { mark: { size: 10, ring: 2 }, legend: { size: 9, corner: 2.5 } },
     spinner: { trackOpacity: 0.25, shape: 'ring' },
     popup: { corner: 'container' },
     list: {
@@ -490,7 +496,6 @@ export const baseSpec: ThemeSpec = {
         selected: { color: 'foreground', alpha: 0.08 },
         selectedHover: { color: 'foreground', alpha: 0.1 },
         hover: { color: 'foreground', alpha: 0.04 },
-        edge: 'none',
         selectedMark: 'check',
         rowHeight: {
           pointer: { title: 32, detail: 40 },
@@ -501,7 +506,6 @@ export const baseSpec: ThemeSpec = {
       option: {
         highlight: { tint: 'primary' },
         selected: { color: 'foreground', alpha: 0.04 },
-        edge: 'none',
       },
     },
     // The official gallery's flat strip: a bare capsule track and a borderless pill on it. The
@@ -543,7 +547,7 @@ export const baseSpec: ThemeSpec = {
     overview:
       'NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04a` in light, `#c4ec6a` in dark) on dark ink, plus a deeper lime `primary-ink` for text, icons and indicators in light, continuous squircle corners, ease-out timing motion, and layered surface finishes.',
     elevationNote:
-      'Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent glass (`glass`).',
+      'Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent glass (`dock`).',
     dos: [
       'Use `primary` / `primary-foreground` for primary fills and `primary-ink` for lime text, icons, indicators and edges; keep the lime accent for primary actions and active runs.',
       'Use `inset` wells inside cards and `raised` surfaces for controls sitting on cards, paired with continuous squircle corners.',
@@ -586,28 +590,23 @@ export const baseSpec: ThemeSpec = {
       },
     ],
   },
-};
+}).spec;
 
 // NSH Gallery takes the guide's press depth and timing; the shared base keeps the previous press
 // defaults so flat, spring and platform themes inherit no change.
-const gallerySpec: ThemeSpec = {
-  ...baseSpec,
+export const nshGallery = defineTheme({
+  ...base,
   feedback: {
-    ...baseSpec.feedback,
-    press: { ...baseSpec.feedback.press, compactScale: 0.95 },
-  },
-  controls: {
-    ...baseSpec.controls,
+    ...base.feedback,
+    press: { ...base.feedback.press, compactScale: 0.95 },
   },
   motion: {
-    ...baseSpec.motion,
+    ...base.motion,
     presets: {
-      ...baseSpec.motion.presets,
+      ...base.motion.presets,
       press: { timing: { duration: 180, easing: 'soft-settle' } },
     },
   },
-};
+});
 
-export const nshGallery = defineTheme(gallerySpec);
-export const base = baseSpec;
 export default nshGallery;

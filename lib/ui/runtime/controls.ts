@@ -1,16 +1,17 @@
 /**
- * The 19 control recipes, resolved from the active spec by a typed resolver per slot.
+ * The 17 control recipes, resolved from the active spec by a typed resolver per slot.
  */
 import { platform, type ViewStyle } from 'nsh';
 
 import type {
+  ChoiceCheckedSpec,
   ColorExpr,
   ControlsSpec,
   ModeOrFlat,
   ShadeExpr,
   SlotSize,
   TrackSpec,
-} from '../schema';
+} from '../spec';
 import {
   colors,
   pairedInk,
@@ -50,7 +51,7 @@ function shadeShadow(shade: ShadeExpr): ViewStyle['boxShadow'] {
   const layer =
     shade === 'chrome'
       ? 'chrome'
-      : shade === 'glass'
+      : shade === 'dock'
         ? 'dock'
         : shade === 'modal'
           ? 'modal'
@@ -61,7 +62,7 @@ function shadeShadow(shade: ShadeExpr): ViewStyle['boxShadow'] {
 }
 
 /** A track as a component draws it: its parts, and the style that paints them. */
-export interface ResolvedTrack {
+interface ResolvedTrack {
   /** The fill; `null`, none. */
   readonly face: string | null;
   /** The edge's colour; `null`, none. */
@@ -117,8 +118,8 @@ function paintClass(
   variant: 'bg' | 'border',
   state?: 'focus' | 'hover' | 'selected' | 'selected:hover',
 ): string {
-  const resolved = resolveColor(color) ?? colors.primaryInk;
-  return `${state ? `${state}:` : ''}${variant}-[color:${resolved.replace(/\s+/g, '_')}]`;
+  const resolved = resolveColor(color) ?? colors.primaryLine;
+  return `${state ? `${state}:` : ''}${variant}-[color:${resolved.replaceAll(/\s+/g, '_')}]`;
 }
 
 /**
@@ -130,7 +131,7 @@ function edgeClass(color: string | null, side: 'all' | 'bottom'): string {
   if (color === null)
     return side === 'bottom' ? 'border-b-transparent' : 'border-transparent';
   const utility = side === 'bottom' ? 'border-b' : 'border';
-  return `${utility}-[color:${color.replace(/\s+/g, '_')}]`;
+  return `${utility}-[color:${color.replaceAll(/\s+/g, '_')}]`;
 }
 
 /** Resolved edge width and stroke color; `color: null` draws no edge. */
@@ -181,7 +182,8 @@ const RESOLVERS: ResolverMap = {
     const outlineEdge = resolveColor(readMode(b.outline.edge)) ?? colors.border;
     const pressFace = resolveFaceExpr(readMode(b.pressed.face));
     const tintFace = resolveFaceExpr(readMode(b.tinted.face));
-    const tintEdge = resolveColor(readMode(b.tinted.edge)) ?? colors.primaryInk;
+    const tintEdge =
+      resolveColor(readMode(b.tinted.edge)) ?? colors.primaryLine;
     const desEdge =
       b.destructive.edge === 'none' ? null : resolveColor(b.destructive.edge);
     return {
@@ -191,14 +193,14 @@ const RESOLVERS: ResolverMap = {
         style: {
           borderColor: 'transparent',
           boxShadow: 'none',
-          ...(pressFace?.style ?? {}),
+          ...pressFace?.style,
         } satisfies ViewStyle,
         ink: resolveColor(b.pressed.ink) ?? colors.primaryForeground,
         face: pressFace,
       },
       tinted: {
         style: {
-          ...(tintFace?.style ?? {}),
+          ...tintFace?.style,
           borderColor: tintEdge,
         } satisfies ViewStyle,
         face: tintFace,
@@ -215,7 +217,6 @@ const RESOLVERS: ResolverMap = {
         raised: secondaryRaised,
         hover: resolveColor(readMode(b.secondary.hover)),
         press: resolveColor(readMode(b.secondary.press)),
-        disabled: resolveColor(readMode(b.secondary.disabled)),
         /** A raised face's own ink, the pair the theme names for a `secondary` fill, or the text's. */
         ink:
           (secondaryRaised
@@ -232,6 +233,10 @@ const RESOLVERS: ResolverMap = {
         edge: outlineEdge,
         hover: resolveColor(readMode(b.outline.hover)),
         press: resolveColor(readMode(b.outline.press)),
+        pressShadow:
+          b.outline.pressShade === undefined
+            ? null
+            : (shadeShadow(b.outline.pressShade) ?? 'none'),
       },
       destructive: {
         edge: desEdge,
@@ -258,13 +263,16 @@ const RESOLVERS: ResolverMap = {
   field(c) {
     const f = c.field;
     const edges = f.edge.sides ? ('all' as const) : ('bottom' as const);
-    const sideColor =
-      edges === 'all' ? (resolveColor(f.edge.color) ?? colors.input) : null;
-    const bottomColor = resolveColor(f.edge.bottom) ?? colors.input;
+    // `"none"` resolves to `null`: a field with no edge at all has no width, and a side without one
+    // beside a drawn edge keeps its room, clear.
+    const side = f.edge.sides ? resolveColor(f.edge.color) : null;
+    const bottom = resolveColor(f.edge.bottom);
+    const sideColor = f.edge.sides ? (side ?? 'transparent') : null;
+    const bottomColor = bottom ?? 'transparent';
     return {
       trigger: f.trigger,
       edges,
-      width: stroke.control,
+      width: side === null && bottom === null ? 0 : stroke.control,
       radius: shape.control,
       // Structural rule: underline fields always have flat bottom corners (0).
       bottomRadius: edges === 'bottom' ? 0 : shape.control,
@@ -281,7 +289,8 @@ const RESOLVERS: ResolverMap = {
       shadow: shadeShadow(f.shade) ?? 'none',
       focusLine: f.focus.line,
       focusWidth: f.focus.width,
-      focusRing: f.focus.shape === 'ring',
+      focusColor: f.focus.color,
+      focusShape: f.focus.shape,
     };
   },
   choice(c) {
@@ -295,8 +304,13 @@ const RESOLVERS: ResolverMap = {
       ch.edge.disabled === undefined
         ? edgeColor
         : resolveColor(ch.edge.disabled);
-    const checkedFace = resolveFaceExpr(ch.checked.face);
-    const radioFace = resolveFaceExpr(ch.radio.checked.face);
+    // The chosen face with the edge the slot states over the face's own.
+    const checkedStyle = (spec: ChoiceCheckedSpec): ViewStyle | null => {
+      const face = resolveFaceExpr(readMode(spec.face));
+      if (face === null) return null;
+      const edge = resolveColor(spec.edge);
+      return edge === null ? face.style : { ...face.style, borderColor: edge };
+    };
     return {
       size,
       box,
@@ -309,8 +323,10 @@ const RESOLVERS: ResolverMap = {
         color: edgeColor,
         disabledColor,
       },
-      checkedStyle: checkedFace?.style ?? null,
-      radioStyle: radioFace?.style ?? null,
+      checkedStyle: checkedStyle(ch.checked),
+      checkedInk: resolveColor(ch.checked.ink) ?? controlFace('primary').ink,
+      radioStyle: checkedStyle(ch.radio.checked),
+      radioInk: resolveColor(ch.radio.checked.ink),
     };
   },
   dot(c) {
@@ -386,7 +402,10 @@ const RESOLVERS: ResolverMap = {
       height: size[1],
       smallWidth: smallSize[0],
       smallHeight: smallSize[1],
+      corner: resolveCorner(sw.corner),
+      thumbCorner: resolveCorner(sw.thumb.corner),
       trackOffFace: faceColor(sw.trackOffFace) ?? colors.muted,
+      trackOffShadow: shadeShadow(sw.trackOffShade) ?? 'none',
       edge: {
         off: snapStroke(readTiered(sw.edge.off)),
         on: snapStroke(readTiered(sw.edge.on)),
@@ -423,6 +442,7 @@ const RESOLVERS: ResolverMap = {
         readTiered(r.edge.width),
       ),
       hasShade: r.shade !== 'none',
+      corner: resolveCorner(r.corner),
     };
   },
   fill(c) {
@@ -443,6 +463,8 @@ const RESOLVERS: ResolverMap = {
     return {
       height: readTiered(sl.height),
       band: readTiered(sl.band),
+      range: resolveColor(sl.range),
+      thumbCorner: resolveCorner(sl.thumb.corner),
       thumbWidth: thumb[0],
       thumbHeight: thumb[1],
       thumbDraggingWidth: dragging[0],
@@ -471,17 +493,6 @@ const RESOLVERS: ResolverMap = {
   scrollbar(c) {
     return { thickness: readTiered(c.scrollbar.thickness) };
   },
-  splitter(c) {
-    return { handleWidth: c.splitter.handleWidth };
-  },
-  chart(c) {
-    return {
-      markSize: c.chart.mark.size,
-      markRing: c.chart.mark.ring,
-      legendSize: c.chart.legend.size,
-      legendCorner: resolveCorner(c.chart.legend.corner),
-    };
-  },
   spinner(c) {
     return { trackOpacity: c.spinner.trackOpacity, shape: c.spinner.shape };
   },
@@ -492,9 +503,6 @@ const RESOLVERS: ResolverMap = {
     const highlight = c.list.item.highlight;
     const selected = c.list.item.selected;
     const bgCls = paintClass(highlight, 'bg', 'focus');
-    const edge = c.list.item.edge;
-    const edgeFill = edge === 'none' ? null : paintClass(edge, 'border');
-    const edgeCls = edgeFill === null ? null : `focus:${edgeFill}`;
     const hover = resolveColor(c.list.item.hover) ?? 'transparent';
     const selectedColor = resolveColor(selected) ?? 'transparent';
     const selectedHoverColor =
@@ -507,15 +515,14 @@ const RESOLVERS: ResolverMap = {
     const selectedClass = `${paintClass(selected, 'bg', 'selected')} ${paintClass(c.list.item.selectedHover, 'bg', 'selected:hover')}`;
     const optionHighlight = c.list.option.highlight;
     const optionSolidInk = pairedInk(resolveColor(optionHighlight), 'primary');
+    const optionInk = c.list.option.ink;
+    const optionContentInk =
+      (optionInk === undefined ? null : resolveColor(readMode(optionInk))) ??
+      optionSolidInk ??
+      null;
     const optionBgCls = paintClass(optionHighlight, 'bg', 'focus');
-    const optionEdge = c.list.option.edge;
-    const optionEdgeFill =
-      optionEdge === 'none' ? null : paintClass(optionEdge, 'border');
-    const optionEdgeCls =
-      optionEdgeFill === null ? null : `focus:${optionEdgeFill}`;
     return {
-      highlightClass: (withEdge = true) =>
-        (withEdge && edgeCls ? `${edgeCls} ` : '') + bgCls,
+      highlightClass: bgCls,
       // `selected:` ranks below `hover:` in the variant order, so the chosen fill is restated under
       // the pointer: a chosen row takes `selectedHover`, a step above its resting selected fill.
       selectedClass,
@@ -531,11 +538,6 @@ const RESOLVERS: ResolverMap = {
           }
         : { class: selectedClass, platformProps: {} },
       fillClass: paintClass(highlight, 'bg'),
-      /**
-       * The highlight's edge with no state prefix, for a component that composes its own variant
-       * around it (`group-focus-visible:` over a calendar day); `null` where the theme draws none.
-       */
-      edgeClass: edgeFill,
       hoverClass: paintClass(c.list.item.hover, 'bg', 'hover'),
       hover,
       selected: selectedColor,
@@ -551,17 +553,15 @@ const RESOLVERS: ResolverMap = {
           : readTiered(c.list.item.selectedWeight),
       rowHeight,
       option: {
-        highlightClass: (withEdge = true) =>
-          (withEdge && optionEdgeCls ? `${optionEdgeCls} ` : '') + optionBgCls,
+        highlightClass: optionBgCls,
         fillClass: paintClass(optionHighlight, 'bg'),
         highlight: resolveColor(optionHighlight) ?? 'transparent',
         selectedClass: paintClass(c.list.option.selected, 'bg', 'selected'),
-        edgeClass: optionEdgeFill,
         highlightInk:
-          optionSolidInk ??
+          optionContentInk ??
           pairedInk(resolveColor(optionHighlight), 'accent') ??
           colors.foreground,
-        contentInk: optionSolidInk ?? null,
+        contentInk: optionContentInk,
       },
     };
   },
@@ -607,8 +607,6 @@ export interface ResolvedControlMap {
       readonly hover: string | null;
       /** Its fill while pressed; `null` where `feedback`'s state layer lies over it instead. */
       readonly press: string | null;
-      /** Its disabled fill where the theme replaces the face; `null` takes the disabled surface's. */
-      readonly disabled: string | null;
       /** Its content's ink: the raised face's, the `secondary-foreground` pair, or the text's. */
       readonly ink: string;
     };
@@ -621,6 +619,8 @@ export interface ResolvedControlMap {
       readonly hover: string | null;
       /** Its fill while pressed; `null` where `feedback`'s state layer lies over it instead. */
       readonly press: string | null;
+      /** Its shadow while pressed; `null` where the resting one stays. */
+      readonly pressShadow: NonNullable<ViewStyle['boxShadow']> | null;
     };
     readonly destructive: {
       readonly edge: string | null;
@@ -661,8 +661,10 @@ export interface ResolvedControlMap {
     readonly shadow: ViewStyle['boxShadow'];
     readonly focusLine: boolean;
     readonly focusWidth: number;
-    /** The keys show as the theme's focus ring (in `primary-ink`), not the two-stroke edge. */
-    readonly focusRing: boolean;
+    /** The role the edge shows the keys in. */
+    readonly focusColor: 'primary-line' | 'ring';
+    /** The keys show as the two-stroke edge, the theme's focus ring, or a halo `focusWidth` wide. */
+    readonly focusShape: 'edge' | 'ring' | 'halo';
   };
   choice: {
     readonly size: number;
@@ -675,7 +677,11 @@ export interface ResolvedControlMap {
     readonly shadow: ViewStyle['boxShadow'];
     readonly edge: ResolvedChoiceEdge;
     readonly checkedStyle: ViewStyle | null;
+    /** The check's ink on the chosen face. */
+    readonly checkedInk: string;
     readonly radioStyle: ViewStyle | null;
+    /** The chosen dot's ink; `null` follows the face (its pair, or `primary` in a bare ring). */
+    readonly radioInk: string | null;
   };
   dot: {
     /** The ring between a host's container and the dot at rest. */
@@ -703,7 +709,12 @@ export interface ResolvedControlMap {
     readonly height: number;
     readonly smallWidth: number;
     readonly smallHeight: number;
+    /** The track's corner; `"full"` resolves past half any track. */
+    readonly corner: number;
+    /** The thumb's corner, on the same terms. */
+    readonly thumbCorner: number;
     readonly trackOffFace: string;
+    readonly trackOffShadow: NonNullable<ViewStyle['boxShadow']>;
     readonly edge: ResolvedSwitchEdge;
     readonly thumbWidth: number;
     readonly thumbHeight: number;
@@ -729,6 +740,8 @@ export interface ResolvedControlMap {
     readonly shadow: string | undefined;
     /** Whether the groove rests in a surface (`track.shade` is not `"none"`). */
     readonly hasShade: boolean;
+    /** The groove's and its fill's corner; `"full"` resolves past half any groove. */
+    readonly corner: number;
   };
   fill: {
     /** The resolved background gradient; `null` when the theme states no fill. */
@@ -744,6 +757,10 @@ export interface ResolvedControlMap {
     /** The groove's thickness (`slider.height`). */
     readonly height: number;
     readonly band: number;
+    /** The chosen part's own flat color, or `null` to draw the shared `fill`. */
+    readonly range: string | null;
+    /** The thumb's corner; `"full"` resolves past half any thumb. */
+    readonly thumbCorner: number;
     readonly thumbWidth: number;
     readonly thumbHeight: number;
     readonly thumbDraggingWidth: number;
@@ -765,24 +782,17 @@ export interface ResolvedControlMap {
     readonly sweep: 'single' | 'dual';
   };
   scrollbar: { readonly thickness: number };
-  splitter: { readonly handleWidth: number };
-  chart: {
-    readonly markSize: number;
-    readonly markRing: number;
-    readonly legendSize: number;
-    readonly legendCorner: number;
-  };
   spinner: {
     readonly trackOpacity: number;
     readonly shape: 'ring' | 'arc' | 'petals';
   };
   popup: { readonly corner: number };
   list: {
-    readonly highlightClass: (withEdge?: boolean) => string;
+    readonly highlightClass: string;
     /**
      * The selected fill under `selected:` and `selected:hover:` (a chosen row keeps it under the
      * pointer), for a persistent selection (a listbox row, a tree's row, a table's row, a pagination
-     * page). No edge: the edge marks the transient highlight only.
+     * page).
      */
     readonly selectedClass: string;
     /**
@@ -795,9 +805,6 @@ export interface ResolvedControlMap {
      * variant around it (a calendar day with the keys): the highlight is not a selection.
      */
     readonly fillClass: string;
-    /** The highlight's edge with no state prefix, for a component that composes its own variant
-     * around it; `null` where the theme draws none. */
-    readonly edgeClass: string | null;
     /** Pointer-over wash (`list.item.hover`). */
     readonly hoverClass: string;
     /** The same wash as a color, for a row that paints it inline. */
@@ -831,28 +838,27 @@ export interface ResolvedControlMap {
     readonly selectedWeight: number | null;
     /** A popup row's least height, alone and with a second line. */
     readonly rowHeight: { readonly title: number; readonly detail: number };
-    /** Popup rows (Select, Combobox, Command, menus): the current row's wash and edge, the chosen one's. */
+    /** Popup rows (Select, Combobox, Command, menus): the current row's wash, the chosen one's. */
     readonly option: {
-      readonly highlightClass: (withEdge?: boolean) => string;
+      readonly highlightClass: string;
       readonly fillClass: string;
       /** The highlight wash as a color, for a row that paints it on a state of its own (a menu's). */
       readonly highlight: string;
       /** The chosen option's fill under `selected:`, a step below the highlight. */
       readonly selectedClass: string;
-      readonly edgeClass: string | null;
-      /** The label's ink on the highlight: the pair of a solid `primary` or `accent`, else the text's own. */
+      /** The label's ink on the highlight: the theme's `option.ink`, the pair of a solid `primary` or `accent`, else the text's own. */
       readonly highlightInk: string;
       /**
-       * The ink a row's notes, icons, mark and danger tone take on the highlight too: `primary`'s
-       * pair where the highlight is solid `primary`, which no muted or toned ink reads on; `null`
-       * where they keep their own.
+       * The ink a row's notes, icons, mark and danger tone take on the highlight too: the theme's
+       * `option.ink`, or `primary`'s pair where the highlight is solid `primary`, which no muted or
+       * toned ink reads on; `null` where they keep their own.
        */
       readonly contentInk: string | null;
     };
   };
   tabs: {
     readonly track: ResolvedTrack;
-    /** The selected tab's indicator, resolved as a surface is. */
+    /** The selected tab's indicator, resolved as a surface is; `ink` is the selected label's. */
     readonly indicator: ResolvedSurface;
     /** The selected label's weight; `null`, the `label` weight. */
     readonly selectedWeight: number | null;

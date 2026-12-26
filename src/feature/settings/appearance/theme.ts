@@ -1,11 +1,13 @@
 import { computed, effect, setColorScheme, untracked } from 'nsh';
 
 import { Scrollbar } from '@/components/ui/scrollbar';
-import { presetTheme } from '@/lib/ui/preset';
-import { type AppTheme, defineTheme } from '@/lib/ui/schema';
-import { isDark, selectTheme } from '@/lib/ui/theme';
+import {
+  type AppTheme,
+  defineTheme,
+  isDark,
+  selectTheme,
+} from '@/lib/ui/theme';
 import apple from '@/themes/apple';
-import material from '@/themes/material';
 import shadcn from '@/themes/shadcn';
 import winui from '@/themes/winui';
 
@@ -15,10 +17,8 @@ import { accentPalettes, amberForeground } from './palette';
 
 /** 所选风格的主题；导出给测试读取风格自身的主色。 */
 export const themes = {
-  'nsh-gallery': presetTheme,
   shadcn,
   apple,
-  material,
   winui,
 } satisfies Record<AppearanceSettings['style'], AppTheme>;
 
@@ -61,6 +61,7 @@ function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
     'primary-ink': palette[accent],
     'primary-foreground':
       accent === 'amber' ? amberForeground : palette.foreground,
+    'chart-1': palette[accent],
   };
 }
 
@@ -75,13 +76,10 @@ function buildTheme(
     extends: preset.spec,
     // 默认色与色样一致，保留风格自己的主色，不随系统强调色变化。
     accent: 'theme',
-    tokens:
-      accent === 'neutral'
-        ? undefined
-        : {
-            light: accentPalette(accent, 'light'),
-            dark: accentPalette(accent, 'dark'),
-          },
+    tokens: {
+      light: accent === 'neutral' ? undefined : accentPalette(accent, 'light'),
+      dark: accent === 'neutral' ? undefined : accentPalette(accent, 'dark'),
+    },
   });
 }
 

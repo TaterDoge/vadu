@@ -17,10 +17,8 @@ export const accents = [
 ] as const;
 
 export const themeStyles = [
-  { value: 'nsh-gallery', label: 'NSH Gallery' },
   { value: 'shadcn', label: 'shadcn/ui' },
   { value: 'apple', label: 'Apple' },
-  { value: 'material', label: 'Material' },
   { value: 'winui', label: 'WinUI 3' },
 ] as const;
 
@@ -44,7 +42,7 @@ export const defaultAppearance: AppearanceSettings = {
   toastPosition: 'top-center',
   mode: 'system',
   accent: 'neutral',
-  style: 'nsh-gallery',
+  style: 'shadcn',
 };
 
 export function decodeAppearance(value: unknown): AppearanceSettings {

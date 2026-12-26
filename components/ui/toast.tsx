@@ -35,11 +35,13 @@ import { Icon, X } from '../../lib/ui/icons';
 import { hasModalRoot, registerLayer } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass, pressTransition } from '../../lib/ui/motion';
-import { tabularNumerals } from '../../lib/ui/numerals';
+import { grooveRadius, sidePadding } from '../../lib/ui/sizes';
 import { titleBarInset } from '../../lib/ui/surface-look';
 import {
+  buttonCorner,
   colors,
   control,
+  controlHeight,
   feedback,
   font,
   motion,
@@ -48,6 +50,7 @@ import {
   shape,
   surfaceBorderWidth,
 } from '../../lib/ui/theme';
+import { tabularNumerals } from '../../lib/ui/typography';
 import { partTestID, pointer } from '../../lib/ui/utils';
 import { KubaiIcon, type KubaiIconName } from '../../src/components/KubaiIcon';
 import { Button } from './button';
@@ -345,7 +348,7 @@ export function ToastAction(props: ToastActionProps) {
       variant="default"
       size={pointer ? 'md' : 'sm'}
       style={[
-        pointer ? toastActionInset : undefined,
+        pointer ? toastActionInset() : undefined,
         toastTrailingCell(toast.hasIcon(), 1),
       ]}
       onPress={props.onPress}
@@ -814,10 +817,7 @@ function ToasterView(props: { store: ToasterStore; overrides: ToasterProps }) {
   // mounts took the store's defaults, one raised after it takes these.
   applyLimits(props.store, limit(), stay());
   const newest = () =>
-    props.store
-      .shown()
-      .filter((entry) => entry.status !== 'ending')
-      .at(-1);
+    props.store.shown().findLast((entry) => entry.status !== 'ending');
   const draw = () => {
     return (
       <Overlay
@@ -996,13 +996,15 @@ function toastText(): TextStyle {
 
 /**
  * The size of a toast's action: 10 points of padding at its sides with a pointer (the `md`
- * button has 12); `sm` on a touch screen (its height, a hit slop making the target 44), so the
+ * button has 12), a capsule's own where the button is one; `sm` on a touch screen (its height, a hit slop making the target 44), so the
  * toast stays a compact row.
  *
  * density: the same step `ToastAction` takes (the `md` button with a pointer, `sm` on touch);
  * no `metrics.height` step is that pair.
  */
-const toastActionInset: ViewStyle = { paddingHorizontal: 10 };
+const toastActionInset = (): ViewStyle => ({
+  paddingHorizontal: sidePadding(10, controlHeight.md, buttonCorner('md')),
+});
 
 /** The side of a toast's close button. */
 const CLOSE_SIDE = 24;
@@ -1056,7 +1058,7 @@ function toastProgressTrack(): ViewStyle {
   return {
     height: h,
     marginTop: 6,
-    borderRadius: h / 2,
+    borderRadius: grooveRadius(h),
     overflow: 'hidden',
     backgroundColor: control('track').face,
   };
@@ -1067,7 +1069,7 @@ function toastProgressFill(type: ToastType | undefined): ViewStyle {
   const h = control('progress').thinHeight;
   return {
     height: h,
-    borderRadius: h / 2,
+    borderRadius: grooveRadius(h),
     backgroundColor: type === 'success' ? colors.success : colors.primary,
   };
 }

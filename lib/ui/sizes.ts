@@ -3,6 +3,7 @@
 import { computed, fontScale, windowSize } from 'nsh';
 
 import {
+  control,
   font,
   metrics,
   terminal,
@@ -143,6 +144,27 @@ export function textScaleCap(cap = BAR_TEXT_CAP): number {
 export function capsuleHeight(rest: number, cap = BAR_TEXT_CAP): number {
   return Math.max(rest, Math.round(rest * textScaleCap(cap)));
 }
+
+/**
+ * The side padding of a one-line control `height` points tall: its own `pad`, and at least 0.4 of
+ * its height, on the 4-point grid, once its corner rounds the whole end (32 → 12, 36 and 40 → 16,
+ * 56 → 24, as HeroUI and Material 3 pad theirs). A round end curves away from the label, so the
+ * padding that suits a square corner crowds it there. `height` is the rest height;
+ * a `corner` from the theme's radius scale is a token's name, never a whole round end.
+ */
+export function sidePadding(
+  pad: number,
+  height: number,
+  corner: number,
+): number {
+  return corner * 2 >= height
+    ? Math.max(pad, 4 * Math.round(height / 10))
+    : pad;
+}
+
+/** The corner of a groove `height` points tall and of its fill: `track.corner`, at most half the height. */
+export const grooveRadius = (height: number): number =>
+  Math.min(control('track').corner, height / 2);
 
 /** The widest window that takes the phone's layout (a phone, or a narrow
  * desktop window), in points. */

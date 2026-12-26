@@ -112,7 +112,10 @@ export function createControllable<T, Reason extends string = string>(options: {
 }): ControllableState<T, Reason> {
   const own = signal<T>(options.defaultValue as T);
   return {
-    value: () => (options.value !== undefined ? options.value : own()),
+    value: () => {
+      if (options.value !== undefined) return options.value;
+      return own();
+    },
     setValue: (next, details = {}) => {
       let cancelled = false;
       const reported = changeDetails(details, () => {

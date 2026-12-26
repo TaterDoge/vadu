@@ -5,8 +5,8 @@ import { split, Text, View } from 'nsh';
 
 import { joinClass, lookClasses, selectionClass } from '../../lib/ui/look';
 import { density } from '../../lib/ui/sizes';
+import { cardSurface } from '../../lib/ui/surface-look';
 import { colors, font } from '../../lib/ui/theme';
-import { Surface } from './surface';
 
 /**
  * A card: a flat surface holding related content, the way shadcn/ui's `Card`
@@ -53,18 +53,19 @@ export type CardContentProps = ViewProps & {
 /** The card's last row, for actions. */
 export type CardFooterProps = ViewProps;
 
-/** A card's surface (`Surface`): the theme's card face, its parts in a column. */
+/** A card's surface: the theme's card face, its parts in a column. */
 export function Card(props: CardProps) {
-  // `role` is the view's own here; `Surface` calls that `accessibilityRole`.
-  const [, rest] = split(props, ['role', 'style', 'children']);
+  const [, rest] = split(props, ['role', 'class', 'style', 'children']);
+  const look = () => lookClasses(cardSurface());
   return (
-    <Surface
+    <View
       {...rest}
-      accessibilityRole={props.role}
-      style={[cardLook.card, props.style ?? null]}
+      role={props.role}
+      class={joinClass(look().class, props.class)}
+      style={[look().rest, cardLook.card, props.style ?? null]}
     >
       {props.children}
-    </Surface>
+    </View>
   );
 }
 

@@ -100,9 +100,9 @@ export function TranslateTextToolbar(props: {
           size="sm"
           accessibilityLabel={`清空${props.label}`}
           hoverStyle={toolHoverStyle()}
-          // 原文为空时与复制按钮同样淡化，仍可点击清除剩余译文。
+          // 真正禁用时由主题处理，仅剩译文时淡化但仍可点击。
           style={
-            !hasText()
+            !hasText() && !props.clear?.disabled
               ? { opacity: feedback.disabled.contentOpacity }
               : undefined
           }

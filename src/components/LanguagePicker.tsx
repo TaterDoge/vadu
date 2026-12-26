@@ -144,7 +144,7 @@ export function LanguagePicker(props: LanguagePickerProps) {
               <Text
                 class="min-w-0 shrink text-xs font-medium"
                 style={{
-                  color: colors.primaryInk,
+                  color: colors.primary,
                   numberOfLines: 1,
                   textOverflow: 'ellipsis',
                 }}

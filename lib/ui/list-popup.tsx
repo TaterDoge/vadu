@@ -22,7 +22,6 @@ import {
   weightClass,
 } from './look';
 import { motionClass } from './motion';
-import { tabularNumerals } from './numerals';
 import {
   backdrop,
   itemRadius,
@@ -48,6 +47,7 @@ import {
   surfaceBorderWidth,
   terminal,
 } from './theme';
+import { tabularNumerals } from './typography';
 import { type Live, pointer, read } from './utils';
 
 /** Options of `listPopup` and `listPopupProps`. */
@@ -111,7 +111,7 @@ export function listPopupStarting(
 }
 
 /** The list's popup while it leaves (its `popupEndingStyle`), with the theme's exit timing; none on a touch screen. */
-export function listPopupEnding(): ViewStyle | undefined {
+function listPopupEnding(): ViewStyle | undefined {
   return pointer ? popInStyles().ending : undefined;
 }
 
@@ -184,7 +184,7 @@ export function listPopupProps(o?: ListboxPopupOptions) {
       const row =
         read(o?.highlight) === false
           ? base
-          : `${base} ${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')}`;
+          : `${base} ${option.highlightClass} ${fillInkClass(option.highlightInk, 'focus')}`;
       return `${row} ${lookClasses(rounded(itemRadius())).class}`;
     },
     get itemStyle(): ViewStyle {
@@ -362,7 +362,7 @@ export function OptionRow(props: {
           <Icon
             icon={Check}
             size={14}
-            tint={colors.primaryInk}
+            tint={colors.primaryLine}
             class={currentRowInk('tintColor')}
           />
         </View>

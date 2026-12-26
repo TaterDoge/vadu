@@ -158,7 +158,7 @@ export function RadioGroup(props: RadioGroupProps) {
   });
   // The set is a field's one control: its label's text is the set's name, and the radios inside
   // keep their own. A label press has nothing to do here, so the registration only names it.
-  const control = useFieldControl(props, {}, () => undefined);
+  const fieldControl = useFieldControl(props, {}, () => undefined);
   const change: RadioGroupValue['change'] = (value, details) =>
     state.setValue(value, details);
   return (
@@ -168,8 +168,8 @@ export function RadioGroup(props: RadioGroupProps) {
       <BaseRadioGroup
         {...rest}
         invalid={field.invalid()}
-        accessibilityLabel={control.label()}
-        accessibilityDescribedBy={control.describedBy()}
+        accessibilityLabel={fieldControl.label()}
+        accessibilityDescribedBy={fieldControl.describedBy()}
       >
         {props.children}
       </BaseRadioGroup>
@@ -362,7 +362,9 @@ export function RadioRing(props: {
   const dotClass = (): string =>
     [
       lookClasses({
-        backgroundColor: ringOnly() ? colors.primary : colors.primaryForeground,
+        backgroundColor:
+          look().radioInk ??
+          (ringOnly() ? colors.primary : colors.primaryForeground),
       }).class,
       lookClasses(radioDotEdge()).class,
     ]
@@ -382,7 +384,7 @@ export function RadioRing(props: {
         ringLook().class,
         // A ring-only theme's mark is its own edge, unless the app rejects it.
         lookStateClass(
-          { borderColor: colors.primaryInk },
+          { borderColor: colors.primaryLine },
           props.on && ringOnly() && !props.invalid,
         ),
         // Rejected, the ring takes the danger edge; chosen, its face's edge covers it.

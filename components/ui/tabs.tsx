@@ -18,17 +18,25 @@ import {
   type TabsProps as BaseTabsProps,
 } from 'nsh/base';
 
-import { disabledClass, enabledStateClass } from '../../lib/ui/feedback';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconSource } from '../../lib/ui/icons';
 import {
-  inkClass,
   joinClass,
   lookClasses,
   tintClass,
   weightClass,
 } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
+import {
+  segmentActiveStyle,
+  segmentClass,
+  segmentHoverStyle,
+  segmentIconSize,
+  segmentLabelSize,
+  type SegmentLook,
+  type SegmentState,
+  segmentTrack,
+} from '../../lib/ui/segment-look';
 import { BAR_TEXT_CAP, controlSize } from '../../lib/ui/sizes';
 import {
   type ChangeDetails,
@@ -36,10 +44,8 @@ import {
   createControllable,
 } from '../../lib/ui/state';
 import {
-  CAPSULE_RADIUS,
   colors,
   control,
-  controlHeight,
   feedback,
   follow,
   font,
@@ -48,7 +54,7 @@ import {
   shape,
   stroke,
 } from '../../lib/ui/theme';
-import { type Live, partTestID, pointer, read } from '../../lib/ui/utils';
+import { type Live, partTestID, read } from '../../lib/ui/utils';
 
 /** Pill track (`default`) or underlined (`line`) tab list. */
 export type TabsListVariant = 'default' | 'line';
@@ -87,8 +93,8 @@ export type TabsListProps = BaseTabsProps & {
   variant?: TabsListVariant;
   /**
    * Height of the `md` track: `sm` is the theme's small control height with a smaller label,
-   * `md` is `controlSize.tabs`, and `lg` is `controlHeight.lg` with the label role and larger
-   * padding. The `line` variant ignores it (including `lg`).
+   * `md` is `controlSize.tabs`, and `lg` is `controlHeight.lg` with the label role, a larger
+   * icon and larger padding. The `line` variant ignores it (including `lg`).
    * @default "md"
    */
   size?: TabsSize;
@@ -173,7 +179,7 @@ export function Tabs(props: TabsProps) {
             .find((item) => !item.disabled());
           const previous = remaining
             .slice(0, pending.at)
-            .reverse()
+            .toReversed()
             .find((item) => !item.disabled());
           const target = next ?? previous;
           if (target) state.setValue(target.value, { reason: 'itemRemoved' });
@@ -440,11 +446,12 @@ export function TabsContent(props: TabsContentProps) {
   );
 }
 
-/** A tab title's icon: 14 points square. */
-const TAB_ICON = 14;
+/** The gap between a tab title's icon and its label. */
+const TAB_ICON_GAP = 6;
 
-/** The room a tab title's icon takes: the icon and the gap after it. */
-export const TAB_ICON_ROOM = TAB_ICON + 6;
+/** The room a tab title's icon takes at `sm` and `md`: the icon and the gap after it. At `lg` the
+ * icon is the theme's middle one (`iconSize.md`). */
+export const TAB_ICON_ROOM = segmentIconSize('md') + TAB_ICON_GAP;
 
 /**
  * A tab's label (with its icon, and what the app puts after it): the icon's two tints
@@ -478,6 +485,7 @@ export function TabTitle(props: {
 }) {
   const on = follow(() => (props.selected ? 1 : 0), motion.base);
   const size = SizeContext();
+  const iconSide = () => segmentIconSize(size());
   // The tab states the label's weight when there is one around it (`TabsTrigger`); a label on its
   // own states its own, as a plain class the caller's `class` still overrides.
   const tabWeight = TabWeightContext();
@@ -489,31 +497,38 @@ export function TabTitle(props: {
     tabWeight
       ? undefined
       : (stateWeight() ?? weightClass(font.weight('label')));
-  // An underlined strip's label takes the accent, a filled one the page's ink.
+  // An underlined strip's label takes the accent, a filled one its indicator's ink.
   const listVariant = ListVariantContext();
   const chosenInk = () =>
     listVariant() === 'line' || props.underline
       ? colors.primaryInk
-      : colors.foreground;
+      : control('tabs').indicator.ink;
   const away = on.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
     <View
       class={joinClass(ownWeight(), props.class)}
       classList={props.classList}
       onLayout={({ bounds }) =>
-        props.onWidth?.(bounds.size.width - (props.icon ? TAB_ICON_ROOM : 0))
+        props.onWidth?.(
+          bounds.size.width - (props.icon ? iconSide() + TAB_ICON_GAP : 0),
+        )
       }
       style={[
-        { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: TAB_ICON_GAP,
+          flexShrink: 0,
+        },
         props.style ?? null,
       ]}
     >
       <If when={props.icon}>
-        <View style={{ width: TAB_ICON, height: TAB_ICON }}>
+        <View style={{ width: iconSide(), height: iconSide() }}>
           <View style={{ position: 'absolute', opacity: away }}>
             <Icon
               icon={props.icon!}
-              size={TAB_ICON}
+              size={iconSide()}
               tint={colors.mutedForeground}
               class={tintClass(props.class)}
             />
@@ -521,7 +536,7 @@ export function TabTitle(props: {
           <View style={{ position: 'absolute', opacity: on }}>
             <Icon
               icon={props.icon!}
-              size={TAB_ICON}
+              size={iconSide()}
               tint={chosenInk()}
               class={tintClass(props.class)}
             />
@@ -543,10 +558,7 @@ export function TabTitle(props: {
           }
           style={{
             numberOfLines: 1,
-            // No type role is sized for `md` or `sm`: a tab's label is 13 in both tiers (`label`
-            // is 14 / 15), 12 on a small strip; `lg` takes the theme's label role.
-            fontSize:
-              size() === 'sm' ? 12 : size() === 'lg' ? font.size('label') : 13,
+            fontSize: segmentLabelSize(size()),
           }}
         >
           {props.name}
@@ -558,23 +570,6 @@ export function TabTitle(props: {
 }
 
 // Private looks
-
-/** The state of one tab, read where the look is applied. */
-interface TabState {
-  selected: Live<boolean | undefined>;
-  disabled?: Live<boolean | undefined>;
-}
-
-/** The props a tab's look gives it. */
-interface TabLook {
-  /** The tab's paint (its corner, its edge, its resting and `selected:` ink) as classes. */
-  readonly class: string;
-  readonly style: ViewStyle;
-  readonly hoverStyle: ViewStyle | undefined;
-  readonly activeStyle?: ViewStyle;
-  readonly focusVisibleStyle: ViewStyle;
-  readonly hitSlop?: { top: number; bottom: number };
-}
 
 /** Options of `tabsLook`. */
 interface TabsLookOptions {
@@ -591,168 +586,40 @@ interface TabsLookOptions {
 }
 
 /**
- * A tab strip's look: a sunken track with a plate for the selected tab, and the tab's own box as
- * that plate — the pointer's hover lands exactly where the mark does. A `md` track is
- * `controlSize.tabs` high, its corners concentric with the mark; `sm` is `controlHeight.sm` high
- * with a smaller label, and `lg` is `controlHeight.lg` high with the theme's label role (the
- * inset and padding continue the 2/3/4 step symmetrically; the theme has no larger track step).
- * The track is as wide as its tabs with a pointer (`fill` spans the row, as
- * a touch screen always does). A `vertical` strip lays the tabs in a column and the plate across
- * the selected tab. The track's and the plate's paint are classes (the app's `class` and
- * `indicatorClass` come after them); where the plate sits and its backdrop blur stay style.
- * `tab(state)`: a tab's props (its paint as classes, hover on the others, the focus ring, dimmed
- * while disabled). Pair each tab with a `TabTitle`.
+ * A tab strip's look: the shared segmented track (`segmentTrack`) with a plate for the selected tab.
+ * A `vertical` strip lays the tabs in a column and the plate across the selected tab.
+ * `tab(state)`: a tab's props. Pair each tab with a `TabTitle`.
  */
 function tabsLook(o?: TabsLookOptions) {
-  const small = () => read(o?.size) === 'sm';
-  const large = () => read(o?.size) === 'lg';
-  const spread = () => !pointer || !!read(o?.fill);
   const vertical = () => read(o?.orientation) === 'vertical';
-  // The track's padding, and the room the plate keeps inside it: the same step, so a tab's own
-  // box is the plate's box — the one the pointer's hover paints. `lg` continues the 2/3/4 step.
-  const inset = () => (small() ? 2 : large() ? 4 : 3);
-  // The track's corner, and the plate's one step inside it — concentric: `tabs.track.corner`
-  // (`full` snaps to half the strip's height), with the curve the theme states for corners.
-  const height = () =>
-    small() ? controlHeight.sm : large() ? controlHeight.lg : controlSize.tabs;
-  const pill = () => control('tabs').track.corner === CAPSULE_RADIUS;
-  const plateHeight = () => height() - inset() * 2;
-  const radius = () => {
-    const c = control('tabs').track.corner;
-    return c === CAPSULE_RADIUS ? height() / 2 : c;
-  };
-  const corners = (step = 0) => rounded(radius(), step);
-  const indicator = () => control('tabs').indicator;
-  const plate = () => indicator().style;
-  const plateBorderWidth = () => {
-    const edge = plate().borderColor;
-    return edge === undefined || edge === 'transparent' ? 0 : stroke.control;
-  };
-  // The track's paint: the theme's corner, face and edge, as the class an app's `class` restyles.
-  const trackFace = (): ViewStyle => ({
-    ...corners(),
-    ...control('tabs').track.style,
-  });
-  // The plate's paint, as the class an app's `indicatorClass` restyles.
-  const plateFace = (): ViewStyle => ({
-    ...corners(inset()),
-    borderWidth: plateBorderWidth(),
-    borderColor: 'transparent',
-    ...plate(),
+  const track = segmentTrack({
+    chosen: 'selected',
+    size: o?.size,
+    fill: o?.fill,
+    vertical,
   });
   return {
     get class(): string {
-      return lookClasses(trackFace()).class;
+      return track.class;
     },
     get style(): ViewStyle {
-      const column = vertical();
-      return {
-        // A column is as tall as its tabs; a row is at least one control high, and grows with its labels.
-        ...(column ? {} : { minHeight: height() }),
-        flexDirection: column ? 'column' : 'row',
-        alignSelf: spread() ? 'stretch' : 'flex-start',
-        gap: 2,
-        padding: inset(),
-        ...lookClasses(trackFace()).rest,
-      };
+      return track.style;
     },
     get indicatorClass(): string {
-      return lookClasses(plateFace()).class;
+      return track.plateClass;
     },
     get indicatorStyle(): ViewStyle {
       // Across the list the plate fills the track: the top and bottom in a row, the start and end
       // in a column, a step in either way.
+      const step = track.inset;
       return {
         ...(vertical()
-          ? { start: inset(), end: inset() }
-          : { top: inset(), bottom: inset() }),
-        ...lookClasses(plateFace()).rest,
+          ? { start: step, end: step }
+          : { top: step, bottom: step }),
+        ...track.plateStyle,
       };
     },
-    tab(state: TabState, iconOnly?: boolean): TabLook {
-      // The tab's box: its corner and its (transparent) edge, and the ink and weight of the label it
-      // holds — the resting ones and the `selected:` ones, so an app's `class` on the tab (plain or
-      // under `selected:`) restyles the label.
-      const face = (): ViewStyle => ({
-        ...corners(inset()),
-        borderWidth: plateBorderWidth(),
-        borderColor: 'transparent',
-      });
-      return {
-        get class(): string {
-          return [
-            lookClasses(face()).class,
-            inkClass(colors.mutedForeground),
-            inkClass(colors.foreground, 'selected'),
-            weightClass(font.weight('label')),
-            selectedWeightClass(),
-            enabledStateClass(
-              read(state.disabled) ?? false,
-              hoverOf(state),
-              'hover',
-            ),
-            disabledClass(),
-          ]
-            .filter(Boolean)
-            .join(' ');
-        },
-        get style(): ViewStyle {
-          return {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: vertical() ? 'flex-start' : 'center',
-            gap: 5,
-            // A column's tabs keep the control's height and span its width; a row's share its width.
-            ...(vertical()
-              ? {
-                  alignSelf: 'stretch',
-                  flexShrink: 0,
-                  minHeight: height(),
-                  paddingHorizontal: large() ? 12 : 8,
-                }
-              : {
-                  ...(spread() ? { flex: 1 } : { flexShrink: 0 }),
-                  // Concentric with a capsule track: a segment's plate is never narrower than it is
-                  // tall, so a short label ("10", "1") stays a round or horizontal capsule instead
-                  // of standing on end against the track's semicircle.
-                  ...(pill() || iconOnly ? { minWidth: plateHeight() } : {}),
-                  // An icon-only segment has no label to pad: its box is the plate's height square.
-                  ...(iconOnly
-                    ? { paddingHorizontal: 0 }
-                    : {
-                        paddingHorizontal: pill()
-                          ? small()
-                            ? 10
-                            : large()
-                              ? 16
-                              : 12
-                          : spread()
-                            ? large()
-                              ? 10
-                              : 8
-                            : large()
-                              ? 12
-                              : 10,
-                      }),
-                }),
-            ...lookClasses(face()).rest,
-          };
-        },
-        get hitSlop() {
-          if (vertical()) return undefined;
-          const slop = feedback.touchSlop(height());
-          return slop === undefined ? undefined : { top: slop, bottom: slop };
-        },
-        get hoverStyle() {
-          return read(state.disabled)
-            ? undefined
-            : lookClasses(hoverOf(state)).rest;
-        },
-        get focusVisibleStyle() {
-          return feedback.focusRing();
-        },
-      };
-    },
+    tab: track.segment,
   };
 }
 
@@ -774,7 +641,7 @@ function underlineTabsLook(o?: {
   // The accent line, and the hairline under the strip.
   const line = (): ViewStyle => ({
     borderRadius: TAB_LINE / 2,
-    backgroundColor: colors.primaryInk,
+    backgroundColor: colors.primaryLine,
   });
   const rule = (): ViewStyle => ({ backgroundColor: colors.line });
   return {
@@ -822,7 +689,7 @@ function underlineTabsLook(o?: {
             height: stroke.hairline,
           };
     },
-    tab(state: TabState, iconOnly?: boolean): TabLook {
+    tab(state: SegmentState, iconOnly?: boolean): SegmentLook {
       // The tab's box: its corner and its (transparent) edge, and the label's ink and weight — the
       // resting ones and the `selected:` accent, so an app's `class` on the tab restyles the label.
       const face = (): ViewStyle => ({
@@ -834,21 +701,7 @@ function underlineTabsLook(o?: {
         get class(): string {
           return [
             lookClasses(face()).class,
-            inkClass(colors.mutedForeground),
-            inkClass(colors.primaryInk, 'selected'),
-            weightClass(font.weight('label')),
-            selectedWeightClass(),
-            enabledStateClass(
-              read(state.disabled) ?? false,
-              hoverOf(state),
-              'hover',
-            ),
-            enabledStateClass(
-              read(state.disabled) ?? false,
-              pressed(),
-              'active',
-            ),
-            disabledClass(),
+            segmentClass('selected', state, colors.primaryInk),
           ]
             .filter(Boolean)
             .join(' ');
@@ -870,12 +723,10 @@ function underlineTabsLook(o?: {
           };
         },
         get hoverStyle() {
-          return read(state.disabled)
-            ? undefined
-            : lookClasses(hoverOf(state)).rest;
+          return segmentHoverStyle(state);
         },
         get activeStyle(): ViewStyle | undefined {
-          return read(state.disabled) ? undefined : lookClasses(pressed()).rest;
+          return segmentActiveStyle(state);
         },
         get focusVisibleStyle() {
           return feedback.focusRing();
@@ -886,21 +737,6 @@ function underlineTabsLook(o?: {
 }
 
 // Private helpers
-
-/** A pressed underlined tab dims. */
-const pressed = (): ViewStyle => ({ opacity: feedback.passive.pressedOpacity });
-
-/** Under the pointer, a tab that is neither selected nor disabled. */
-const hoverOf = (state: TabState) =>
-  read(state.selected) || read(state.disabled)
-    ? undefined
-    : feedback.hoverStyle();
-
-/** The selected weight class when the theme sets one, for the `selected:` state. */
-const selectedWeightClass = (): string | undefined => {
-  const weight = control('tabs').selectedWeight;
-  return weight ? weightClass(weight, 'selected') : '';
-};
 
 /** The pad at an underlined tab's sides. */
 const TAB_PAD = 8;

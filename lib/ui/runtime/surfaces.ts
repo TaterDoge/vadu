@@ -11,14 +11,13 @@ import { platform } from 'nsh';
 
 import { parseCssColorToRgba } from '../effects';
 import {
+  clampIntensity,
+  DEFAULT_MATERIAL_INTENSITY,
   effectiveMaterialOpacity,
-  isFillTint,
   type Material,
-  MATERIAL_CSS_GRADIENT,
-  MATERIAL_CSS_TOP_HIGHLIGHT,
-  type MaterialName,
+  materialHighlightCss,
   materialOf,
-  tintOf,
+  resolveMaterialIntensity,
 } from '../materials';
 import type {
   AnyColorKey,
@@ -35,7 +34,7 @@ import type {
   SurfaceSpec,
   WindowBackdrop,
   WindowContentSpec,
-} from '../schema';
+} from '../spec';
 import { colors, resolveColor, resolveTokenAliases } from './colors';
 import {
   type ChromePart,
@@ -55,6 +54,7 @@ import {
   cache,
   declaredWindowBackdrop,
   isDark,
+  materialIntensity,
   readMode,
   terminal,
   tier,
@@ -180,7 +180,7 @@ const HOME_LAYER: Readonly<Record<SurfaceRole, Layer>> = {
   card: 'base',
   inset: 'base',
   chrome: 'chrome',
-  glass: 'dock',
+  dock: 'dock',
   modal: 'modal',
   overlay: 'toast',
   hint: 'tooltip',
@@ -208,7 +208,7 @@ export function compileSurfaceLayer(
 }
 
 /** The sides whose stroke differs from `border`, as the border colors that draw them. */
-export type EdgeSides = {
+type EdgeSides = {
   readonly borderTopColor?: string;
   readonly borderBottomColor?: string;
 };
@@ -217,7 +217,7 @@ export type EdgeSides = {
  * The sides a layer states apart from `border`, as border colors. A side equal to `border` (or
  * transparent, which draws nothing) is left out.
  */
-export function edgeSides(layer: SurfaceLayer): EdgeSides {
+function edgeSides(layer: SurfaceLayer): EdgeSides {
   const border = resolveColor(layer.border);
   const out: { borderTopColor?: string; borderBottomColor?: string } = {};
   const side = (
@@ -252,8 +252,8 @@ interface CompileOptions {
   readonly role?: SurfaceRole;
   /** Whether this layer sits inside another glass surface. Default `false`. */
   readonly nested?: boolean;
-  /** Override the layer's declared material; `null` draws none. */
-  readonly material?: MaterialName | null;
+  /** Own material intensity override (0..1), over the layer's `intensity`. */
+  readonly intensity?: number;
   /** System glass answers a press by itself. Default `false`. */
   readonly interactive?: boolean;
 }
@@ -275,46 +275,12 @@ const READING_LAYERS: ReadonlySet<Layer> = new Set([
   'tooltip',
 ]);
 
-/** The colour a material tints `layer` with in `scheme`, or `null` when it states none. */
-function materialTintColor(
-  layer: SurfaceLayer,
-  material: Material,
-  scheme: 'light' | 'dark',
-): string | null {
-  const tint = tintOf(material, scheme);
-  if (tint === undefined) return null;
-  if (isFillTint(tint)) {
-    const fill = resolveColor(layer.background) ?? colors.background;
-    const [r, g, b] = parseCssColorToRgba(fill, 1);
-    return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${tint.fill})`;
-  }
-  return resolveColor(tint);
-}
-
-/** The translucent fill of the CSS rung and of a Windows popup: the material's tint composited over
- * the layer's own background, times opacity. */
-function materialFillColor(
-  layer: SurfaceLayer,
-  material: Material,
-  scheme: 'light' | 'dark',
-  opacity: number,
-): string {
+/** The translucent fill of the CSS rung and of a Windows popup: the layer's own background at
+ * the material's effective opacity. */
+function materialFillColor(layer: SurfaceLayer, opacity: number): string {
   const fill = resolveColor(layer.background) ?? colors.background;
-  const [fr, fg, fb, fa] = parseCssColorToRgba(fill, 1);
-  let r = fr;
-  let g = fg;
-  let b = fb;
-  let own = fa;
-  const tintColor = materialTintColor(layer, material, scheme);
-  if (tintColor !== null) {
-    const [tr, tg, tb, ta] = parseCssColorToRgba(tintColor, 1);
-    own = ta + fa * (1 - ta);
-    r = (tr * ta + fr * fa * (1 - ta)) / own;
-    g = (tg * ta + fg * fa * (1 - ta)) / own;
-    b = (tb * ta + fb * fa * (1 - ta)) / own;
-  }
-  const alpha = own * opacity;
-  return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`;
+  const [r, g, b, a] = parseCssColorToRgba(fill, 1);
+  return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a * opacity})`;
 }
 
 function compileSurfaceLayerAt(
@@ -324,12 +290,18 @@ function compileSurfaceLayerAt(
 ): ResolvedSurface {
   const { elevation = true, nested = false, interactive = false } = options;
   const style: ViewStyle = {};
-  const materialName =
-    options.material !== undefined
-      ? options.material
-      : (layer.material ?? null);
+  const materialName = layer.material ?? null;
+  const ownIntensity =
+    options.intensity ?? layer.intensity ?? DEFAULT_MATERIAL_INTENSITY;
   const material =
-    materialName === null ? null : materialOf(activeTheme(), materialName);
+    materialName === null
+      ? null
+      : materialOf(
+          activeTheme(),
+          materialName,
+          resolveMaterialIntensity(materialIntensity(), ownIntensity),
+          { reading: READING_LAYERS.has(place.layer) },
+        );
   const mode: MaterialMode = layerMaterialMode(
     platform.os,
     platform.version,
@@ -350,24 +322,14 @@ function compileSurfaceLayerAt(
     material !== null &&
     (mode === 'glass' || mode === 'native' || mode === 'css')
   ) {
-    const tintColor = materialTintColor(layer, material, scheme);
     if (mode === 'css' || (mode === 'native' && platform.os === 'windows')) {
-      // CSS paints the material's own tint and opacity over the layer fill; Windows' popup backdrop
-      // is a bare blur under that same fill, so the shared opacity floor keeps both readable.
+      // CSS paints the material's fill over the layer's own background; Windows' popup backdrop is
+      // a bare blur under that same fill, so the shared opacity floor keeps both readable.
       const opacity = effectiveMaterialOpacity(material, scheme, {
         reading: READING_LAYERS.has(place.layer),
         linux: platform.os === 'linux',
       });
-      style.backgroundColor = materialFillColor(
-        layer,
-        material,
-        scheme,
-        opacity,
-      );
-    } else if (mode === 'native' && tintColor !== null) {
-      // System glass takes its tint itself (`glassTintColor`): a fill as well would lay it twice.
-      const [r, g, b, own] = parseCssColorToRgba(tintColor, 1);
-      style.backgroundColor = `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${own})`;
+      style.backgroundColor = materialFillColor(layer, opacity);
     } else if (mode === 'native' && platform.os === 'ios') {
       const fill = resolveColor(layer.background) ?? colors.background;
       const [r, g, b] = parseCssColorToRgba(fill, 1);
@@ -382,7 +344,7 @@ function compileSurfaceLayerAt(
   }
   if (mode === 'css' && material !== null) {
     if (material.glass !== undefined && layer.gradient === undefined) {
-      style.backgroundImage = MATERIAL_CSS_GRADIENT[scheme];
+      style.backgroundImage = materialHighlightCss(material, scheme).gradient;
     }
     if (platform.os === 'web' || platform.os === 'windows') {
       style.backdropFilter = `blur(${material.blur}px) saturate(${material.saturate})`;
@@ -406,14 +368,12 @@ function compileSurfaceLayerAt(
       interactive && material.glass
         ? `${material.glass} interactive`
         : material.glass;
-    const tintColor = materialTintColor(layer, material, scheme);
-    if (tintColor !== null) style.glassTintColor = tintColor;
   } else if (material !== null && mode === 'native') {
     switch (platform.os) {
       case 'ios': {
         platformProps.ios = { backdropMaterial: material.ios };
-        // `backdropMaterial` only names the material a `backdropFilter` blur draws: without
-        // one iOS draws nothing. 30pt is NSH's full system material strength.
+        // `backdropMaterial` only names the material a `backdropFilter` blur draws: without one iOS
+        // draws nothing; 30pt is NSH's full system material strength.
         style.backdropFilter = `blur(${IOS_MATERIAL_BLUR_PX}px)`;
         break;
       }
@@ -422,7 +382,6 @@ function compileSurfaceLayerAt(
           place.layer,
           place.host,
           tier === 'touch',
-          material,
           place.part,
         );
         if (backdrop !== null) platformProps.macos = { backdrop };
@@ -430,6 +389,10 @@ function compileSurfaceLayerAt(
       }
       case 'windows':
         platformProps.windows = { backdrop: { material: 'blur' } };
+        break;
+      case 'android':
+      case 'linux':
+      case 'web':
         break;
     }
   }
@@ -452,11 +415,10 @@ function compileSurfaceLayerAt(
     }
   } else if (
     mode === 'css' &&
-    material !== null &&
-    material.glass !== undefined &&
+    material?.glass !== undefined &&
     (layer.sheen ?? []).length === 0
   ) {
-    const highlight = `inset 0 1px 0 ${MATERIAL_CSS_TOP_HIGHLIGHT[scheme]}`;
+    const highlight = materialHighlightCss(material, scheme).top;
     const existing = style.boxShadow;
     if (typeof existing === 'string' && existing !== 'none') {
       style.boxShadow = `${highlight}, ${resolveTokenAliases(existing)}`;
@@ -519,7 +481,7 @@ export type SurfaceRequest = {
       readonly role: ViewSurfaceRole;
       readonly layer?: never;
       readonly host?: never;
-      readonly material?: never;
+      readonly intensity?: never;
       readonly part?: never;
     }
   | {
@@ -527,8 +489,8 @@ export type SurfaceRequest = {
       readonly role?: never;
       /** The host the material draws in, over the layer's own host on this run's tier. */
       readonly host?: MaterialHost;
-      /** Override the layer's declared material; `null` draws none. */
-      readonly material?: MaterialName | null;
+      /** Own intensity of the layer's material, 0 to 1, over the surface's `intensity`. */
+      readonly intensity?: number;
       /** The named part of the window frame; defaults to `"sidebar"`. */
       readonly part?: ChromePart;
     }
@@ -536,7 +498,7 @@ export type SurfaceRequest = {
       readonly layer: 'popover';
       readonly role?: never;
       readonly host?: MaterialHost;
-      readonly material?: MaterialName | null;
+      readonly intensity?: number;
       /** The named part of the popover layer; defaults to `"menu"`. */
       readonly part?: PopoverPart;
     }
@@ -544,7 +506,7 @@ export type SurfaceRequest = {
       readonly layer: 'modal';
       readonly role?: never;
       readonly host?: MaterialHost;
-      readonly material?: MaterialName | null;
+      readonly intensity?: number;
       /** The named part of the modal layer; defaults to `"dialog"`. */
       readonly part?: ModalPart;
     }
@@ -553,7 +515,7 @@ export type SurfaceRequest = {
       readonly layer: SurfaceLayerName;
       readonly role?: never;
       readonly host?: MaterialHost;
-      readonly material?: MaterialName | null;
+      readonly intensity?: number;
       readonly part?: never;
     }
 );
@@ -570,25 +532,23 @@ function requestKey(request: SurfaceRequest): string {
     return `role:${request.role}|n:${nested}|e:${elevation}|i:${interactive}`;
   }
   const host = request.host ?? 'own';
-  const material =
-    request.material === undefined
+  const intensity =
+    request.intensity === undefined
       ? 'default'
-      : request.material === null
-        ? 'null'
-        : request.material;
+      : String(clampIntensity(request.intensity));
   const part =
     request.layer === 'chrome' ||
     request.layer === 'popover' ||
     request.layer === 'modal'
       ? (request.part ?? LAYER_DEFAULT_PART[request.layer])
       : '';
-  return `layer:${request.layer}|n:${nested}|e:${elevation}|i:${interactive}|h:${host}|m:${material}|p:${part}`;
+  return `layer:${request.layer}|n:${nested}|e:${elevation}|i:${interactive}|h:${host}|s:${intensity}|p:${part}`;
 }
 
 /**
  * Resolve a surface from one request: an in-flow role (`card`, `inset`) in a normal view, or a
  * stacking layer (`chrome`, `dock`, `modal`, `popover`, `toast`, `tooltip`) with its host and
- * optional material override.
+ * optional intensity override.
  */
 export function resolveSurface(request: SurfaceRequest): ResolvedSurface {
   const m = cache();
@@ -599,11 +559,10 @@ export function resolveSurface(request: SurfaceRequest): ResolvedSurface {
   const elevation = request.elevation ?? true;
   let role: SurfaceRole;
   let place: SurfacePlace;
-  let material: MaterialName | null | undefined;
+  let intensity: number | undefined;
   if (request.role !== undefined) {
     role = request.role;
     place = { layer: HOME_LAYER[request.role], host: VIEW_HOST };
-    material = undefined;
   } else {
     const resolved = layerRole(request.layer);
     if (resolved === null)
@@ -620,7 +579,10 @@ export function resolveSurface(request: SurfaceRequest): ResolvedSurface {
       host: request.host ?? layerHost(request.layer),
       ...(part === undefined ? {} : { part }),
     };
-    material = request.material;
+    intensity =
+      request.intensity === undefined
+        ? undefined
+        : clampIntensity(request.intensity);
   }
   const out: ResolvedSurface = {
     ...compileSurfaceLayerAt(
@@ -629,7 +591,7 @@ export function resolveSurface(request: SurfaceRequest): ResolvedSurface {
         ink: ROLE_INK[role],
         nested,
         elevation,
-        material,
+        intensity,
         interactive: request.interactive,
       },
       place,
@@ -736,12 +698,16 @@ export function controlFace(
   const key = controlFaceKey(face, nested);
   const cached = m.surfaces.get(key);
   if (cached !== undefined) return cached as ResolvedControlFace;
+  const layer = compileSurfaceLayerAt(
+    mergeSurfaceSpec(activeSpec().controls.face[face]),
+    { nested },
+    { layer: 'base', host: VIEW_HOST },
+  );
   const out: ResolvedControlFace = {
-    ...compileSurfaceLayerAt(
-      mergeSurfaceSpec(activeSpec().controls.face[face]),
-      { nested },
-      { layer: 'base', host: VIEW_HOST },
-    ),
+    ...layer,
+    // A control always keeps its border width, so a face with no border states a transparent one:
+    // left out, the engine's own border colour would show and the face would look a point smaller.
+    style: { borderColor: 'transparent', ...layer.style },
     face,
   };
   m.surfaces.set(key, out);
@@ -770,7 +736,7 @@ export function surfaceBorderWidth(borderColor: string | undefined): number {
 }
 
 /** A resolved slider/progress fill: its gradient, edge and inner highlight, and the style that paints them. */
-export interface ResolvedFill {
+interface ResolvedFill {
   /** The resolved background gradient; `null` when the surface states no fill. */
   readonly gradient: string | null;
   /** The resolved edge colour; `null` when the theme draws no edge. */

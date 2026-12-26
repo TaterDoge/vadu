@@ -9,7 +9,7 @@ import { inkClass, joinClass } from './look';
 import { motionClass } from './motion';
 import { listRow, type ListRowOptions } from './rows';
 import { controlSize } from './sizes';
-import { type ChangeDetails } from './state';
+import type { ChangeDetails } from './state';
 import { colors } from './theme';
 
 /** Why a disclosure opened or closed: `nsh/base`'s `OpenChangeReason`, under the shared name. */

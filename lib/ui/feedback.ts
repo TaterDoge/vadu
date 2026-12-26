@@ -23,8 +23,8 @@ import {
 /** The states a focus ring can hang on. */
 type FocusState = 'focus' | 'focus-within' | 'focus-visible';
 
-/** The theme role a ring draws in: the accent `ring`, a field's `primary-ink`, or the danger tone. */
-type FocusTone = 'ring' | 'primary-ink' | 'destructive';
+/** The theme role a ring draws in: `ring`, a field's accent `primary-line`, or the danger tone. */
+export type FocusTone = 'ring' | 'primary-line' | 'destructive';
 
 /** Options of `focusRingClass`. */
 interface FocusRingClassOptions {
@@ -34,7 +34,7 @@ interface FocusRingClassOptions {
   offset?: number;
   /** Draw the ring inside the node: its offset is its width, negated. */
   inset?: boolean;
-  /** Draw another ring than the active `feedback.focus` (a field's accent-ink outline). */
+  /** Draw another ring than the active `feedback.focus` (a field's accent outline). */
   values?: FocusRingValues;
   /** Include the invisible ring at rest, so a field's edge can fade into it. */
   rest?: boolean;
@@ -42,7 +42,7 @@ interface FocusRingClassOptions {
 
 /** The ring the theme states, or the one a control passed. */
 const activeRing = (values?: FocusRingValues): FocusRingValues =>
-  values ?? activeSpec().feedback.focus;
+  values ?? feedback.focus;
 
 /** The ring's offset: inside by its width, or the theme's / the caller's own. */
 const ringOffset = (
@@ -112,18 +112,6 @@ export function disabledClass(state = 'disabled'): string {
 /** The disabled fade as a class where the theme keeps the face, nothing where `disabledFace()` replaces it. */
 export function disabledFadeClass(state = 'disabled'): string {
   return feedback.disabled.replaceFace ? '' : disabledClass(state);
-}
-
-/**
- * The whole disabled look as classes: the theme's replacing face, where the component has one,
- * plus the shared content fade where the theme dims instead of replacing the face.
- */
-export function disabledFaceClass(
-  face: ViewStyle | null | undefined,
-  state: LookState = 'disabled',
-): string {
-  const faceClass = face ? lookClasses(face, state).class : '';
-  return [faceClass, disabledFadeClass(state)].filter(Boolean).join(' ');
 }
 
 /**

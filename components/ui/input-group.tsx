@@ -768,7 +768,7 @@ function inputGroupAddonLook(
       };
     case 'inline-end':
       return { ...row, paddingEnd: pad };
-    default:
+    case 'inline-start':
       return { ...row, paddingStart: pad };
   }
 }

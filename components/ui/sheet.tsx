@@ -28,7 +28,7 @@ import {
 } from 'nsh/base';
 import { t } from 'nsh/i18n';
 
-import { hasFillClass, joinClass, lookClasses } from '../../lib/ui/look';
+import { joinClass, lookClasses } from '../../lib/ui/look';
 import {
   backdrop,
   dialogText,
@@ -640,4 +640,9 @@ function useSheet() {
   const ctx = SheetContext();
   if (!ctx) throw new Error('Sheet parts must be used within <Sheet>');
   return ctx;
+}
+
+/** Whether an app's classes give the box a fill of its own at rest. */
+function hasFillClass(classes?: string | null): boolean {
+  return /(^|\s)bg-/.test(classes ?? '');
 }

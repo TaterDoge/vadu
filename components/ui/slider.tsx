@@ -15,7 +15,6 @@ import { impactHaptic, selectionHaptic } from '../../lib/ui/haptics';
 import { inkClass, joinClass, lookClasses } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
 import { formatNumber } from '../../lib/ui/number-format';
-import { tabularNumerals } from '../../lib/ui/numerals';
 import {
   baseChange,
   type ChangeDetails,
@@ -32,6 +31,7 @@ import {
   stroke,
   tier,
 } from '../../lib/ui/theme';
+import { tabularNumerals } from '../../lib/ui/typography';
 
 /** A slider's value: one number, or a range's two (`value`, `onValueChange`), from `nsh/base`. */
 export type SliderNumbers = BaseSliderValue;
@@ -99,7 +99,7 @@ export function Slider<Value extends SliderNumbers = SliderNumbers>(
   const field = joinFieldState({ disabled: () => !!props.disabled });
   const fieldRef = signal<SliderRef | undefined>(undefined);
   // A `FieldLabel` or a `Label htmlFor` names it; the app's own name wins.
-  const control = useFieldControl(props, {
+  const fieldControl = useFieldControl(props, {
     focus: () => {
       if (!field.disabled()) fieldRef()?.focus();
     },
@@ -183,8 +183,8 @@ export function Slider<Value extends SliderNumbers = SliderNumbers>(
           }}
           axis={props.axis}
           disabled={field.disabled()}
-          accessibilityLabel={control.label()}
-          accessibilityDescribedBy={control.describedBy()}
+          accessibilityLabel={fieldControl.label()}
+          accessibilityDescribedBy={fieldControl.describedBy()}
           class={vertical() ? undefined : 'flex-1'}
           trackClass={joinClass(look.trackClass, props.trackClass)}
           indicatorClass={joinClass(look.indicatorClass, props.indicatorClass)}
@@ -343,7 +343,7 @@ function sliderLook(o: SliderLookOptions) {
         : `h-[${h.height}px]`;
       const r = control('track');
       return [
-        `${band} rounded-full`,
+        `${band} ${grooveCorner()}`,
         lookClasses({ backgroundColor: r.face }).class,
       ]
         .filter(Boolean)
@@ -355,7 +355,7 @@ function sliderLook(o: SliderLookOptions) {
     },
     /** The track's run: the primary along it, edged where the track is graved in. */
     get rangeClass(): string {
-      return ['rounded-full', lookClasses(primaryFill(o.vertical())).class]
+      return [grooveCorner(), lookClasses(primaryFill(o.vertical())).class]
         .filter(Boolean)
         .join(' ');
     },
@@ -367,6 +367,7 @@ function sliderLook(o: SliderLookOptions) {
     get thumbClass(): string {
       const h = slots();
       const ring = focusRingClass();
+      const corner = `rounded-[${Math.min(h.thumbCorner, h.thumbWidth / 2, h.thumbHeight / 2)}px]`;
       // A press swells the thumb (a touch screen's 24 points reach 32): as a transform, so the
       // thumb grows around its own middle and nothing re-measures the band. Each axis scales from
       // its own resolved pressed size, so a non-uniform one keeps its shape; a vertical slider
@@ -394,7 +395,7 @@ function sliderLook(o: SliderLookOptions) {
       const dot = control('dot');
       if (dot.color !== null) {
         return [
-          `rounded-full border-solid border-[${dot.inset}px]`,
+          `${corner} border-solid border-[${dot.inset}px]`,
           fade(),
           dot.hover === dot.inset ? '' : `hover:border-[${dot.hover}px]`,
           dot.pressed === dot.inset
@@ -412,7 +413,7 @@ function sliderLook(o: SliderLookOptions) {
           ? ''
           : `data-dragging:opacity-[${h.thumbDraggingOpacity}]`;
       return [
-        'rounded-full',
+        corner,
         fade(),
         pressMod,
         lift,
@@ -464,10 +465,12 @@ const sliderValueInk = () =>
   inkClass(alpha(colors.foreground, feedback.passive.valueOpacity));
 
 /**
- * The `fill` recipe's gradient and edge. A vertical track turns the theme's gradient a quarter turn;
+ * The run's paint: the flat color `slider.range` states, else the `fill` recipe's gradient and edge. A vertical track turns the theme's gradient a quarter turn;
  * an edge is drawn at the control stroke width, and no edge sets the width to zero.
  */
 function primaryFill(vertical: boolean): ViewStyle {
+  const range = control('slider').range;
+  if (range !== null) return { backgroundColor: range, borderWidth: 0 };
   const fill = control('fill');
   return {
     ...(fill.gradient === null
@@ -481,6 +484,11 @@ function primaryFill(vertical: boolean): ViewStyle {
       ? { borderWidth: 0 }
       : { borderWidth: stroke.control, borderColor: fill.edge }),
   };
+}
+
+/** The groove's corner (`track.corner`), at most half its thickness; its run takes the same. */
+function grooveCorner(): string {
+  return `rounded-[${Math.min(control('track').corner, control('slider').height / 2)}px]`;
 }
 
 function fillSpan(from: number, to: number, vertical: boolean): ViewStyle {

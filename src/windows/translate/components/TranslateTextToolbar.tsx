@@ -1,6 +1,5 @@
 import { cleanup, Clipboard, type JSX, signal, Text, View } from 'nsh';
 
-import { Spinner } from '@/components/ui/spinner';
 import { alpha, colors, feedback } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../components/KubaiIcon';
@@ -15,7 +14,7 @@ export function TranslateTextToolbar(props: {
   value: string;
   label: '原文' | '译文';
   children?: JSX.Element;
-  recognizing?: boolean;
+  languages?: JSX.Element;
   speech?: SpeechControls;
   clear?: { disabled: boolean; onPress: () => void };
 }) {
@@ -86,18 +85,9 @@ export function TranslateTextToolbar(props: {
         disabled={!hasText()}
         onPress={() => void copy()}
       />
+      {props.languages}
       <View class="min-w-0 flex-1">
-        <If when={props.recognizing}>
-          <View
-            class="flex-row items-center gap-1 px-1"
-            role="progressbar"
-            accessibilityLabel="正在识别原文"
-          >
-            <Spinner size="sm" tint={colors.mutedForeground} />
-            <Text class="text-xs text-muted-foreground">正在识别…</Text>
-          </View>
-        </If>
-        <If when={!props.recognizing && hasText() && error()}>
+        <If when={hasText() && error()}>
           <Text role="alert" class="text-xs text-destructive">
             {error()}
           </Text>

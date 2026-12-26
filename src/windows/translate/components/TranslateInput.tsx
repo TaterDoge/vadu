@@ -5,9 +5,10 @@ import { colors } from '@/lib/ui/theme';
 
 import { useTranslationWorkspace } from '../translation-workspace';
 import { TranslateTextToolbar } from './TranslateTextToolbar';
+import { TranslationLanguages } from './TranslationLanguages';
 
 export function TranslateInput() {
-  const { input, translation, recognizing } = useTranslationWorkspace();
+  const { input, translation } = useTranslationWorkspace();
 
   return (
     <View
@@ -42,7 +43,7 @@ export function TranslateInput() {
       <TranslateTextToolbar
         value={input.source()}
         label="原文"
-        recognizing={recognizing()}
+        languages={<TranslationLanguages />}
         speech={input.speech()}
         clear={{
           disabled: !input.source().trim() && !translation.hasResults(),

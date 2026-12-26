@@ -56,7 +56,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   const source = signal('');
   let inputRef: InputRef | undefined;
   const focus = () => inputRef?.focus();
-  const languages = useTranslationLanguages(source);
+  const languages = useTranslationLanguages();
   const speech = useTranslationSpeech();
   const translation = useTranslationSessions(speech);
   const viewport = useTranslationScroll(
@@ -90,17 +90,16 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
     });
   }
 
-  function buildInput(text: string, target: LanguageCode): TranslationInput {
+  function buildInput(text: string, target?: LanguageCode): TranslationInput {
     const { automatic } =
       Settings.current()?.dictionary ?? defaultDictionarySettings;
-    const detected = languages.resolveSource();
+    const detected = languages.detect(text);
     const lookup = automatic && canAutoLookup(text);
     // 单个拉丁词的识别容易出错，例如 run 会被识别为德语。
-    const inferSource =
-      lookup && languages.source() === 'auto' && isLatinWord(text.trim());
+    const inferSource = lookup && isLatinWord(text.trim());
     return {
       text,
-      target,
+      target: target ?? languages.resolveTarget(detected),
       action: lookup ? 'auto' : 'translate',
       source: inferSource ? 'auto' : (detected ?? 'auto'),
       speechLanguage: detected ?? undefined,
@@ -113,10 +112,9 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       languages.prepare(request);
       if (configError() || !translation.available().length) return;
       speech.stop();
-      const pair = languages.resolve(request.target);
       viewport.prepareSubmission();
       translation.submit(
-        buildInput(request.text, pair.target),
+        buildInput(request.text, request.target),
         translation.available(),
       );
     });
@@ -169,7 +167,11 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       },
       focus,
       speech: () =>
-        speech.controls(sourceSpeechId, source(), languages.detected()),
+        speech.controls(
+          sourceSpeechId,
+          source(),
+          languages.detected() ?? undefined,
+        ),
       change(text: string) {
         ocr()?.();
         updateSource(text);
@@ -183,8 +185,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       },
     },
     languages: {
-      source: languages.source,
-      sourceItems: languages.sourceItems,
+      detected: languages.detected,
       target: languages.target,
       selectTarget(value: LanguageCode) {
         languages.selectTarget(value);
@@ -199,10 +200,6 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
           buildInput(source(), value),
           translation.available(),
         );
-      },
-      selectSource(value: LanguageCode | 'auto') {
-        speech.stop(sourceSpeechId);
-        languages.selectSource(value);
       },
     },
     translation: {

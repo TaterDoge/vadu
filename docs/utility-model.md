@@ -34,7 +34,7 @@
 
 **分类失败与取消必须分开处理。** 分类失败仍需交付译文或词条。取消后不得以回退为由再次发送旧原文。
 
-`isLatinWord` 只参与现有源语言推断。保留 `run` 等短词按完整例句校正朗读的逻辑。手选源语言、目标语言始终优先。工具输出不包含语言字段，不能覆盖「今日」等中日同形词的已选语种。原文只在结构判断时临时 `trim`，请求使用本次提交保存的原文。
+`isLatinWord` 只参与现有源语言推断。保留 `run` 等短词按完整例句校正朗读的逻辑。手选目标语言优先。工具输出不包含语言字段，不影响本机对「今日」等中日同形词的识别。原文只在结构判断时临时 `trim`，请求使用本次提交保存的原文。
 
 ## 3. 设置、凭据与用户授权
 
@@ -139,7 +139,7 @@ type UtilityModel = { profileId: string; model: string } | null;
 | 两个翻译服务商，开关关闭、多行正文、列表、无工具模型、工具正常         | 前三种只发两次普通翻译。无工具时发两次 `auto`。工具正常时先发一次分类，再并行发两次指定模式的生成 | [Dictionary](../tests/Dictionary.test.tsx)、[OCR](../tests/OcrShortcuts.test.tsx)、[划词](../tests/Selection.test.tsx)                               |
 | 401、429、断流、超时、空结果、非法枚举、重复键、超长响应               | 每批最多一次分类。失败仅回退一次，迟到成功不重复生成，界面不暴露上游正文                          | [UtilityModel](../tests/UtilityModel.test.tsx)，复用[协议数据](../tests/fixtures/llm-responses.ts)                                                   |
 | 单卡停止、全部停止、清空、关窗、隐藏、外部链接替换、重新生成和切换模型 | 已取消卡片不再启动请求，隐藏继续，旧批次不污染新批次，每个受理的生成请求仅一个终态                | [TranslationTask](../tests/TranslationTask.test.tsx)、[TranslateWindow](../tests/TranslateWindow.test.tsx)、[UrlScheme](../tests/UrlScheme.test.tsx) |
-| 「今日」从日语目标切回英语、手选源语言、`run`、设置页试查              | 语言与朗读行为保持现状。试查只请求用户选定的模型一次，分类请求为零                                | [Dictionary](../tests/Dictionary.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                                                                     |
+| 「今日」从日语目标切回英语、自动识别日语、`run`、设置页试查            | 语言与朗读行为保持现状。试查只请求用户选定的模型一次，分类请求为零                                | [Dictionary](../tests/Dictionary.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                                                                     |
 
 实施代码后在仓库根目录执行 `bun fmt --check`、`nsh check`、`nsh test`，并按[开发指南](./README.md)完成原生验收。在本地可观测测试服务上延迟分类响应，核对中止信号、实际断连和迟到结果处理。
 

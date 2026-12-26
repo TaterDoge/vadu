@@ -40,7 +40,7 @@ nsh test
 | 工具模型、共享分类、超时和取消         | [UtilityModel](../tests/UtilityModel.test.tsx)                                                                                                             |
 | 冻结屏幕、裁切、识别与复制             | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                                                 |
 
-macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 语言选择框 --target macos --foreground` 验证语言搜索和点击原文后的焦点切换。运行 `nsh test tests/General.test.tsx --filter 程序坞 --target macos --foreground` 验证连续切换图标时设置窗口保持可见、切换后可用 ⌘W 关闭。
+macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 目标语言 --target macos --foreground` 验证目标语言列表的悬停、搜索和点击原文后的焦点切换。运行 `nsh test tests/General.test.tsx --filter 程序坞 --target macos --foreground` 验证连续切换图标时设置窗口保持可见、切换后可用 ⌘W 关闭。
 
 运行 `nsh test tests/Sentence.test.tsx --target macos --filter 原生句法视图` 验证长难句标注。在设置的长难句本地示例中检查主干描线、从句标签淡入和连接词圈注，确认窄窗换行时线条仍对齐，开启减少动态效果后直接显示完整标注。运行 `nsh test tests/Sentence.test.tsx --target macos --filter 尾包未到` 验证模拟分段响应下的主干先显、从句追加和中途停止。将筛选词改为「尾包损坏」可验证截断后保留部分标注和主动重试。模型请求在无界面测试中使用模拟响应。
 

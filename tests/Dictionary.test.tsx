@@ -273,7 +273,12 @@ test('今日从日语切回英语后，词条与例句仍用中文，译文按�
     },
     { ...today, example: '今日は忙しいです。' },
     today,
-    { ...today, phonetic: 'きょう', example: '今日は忙しいです。' },
+    {
+      ...today,
+      term: 'きょう',
+      phonetic: 'きょう',
+      example: 'きょうは忙しいです。',
+    },
   ];
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
@@ -283,7 +288,7 @@ test('今日从日语切回英语后，词条与例句仍用中文，译文按�
     },
   });
   await app.type(input, '今日');
-  await app.waitFor('text:自动（简体中文）');
+  await app.waitFor('text:识别为简体中文');
   const target = 'id:translation-language';
   await app.press(target);
   await app.press(target + '-popover >> text:日语');
@@ -320,11 +325,11 @@ test('今日从日语切回英语后，词条与例句仍用中文，译文按�
   await app.waitFor(card + ' >> text:I am busy today.');
   await checkSpeech('例句', 'zh-CN');
 
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:日语');
+  await app.clear(input);
+  await app.type(input, 'きょう');
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 4 && app.enabled(input));
-  expect(app.texts().join('')).toContain('今日は忙しいです。');
+  expect(app.texts().join('')).toContain('きょうは忙しいです。');
   expect(
     JSON.parse(app.requests().at(-1)!.body!).messages[0].content,
   ).toContain('The source language is Japanese.');
@@ -332,7 +337,7 @@ test('今日从日语切回英语后，词条与例句仍用中文，译文按�
   await checkSpeech('例句', 'ja');
 });
 
-test('自动查词按例句朗读短词，手选源语言优先', async () => {
+test('自动查词按完整例句识别短词的朗读语种', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     storage: storageWithDictionary({}),
@@ -349,28 +354,21 @@ test('自动查词按例句朗读短词，手选源语言优先', async () => {
     },
   });
   await app.type(input, 'run');
-  for (const language of ['en', 'de']) {
-    if (language === 'de') {
-      await app.press('id:translation-source-language');
-      await app.type('label:搜索语言', '德语');
-      await app.press('id:translation-source-language-popover >> text:德语');
-    }
-    await app.submit(input);
-    await app.waitUntil(() =>
-      app.texts().join('').includes('I run along the river every morning.'),
-    );
-    await app.waitUntil(() => app.enabled(input));
-    await app.press(card + ' >> label:朗读词条');
-    await app.waitFor(card + ' >> label:停止朗读词条');
-    const call = app
-      .audio()
-      .filter((item) => item.command === 'open')
-      .at(-1)!;
-    expect(new URL(call.src).searchParams.get('tl')).toBe(language);
-  }
+  await app.submit(input);
+  await app.waitUntil(() =>
+    app.texts().join('').includes('I run along the river every morning.'),
+  );
+  await app.waitUntil(() => app.enabled(input));
+  await app.press(card + ' >> label:朗读词条');
+  await app.waitFor(card + ' >> label:停止朗读词条');
+  const call = app
+    .audio()
+    .filter((item) => item.command === 'open')
+    .at(-1)!;
+  expect(new URL(call.src).searchParams.get('tl')).toBe('en');
 });
 
-test('自动查词使用自定义词典和手选语言，原文改为短语后重新生成普通译文', async () => {
+test('自动查词使用自定义词典和自动识别的语种，原文改为短语后重新生成普通译文', async () => {
   const custom = {
     id: 'mine',
     name: '自定义词典',
@@ -391,14 +389,12 @@ test('自动查词使用自定义词典和手选语言，原文改为短语后�
     },
   });
   await app.type(input, word);
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:英语');
   await app.submit(input);
   await app.waitFor(`${card} >> text:${entry.definition}`);
   const body = JSON.parse(app.requests()[0].body!);
   expect(body.response_format.type).toBe('json_schema');
   expect(body.messages[0].content).toContain(
-    'Explain English in Simplified Chinese.',
+    'Explain auto-detected language in Simplified Chinese.',
   );
   expect(body.messages[0].content).toContain('Look up: {{input}}');
   expect(body.messages[0].content).not.toContain(word);

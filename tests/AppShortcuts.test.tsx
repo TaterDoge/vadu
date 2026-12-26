@@ -108,6 +108,7 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   expect(app.value(input)).toBe('a');
   expect(app.enabled('label:朗读原文')).toBe(false);
   await key('tab'); // 识别待完成，跳过朗读原文，到复制原文
+  await key('tab'); // 目标语言
   await key('tab'); // 清空原文
   await key('space');
   expect(app.value(input)).toBe('');
@@ -118,15 +119,14 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
     'The quick brown fox\njumps over the lazy dog.',
   );
   expect(app.requests()).toEqual([]);
-  await app.waitFor('text:自动（英语）');
+  await app.waitFor('text:识别为英语');
   await key('enter');
   await app.waitFor('id:translation-result-ready >> text:键盘译文');
   await app.waitUntil(() => app.enabled(input));
   await key('tab'); // 朗读原文
   await key('tab'); // 复制原文
-  await key('tab'); // 清空原文
-  await key('tab'); // 源语言
   await key('tab'); // 目标语言
+  await key('tab'); // 清空原文
   await key('tab'); // 展开或折叠译文
   const disclosure = 'label:键盘测试服务翻译内容';
   await key('space');
@@ -138,17 +138,18 @@ test('浮窗可用 Tab 到达并激活主要控件', async () => {
   await key('space');
   await app.waitUntil(() => app.clipboard() === '键盘译文');
 
-  // NSH 0.7.2 headless 在 Command 收起后仍可能截获回车，先验证原文提交。
   await key('shift+tab'); // 朗读译文
   await key('shift+tab'); // 展开或折叠译文
+  await key('shift+tab'); // 清空原文
   await key('shift+tab'); // 目标语言
   await key('enter');
   await app.waitFor('id:translation-language-popover >> label:搜索语言');
   await key('escape');
-  expect(app.shows('label:搜索语言')).toBe(false);
-  await key('shift+tab'); // 源语言
+  expect(app.accessibility('id:translation-language')?.expanded).toBe(false);
+  await key('shift+tab'); // 复制原文
   await key('space');
-  await app.waitFor('id:translation-source-language-popover >> label:搜索语言');
+  await app.waitUntil(() => app.clipboard() === app.value(input));
+  await app.waitUntil(() => !app.shows('label:搜索语言'));
 });
 
 test('浮窗保留手动目标语言，修改默认语种才重置并用于下一次翻译', async () => {

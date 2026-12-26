@@ -28,7 +28,6 @@ import {
   strokeWidthClass,
 } from '../../lib/ui/look';
 import { motionClass } from '../../lib/ui/motion';
-import { tabularNumerals } from '../../lib/ui/numerals';
 import {
   itemRadius,
   itemSpacing,
@@ -45,7 +44,7 @@ import {
   rounded,
   stroke,
 } from '../../lib/ui/theme';
-import { typeClass } from '../../lib/ui/typography';
+import { tabularNumerals, typeClass } from '../../lib/ui/typography';
 import { Kbd } from './kbd';
 
 /** Every prop of `nsh/base` Command, its row choice in the standard's form. */
@@ -188,7 +187,7 @@ export function CommandRow(props: {
         <Icon
           icon={Check}
           size={14}
-          tint={colors.primaryInk}
+          tint={colors.primaryLine}
           class={currentRowInk('tintColor')}
         />
       ) : null}
@@ -301,15 +300,9 @@ export function Command(props: CommandProps) {
           props.searchPrefix
         )
       }
-      renderItem={
-        props.renderItem === undefined
-          ? (entry) => <CommandRow entry={entry} />
-          : props.renderItem
-      }
+      renderItem={props.renderItem ?? ((entry) => <CommandRow entry={entry} />)}
       renderGroup={
-        props.renderGroup === undefined
-          ? (group) => <CommandGroupLabel group={group} />
-          : props.renderGroup
+        props.renderGroup ?? ((group) => <CommandGroupLabel group={group} />)
       }
       empty={
         props.empty === undefined ? (
@@ -356,13 +349,13 @@ const commandClasses = {
   /** Between two sections: its sides are the separator's margin. */
   separator: `my-1 ${hairlineSize(stroke.hairline)} bg-line`,
   /** A row, drawn as a Select or Combobox option is: a transparent edge at rest; while highlighted
-   * (`focus:`, the keys or the pointer on it) the official `list.option.highlight` wash and the
-   * theme's `list.option.edge`; dimmed while disabled; its corners are the item's radius. */
+   * (`focus:`, the keys or the pointer on it) the official `list.option.highlight` wash;
+   * dimmed while disabled; its corners are the item's radius. */
   get item(): string {
     const option = control('list').option;
     return (
       `${popupRowGroup} ${strokeWidthClass('all', stroke.hairline)} border-transparent text-popover-foreground ${motionClass('colors')} ` +
-      `${option.highlightClass(true)} ${fillInkClass(option.highlightInk, 'focus')} ${pressedClass()} ${disabledClass()} ` +
+      `${option.highlightClass} ${fillInkClass(option.highlightInk, 'focus')} ${pressedClass()} ${disabledClass()} ` +
       lookClasses(rounded(itemRadius())).class
     );
   },

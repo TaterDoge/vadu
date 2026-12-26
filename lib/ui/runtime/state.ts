@@ -16,6 +16,7 @@ import {
 } from 'nsh';
 
 import { withAccent, withSystemAccent } from '../accent';
+import { clampIntensity, DEFAULT_MATERIAL_INTENSITY } from '../materials';
 import { presetTheme } from '../preset';
 import type {
   AccentChoice,
@@ -27,7 +28,7 @@ import type {
   ThemeSpec,
   TieredOrFlat,
   WindowBackdrop,
-} from '../schema';
+} from '../spec';
 import type { ResolvedControlMap } from './controls';
 import type { ResolvedSurface } from './surfaces';
 
@@ -52,6 +53,22 @@ export const activeTheme = (): AppTheme =>
 
 /** Active `ThemeSpec` (reactive). */
 export const activeSpec = (): ThemeSpec => activeTheme().spec;
+
+const chosenIntensity = signal<number>(DEFAULT_MATERIAL_INTENSITY);
+
+/**
+ * Set the app-wide material intensity, 0 (clear) to 1 (thick); `0.5` is the material table's own
+ * values. It scales every surface's own `intensity`; popups, dialogs and tooltips keep the opacity
+ * their text needs at any value, while chrome and dock rely on the app to check contrast.
+ */
+export function setMaterialIntensity(value: number): void {
+  chosenIntensity.set(clampIntensity(value));
+}
+
+/** The app-wide material intensity now. */
+export function materialIntensity(): number {
+  return chosenIntensity();
+}
 
 const declaredBackdrop = signal<WindowBackdrop>('none');
 
@@ -130,8 +147,8 @@ export function currentTheme(): string | null {
 
 /**
  * Everything a derived theme value depends on besides the spec: the selected theme, the light/dark
- * scheme, reduced motion, and the screen's density (a stroke is resolved to whole device pixels, so
- * moving the window to another screen redraws it). The epoch carries all five as one number, so a
+ * scheme, the material intensity, reduced motion, and the screen's density (a stroke is resolved to whole device pixels, so
+ * moving the window to another screen redraws it). The epoch carries them as one number, so a
  * getter reads one signal to stay subscribed and knows when its memo tables are stale. Deriving a
  * theme value costs a full surface compile plus color resolution; a committed tree reads thousands
  * of them per switch, so each is computed once per theme instead of once per read.
@@ -140,6 +157,7 @@ let epochs = 0;
 const epoch = computed(() => {
   void selected();
   void declaredBackdrop();
+  void chosenIntensity();
   void systemAccent();
   void colorScheme();
   void reduceMotion();
@@ -164,6 +182,7 @@ interface Memo {
   readonly controls: CachedControls;
   readonly washes: Map<string, ViewStyle>;
   readonly transitions: Map<string, ViewStyle>;
+  readonly metrics: Map<string, unknown>;
   scale?: ElevationScale;
 }
 
@@ -178,6 +197,7 @@ const newMemo = (): Memo => ({
   controls: {},
   washes: new Map(),
   transitions: new Map(),
+  metrics: new Map(),
 });
 
 let memo: Memo = newMemo();

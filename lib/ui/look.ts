@@ -188,11 +188,6 @@ export function tintClass(classes?: string | null): string | undefined {
 /** Keys whose number is a plain number, not a length (`px`). */
 const UNITLESS = new Set<ClassKey>(['opacity', 'fontWeight']);
 
-/** Whether an app's classes give the box a fill of its own at rest. */
-export function hasFillClass(classes?: string | null): boolean {
-  return /(^|\s)bg-/.test(classes ?? '');
-}
-
 /**
  * A font weight as the class that states it: `font-[600]` for a number, `font-bold` for one of
  * React Native's words. The theme states weights on roles, so a look's label takes its weight the
@@ -230,8 +225,8 @@ export function stateClass(
  * app reads itself, not one NSH marks on it (a radio's decorative ring inside the ring's item).
  * The fill still arrives as a class, so an app's `class` on the part restyles it.
  */
-export function lookStateClass<T extends ViewStyle | TextStyle | ImageStyle>(
-  style: T | null | undefined,
+export function lookStateClass(
+  style: ViewStyle | TextStyle | ImageStyle | null | undefined,
   on: boolean,
   state?: LookState,
 ): string {
@@ -252,6 +247,7 @@ export function inkClass(color: TextStyle['color'], state?: LookState): string {
  * `rest` as its style, or the part of the look a class could not say (shadows, transforms,
  * materials, layout) is lost. For a state call, `rest` is that state's remainder: the keys of
  * `style` that did not become a class under the state, to be applied as that state's own style.
+ * Several gradients over each other stay in `rest` too: a `bg-[…]` class takes one.
  * An app's `class` comes after a component's classes and wins over them, as a later class does;
  * `rest` as style would win over every class, so a look keeps in it only what a class cannot say.
  */
@@ -268,7 +264,16 @@ export function lookClasses<T extends ViewStyle | TextStyle | ImageStyle>(
     const prefix = Object.hasOwn(CLASS_KEYS, key)
       ? CLASS_KEYS[key as ClassKey]
       : undefined;
-    if (prefix === undefined || value === undefined || value === null) {
+    const layered =
+      key === 'backgroundImage' &&
+      typeof value === 'string' &&
+      isLayered(value);
+    if (
+      prefix === undefined ||
+      layered ||
+      value === undefined ||
+      value === null
+    ) {
       if (value !== undefined) {
         rest[key] = value;
         restCount++;
@@ -280,7 +285,7 @@ export function lookClasses<T extends ViewStyle | TextStyle | ImageStyle>(
         `${prefix}-[${value}${UNITLESS.has(key as ClassKey) ? '' : 'px'}]`,
       );
     } else if (typeof value === 'string') {
-      const arbitrary = value.trim().replace(/\s+/g, '_');
+      const arbitrary = value.trim().replaceAll(/\s+/g, '_');
       names.push(
         key === 'backgroundImage' && arbitrary === 'none'
           ? `${prefix}-none`
@@ -297,6 +302,10 @@ export function lookClasses<T extends ViewStyle | TextStyle | ImageStyle>(
     rest: restCount ? (rest as T) : undefined,
   };
 }
+
+/** Whether a background image is several gradients, one over the other. */
+const isLayered = (image: string): boolean =>
+  image.split('-gradient(').length > 2;
 
 /** The sides a stroke class names: the two logical ones mirror, the four physical ones do not. */
 type StrokeSide = 'all' | 'top' | 'right' | 'bottom' | 'left' | 'start' | 'end';
@@ -340,7 +349,7 @@ export function hairlineSize(
 
 /** A resolved colour as a Tailwind arbitrary value (its spaces become underscores). */
 export function arbitraryValue(value: string): string {
-  return value.replace(/\s+/g, '_');
+  return value.replaceAll(/\s+/g, '_');
 }
 
 /** A value, or a function read where it is used (so a spread keeps following a signal). */

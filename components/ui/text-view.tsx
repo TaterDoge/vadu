@@ -117,4 +117,4 @@ const textViewClasses: TextViewClasses = {
 /** A streaming `TextView`'s caret: a primary-colored block a line high that pulses, standing still
  * (the block itself, no pulse) when the user asks for less motion. Its corner is its own small
  * fixed geometry (an 8-point-wide block), not a theme tier. */
-const textViewCaretClass = 'ml-0.5 h-4 w-2 rounded-[4px] bg-primary-ink';
+const textViewCaretClass = 'ml-0.5 h-4 w-2 rounded-[4px] bg-primary-line';

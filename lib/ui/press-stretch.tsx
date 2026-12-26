@@ -68,7 +68,7 @@ export function pressStretchOwnsPress(): boolean {
 export function withoutPressTransform(
   style: ViewStyle | undefined,
 ): ViewStyle | undefined {
-  if (!style || style.transform === undefined) return style;
+  if (style?.transform === undefined) return style;
   const next = { ...style };
   delete next.transform;
   return next;
@@ -79,7 +79,7 @@ export function withoutPressTransform(
  * `travel = follow × d/(d + h)` toward the pointer and stretches along the drag while narrowing
  * across it, keeping the volume: `scaleX = sink × (1 + sx) / √(1 + sy)` (and `scaleY` the other
  * way round), where `sx/y = stretch × |ux|/|uy| × d/(d + h)`, `d` is the pointer's distance from
- * the control's middle and `h` half its smaller side; `feedback.press.translateY` is added to the vertical travel, so a press
+ * the control's middle and `h` half its smaller side; `feedback.press.translateX` / `translateY` are added to the travel, so a press
  * without a pointer (a touch, the keys, a screen reader) keeps it too. Release and cancellation
  * spring back over `motion.presets.press`.
  */
@@ -115,10 +115,6 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     return o?.compact ? press.compactScale : press.scale;
   };
 
-  // The look drops its own press transform here, so the vertical press travel it states is folded
-  // into the travel value; `scale` is `1` where the look would not scale, and so would not travel.
-  const lift = () => (press.scale !== 1 ? press.translateY : 0);
-
   const spring = () => motion.pressSpring ?? motion.spring;
 
   const animateTo = (value: AnimatedValue, target: number) => {
@@ -148,8 +144,8 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     const alongY = 1 + stretch * Math.abs(uy) * share;
     const nextX = (base * alongX) / Math.sqrt(alongY);
     const nextY = (base * alongY) / Math.sqrt(alongX);
-    v.travelX.set(ux * follow * share);
-    v.travelY.set(uy * follow * share + lift());
+    v.travelX.set(ux * follow * share + press.translateX);
+    v.travelY.set(uy * follow * share + press.translateY);
     v.scaleX.set(nextX);
     v.scaleY.set(nextY);
     v.inverseX.set(1 / nextX);
@@ -190,8 +186,8 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     // The sink and the lift start now, from rest: a press with no pointer (a touch, the keys, a
     // screen reader) keeps them, and one with a pointer has its stretch added once the box is
     // known.
-    v.travelX.set(0);
-    v.travelY.set(lift());
+    v.travelX.set(press.translateX);
+    v.travelY.set(press.translateY);
     animateTo(v.scaleX, base);
     animateTo(v.scaleY, base);
     animateTo(v.inverseX, 1 / base);

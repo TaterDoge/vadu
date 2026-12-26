@@ -227,9 +227,9 @@ interface PressSinkOptions {
 /**
  * A press that sinks a control (default: the theme's `press.scale`, 97%; `compact`: its
  * `press.compactScale`, 90%; none with reduced motion). A theme that draws no press
- * (`press.scale` of 1, as shadcn's flat surfaces do) sinks nothing, whichever scale a control
- * asks for. `scale` may be a function (a signal), read where the press is drawn. Spread
- * `activeStyle` into the control's `activeStyle` (after its own pressed shade) and `transition`
+ * (`press.scale` of 1, as shadcn's flat surfaces do) scales nothing, whichever scale a control
+ * asks for; the theme's `press.translateX` / `translateY` move it either way. `scale` may
+ * be a function (a signal), read where the press is drawn. Spread `activeStyle` into the control's `activeStyle` (after its own pressed shade) and `transition`
  * into its `style` (`pressTransition(also)`).
  */
 export function pressSink(o?: PressSinkOptions): {
@@ -238,14 +238,19 @@ export function pressSink(o?: PressSinkOptions): {
 } {
   return {
     get activeStyle(): ViewStyle {
-      if (reduceMotion() || press.scale >= 1) return {};
+      if (reduceMotion()) return {};
+      const travel: NonNullable<ViewStyle['transform']> = [];
+      if (press.translateX !== 0) travel.push({ translateX: press.translateX });
+      if (press.translateY !== 0) travel.push({ translateY: press.translateY });
+      if (press.scale === 1)
+        return travel.length > 0 ? { transform: travel } : {};
       const sink =
         o?.scale !== undefined
           ? (read(o.scale) ?? press.scale)
           : o?.compact
             ? press.compactScale
             : press.scale;
-      return { transform: [{ scale: sink }] };
+      return { transform: [{ scale: sink }, ...travel] };
     },
     get transition(): ViewStyle {
       return pressTransition(o?.also);
@@ -262,7 +267,7 @@ export function pressSink(o?: PressSinkOptions): {
 export function compactSinkClass(
   state: 'active' | 'group-active' = 'active',
 ): string {
-  if (press.scale >= 1) return '';
+  if (press.scale === 1) return '';
   return `${state}:scale-[${press.compactScale}]`;
 }
 

@@ -1,8 +1,13 @@
-// A type role as classes.
+// Text roles as classes and styles: a type role, digits of one width, a key's name.
+
+import type { TextStyle } from 'nsh';
 
 import { weightClass } from './look';
 import type { TypeRole } from './theme';
 import { font } from './theme';
+
+/** Tailwind's `tabular-nums` utility, the one class every component's figures wear. */
+export const tabularNumerals = 'tabular-nums';
 
 /**
  * A type role as a class string: `text-[14px] leading-[20px] tracking-[0px] font-[500]`.
@@ -19,4 +24,13 @@ export function typeClass(size: TypeRole, weight: TypeRole = size): string {
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/** A key's name: the detail role's size, the label role's weight, one line. */
+export function kbdKeyText(): TextStyle {
+  return {
+    fontSize: font.size('detail'),
+    fontWeight: font.weight('label'),
+    numberOfLines: 1,
+  };
 }

@@ -211,7 +211,11 @@ const MARK_WEIGHT = 3.84;
  * opacity with a slight scale, over `motion.fast`, at once with reduced motion.
  */
 export function CheckboxMark(
-  props: { mark: CheckboxMarkKind; testID?: string } & ChoiceOptions,
+  props: {
+    mark: CheckboxMarkKind;
+    testID?: string;
+    ink?: string;
+  } & ChoiceOptions,
 ) {
   const look = () => choiceLook();
   const d = () => choiceDims(read(props.scale));
@@ -221,7 +225,7 @@ export function CheckboxMark(
     <Icon
       icon={icon}
       size={d().check}
-      tint={controlFace('primary').ink}
+      tint={props.ink ?? controlFace('primary').ink}
       weight={MARK_WEIGHT}
     />
   );
@@ -253,7 +257,7 @@ export function choiceTileLook(
   /** The card's face: the chosen one while `on`, the rejected edge where `invalid`. The chosen face
    * is chosen in JS, so an app's `checked:` / `selected:` class comes after it and wins in that state. */
   const card = (): ViewStyle => {
-    const on = lit();
+    const isOn = lit();
     const glide = motion.indicatorGlide;
     const timed =
       glide.spring && !reduceMotion()
@@ -269,18 +273,18 @@ export function choiceTileLook(
       borderColor:
         !read(o?.disabled) && read(o?.invalid)
           ? colors.destructive
-          : on
-            ? colors.primaryInk
+          : isOn
+            ? colors.primaryLine
             : colors.border,
-      backgroundColor: on ? tints.primary : colors.secondary,
-      boxShadow: on ? 'none' : controlFace('raised').style.boxShadow,
+      backgroundColor: isOn ? tints.primary : colors.secondary,
+      boxShadow: isOn ? 'none' : controlFace('raised').style.boxShadow,
       // motion: box-shadow is elevation, and the platform's indicator glide is a spring;
       // reduced motion falls back to an instant change.
       transitionProperty: reduceMotion()
         ? 'none'
         : 'transform, border-color, background-color, box-shadow',
       ...timed,
-      ...(read(o?.style) ?? {}),
+      ...read(o?.style),
     };
   };
   const ring = (): ViewStyle =>

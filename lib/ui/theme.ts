@@ -18,6 +18,7 @@ export type {
   ControlFaceSpec,
   ControlsSpec,
   CoreColorKey,
+  MaterialRole,
   CorePalette,
   DeepPartial,
   EasingName,
@@ -27,7 +28,6 @@ export type {
   FeedbackSpec,
   FixedColorKey,
   GlassEffectName,
-  GlassRole,
   GradientSpec,
   GradientStop,
   MetricsSpec,
@@ -64,18 +64,16 @@ export type {
   WindowBackdrop,
   WindowContentSpec,
   WindowSpec,
-} from './schema';
+} from './spec';
 export { defineTheme } from './schema';
 
 export { chooseSystemAccent, withSystemAccent } from './accent';
 
 export {
-  TRANSITION_SHADERS,
   parseCssColorToRgba,
   resolveTransitionShader,
   type Vec4,
 } from './effects';
-export { CAPSULE_RADIUS } from './corners';
 
 /** L1 axes. `defineTheme` expands them and does not store them on `ThemeSpec`. */
 export type {
@@ -93,21 +91,14 @@ export type {
 export { expandParadigm } from './paradigm';
 /** The knobs a sparse patch turns instead of restating its L2 fields. */
 export type { ThemeSeeds } from './seeds';
-export { MEDIA_GROUND, MEDIA_INK } from './media';
 export {
   GLASS_EDGE,
-  defineMaterials,
-  hasMaterial,
   materialOf,
   materials,
-  tintOf,
+  resolveMaterialIntensity,
   type Material,
-  type MaterialDefinition,
-  type MaterialFields,
   type MaterialName,
   type MaterialOverride,
-  type MaterialTint,
-  type TintExpr,
 } from './materials';
 
 export {
@@ -127,7 +118,9 @@ export {
   currentTheme,
   declareWindowBackdrop,
   isDark,
+  materialIntensity,
   selectTheme,
+  setMaterialIntensity,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_GAP,
@@ -151,6 +144,7 @@ export {
 
 export {
   buttonCorner,
+  CAPSULE_RADIUS,
   controlHeight,
   cornerCurve,
   font,
@@ -196,7 +190,7 @@ export {
 
 export { animate, follow, motion, type Timing } from './runtime/motion';
 
-export { windowChrome } from './runtime/platform-chrome';
+export { MEDIA_GROUND, MEDIA_INK, windowChrome } from './runtime/fixed-colors';
 
 export {
   feedback,

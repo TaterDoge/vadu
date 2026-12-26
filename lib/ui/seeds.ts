@@ -14,7 +14,7 @@ import type {
   ThemeSpec,
   TieredOrFlat,
   TimingSpec,
-} from './schema';
+} from './spec';
 
 /** Continuous knobs for a sparse theme patch. Omitted seeds leave their family alone. */
 export interface ThemeSeeds {

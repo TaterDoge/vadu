@@ -28,6 +28,7 @@ import {
   pressStretchOwnsPress,
   withoutPressTransform,
 } from '../../lib/ui/press-stretch';
+import { sidePadding } from '../../lib/ui/sizes';
 import {
   baseChange,
   type ChangeDetails,
@@ -405,7 +406,7 @@ const TOGGLE_CONTENT: ViewStyle = {
  * A toggle's sides, icon and label sizes and paddings, by size: compact with a pointer, roomier on
  * a touch screen. The side is the theme's `size.height`, the icon its `icon.size` and the label a
  * type role, all read where they are used so they follow `selectTheme`; the padding is the
- * toggle's own (no scale has a step for it).
+ * toggle's own (no scale has a step for it), and a capsule's grows with its height (`sidePadding`).
  *
  * density: the padding is the toggle's own 8 / 10 / 12 with a pointer and 10 / 12 / 14 on touch;
  * no `metrics.control.padding` step has a second tier (`8/8`, and 6/8 in WinUI) and no
@@ -510,20 +511,21 @@ function toggleLook(o?: ToggleLookOptions) {
       const disabled = !!read(o?.disabled);
       // A theme that replaces the face of a disabled control paints its own: it wins over the
       // on fill, so the on states are left out.
-      const split = disabled && feedback.disabled.replaceFace;
+      const splitFace = disabled && feedback.disabled.replaceFace;
       const face: ViewStyle = {
         ...rounded(buttonCorner(read(o?.size) ?? 'md')),
         borderWidth: stroke.control,
         ...ground(),
       };
       const classes: (string | undefined)[] = [lookClasses(face).class];
-      if (!split) classes.push(lookClasses(onFill(o), 'aria-pressed').class);
+      if (!splitFace)
+        classes.push(lookClasses(onFill(o), 'aria-pressed').class);
       // The off ink at rest, the on ink under `aria-pressed:`: an app's own `aria-pressed:text-…`,
       // written after it, restyles the label and the glyph's container while on (a tinted toggle
       // is not inherited, so `toggleGlyph` is told the colour too). One ink while disabled, where
       // a `disabled:` class does not order against the press or the selected one.
       if (disabled) {
-        classes.push(inkClass(feedback.disabled.ink));
+        classes.push(inkClass(disabledInk(on, o)));
       } else if (tinted && !read(o?.tone)) {
         // One ink in both states: a text colour that changes with the state is painted as a
         // SourceIn, which turns a colour emoji in the label into a silhouette.
@@ -535,7 +537,7 @@ function toggleLook(o?: ToggleLookOptions) {
         );
       }
       classes.push(weightClass(font.weight('label')));
-      if (split) {
+      if (splitFace) {
         // The theme's disabled face: an on toggle takes it whole, a bare one stays bare and an
         // outline or tinted keeps its ground in the disabled face's edge.
         const off = feedback.disabled.style;
@@ -569,7 +571,13 @@ function toggleLook(o?: ToggleLookOptions) {
       return {
         minWidth: dims.side,
         minHeight: dims.side,
-        paddingHorizontal: o?.text ? dims.pad : 0,
+        paddingHorizontal: o?.text
+          ? sidePadding(
+              dims.pad,
+              dims.side,
+              buttonCorner(read(o?.size) ?? 'md'),
+            )
+          : 0,
         ...TOGGLE_CONTENT,
         ...buttonStateTransition(),
         // The outline's shade, the one part of the ground no class draws.
@@ -653,12 +661,21 @@ function onInk(o?: ToggleLookOptions): string {
   return control('button').pressed.ink || colors.foreground;
 }
 
+/** The ink of a toggle's content while disabled: the theme's disabled ink, or the chosen ground's own ink where that ground stays and only fades, since a grey does not read on a solid fill. */
+function disabledInk(on: boolean, o?: ToggleLookOptions): string {
+  const chosen = control('button').pressed.ink;
+  const ownGround = on && !read(o?.tone) && o?.variant !== 'tinted';
+  return ownGround && chosen && !feedback.disabled.replaceFace
+    ? chosen
+    : feedback.disabled.ink;
+}
+
 const dimensions = (o?: ToggleLookOptions) =>
   toggleSizes[read(o?.size) ?? 'md'];
 
 /** The ink of a toggle's glyph: the chosen tone's ink or the chosen ink while on (a tinted toggle's `primary`), muted while off, disabled ink when disabled apart. */
 const ink = (pressed: Live<boolean | undefined>, o?: ToggleLookOptions) => {
-  if (read(o?.disabled)) return feedback.disabled.ink;
+  if (read(o?.disabled)) return disabledInk(!!read(pressed), o);
   if (!read(pressed)) return colors.mutedForeground;
   if (read(o?.tone)) return onInk(o);
   return o?.variant === 'tinted' ? colors.primaryInk : onInk(o);

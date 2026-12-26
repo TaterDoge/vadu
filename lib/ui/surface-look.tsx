@@ -233,7 +233,6 @@ export function SurfaceFrame(props: SurfaceFrameProps) {
       backgroundColor: drawn.backgroundColor,
       backdropFilter: drawn.backdropFilter,
       glassEffect: drawn.glassEffect,
-      glassTintColor: drawn.glassTintColor,
       // The CSS rung's glass highlight goes with the material; a skin's own gradient or shadow stays.
       ...(props.skin.backgroundImage === own.backgroundImage
         ? { backgroundImage: drawn.backgroundImage }
@@ -302,9 +301,8 @@ interface MaterialBackingProps {
 export function MaterialBacking(props: MaterialBackingProps) {
   const parent = GlassContext();
   const paint = (look: ResolvedSurface): ViewStyle => {
-    const { backgroundColor, backdropFilter, glassEffect, glassTintColor } =
-      look.materialStyle;
-    return { backgroundColor, backdropFilter, glassEffect, glassTintColor };
+    const { backgroundColor, backdropFilter, glassEffect } = look.materialStyle;
+    return { backgroundColor, backdropFilter, glassEffect };
   };
   return (
     <GlassContext.Provider value={() => props.look !== null || parent()}>

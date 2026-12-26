@@ -11,7 +11,7 @@ import type {
   SlotCorner,
   ThemePatch,
   TimingSpec,
-} from './schema';
+} from './spec';
 
 /** Corner family for controls and containers, on five levels. */
 export type ParadigmCorner = 'none' | 'sm' | 'md' | 'lg' | 'full';
@@ -337,6 +337,9 @@ function cornerPatch(corner: ParadigmCorner): ParadigmPatch {
       controls: {
         ...corners(0),
         choice: { corner: { pointer: 0, touch: 0 } },
+        switch: { corner: 0, thumb: { corner: 0 } },
+        track: { corner: 0 },
+        slider: { thumb: { corner: 0 } },
         popup: { corner: 0 },
       },
     };
@@ -486,7 +489,7 @@ function interactionPatch(interaction: ParadigmInteraction): ParadigmPatch {
       feedback: { focus: { style: 'outline', width: 2, offset: 0 } },
       controls: {
         field: {
-          edge: { sides: false, bottom: 'primary-ink' },
+          edge: { sides: false, bottom: 'primary-line' },
           focus: { line: true, width: 2, shape: 'edge' },
         },
       },

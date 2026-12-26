@@ -5,7 +5,7 @@ import type { Tokens } from 'nsh';
 import { token } from 'nsh';
 
 import { replaceRelativeColors } from '../relative-color';
-import type { ColorExpr, Mode, ModeOrFlat, ToneColorKey } from '../schema';
+import type { ColorExpr, Mode, ModeOrFlat, ToneColorKey } from '../spec';
 import { activeSpec, cache, isDark, readMode } from './state';
 
 /** Reactive token proxy object backed by NSH `token()`. */
@@ -20,11 +20,9 @@ function tokenGetters<K extends string>(
       get: () => {
         const value = readToken(names[key]);
         const fallback = fallbacks[key];
-        return (
-          value === undefined && fallback !== undefined
-            ? readToken(names[fallback])
-            : value
-        ) as string;
+        return value === undefined && fallback !== undefined
+          ? out[fallback]
+          : (value as string);
       },
     });
   }
@@ -43,6 +41,7 @@ export interface Palette {
   primary: string;
   primaryForeground: string;
   primaryInk: string;
+  primaryLine: string;
   secondary: string;
   secondaryForeground: string;
   accent: string;
@@ -77,6 +76,7 @@ const COLOR_TOKENS = {
   primary: 'primary',
   primaryForeground: 'primary-foreground',
   primaryInk: 'primary-ink',
+  primaryLine: 'primary-line',
   secondary: 'secondary',
   secondaryForeground: 'secondary-foreground',
   accent: 'accent',
@@ -98,6 +98,7 @@ const COLOR_TOKENS = {
  */
 const INK_FALLBACKS: Partial<Record<ColorRole, ColorRole>> = {
   primaryInk: 'primary',
+  primaryLine: 'primaryInk',
   cardForeground: 'foreground',
   popoverForeground: 'foreground',
   secondaryForeground: 'foreground',
@@ -115,6 +116,16 @@ export function readToken(name: string): unknown {
   const m = cache();
   if (!m.tokens.has(name)) m.tokens.set(name, token(name as keyof Tokens));
   return m.tokens.get(name);
+}
+
+/**
+ * Read a numeric token (`theme.json` px or unitless ms), falling back to the active
+ * `ThemeSpec` when the token is missing or not a finite number. The fallback is the contract,
+ * not a legacy layer: an app may have no `theme.json`, or one that only carries some keys.
+ */
+export function readNumberToken(name: string, fallback: number): number {
+  const value = readToken(name);
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 /** Mix `color` with transparency (`0`–`1`) using CSS `color-mix`. */
@@ -157,15 +168,15 @@ function aliases(value: string): string {
     keep,
   );
   const resolved = replaced
-    .replace(/var\(--([a-z0-9-]+)\)/g, (whole, name: string) => {
+    .replaceAll(/var\(--([a-z0-9-]+)\)/g, (whole, name: string) => {
       const c = readToken(name);
       return typeof c === 'string' ? c : whole;
     })
-    .replace(/\{([a-z0-9-]+)\}/g, (whole, name: string) => {
+    .replaceAll(/\{([a-z0-9-]+)\}/g, (whole, name: string) => {
       const c = readToken(name);
       return typeof c === 'string' ? c : whole;
     });
-  return resolved.replace(
+  return resolved.replaceAll(
     new RegExp(`${UNRESOLVED_OPEN}(\\d+)${UNRESOLVED_CLOSE}`, 'g'),
     (_, i: string) => kept[Number(i)]!,
   );
@@ -262,7 +273,19 @@ export const toneTint = (tone: Tone): string =>
       )
     : tints[tone];
 
-const THEME_COLOR_TOKENS = new Set<string>(Object.values(COLOR_TOKENS));
+/** Token name → palette role, so a named colour falls back the way `colors` does. */
+const ROLE_OF_TOKEN = new Map<string, ColorRole>(
+  (Object.keys(COLOR_TOKENS) as ColorRole[]).map((role) => [
+    COLOR_TOKENS[role],
+    role,
+  ]),
+);
+
+/** A colour a spec names: a palette role's value, else a literal or an alias resolved. */
+function namedColor(name: string): string {
+  const role = ROLE_OF_TOKEN.get(name);
+  return role === undefined ? resolveTokenAliases(name) : colors[role];
+}
 
 /** Resolve any `ColorExpr` (or mode-wrapped color) to a CSS color string, or `null` for `"none"`. */
 export function resolveColor(
@@ -294,28 +317,19 @@ function resolveColor0(
   const unwrapped = readMode(expr);
   if (unwrapped === null || unwrapped === 'none') return null;
   if (typeof unwrapped === 'string') {
-    if (unwrapped === 'primary-ink')
-      return (readToken(unwrapped) ?? readToken('primary')) as string;
-    if (THEME_COLOR_TOKENS.has(unwrapped))
-      return readToken(unwrapped) as string;
-    return resolveTokenAliases(unwrapped);
+    return namedColor(unwrapped);
   }
   if ('tint' in unwrapped) {
     return resolveTintValue(unwrapped.tint, unwrapped.alpha);
   }
   if ('color' in unwrapped) {
-    const base =
-      unwrapped.color === 'primary-ink'
-        ? ((readToken('primary-ink') ?? readToken('primary')) as string)
-        : THEME_COLOR_TOKENS.has(unwrapped.color)
-          ? (readToken(unwrapped.color) as string)
-          : resolveTokenAliases(unwrapped.color);
+    const base = namedColor(unwrapped.color);
     return unwrapped.alpha === undefined ? base : alpha(base, unwrapped.alpha);
   }
   return null;
 }
 
-/** Reactive 5-series chart colors: `primary`, then the four status inks. */
+/** Reactive 5-series chart colors: the theme's own, else `primary`, then the four status inks. */
 function chartAt(index: 0 | 1 | 2 | 3 | 4): string {
   const m = cache();
   const cached = m.charts.get(index);
@@ -326,6 +340,8 @@ function chartAt(index: 0 | 1 | 2 | 3 | 4): string {
 }
 
 function chartAt0(index: 0 | 1 | 2 | 3 | 4): string {
+  const own = readToken(`chart-${index + 1}`);
+  if (typeof own === 'string') return own;
   return [
     colors.primary,
     colors.info,

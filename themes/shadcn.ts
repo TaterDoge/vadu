@@ -16,6 +16,15 @@ const elevation = {
   edgeAccent: null,
 } as const;
 
+/** shadcn's neutral chart ramp: one set of greys for both appearances. */
+const chart = {
+  'chart-1': 'oklch(0.87 0 0)',
+  'chart-2': 'oklch(0.556 0 0)',
+  'chart-3': 'oklch(0.439 0 0)',
+  'chart-4': 'oklch(0.371 0 0)',
+  'chart-5': 'oklch(0.269 0 0)',
+} as const;
+
 export const shadcn = defineTheme({
   id: 'shadcn',
   label: 'shadcn neutral',
@@ -41,6 +50,7 @@ export const shadcn = defineTheme({
       success: 'oklch(0.508 0.118 165.612)',
       warning: 'oklch(0.555 0.163 48.998)',
       destructive: 'oklch(0.577 0.245 27.325)',
+      ...chart,
     },
     dark: {
       background: 'oklch(0.145 0 0)',
@@ -61,6 +71,7 @@ export const shadcn = defineTheme({
       success: 'oklch(0.765 0.177 163.223)',
       warning: 'oklch(0.828 0.189 84.429)',
       destructive: 'oklch(0.704 0.191 22.216)',
+      ...chart,
     },
     tintAlpha: { dark: 0.1 },
   },
@@ -78,7 +89,7 @@ export const shadcn = defineTheme({
       border: 'transparent',
       shadow: 'none',
     },
-    glass: {
+    dock: {
       material: null,
       shadow: 'sm',
       // Flat surfaces: shadcn draws no backdrop blur (`meta.donts`), so the base layer's goes.
@@ -108,6 +119,7 @@ export const shadcn = defineTheme({
         dark: { background: 'oklch(0.34846 0 0)', border: 'transparent' },
       },
     },
+    focus: { haloOpacity: 0.5 },
   },
   motion: {
     presets: {
@@ -155,7 +167,8 @@ export const shadcn = defineTheme({
       // `shadow-xs`: the drop the raised face carries, outside the box.
       shade: { face: 'raised' },
       hover: { edge: 'muted-foreground' },
-      focus: { shape: 'ring' },
+      // `border-ring` and `ring-ring/50`: the same ring as every other control.
+      focus: { color: 'ring', shape: 'ring' },
     },
     choice: {
       corner: { pointer: 4, touch: 6 },
@@ -192,7 +205,7 @@ export const shadcn = defineTheme({
         size: { pointer: 16 },
         face: { light: 'background', dark: 'foreground' },
         gradient: null,
-        edge: 'primary-ink',
+        edge: 'primary-line',
       },
     },
     popup: { corner: 'control' },

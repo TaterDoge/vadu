@@ -713,7 +713,7 @@ function MenuRow(props: MenuRowProps) {
           <MenuMark
             kind={props.mark}
             size={menuItemSize.icon}
-            tint={colors.primaryInk}
+            tint={colors.primaryLine}
           />
         ) : undefined
       }

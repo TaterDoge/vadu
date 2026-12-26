@@ -1,67 +1,69 @@
 ---
 version: alpha
-name: 'NSH Gallery'
-description: 'NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04a` in light, `#c4ec6a` in dark) on dark ink, plus a deeper lime `primary-ink` for text, icons and indicators in light, continuous squircle corners, ease-out timing motion, and layered surface finishes.'
+name: 'shadcn neutral'
+description: "shadcn/ui's neutral palette paired with flat surfaces (`press.scale: 1`) and Tailwind-style border/shadow lifts (`new-york-v4`)."
 colors:
-  scrim: '#00000073'
+  scrim: '#00000080'
   light:
-    background: '#f6f6f9'
+    background: '#ffffff'
     card: '#ffffff'
-    popover: '#f8f8fb'
-    muted: '#eeeff2'
-    foreground: '#101319'
-    muted-foreground: '#5f636a'
-    primary: '#b4e04a'
-    primary-foreground: '#13160c'
-    secondary: '#f3f4f7'
-    accent: '#e8eaec'
-    border: '#cacbcd'
-    line: '#dadadd'
-    input: '#c1c2c4'
-    ring: '#a3a8b2'
-    info: '#3d63d1'
-    success: '#138a5a'
-    warning: '#b26a00'
-    destructive: '#d43a4a'
-    primary-ink: '#457f00'
-    card-foreground: '#101319'
-    popover-foreground: '#101319'
-    secondary-foreground: '#101319'
-    accent-foreground: '#101319'
-    chart-1: '#b4e04a'
-    chart-2: '#3d63d1'
-    chart-3: '#138a5a'
-    chart-4: '#b26a00'
-    chart-5: '#d43a4a'
+    popover: '#ffffff'
+    muted: '#f5f5f5'
+    foreground: '#0a0a0a'
+    muted-foreground: '#737373'
+    primary: '#171717'
+    primary-foreground: '#fafafa'
+    secondary: '#f5f5f5'
+    accent: '#f5f5f5'
+    border: '#e5e5e5'
+    line: '#e5e5e5'
+    input: '#e5e5e5'
+    ring: '#a1a1a1'
+    info: '#155dfc'
+    success: '#007a55'
+    warning: '#bb4d00'
+    destructive: '#e7000b'
+    primary-ink: '#171717'
+    primary-line: '#171717'
+    card-foreground: '#0a0a0a'
+    popover-foreground: '#0a0a0a'
+    secondary-foreground: '#0a0a0a'
+    accent-foreground: '#0a0a0a'
+    chart-1: '#d4d4d4'
+    chart-2: '#737373'
+    chart-3: '#525252'
+    chart-4: '#404040'
+    chart-5: '#262626'
   dark:
-    background: '#16191f'
-    card: '#1f2228'
-    popover: '#1f2228'
-    muted: '#2a2d33'
-    foreground: '#eeeff1'
-    muted-foreground: '#9a9ea5'
-    primary: '#c4ec6a'
-    primary-foreground: '#13160c'
-    secondary: '#33353b'
-    accent: '#303339'
-    border: '#31343a'
-    line: '#2d3036'
-    input: '#393c42'
-    ring: '#5d636e'
-    info: '#7ea8ff'
-    success: '#45d49a'
-    warning: '#ffb547'
-    destructive: '#ff6170'
-    primary-ink: '#c4ec6a'
-    card-foreground: '#eeeff1'
-    popover-foreground: '#eeeff1'
-    secondary-foreground: '#eeeff1'
-    accent-foreground: '#eeeff1'
-    chart-1: '#c4ec6a'
-    chart-2: '#7ea8ff'
-    chart-3: '#45d49a'
-    chart-4: '#ffb547'
-    chart-5: '#ff6170'
+    background: '#0a0a0a'
+    card: '#171717'
+    popover: '#171717'
+    muted: '#262626'
+    foreground: '#fafafa'
+    muted-foreground: '#a1a1a1'
+    primary: '#e5e5e5'
+    primary-foreground: '#171717'
+    secondary: '#262626'
+    accent: '#262626'
+    border: '#ffffff1a'
+    line: '#ffffff1a'
+    input: '#ffffff26'
+    ring: '#737373'
+    info: '#51a2ff'
+    success: '#00d492'
+    warning: '#ffb900'
+    destructive: '#ff6467'
+    primary-ink: '#e5e5e5'
+    primary-line: '#e5e5e5'
+    card-foreground: '#fafafa'
+    popover-foreground: '#fafafa'
+    secondary-foreground: '#fafafa'
+    accent-foreground: '#fafafa'
+    chart-1: '#d4d4d4'
+    chart-2: '#737373'
+    chart-3: '#525252'
+    chart-4: '#404040'
+    chart-5: '#262626'
 typography:
   caption:
     fontSize: 11px
@@ -178,7 +180,7 @@ components:
     height: '{spacing.height.md}'
     padding: '{spacing.control.padding}'
   menu-popover:
-    backgroundColor: '{colors.light.popover}'
+    backgroundColor: '{colors.light.card}'
     textColor: '{colors.light.foreground}'
     typography: '{typography.body}'
     rounded: '{rounded.container}'
@@ -190,48 +192,49 @@ components:
     rounded: '{rounded.modal}'
     padding: '{spacing.density.pad}'
   tooltip:
-    backgroundColor: '{colors.light.card}'
-    textColor: '{colors.light.foreground}'
+    backgroundColor: '{colors.light.foreground}'
+    textColor: '{colors.light.background}'
     typography: '{typography.detail}'
     rounded: '{rounded.container}'
 ---
 
-# NSH Gallery
+# shadcn neutral
 
 ## Overview
 
-NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04a` in light, `#c4ec6a` in dark) on dark ink, plus a deeper lime `primary-ink` for text, icons and indicators in light, continuous squircle corners, ease-out timing motion, and layered surface finishes.
+shadcn/ui's neutral palette paired with flat surfaces (`press.scale: 1`) and Tailwind-style border/shadow lifts (`new-york-v4`).
 
 ## Colors
 
-- **`background`**: light `#f6f6f9`, dark `#16191f`
-- **`card`**: light `#ffffff`, dark `#1f2228`
-- **`popover`**: light `#f8f8fb`, dark `#1f2228`
-- **`muted`**: light `#eeeff2`, dark `#2a2d33`
-- **`foreground`**: light `#101319`, dark `#eeeff1`
-- **`muted-foreground`**: light `#5f636a`, dark `#9a9ea5`
-- **`primary`**: light `#b4e04a`, dark `#c4ec6a`
-- **`primary-foreground`**: light `#13160c`, dark `#13160c`
-- **`secondary`**: light `#f3f4f7`, dark `#33353b`
-- **`accent`**: light `#e8eaec`, dark `#303339`
-- **`border`**: light `#cacbcd`, dark `#31343a`
-- **`line`**: light `#dadadd`, dark `#2d3036`
-- **`input`**: light `#c1c2c4`, dark `#393c42`
-- **`ring`**: light `#a3a8b2`, dark `#5d636e`
-- **`info`**: light `#3d63d1`, dark `#7ea8ff`
-- **`success`**: light `#138a5a`, dark `#45d49a`
-- **`warning`**: light `#b26a00`, dark `#ffb547`
-- **`destructive`**: light `#d43a4a`, dark `#ff6170`
-- **`primary-ink`**: light `#457f00`, dark `#c4ec6a`
-- **`card-foreground`**: light `#101319`, dark `#eeeff1`
-- **`popover-foreground`**: light `#101319`, dark `#eeeff1`
-- **`secondary-foreground`**: light `#101319`, dark `#eeeff1`
-- **`accent-foreground`**: light `#101319`, dark `#eeeff1`
-- **`chart-1`**: light `#b4e04a`, dark `#c4ec6a`
-- **`chart-2`**: light `#3d63d1`, dark `#7ea8ff`
-- **`chart-3`**: light `#138a5a`, dark `#45d49a`
-- **`chart-4`**: light `#b26a00`, dark `#ffb547`
-- **`chart-5`**: light `#d43a4a`, dark `#ff6170`
+- **`background`**: light `#ffffff`, dark `#0a0a0a`
+- **`card`**: light `#ffffff`, dark `#171717`
+- **`popover`**: light `#ffffff`, dark `#171717`
+- **`muted`**: light `#f5f5f5`, dark `#262626`
+- **`foreground`**: light `#0a0a0a`, dark `#fafafa`
+- **`muted-foreground`**: light `#737373`, dark `#a1a1a1`
+- **`primary`**: light `#171717`, dark `#e5e5e5`
+- **`primary-foreground`**: light `#fafafa`, dark `#171717`
+- **`secondary`**: light `#f5f5f5`, dark `#262626`
+- **`accent`**: light `#f5f5f5`, dark `#262626`
+- **`border`**: light `#e5e5e5`, dark `#ffffff1a`
+- **`line`**: light `#e5e5e5`, dark `#ffffff1a`
+- **`input`**: light `#e5e5e5`, dark `#ffffff26`
+- **`ring`**: light `#a1a1a1`, dark `#737373`
+- **`info`**: light `#155dfc`, dark `#51a2ff`
+- **`success`**: light `#007a55`, dark `#00d492`
+- **`warning`**: light `#bb4d00`, dark `#ffb900`
+- **`destructive`**: light `#e7000b`, dark `#ff6467`
+- **`primary-ink`**: light `#171717`, dark `#e5e5e5`
+- **`primary-line`**: light `#171717`, dark `#e5e5e5`
+- **`card-foreground`**: light `#0a0a0a`, dark `#fafafa`
+- **`popover-foreground`**: light `#0a0a0a`, dark `#fafafa`
+- **`secondary-foreground`**: light `#0a0a0a`, dark `#fafafa`
+- **`accent-foreground`**: light `#0a0a0a`, dark `#fafafa`
+- **`chart-1`**: light `#d4d4d4`, dark `#d4d4d4`
+- **`chart-2`**: light `#737373`, dark `#737373`
+- **`chart-3`**: light `#525252`, dark `#525252`
+- **`chart-4`**: light `#404040`, dark `#404040`
+- **`chart-5`**: light `#262626`, dark `#262626`
 
 ## Typography
 
@@ -250,7 +253,7 @@ NSH Gallery: graphite dark and paper light surfaces with a lime primary (`#b4e04
 
 ## Elevation & Depth
 
-Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline borders, contact + cast drop shadows (`card`, `overlay`, `modal`, `hint`), and translucent glass (`glass`).
+Flat elevation model: cards and floating surfaces sit on neutral background steps with subtle drop shadows and crisp 1px borders.
 
 ## Shapes
 
@@ -258,7 +261,7 @@ Tactile layered elevation: inner top-edge highlights (`inset`), 1px hairline bor
 
 ## Motion & Micro-interaction
 
-- Press scale: `0.97`, instant transition: 120ms `out-cubic`, theme switch: `fade` (200ms).
+- Press scale: `1`, instant transition: 120ms `out-cubic`, theme switch: `none` (0ms).
 
 ## Voice & Content Strategy
 
@@ -271,9 +274,6 @@ Components read semantic `resolveSurface()`, `feedback`, `motion`, and `control(
 ## Do's and Don'ts
 
 - **Do:** Read colors, surfaces, feedback, and controls via `@shadcn-nsh/theme` rather than hardcoded literals.
-- **Do:** Use `primary` / `primary-foreground` for primary fills and `primary-ink` for lime text, icons, indicators and edges; keep the lime accent for primary actions and active runs.
-- **Do:** Use `inset` wells inside cards and `raised` surfaces for controls sitting on cards, paired with continuous squircle corners.
-- **Do:** Apply tactile press feedback (`feedback.press.scale: 0.97`, compact 0.95, over 180ms `soft-settle`).
-- **Do:** Give a chosen control the neutral `on` ground (`#dbdce0` in light, `#4b4f57` in dark) with the text's ink, as the official gallery draws a selected tool; the lime belongs to a primary action.
+- **Do:** Keep press interactions flat (`press.scale: 1`); signal hover and press via surface and opacity changes.
 - **Don't:** Branch on theme IDs inside UI components.
-- **Don't:** Do not flatten shadows or remove inner highlights on `card`, `raised`, or `inset` surfaces, or the `tabs.indicator` pill's soft drop.
+- **Don't:** Do not add backdrop blur, specular rim highlights, or press shrink to flat shadcn surfaces.

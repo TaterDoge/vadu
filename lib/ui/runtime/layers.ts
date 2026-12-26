@@ -7,7 +7,7 @@
 import type { MacOsBackdrop } from 'nsh';
 
 import type { Material } from '../materials';
-import type { ShadowPart, SurfaceRole } from '../schema';
+import type { ShadowPart, SurfaceRole } from '../spec';
 import type {
   MaterialHost,
   MaterialMode,
@@ -33,7 +33,7 @@ export type PopoverPart = 'menu' | 'popover';
 export type ModalPart = 'dialog' | 'fullscreen';
 
 /** The named part of each layer that has parts. */
-export interface LayerParts {
+interface LayerParts {
   readonly chrome: ChromePart;
   readonly popover: PopoverPart;
   readonly modal: ModalPart;
@@ -52,10 +52,10 @@ export const LAYER_DEFAULT_PART: {
 };
 
 /** How a part's material draws on Windows. */
-export type WindowsPartDraw = 'window' | 'popup-blur' | 'surface';
+type WindowsPartDraw = 'window' | 'popup-blur' | 'surface';
 
 /** One row of the part table: the macOS material name and the Windows drawing. */
-export interface PartMaterial {
+interface PartMaterial {
   readonly macos: NonNullable<MacOsBackdrop['material']>;
   readonly windows: WindowsPartDraw;
 }
@@ -136,8 +136,8 @@ export const LAYERS: Readonly<Record<Layer, LayerSpec>> = {
   },
   dock: {
     order: 3,
-    role: 'glass',
-    touchRole: 'glass',
+    role: 'dock',
+    touchRole: 'dock',
     host: { desktop: 'view', touch: 'view' },
     windowLevel: false,
     scrim: false,
@@ -287,7 +287,7 @@ export function layerMaterialMode(
   const layerSpec = LAYERS[layer];
   const headerPart = layer === 'chrome' && part === 'header';
   const glassAllowed =
-    !headerPart && (layerSpec.role === 'chrome' || layerSpec.role === 'glass');
+    !headerPart && (layerSpec.role === 'chrome' || layerSpec.role === 'dock');
   return materialLadder(
     platformOs,
     version,
@@ -348,7 +348,8 @@ function macosMaterialName(
       return 'popover';
     case 'tooltip':
       return 'toolTip';
-    default:
+    case 'base':
+    case 'sticky':
       return undefined;
   }
 }
@@ -363,10 +364,9 @@ export function macosMaterial(
   layer: Layer,
   host: MaterialHost,
   touch = false,
-  material?: Material | null,
   part?: LayerPart,
 ): MacOsBackdrop | null {
-  const name = material?.macos ?? macosMaterialName(layer, touch, part);
+  const name = macosMaterialName(layer, touch, part);
   if (name === undefined) return null;
   const header = layer === 'chrome' && part === 'header';
   const behindWindow = !header && (host === 'popup' || layer === 'chrome');

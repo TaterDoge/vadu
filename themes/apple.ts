@@ -1,6 +1,6 @@
 import { base } from '../lib/ui/base';
 /**
- * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse Theme v7
+ * Apple HIG / UIKit theme (`systemBlue`, continuous corners, Liquid Glass) as a sparse
  * override over `base` (`docs/theme.md`).
  */
 import { defineTheme } from '../lib/ui/schema';
@@ -121,7 +121,8 @@ export const apple = defineTheme({
       dark: { border: 'transparent' },
     },
     modal: {
-      material: 'mica',
+      material: 'acrylic',
+      intensity: 1,
       light: { border: 'transparent' },
       dark: { background: 'popover', border: 'transparent' },
     },
@@ -372,9 +373,9 @@ export const apple = defineTheme({
   },
   meta: {
     overview:
-      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and the material ladder on the chrome, reading panels and glass layer: native platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, CSS fill where the platform has no system material, and Solid last.',
+      'Apple Human Interface Guidelines / UIKit system palette (`systemBlue`, `systemBackground`, `label`) with Retina 0.5px hairlines, continuous corners, and the material ladder on the chrome, reading panels and dock layer: native platform backdrops on iOS and macOS, system glass on iOS 26+ and macOS 26+, CSS fill where the platform has no system material, and Solid last.',
     elevationNote:
-      "Apple names the shared material table: `chrome`, `overlay` and `hint` use `acrylic`, `modal` uses `mica`, and `glass` stays on the glass layer. Native views draw the system material, the CSS rung draws the material's tint, opacity and filter where the platform cannot, and Solid paints the layer's own opaque fill last; macOS chrome still blends behind the window. Motion uses snappy, smooth, and bouncy springs.",
+      "Apple names the shared material table: `chrome`, `overlay` and `hint` use `acrylic`, `modal` uses `acrylic` at intensity 1, and `dock` stays on regular glass. Native views draw the system material, the CSS rung draws the material's opacity and filter where the platform cannot, and Solid paints the layer's own opaque fill last; macOS chrome still blends behind the window. Motion uses snappy, smooth, and bouncy springs.",
     dos: [
       'Respect pointer (macOS) vs touch (iOS 44pt hit target) metrics and continuous squircle corners.',
       'Spread `resolveSurface({ role }).platformProps` on views that draw glass.',

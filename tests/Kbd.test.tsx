@@ -15,7 +15,7 @@ test('Kbd 支持单键和组合键，保留响应式内容、样式与可访问�
   expect(app.spanStyle('text:M')).toMatchObject({
     fontSize: 12,
     fontWeight: 500,
-    color: '#5f636aff',
+    color: '#737373ff',
   });
 
   await app.keyboard.press('tab');

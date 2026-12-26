@@ -147,6 +147,6 @@ const thumbMotion = () => ({
  * repaints, and a role, so a switch of appearance recolours it. */
 const thumbFill = (): string => {
   const rest = Math.round(feedback.passive.restOpacity * 100);
-  const engaged = Math.round(feedback.passive.pressedOpacity * 100);
-  return `bg-muted-foreground/${rest} hover:bg-muted-foreground/${engaged} active:bg-muted-foreground/${engaged}`;
+  const pressedOpacity = Math.round(feedback.passive.pressedOpacity * 100);
+  return `bg-muted-foreground/${rest} hover:bg-muted-foreground/${pressedOpacity} active:bg-muted-foreground/${pressedOpacity}`;
 };

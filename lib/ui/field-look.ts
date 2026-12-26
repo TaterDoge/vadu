@@ -13,9 +13,8 @@ import {
   fieldEdgeThickness,
   fieldEdgeWidths,
   fieldFocusEdge,
-  fieldFocusFace,
   fieldFocusTone,
-  fieldHasUniformEdge,
+  type FieldLook,
   fieldRestEdge,
   fieldRing,
   fieldShade,
@@ -50,22 +49,64 @@ export function fieldDisabledClass(): string {
   return feedback.disabled.replaceFace ? '' : disabledClass();
 }
 
-/** Whether a picker's trigger rests as a standard button (`field.trigger`); a terminal keeps its box. */
-export function triggerIsButton(): boolean {
-  return !terminal && control('field').trigger === 'button';
+/**
+ * Whether a picker's trigger rests as a standard button (`field.trigger`); a terminal keeps its box.
+ * Only `default` follows the theme there: `soft` and `ghost` draw as `Input`'s in every theme.
+ */
+export function triggerIsButton(variant: FieldVariant = 'default'): boolean {
+  return (
+    !terminal && variant === 'default' && control('field').trigger === 'button'
+  );
+}
+
+/** The states a picker's trigger is drawn in. */
+interface TriggerState {
+  disabled?: Live<boolean | undefined>;
+  invalid?: Live<boolean | undefined>;
 }
 
 /**
  * The standard button's resting box, for a trigger that rests as one: the raised control face
- * with its edge (`face.raised`) and the control's corners. `off` is the theme's disabled box, where
- * it states one: it takes the face's and the edge's place.
+ * with its edge (`face.raised`) and the control's corners. Disabled, the theme's own disabled box
+ * takes the face's and the edge's place where it states one; invalid, the edge is the danger tone.
  */
-export function buttonTriggerFace(off?: ViewStyle | null): ViewStyle {
+export function buttonTriggerFace(state: TriggerState = {}): ViewStyle {
+  const replaced = read(state.disabled) && feedback.disabled.replaceFace;
   return {
     borderWidth: stroke.control,
     ...rounded(shape.control),
-    ...(off ?? controlFace('raised').style),
+    ...(replaced ? feedback.disabled.style : controlFace('raised').style),
+    ...(read(state.invalid) ? buttonTriggerEdge(colors.destructive) : {}),
   };
+}
+
+/** Whether a field draws a uniform non-zero edge across all four sides (not split-edge or borderless). */
+function fieldHasUniformEdge(field: FieldLook): boolean {
+  const look = fieldDrawn(field);
+  if (look.width === 0) return false;
+  return (look.sideColor ?? look.bottomColor) === look.bottomColor;
+}
+
+/**
+ * What a picker's trigger adds while its list is open: `default` lights its edge, `soft` keeps the
+ * hover fill, `ghost` stays quiet, and so does one that rests as a button, is disabled or invalid.
+ */
+export function triggerOpenStyle(
+  variant: FieldVariant,
+  state: TriggerState = {},
+): ViewStyle | undefined {
+  if (triggerIsButton(variant) || read(state.disabled) || read(state.invalid))
+    return undefined;
+  if (variant === 'ghost') return undefined;
+  const drawn = fieldDrawn(control('field'));
+  if (variant === 'soft') {
+    return drawn.softHoverFace
+      ? { backgroundColor: drawn.softHoverFace }
+      : undefined;
+  }
+  return fieldHasUniformEdge(drawn) && drawn.hoverEdge !== null
+    ? { borderColor: drawn.hoverEdge }
+    : undefined;
 }
 
 /** One color on every side of a button trigger, over an edge that carries a bevel line: the line goes. */
@@ -226,16 +267,6 @@ function fieldEdge(o: FieldLookOptions | undefined): string {
     : wellEdgeClasses({ rest: 'border-input', hover: true });
 }
 
-/**
- * The shadow of the surface a resting field lies in (`field.shade`), as a button's and a choice's
- * shade: the fill is the field's own `field.face`, and its edges stay the field's. Nothing where
- * the theme states `"none"` or the surface has no shadow.
- */
-export function insetShade(): ViewStyle {
-  const { shadow } = control('field');
-  return shadow === 'none' ? {} : { boxShadow: shadow };
-}
-
 /** A field with the keys: the theme's focus ground (ghost and soft keep their resting fill) and focus edge. */
 function fieldFocus(o: FieldLookOptions | undefined): ViewStyle {
   const { invalid, ghost, soft } = fieldFlags(o);
@@ -281,13 +312,14 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
   const tone = fieldFocusTone(field, invalid);
   const ringInit: ViewStyle = terminal
     ? {}
-    : field.focusLine
-      ? { outlineStyle: 'none', outlineWidth: 0 }
-      : focused
-        ? {}
-        : invalid && field.width === 0
-          ? fieldFocusEdge(field, tone)
-          : fieldRing(tone);
+    : invalid && field.width === 0 && !focused
+      ? // No edge to turn red: the error wears the focus edge, in the danger tone.
+        fieldFocusEdge(field, tone)
+      : field.focusLine
+        ? { outlineStyle: 'none', outlineWidth: 0 }
+        : focused
+          ? {}
+          : fieldRing(field, tone);
   return {
     ...fieldCorners(field),
     ...fieldEdgeWidths(field),
@@ -450,8 +482,8 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
     paddingHorizontal: size.pad,
     fontSize: size.font,
     placeholderColor: alpha(colors.mutedForeground, PLACEHOLDER_ALPHA),
-    caretColor: colors.primaryInk,
-    selectionColor: colors.primaryInk,
+    caretColor: colors.primaryLine,
+    selectionColor: colors.primaryLine,
     // The text starts where the writing direction does: a right-to-left app types from the right.
     // The hosts align a field's text to the left unless told otherwise.
     textAlign: 'start',
@@ -462,8 +494,7 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
 /**
  * A time field's well, the same one in `TimeField` and in the date picker's time row: a number input's frame, the
  * field's segments inside. Its corners and edge are the theme's, so read it where it is used: the theme changes at
- * runtime. The ground is `timeFieldStyle`, which a class cannot name (`field.face` depends on the mode and the
- * token expression).
+ * runtime. The ground is the date picker's own style (`timeFieldGround`).
  */
 export function timeFieldClass(size: FieldSize = 'md'): string {
   const field = control('field');
@@ -485,11 +516,8 @@ export function timeFieldClass(size: FieldSize = 'md'): string {
   ].join(' ');
 }
 
-/**
- * The ground of a time field's well, for `nsh/base`'s `timeFieldStyle`: the theme's resolved `field.face`, which a
- * class cannot name. It is the only style key, so the well's state classes (`timeFieldClass`) keep their hover,
- * focus edge and ring.
- */
-export function timeFieldStyle(): ViewStyle {
-  return { backgroundColor: fieldDrawn(control('field')).face };
+/** The ground a field turns over to while it has the keys, where the theme states one. */
+function fieldFocusFace(field: FieldLook): ViewStyle {
+  const { focusFace } = fieldDrawn(field);
+  return focusFace ? { backgroundColor: focusFace } : {};
 }

@@ -1,4 +1,4 @@
 /**
- * Build-time theme preset (`init --theme <id>` replaces this with the chosen theme's sparse preset).
+ * Build-time theme preset (`init --theme`).
  */
-export { nshGallery as presetTheme } from './base';
+export { default as presetTheme } from '../../themes/shadcn';

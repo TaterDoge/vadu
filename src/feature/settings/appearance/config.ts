@@ -19,9 +19,24 @@ export const accents = [
 ] as const;
 
 export const themeStyles = [
-  { value: 'shadcn', label: 'shadcn/ui' },
-  { value: 'apple', label: 'Apple' },
-  { value: 'winui', label: 'WinUI 3' },
+  {
+    value: 'apple',
+    label: 'Apple',
+    variant: 'Liquid Glass',
+    description: '连续圆角与半透明浮层',
+  },
+  {
+    value: 'winui',
+    label: 'WinUI 3',
+    variant: 'Fluent',
+    description: '小圆角与柔和阴影',
+  },
+  {
+    value: 'shadcn',
+    label: 'shadcn/ui',
+    variant: 'Neutral',
+    description: '中性灰阶与细边框',
+  },
 ] as const;
 
 export type AppearanceSettings = {

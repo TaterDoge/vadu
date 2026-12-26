@@ -39,6 +39,11 @@
       "type": "improvement",
       "scope": "appearance",
       "description": "设置窗口的通知固定在内容区顶部居中显示，缩小顶部间距，移除位置选项和预览。"
+    },
+    {
+      "type": "improvement",
+      "scope": "appearance",
+      "description": "界面风格卡片并排预览浅色和深色效果，随主题色同步更新，移除独立的控件与快捷键预览。"
     }
   ]
 }

@@ -1,3 +1,5 @@
+import { platform } from 'nsh';
+
 import { hasFields } from '../../../lib/utils/record';
 import { decodeOption, invalidConfig } from '../validation';
 
@@ -42,7 +44,12 @@ export const defaultAppearance: AppearanceSettings = {
   toastPosition: 'top-center',
   mode: 'system',
   accent: 'neutral',
-  style: 'shadcn',
+  style:
+    platform.os === 'macos'
+      ? 'apple'
+      : platform.os === 'windows'
+        ? 'winui'
+        : 'shadcn',
 };
 
 export function decodeAppearance(value: unknown): AppearanceSettings {

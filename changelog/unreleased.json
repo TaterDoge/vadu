@@ -29,6 +29,11 @@
       "type": "fix",
       "scope": "translation",
       "description": "修复翻译浮窗「回到顶部」按钮遮挡「重新生成」按钮的问题，并改用圆形图标。"
+    },
+    {
+      "type": "improvement",
+      "scope": "appearance",
+      "description": "首次启动按平台选择默认界面风格：macOS 使用 Apple，Windows 使用 WinUI 3，其他平台使用 shadcn/ui。"
     }
   ]
 }

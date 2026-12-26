@@ -2,7 +2,7 @@ export const defaultAppearance = {
   toastPosition: 'top-center',
   mode: 'system',
   accent: 'neutral',
-  style: 'shadcn',
+  style: 'apple',
 };
 
 export const defaultGeneral = {

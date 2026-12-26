@@ -8,12 +8,31 @@ function status(app: App) {
   return JSON.parse(text!.slice('主题状态 '.length));
 }
 
+const savedSettings = settingsDocument();
+savedSettings.settings.appearance = {
+  ...savedSettings.settings.appearance,
+  style: 'shadcn',
+};
 const viewport = {
   width: 960,
   height: 900,
   platform: 'macos',
-  storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  storage: { 'vadu.config': JSON.stringify(savedSettings) },
 } as const;
+
+for (const [platform, style] of [
+  ['macos', 'apple'],
+  ['windows', 'winui'],
+  ['linux', 'shadcn'],
+] as const) {
+  test(`${platform} 首次启动应用并保存默认风格 ${style}`, async () => {
+    const app = await open('./fixtures/Theme.tsx', { platform });
+    expect(status(app)).toMatchObject({ style, theme: style, mode: 'system' });
+    expect(
+      JSON.parse(app.storage()['vadu.config']).settings.appearance.style,
+    ).toBe(style);
+  });
+}
 
 const themes = [
   { id: 'shadcn', label: 'shadcn/ui', radius: 14, glass: false },
@@ -75,7 +94,7 @@ test('各风格重开后恢复风格和自选强调色', async () => {
 });
 
 test('外观保存失败时显示错误，保留原主题与配置，下一次保存可重试', async () => {
-  let saved = JSON.stringify(settingsDocument());
+  let saved = JSON.stringify(savedSettings);
   const original = saved;
   let fail = true;
   const app = await open('./fixtures/Theme.tsx', {
@@ -133,7 +152,7 @@ test('未知或已移除的风格仅重置风格并保留显示模式', async ()
       ...viewport,
       storage: { 'vadu.config': JSON.stringify(legacy) },
     });
-    expect(status(app)).toMatchObject({ style: 'shadcn', mode: 'dark' });
+    expect(status(app)).toMatchObject({ style: 'apple', mode: 'dark' });
     expect(JSON.parse(app.storage()['vadu.config'])).toEqual(legacy);
   }
 });

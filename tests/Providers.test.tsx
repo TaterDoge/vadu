@@ -664,7 +664,7 @@ test('每次查看服务商只拉取一次，标题右侧一键清理失效默�
   expect(app.shows(`${model} >> text:上游未列出`)).toBe(false);
   expect(app.shows(missing('z-next'))).toBe(false);
   expect(app.spanStyle(`${missing('old')} >> text:模型已失效`).color).toBe(
-    '#e7000bff',
+    '#ff3b30ff',
   );
   const title = app.layout(`${model} >> text:old`)!;
   const status = app.layout(missing('old'))!;
@@ -1465,9 +1465,9 @@ test('筛选后拖拽排序保留隐藏服务商的位置', async () => {
 
 test('服务商深浅配色可读，缩小窗口后列表滚动不影响搜索和新增', async () => {
   const app = await openProviders({ colorScheme: 'light' });
-  expect(app.spanStyle('text:名称').color).toBe('#0a0a0aff');
+  expect(app.spanStyle('text:名称').color).toBe('#000000ff');
   await app.setColorScheme('dark');
-  expect(app.spanStyle('text:名称').color).toBe('#fafafaff');
+  expect(app.spanStyle('text:名称').color).toBe('#ffffffff');
 
   const search = 'label:搜索服务商';
   const add = 'label:新增翻译服务商';

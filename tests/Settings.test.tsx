@@ -595,6 +595,10 @@ for (const [first, second] of [
 for (const platform of ['macos', 'windows', 'linux'] as const) {
   test(`${platform} 两项并发保存不互相覆盖，键表可绑定且无重复`, async () => {
     const apple = platform === 'macos';
+    const appearance = {
+      ...defaultAppearance,
+      style: { macos: 'apple', windows: 'winui', linux: 'shadcn' }[platform],
+    };
     const general = { ...defaultGeneral, onboardingPending: true };
     const app = await open('fixtures/Settings.tsx', {
       platform,
@@ -616,7 +620,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
       settings: {
         ...settings,
         shortcuts: snapshot(settings.shortcuts),
-        appearance: defaultAppearance,
+        appearance,
         updater: config().settings.updater,
         general,
         speechProvider: 'youdao',
@@ -628,6 +632,7 @@ for (const platform of ['macos', 'windows', 'linux'] as const) {
       },
     });
     const saved = config(settings.shortcuts);
+    saved.settings.appearance = appearance;
     saved.settings.general = general;
     expect(JSON.parse(app.storage()['vadu.config'])).toEqual(saved);
     await app.press('id:check-keys');

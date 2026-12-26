@@ -20,7 +20,6 @@ import { openSettings } from '../settings/open';
 import { TranslateInput } from './components/TranslateInput';
 import { TranslateResult } from './components/TranslateResult';
 import { TranslateTopBar } from './components/TranslateTopBar';
-import { TranslationLanguages } from './components/TranslationLanguages';
 import { useTranslateWindowLayout } from './hooks/use-translate-window-layout';
 import { type TranslateWindowStore } from './translate-window-store';
 import {
@@ -94,7 +93,6 @@ export function TranslateWindow(props: {
             </Alert>
           </If>
           <TranslateInput />
-          <TranslationLanguages />
           <View class="gap-2 pb-4" ref={viewport.setResultsRef}>
             <If when={configError()}>
               <Alert variant="destructive" style={{ padding: 4 }}>

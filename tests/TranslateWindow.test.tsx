@@ -47,9 +47,20 @@ test('翻译窗口保留截图分区，原文编辑不触发翻译', async () =>
   await app.waitFor('text:尚未配置翻译服务');
   expect(app.enabled('label:前往设置')).toBe(true);
   expect(app.enabled('label:目标语言')).toBe(true);
-  expect(app.enabled('label:源语言')).toBe(true);
-  expect(app.layout('id:translation-language')?.height).toBe(28);
-  expect(app.layout('id:translation-source-language')?.height).toBe(28);
+  expect(app.shows('label:源语言')).toBe(false);
+  expect(app.shows('id:translation-language-arrow')).toBe(false);
+  const copy = app.layout('label:复制原文')!;
+  const detection = app.layout(
+    'id:translation-source-panel >> id:translation-detection',
+  )!;
+  const target = app.layout(
+    'id:translation-source-panel >> id:translation-language',
+  )!;
+  expect(detection.x).toBeGreaterThan(copy.x + copy.width);
+  expect(target.x).toBeGreaterThan(detection.x + detection.width);
+  expect(target.y).toBe(copy.y);
+  expect(target.height).toBe(copy.height);
+  expect(target.x + target.width).toBeLessThan(app.layout('label:清空原文')!.x);
   expect(app.enabled('label:固定窗口')).toBe(true);
   expect(app.enabled('label:打开设置')).toBe(true);
   expect(app.shows('label:翻译')).toBe(false);
@@ -157,30 +168,33 @@ test('已有译文时切换目标语言会自动重新翻译', async () => {
   expect(messages[0].content).toContain('from English to Japanese');
 });
 
-test('源语言默认自动识别，手动改选后按所选语种决定目标语言', async () => {
+test('原文工具栏只读显示识别进度和结果，清空会取消待识别的文本', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: storageWithChineseSecondTarget(),
-    network: {
-      [completionRoute]: {
-        headers: sseHeaders,
-        body: translationBody('译文'),
-      },
-    },
+    clock: {},
   });
   const input = 'id:translation-source-input';
-
+  const status = 'id:translation-detection';
+  const loading = `${status} >> label:正在识别语言`;
+  expect(app.shows(loading)).toBe(false);
+  await app.paste(input, { text: 'Hello, world!' });
+  expect(app.shows(`${status} >> text:正在识别`)).toBe(true);
+  expect(app.shows(loading)).toBe(true);
+  await app.waitFor(`${status} >> text:识别为英语`);
+  expect(app.shows(loading)).toBe(false);
+  await app.hover(status);
+  await app.wait(300);
+  expect(app.shows('label:搜索语言')).toBe(false);
+  await app.clear(input);
+  await app.paste(input, { text: '12345 !!!' });
+  await app.waitFor(`${status} >> text:未识别语言`);
+  expect(app.shows(loading)).toBe(false);
   await app.type(input, '你好');
-  await app.waitFor('text:自动（简体中文）');
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:英语');
-  expect(app.shows('text:英语')).toBe(true);
-
-  await app.submit(input);
-  await app.waitUntil(() => app.requests().length === 1);
-  const messages = JSON.parse(app.requests()[0].body!).messages;
-  expect(messages[0].content).toContain('from English to Simplified Chinese');
-  await app.waitFor(`${result} >> text:译文`);
+  expect(app.shows(loading)).toBe(true);
+  await app.press('label:清空原文');
+  await app.wait(300);
+  expect(app.shows(`${status} >> text:自动检测`)).toBe(true);
+  expect(app.shows(loading)).toBe(false);
 });
 
 test('延迟识别后会在提交时判断最新原文语种', async () => {
@@ -198,15 +212,15 @@ test('延迟识别后会在提交时判断最新原文语种', async () => {
   const input = 'id:translation-source-input';
 
   await app.type(input, '你好');
-  await app.waitFor('text:自动（简体中文）');
+  await app.waitFor('text:识别为简体中文');
   await app.clear(input);
   await app.paste(input, {
     text: 'Bonjour, je voudrais réserver une table pour deux personnes.',
   });
-  expect(app.shows('text:自动检测')).toBe(true);
+  expect(app.shows('text:正在识别')).toBe(true);
   await app.submit(input);
   await app.waitUntil(() => app.requests().length === 1 && app.enabled(input));
-  expect(app.shows('text:自动（法语）')).toBe(true);
+  expect(app.shows('text:识别为法语')).toBe(true);
   expect(JSON.parse(app.requests()[0].body!).messages[0].content).toContain(
     'from French to English',
   );
@@ -257,7 +271,7 @@ Design architecture. See the Architecture guide (and docs/ARCHITECTURE.md) for h
   expect(app.layout(input)?.height).toBe(224);
   expect(app.value(input)).toBe(paragraph);
   expect(app.layout('id:translation-language')?.clipped).toBe(false);
-  expect(app.layout('id:translation-source-language')?.clipped).toBe(false);
+  expect(app.layout('id:translation-detection')?.clipped).toBe(false);
   expect(app.layout(result)?.clipped).toBe(false);
 
   await app.submit(input);
@@ -603,8 +617,6 @@ test('结果卡片切换模型后只为该卡重新翻译当前原文', async ()
     },
   });
   const input = 'id:translation-source-input';
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:英语');
   await app.press('id:translation-language');
   await app.press('id:translation-language-popover >> text:日语');
   await app.type(input, '初次提交');
@@ -627,7 +639,7 @@ test('结果卡片切换模型后只为该卡重新翻译当前原文', async ()
   expect(request.url).toBe(`${readyProfile.baseUrl}/chat/completions`);
   const { model, messages } = JSON.parse(request.body!);
   expect(model).toBe('model-b');
-  expect(messages[0].content).toContain('from English to Japanese');
+  expect(messages[0].content).toContain('from Simplified Chinese to Japanese');
   expect(messages[1].content).toContain(text);
 });
 
@@ -1030,7 +1042,7 @@ test('有原文时可朗读、完整复制并清空，空白时工具置灰禁�
   }
   const original = ' 第一行\n第二行 ';
   await app.type(input, '第一行\n第二行 ');
-  await app.waitFor('text:自动（简体中文）');
+  await app.waitFor('text:识别为简体中文');
   for (const tool of tools) {
     expect(app.viewStyle(tool)?.opacity).toBe(1);
     expect(app.enabled(tool)).toBe(true);
@@ -1051,7 +1063,7 @@ test('有原文时可朗读、完整复制并清空，空白时工具置灰禁�
   expect(app.value(input)).toBe('a');
 });
 
-test('点击工具栏、译文和语言栏后原文输入框保持焦点', async () => {
+test('点击工具栏、译文和识别状态后原文输入框保持焦点', async () => {
   const translated = '译文';
   const app = await open('./fixtures/TranslationTasks.tsx', {
     ...viewport,
@@ -1068,18 +1080,18 @@ test('点击工具栏、译文和语言栏后原文输入框保持焦点', async
   await app.host.send('open-translate');
   await app.waitFor(result);
   await app.type(input, '原文');
-  await app.waitFor('text:自动（简体中文）');
+  await app.waitFor('text:识别为简体中文');
   await app.press('label:复制原文');
   await app.waitFor('label:已复制原文');
   await app.keyboard.press('a');
   expect(app.value(input)).toBe('原文a');
-  await app.waitFor('text:自动（简体中文）');
+  await app.waitFor('text:识别为简体中文');
 
   await app.press('label:朗读原文');
   await app.waitFor('label:停止朗读原文');
   await app.keyboard.press('b');
   expect(app.value(input)).toBe('原文ab');
-  await app.waitFor('text:自动（简体中文）');
+  await app.waitFor('text:识别为简体中文');
 
   await app.submit(input);
   const copy = `${result} >> label:复制译文`;
@@ -1105,7 +1117,7 @@ test('点击工具栏、译文和语言栏后原文输入框保持焦点', async
   await app.keyboard.press('f');
   expect(app.value(input)).toBe('原文abcdef');
 
-  await app.drag('id:translation-language-arrow', { x: 1, y: 0 });
+  await app.drag('id:translation-detection', { x: 1, y: 0 });
   await app.keyboard.press('g');
   expect(app.value(input)).toBe('原文abcdefg');
 
@@ -1207,7 +1219,7 @@ for (const sample of [
     const input = 'id:translation-source-input';
     const source = '発音する';
     await app.type(input, source);
-    await app.waitFor('text:自动（日语）');
+    await app.waitFor('text:识别为日语');
     expect(opened()).toEqual([]);
     await app.press('label:朗读原文');
     await app.waitFor('label:停止朗读原文');
@@ -1239,13 +1251,12 @@ for (const sample of [
   });
 }
 
-test('语言列表可搜索，朗读服务没有该语言时禁用朗读', async () => {
+test('目标语言列表可搜索，朗读原文只依赖识别到的语种', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     storage: speechStorage('google'),
   });
   const input = 'id:translation-source-input';
-  const source = 'id:translation-source-language';
   const target = 'id:translation-language';
   const search = 'label:搜索语言';
 
@@ -1260,15 +1271,12 @@ test('语言列表可搜索，朗读服务没有该语言时禁用朗读', async
   await app.keyboard.press('enter');
   expect(app.shows(`${target} >> text:阿塞拜疆语`)).toBe(true);
 
-  await app.press(source);
-  await app.type(search, '阿塞拜疆');
-  await app.press(`${source}-popover >> text:阿塞拜疆语`);
-  await app.type(input, 'salam');
+  await app.type(input, '12345 !!!');
+  await app.waitFor('text:未识别语言');
   expect(app.enabled('label:朗读原文')).toBe(false);
-
-  await app.press(source);
-  await app.type(search, '英语');
-  await app.press(`${source}-popover >> text:英语`);
+  await app.clear(input);
+  await app.type(input, 'Hello, world!');
+  await app.waitFor('text:识别为英语');
   expect(app.enabled('label:朗读原文')).toBe(true);
 });
 
@@ -1304,7 +1312,107 @@ test('翻译窗口隐藏后再次唤起回到屏幕居中，可见时重复唤�
   });
 });
 
-test('语言列表打开、切换和收起均不改变浮窗大小或位置', async () => {
+test('悬停目标语言不抢原文焦点，移入列表可选择，移出后自动收起', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    height: 480,
+    clock: {},
+  });
+  const input = 'id:translation-source-input';
+  const trigger = 'id:translation-language';
+  const popup = `${trigger}-popover`;
+  const english = `${popup} >> text:英语`;
+  await app.hover(trigger);
+  await app.wait(60);
+  await app.hover(input);
+  await app.wait(300);
+  expect(app.shows(popup)).toBe(false);
+
+  await app.hover(trigger);
+  await app.waitFor(english);
+  await app.keyboard.press('x');
+  expect(app.value(input)).toBe('x');
+  expect(app.value('label:搜索语言')).toBe('');
+  await app.hover(input);
+  await app.waitUntil(() => !app.shows(popup));
+
+  await app.hover(trigger);
+  await app.waitFor(english);
+  await app.hover(english);
+  await app.wait(500);
+  await app.press(english);
+  await app.waitUntil(() => !app.shows(popup));
+  expect(app.shows(`${trigger} >> text:英语`)).toBe(true);
+  expect(app.requests()).toEqual([]);
+});
+
+test('悬停展开后点击目标语言或搜索框，移出列表仍能搜索', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    clock: {},
+  });
+  const trigger = 'id:translation-language';
+  const search = 'label:搜索语言';
+  for (const action of [trigger, search]) {
+    await app.hover(trigger);
+    await app.waitFor(search);
+    if (action === trigger) await app.press(trigger);
+    else {
+      await app.hover(search);
+      await app.drag(search, { x: 1, y: 0 });
+      await app.type(search, 'a');
+    }
+    await app.hover('id:translation-source-input');
+    await app.wait(500);
+    await app.keyboard.press('x');
+    expect(app.value(search)).toBe(action === trigger ? 'x' : 'ax');
+    expect(app.value('id:translation-source-input')).toBe('');
+    await app.keyboard.press('escape');
+    await app.waitUntil(() => !app.shows(`${trigger}-popover`));
+  }
+});
+
+test('目标语言列表退场期间保持面板高度，回车可立即提交原文', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    clock: {},
+    storage: providerStorageWithKeys(readyProfile),
+    network: {
+      [completionRoute]: { headers: sseHeaders, body: translationBody('译文') },
+    },
+  });
+  const trigger = 'id:translation-language';
+  const popup = `${trigger}-popover`;
+  await app.type('id:translation-source-input', 'Hello, world!');
+  await app.press(trigger);
+  await app.waitFor('label:搜索语言');
+  const height = app.layout(popup)!.height;
+
+  await app.keyboard.press('escape');
+  expect(app.accessibility(trigger)?.expanded).toBe(false);
+  expect(app.layout(popup)?.height).toBe(height);
+  await app.keyboard.press('enter');
+  await app.waitUntil(() => app.requests().length === 1);
+  await app.waitUntil(() => !app.shows(popup));
+});
+
+test('目标语言列表退场时重新打开会清空搜索词并恢复搜索焦点', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    clock: {},
+  });
+  const trigger = 'id:translation-language';
+  const search = 'label:搜索语言';
+  await app.press(trigger);
+  await app.type(search, '日语');
+  await app.keyboard.press('escape');
+  await app.press(trigger);
+  await app.keyboard.press('x');
+  expect(app.value(search)).toBe('x');
+  expect(app.value('id:translation-source-input')).toBe('');
+});
+
+test('目标语言列表打开和收起均不改变浮窗大小或位置', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
     locale: 'zh-Hans-CN',
@@ -1312,7 +1420,6 @@ test('语言列表打开、切换和收起均不改变浮窗大小或位置', as
   });
   await app.host.send('open-translate');
   const trigger = 'id:translation-language';
-  const source = 'id:translation-source-language';
   const popup = `${trigger}-popover`;
   const search = 'label:搜索语言';
   const window = app.window('translate');
@@ -1325,8 +1432,11 @@ test('语言列表打开、切换和收起均不改变浮窗大小或位置', as
   const button = app.layout(trigger)!;
   const panel = app.layout(popup)!;
   expect(panel.x).toBe(button.x);
-  expect(panel.width).toBe(button.width);
-  expect(panel.y + panel.height).toBeLessThan(button.y);
+  expect(panel.width).toBeGreaterThan(button.width);
+  // 原生弹层可延伸到窗口外，按屏幕可用空间在按钮上下择一展开。
+  expect(
+    panel.y + panel.height < button.y || panel.y > button.y + button.height,
+  ).toBe(true);
   expect(app.layout(search)?.clipped).toBe(false);
   await app.keyboard.press('x');
   expect(app.value(search)).toBe('x');
@@ -1341,10 +1451,7 @@ test('语言列表打开、切换和收起均不改变浮窗大小或位置', as
     expanded: false,
   });
 
-  await app.press(source);
-  expect(app.shows(`${source}-popover`)).toBe(true);
   await app.press(trigger);
-  await app.waitUntil(() => !app.shows(`${source}-popover`));
   expect(app.shows(popup)).toBe(true);
   expect(window.state()?.bounds).toEqual(bounds);
   await app.press('label:固定窗口');
@@ -1353,7 +1460,7 @@ test('语言列表打开、切换和收起均不改变浮窗大小或位置', as
 });
 
 // 弹层在原生 panel 里打开：nsh 修复前 headless 通过、macOS 原生需要点一下才能输入。
-test('语言选择框打开即可输入，无需先点击', async () => {
+test('点击目标语言即可输入搜索词', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
     host: {},
@@ -1361,20 +1468,16 @@ test('语言选择框打开即可输入，无需先点击', async () => {
   const search = 'label:搜索语言';
   await app.host.send('open-translate');
   await app.waitUntil(() => app.window('translate').state()?.focused === true);
-  for (const trigger of [
-    'id:translation-source-language',
-    'id:translation-language',
-  ]) {
-    await app.press(trigger);
-    await app.waitFor(search);
-    await app.keyboard.press('x');
-    expect(app.value(search)).toBe('x');
-    await app.keyboard.press('escape');
-    await app.waitUntil(() => !app.shows(search));
-  }
+  const trigger = 'id:translation-language';
+  await app.press(trigger);
+  await app.waitFor(search);
+  await app.keyboard.press('x');
+  expect(app.value(search)).toBe('x');
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows(search));
 });
 
-test('语言选择框打开后点击原文收起列表，浮窗保持聚焦并继续输入', async () => {
+test('目标语言列表打开后点击原文收起列表，浮窗保持聚焦并继续输入', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
     host: {},
@@ -1384,25 +1487,22 @@ test('语言选择框打开后点击原文收起列表，浮窗保持聚焦并�
   const search = 'label:搜索语言';
   await app.host.send('open-translate');
   await app.waitUntil(() => window.state()?.focused === true);
-  for (const trigger of [
-    'id:translation-source-language',
-    'id:translation-language',
-  ]) {
-    await app.press(trigger);
-    await app.waitFor(search);
-    await app.keyboard.press('a');
-    expect(app.value(search)).toBe('a');
-    await app.press(input);
-    await app.waitUntil(() => !app.shows(search));
-    await app.wait(250);
-    expect(window.state()).toMatchObject({ visible: true, focused: true });
-    const before = app.value(input);
-    await app.keyboard.press('x');
-    expect(app.value(input)).toBe(before + 'x');
-  }
+  const trigger = 'id:translation-language';
+  await app.press(trigger);
+  await app.waitFor(search);
+  await app.keyboard.press('a');
+  expect(app.value(search)).toBe('a');
+  // 列表向上展开时会遮住原文中央，点击左侧仍露出的编辑区。
+  await app.press(input, { position: { x: 16, y: 16 } });
+  await app.waitUntil(() => !app.shows(search));
+  await app.wait(250);
+  expect(window.state()).toMatchObject({ visible: true, focused: true });
+  const before = app.value(input);
+  await app.keyboard.press('x');
+  expect(app.value(input)).toBe(before + 'x');
 });
 
-test('语言选择框搜索期间浮窗保持显示', async () => {
+test('搜索目标语言期间浮窗保持显示', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
     locale: 'zh-Hans-CN',
@@ -1413,22 +1513,18 @@ test('语言选择框搜索期间浮窗保持显示', async () => {
 
   await app.host.send('open-translate');
   await app.waitUntil(() => app.window('translate').state()?.focused === true);
-  for (const trigger of [
-    'id:translation-source-language',
-    'id:translation-language',
-  ]) {
-    const popup = `${trigger}-popover`;
-    await app.press(trigger);
-    await app.waitFor(search);
-    await app.type(search, '阿塞拜疆');
-    await app.wait(250);
-    expect(window.state()?.visible).toBe(true);
-    expect(app.shows(popup)).toBe(true);
-    expect(app.value(search)).toBe('阿塞拜疆');
-    expect(app.shows(`${popup} >> text:阿塞拜疆语`)).toBe(true);
-    await app.keyboard.press('escape');
-    await app.waitUntil(() => !app.shows(popup));
-  }
+  const trigger = 'id:translation-language';
+  const popup = `${trigger}-popover`;
+  await app.press(trigger);
+  await app.waitFor(search);
+  await app.type(search, '阿塞拜疆');
+  await app.wait(250);
+  expect(window.state()?.visible).toBe(true);
+  expect(app.shows(popup)).toBe(true);
+  expect(app.value(search)).toBe('阿塞拜疆');
+  expect(app.shows(`${popup} >> text:阿塞拜疆语`)).toBe(true);
+  await app.keyboard.press('escape');
+  await app.waitUntil(() => !app.shows(popup));
 });
 
 test('窗口空间不足时语言列表缩短，仍可滚动', async () => {
@@ -1443,17 +1539,17 @@ test('窗口空间不足时语言列表缩短，仍可滚动', async () => {
   expect(panel.y + panel.height).toBeLessThan(app.layout(trigger)!.y);
   expect(app.layout('label:搜索语言')?.clipped).toBe(false);
   const list = 'label:目标语言列表';
-  const target = `${popup} >> text:阿布哈西亚语`;
+  const target = `${popup} >> text:英语`;
   const item = app.layout(target)!;
   expect(item.clipped).toBe(true);
-  await app.scroll(list, item.y - app.layout(list)!.y - item.height);
+  await app.scroll(list, item.y - app.layout(list)!.y);
   expect(app.layout(target)?.clipped).toBe(false);
 
   await app.setViewport(560, 600);
   const button = app.layout(trigger)!;
   const resized = app.layout(popup)!;
   expect(resized.y).toBeGreaterThan(button.y + button.height);
-  expect(resized.width).toBe(button.width);
+  expect(resized.width).toBe(panel.width);
   expect(resized.height).toBeGreaterThan(panel.height);
   expect(resized.height).toBeLessThanOrEqual(280);
 });
@@ -1469,9 +1565,8 @@ test('有道朗读单词和长句，按 600 字符分段', async () => {
       .filter((call) => call.command === 'open')
       .map((call) => new URL(call.src).searchParams.get('word'));
 
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:英语');
-  await app.type(input, 'hello');
+  await app.type(input, 'Hello, world!');
+  await app.waitFor('text:识别为英语');
   await app.press(read);
   await app.waitUntil(() => opened().length === 1);
   const url = new URL(app.audio().find((call) => call.command === 'open')!.src);
@@ -1486,9 +1581,10 @@ test('有道朗读单词和长句，按 600 字符分段', async () => {
 
   await app.clear(input);
   await app.type(input, 'a'.repeat(601));
+  await app.waitUntil(() => app.enabled(read));
   await app.press(read);
   await app.waitUntil(() => opened().length === 2);
-  expect(opened()).toEqual(['hello', 'a'.repeat(600)]);
+  expect(opened()).toEqual(['Hello, world!', 'a'.repeat(600)]);
   await app.endAudio();
   await app.waitUntil(() => opened().length === 3);
   expect(opened().at(-1)).toBe('a');
@@ -1573,9 +1669,8 @@ test('停止 Bing 朗读会中止会话请求，迟到响应不会发起合成',
     storage: speechStorage('bing'),
     network: { [bingPage]: { ...bingSession, delay: 200 } },
   });
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:英语');
-  await app.type('id:translation-source-input', 'hello');
+  await app.type('id:translation-source-input', 'Hello, world!');
+  await app.waitFor('text:识别为英语');
   await app.press('label:朗读原文');
   await app.waitUntil(() =>
     app.requests().some((request) => request.url === bingPage),
@@ -1638,14 +1733,14 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
     storage: providerStorage(readyProfile),
   });
 
-  expect(app.spanStyle('text:英语').color).toBe('#101319ff');
+  expect(app.spanStyle('text:英语').color).toBe('#457f00ff');
   const disclosure = 'id:translation-result-ready >> label:本轮服务翻译内容';
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
   await app.press(disclosure);
   expect(app.spanStyle('text:翻译结果').color).toBe('#5f636aff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#f3f4f7ff');
   await app.setColorScheme('dark');
-  expect(app.spanStyle('text:英语').color).toBe('#eeeff1ff');
+  expect(app.spanStyle('text:英语').color).toBe('#c4ec6aff');
   expect(app.spanStyle('text:翻译结果').color).toBe('#9a9ea5ff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#33353bff');
 });

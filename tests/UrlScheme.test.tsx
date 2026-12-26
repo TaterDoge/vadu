@@ -122,8 +122,6 @@ test('无效链接忽略，未登记的目标语种沿用通用设置', async ()
   expect(messages[0].content).toContain('from English to Simplified Chinese');
   expect(app.value(sourceInput)).toBe(nextText);
 
-  await app.press('id:translation-source-language');
-  await app.press('id:translation-source-language-popover >> text:日语');
   await app.press('id:translation-language');
   await app.press('id:translation-language-popover >> text:日语');
   await app.waitUntil(() => app.requests().length === 2);

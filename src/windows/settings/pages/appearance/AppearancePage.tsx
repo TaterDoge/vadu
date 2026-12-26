@@ -1,16 +1,12 @@
 import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { buttonLabel, buttonLook } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+  RadioGroup,
+  RadioGroupItem,
+  RadioRing,
+} from '@/components/ui/radio-group';
+import { rounded, shape } from '@/lib/ui/theme';
 
 import { Settings } from '../../../../feature/settings';
 import {
@@ -24,6 +20,7 @@ import {
   themePreferences,
 } from '../../../../feature/settings/appearance/theme';
 import { useSettingsPage } from '../../hooks/use-settings-page';
+import { ThemePreview } from './ThemePreview';
 
 export function AppearancePage() {
   const { ready, error, run } = useSettingsPage();
@@ -129,7 +126,11 @@ export function AppearancePage() {
             const option = themeStyles.find((item) => item.value === value);
             if (option) save({ style: option.value });
           }}
-          class="flex-row flex-wrap gap-2"
+          class="gap-3"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          }}
         >
           <Each of={themeStyles}>
             {(option) => (
@@ -140,51 +141,41 @@ export function AppearancePage() {
                 value={option().value}
                 variant="tile"
                 indicator={false}
-                style={{ minWidth: 128, flexBasis: '30%', flexGrow: 1 }}
+                accessibilityDescription={option().description}
+                style={{
+                  ...rounded(shape.container),
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 0,
+                  padding: 0,
+                  paddingTop: 0,
+                  overflow: 'hidden',
+                }}
               >
-                {option().label}
+                <ThemePreview preset={option().value} />
+                <View class="gap-1.5 border-t border-border p-3">
+                  <View class="flex-row items-center gap-1.5">
+                    <View class="flex-1 flex-row flex-wrap items-center gap-1.5">
+                      <Text class="text-sm font-semibold text-foreground">
+                        {option().label}
+                      </Text>
+                      <Text class="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">
+                        {option().variant}
+                      </Text>
+                    </View>
+                    <RadioRing
+                      on={themePreferences().style === option().value}
+                    />
+                  </View>
+                  <Text class="text-xs text-muted-foreground">
+                    {option().description}
+                  </Text>
+                </View>
               </RadioGroupItem>
             )}
           </Each>
         </RadioGroup>
       </View>
-      <Card>
-        <CardHeader>
-          <CardTitle testID="theme-preview-title" style={{ fontSize: 20 }}>
-            Aa 0123456789 · 你好
-          </CardTitle>
-          <CardDescription>控件与快捷键预览</CardDescription>
-        </CardHeader>
-        <CardContent
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-          }}
-        >
-          <View
-            class={buttonLook('default').class}
-            style={buttonLook('default').style}
-          >
-            <Text
-              testID="theme-preview-primary"
-              style={[buttonLabel(), { fontSize: 14 }]}
-            >
-              强调色预览
-            </Text>
-          </View>
-          <KbdGroup
-            accessible
-            accessibilityLabel="快捷键符号预览 Command Option Control Shift K"
-          >
-            <Kbd>⌘</Kbd>
-            <Kbd>⌥</Kbd>
-            <Kbd>⌃</Kbd>
-            <Kbd>⇧</Kbd>
-            <Kbd>K</Kbd>
-          </KbdGroup>
-        </CardContent>
-      </Card>
     </View>
   );
 }

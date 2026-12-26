@@ -5,6 +5,7 @@ import {
   type AppTheme,
   defineTheme,
   isDark,
+  type Mode,
   selectTheme,
 } from '@/lib/ui/theme';
 import apple from '@/themes/apple';
@@ -15,7 +16,7 @@ import { currentSettings } from '../store';
 import { type AppearanceSettings, defaultAppearance } from './config';
 import { accentPalettes, amberForeground } from './palette';
 
-/** 所选风格的主题；导出给测试读取风格自身的主色。 */
+/** 各风格的原始色板与形状，预览时无需切换全局主题。 */
 export const themes = {
   shadcn,
   apple,
@@ -27,15 +28,15 @@ type CustomAccent = Exclude<AppearanceSettings['accent'], 'neutral'>;
 export const themePreferences = () =>
   currentSettings()?.appearance ?? defaultAppearance;
 
-/** 主题色列表上的色样：默认色显示所选风格自己的主色，其余显示对应的强调色。 */
+/** 主题色选项跟随当前模式，风格预览分别指定浅色和深色。 */
 export function accentSwatch(
   accent: AppearanceSettings['accent'],
   style: AppearanceSettings['style'],
+  scheme: Mode = isDark() ? 'dark' : 'light',
 ): string {
-  if (accent === 'neutral') {
-    return themes[style].theme.cssVars[isDark() ? 'dark' : 'light'].primary;
-  }
-  return accentPalettes[isDark() ? 'dark' : 'light'][accent];
+  return accent === 'neutral'
+    ? themes[style].theme.cssVars[scheme].primary
+    : accentPalettes[scheme][accent];
 }
 
 export function setupTheme() {
@@ -54,7 +55,7 @@ export function setupTheme() {
   });
 }
 
-function accentPalette(accent: CustomAccent, scheme: 'light' | 'dark') {
+function accentPalette(accent: CustomAccent, scheme: Mode) {
   const palette = accentPalettes[scheme];
   return {
     primary: palette[accent],

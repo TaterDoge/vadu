@@ -167,11 +167,11 @@ test('主题默认跟随系统，手动选择优先，切回系统后继续响�
     accent: 'neutral',
     style: 'shadcn',
   });
-  expect(app.spanStyle('text:Aa 0123456789 · 你好').color).toBe('#fafafaff');
+  expect(app.spanStyle('text:界面风格').color).toBe('#fafafaff');
 
   await app.setColorScheme('light');
   expect(status(app).scheme).toBe('light');
-  expect(app.spanStyle('text:Aa 0123456789 · 你好').color).toBe('#0a0a0aff');
+  expect(app.spanStyle('text:界面风格').color).toBe('#0a0a0aff');
   await app.press('id:appearance-dark');
   await app.setColorScheme('dark');
   await app.setColorScheme('light');
@@ -215,7 +215,7 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       expect(app.viewStyle('id:accent-swatch-' + accent)?.backgroundColor).toBe(
         selected[accent],
       );
-      expect(app.spanStyle('text:强调色预览').color).toBe(
+      expect(selected.primaryForeground).toBe(
         accent === 'amber' || scheme === 'dark' ? '#0a0a0aff' : '#fafafaff',
       );
     }
@@ -230,6 +230,35 @@ test('切换强调色时深浅前景可读，焦点保持预设光环，恢复�
       preset.neutral,
     );
   }
+});
+
+test('每张风格卡同时预览浅色和深色，主题色同步更新并可恢复各自的默认色', async () => {
+  const app = await open('./fixtures/Theme.tsx', viewport);
+  await app.press('id:settings-appearance');
+  expect(app.count('text:控件与快捷键预览')).toBe(0);
+  const samples = () =>
+    themes.map(({ id }) => ({
+      light: app.viewStyle(`id:style-${id}-light-primary`)?.backgroundColor,
+      dark: app.viewStyle(`id:style-${id}-dark-primary`)?.backgroundColor,
+    }));
+  const defaults = samples();
+  await app.setColorScheme('dark');
+  expect(samples()).toEqual(defaults);
+  const dark = status(app).violet;
+  await app.press('id:accent-violet');
+  await app.setColorScheme('light');
+  const light = status(app).violet;
+  expect(samples()).toEqual(themes.map(() => ({ light, dark })));
+  await app.press('id:accent-neutral');
+  expect(samples()).toEqual(defaults);
+  expect(status(app).style).toBe('shadcn');
+
+  await app.press('id:style-apple-dark-primary');
+  expect(status(app)).toMatchObject({
+    style: 'apple',
+    mode: 'system',
+    scheme: 'light',
+  });
 });
 
 test('WinUI 空原文时清空按钮与复制按钮使用相同的禁用透明度', async () => {
@@ -252,8 +281,13 @@ test('各套风格随浅深显示模式切换，应用各自的主色、圆角�
     const palettes = new Set<string>();
     for (const { id, label, radius, glass } of themes) {
       expect(app.shows('label:' + label)).toBe(true);
+      const sample = `id:style-${id}-${scheme}`;
+      const background = app.viewStyle(sample)?.backgroundColor;
+      const primary = app.viewStyle(`${sample}-primary`)?.backgroundColor;
       await app.press('id:style-' + id);
       const selected = status(app);
+      expect(background).toBe(selected.background);
+      expect(primary).toBe(selected.primary);
       expect(selected).toMatchObject({
         style: id,
         theme: id,
@@ -304,8 +338,19 @@ test('界面风格在窄窗自动换列并支持方向键', async () => {
     new Set(themes.map(({ id }) => app.layout('id:style-' + id)!.y)).size;
   expect(rows()).toBe(Math.ceil(themes.length / 3));
 
+  await app.setViewport(768, 760);
+  expect(rows()).toBe(2);
+  expect(app.layout('id:style-shadcn')!.width).toBe(
+    app.layout('id:style-apple')!.width,
+  );
+
   await app.setViewport(320, 520);
   expect(rows()).toBe(themes.length);
+  const light = app.layout('id:style-apple-light')!;
+  const dark = app.layout('id:style-apple-dark')!;
+  expect(light.y).toBe(dark.y);
+  expect(light.x + light.width).toBe(dark.x);
+  expect(Math.abs(light.width - dark.width)).toBeLessThanOrEqual(1);
   // 越过侧栏剩余项目、折叠按钮、显示模式和主题色。
   for (let index = 0; index < 7; index++) await app.keyboard.press('tab');
   await app.keyboard.press('right');

@@ -1,5 +1,4 @@
 export const defaultAppearance = {
-  toastPosition: 'top-center',
   mode: 'system',
   accent: 'neutral',
   style: 'apple',

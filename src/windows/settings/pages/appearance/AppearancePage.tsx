@@ -1,4 +1,3 @@
-import { Check } from 'lucide';
 import { Text, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -12,9 +11,6 @@ import {
 } from '@/components/ui/card';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { toast } from '@/components/ui/toast';
-import { Icon } from '@/lib/ui/icons';
-import { colors } from '@/lib/ui/theme';
 
 import { Settings } from '../../../../feature/settings';
 import {
@@ -22,7 +18,6 @@ import {
   appearances,
   type AppearanceSettings,
   themeStyles,
-  toastPositions,
 } from '../../../../feature/settings/appearance/config';
 import {
   accentSwatch,
@@ -148,69 +143,6 @@ export function AppearancePage() {
                 style={{ minWidth: 128, flexBasis: '30%', flexGrow: 1 }}
               >
                 {option().label}
-              </RadioGroupItem>
-            )}
-          </Each>
-        </RadioGroup>
-      </View>
-      <View class="flex-row items-center justify-between gap-3">
-        <View class="flex-1 gap-1">
-          <Text class="text-sm font-semibold text-foreground">通知位置</Text>
-          <Text class="text-xs text-muted-foreground">
-            {'显示在配置页' +
-              toastPositions.find(
-                (item) => item.value === themePreferences().toastPosition,
-              )!.label}
-          </Text>
-        </View>
-        <RadioGroup
-          accessibilityLabel="通知位置"
-          value={themePreferences().toastPosition}
-          onValueChange={async (value) => {
-            const option = toastPositions.find((item) => item.value === value);
-            if (!option) return;
-            if (
-              await run(() =>
-                Settings.setAppearance({ toastPosition: option.value }),
-              )
-            ) {
-              toast.success('通知将显示在这里', {
-                id: 'position-preview',
-                testID: 'position-preview',
-                duration: 1800,
-              });
-            }
-          }}
-          class="flex-row flex-wrap rounded-xl border border-border bg-muted"
-          style={{ width: 134, padding: 6, columnGap: 6, rowGap: 24 }}
-        >
-          <Each of={toastPositions}>
-            {(option) => (
-              <RadioGroupItem
-                testID={'toast-' + option().value}
-                accessibilityLabel={option().label}
-                disabled={!ready()}
-                value={option().value}
-                indicator={false}
-                style={{
-                  width: 36,
-                  height: 20,
-                  borderRadius: 10,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  backgroundColor:
-                    themePreferences().toastPosition === option().value
-                      ? colors.primary
-                      : colors.border,
-                }}
-              >
-                <If when={themePreferences().toastPosition === option().value}>
-                  <Icon
-                    icon={Check}
-                    size={14}
-                    tint={colors.primaryForeground}
-                  />
-                </If>
               </RadioGroupItem>
             )}
           </Each>

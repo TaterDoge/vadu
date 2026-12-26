@@ -7,8 +7,7 @@ import {
 } from 'nsh/desktop';
 import { type FrozenDisplay } from 'vadu-ocr';
 
-import { Check, Icon } from '@/lib/ui/icons';
-import { colors } from '@/lib/ui/theme';
+import { KubaiIcon } from '@/src/components/KubaiIcon';
 
 import {
   type createSelection,
@@ -189,7 +188,7 @@ function OcrCaptureCompletion() {
       class="flex-1 items-center justify-center rounded-md border border-border bg-background"
       style={{ pointerEvents: 'none' }}
     >
-      <Icon icon={Check} size={16} tint={colors.success} />
+      <KubaiIcon name="check" size={16} />
     </View>
   );
 }

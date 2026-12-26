@@ -168,7 +168,7 @@ test('登记名称、双色与线性资源以及运动层保持一致', () => {
   for (const name of Object.keys(KUBAI_SPECS) as KubaiIconName[]) {
     const spec = iconSpec(name);
     expect(spec.data.name).toBe(name);
-    const line = name === 'plus' || name === 'arrow-right';
+    const line = ['plus', 'arrow-right', 'check'].includes(name);
     expect(spec.data.style).toBe(line ? 'line' : 'duotone');
     const svg = decodeURIComponent(
       kubaiIconSource(

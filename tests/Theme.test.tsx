@@ -46,11 +46,9 @@ test('外观保存后重开，在进入外观页前应用已保存的主题', as
   await app.press('id:appearance-dark');
   await app.press('id:accent-blue');
   await app.press('id:style-apple');
-  await app.press('id:toast-bottom-left');
   expect(app.texts().includes('图标风格')).toBe(false);
   const storage = app.storage();
   const appearance = {
-    toastPosition: 'bottom-left',
     mode: 'dark',
     accent: 'blue',
     style: 'apple',

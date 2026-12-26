@@ -329,7 +329,7 @@ test('矮窗口可滚动侧栏，调整尺寸保留分类', async () => {
   expect(app.count('label:备份恢复')).toBe(2);
 });
 
-test('通知位置跟随配置页和侧栏', async () => {
+test('通知始终在设置内容区顶部居中，随侧栏和窗口宽度调整', async () => {
   const app = await open('./tests/fixtures/SettingsApp.tsx', {
     width: 960,
     height: 800,
@@ -337,30 +337,20 @@ test('通知位置跟随配置页和侧栏', async () => {
     storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
   });
   await reopenSettings(app);
-  await app.press('id:settings-appearance');
-  const checkPosition = (edge: string, align: string) => {
+  await app.press('id:settings-shortcuts');
+  await app.press('label:重置唤起翻译浮窗快捷键');
+  await app.waitFor('id:shortcut-toast');
+  const checkPosition = () => {
     const page = app.layout('id:settings-content')!;
-    const toast = app.layout('id:position-preview')!;
+    const toast = app.layout('id:shortcut-toast')!;
     const space = page.width - toast.width;
-    expect(toast.x - page.x).toBe(
-      align === 'left' ? 16 : align === 'center' ? space / 2 : space - 16,
-    );
-    expect(toast.y - page.y).toBe(
-      edge === 'top' ? 16 : page.height - toast.height - 16,
-    );
+    expect(toast.x - page.x).toBe(space / 2);
+    expect(toast.y - page.y).toBe(8);
     expect(space).toBeGreaterThanOrEqual(32);
   };
-  for (const edge of ['bottom', 'top']) {
-    for (const align of ['left', 'center', 'right']) {
-      const value = edge + '-' + align;
-      await app.press('id:toast-' + value);
-      await app.waitFor('id:position-preview');
-      checkPosition(edge, align);
-    }
-  }
-  await app.press('id:toast-top-center');
+  checkPosition();
   await app.press('label:折叠侧栏');
-  checkPosition('top', 'center');
+  checkPosition();
   await app.setViewport(420, 800);
-  checkPosition('top', 'center');
+  checkPosition();
 });

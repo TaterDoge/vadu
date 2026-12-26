@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
   View,
+  type ViewStyle,
 } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
@@ -18,8 +19,6 @@ import { Toaster } from '@/components/ui/toast';
 import { rounded, shape } from '@/lib/ui/theme';
 
 import { checkOnSettingsFocus } from '../../app/updater';
-import { toastPositions } from '../../feature/settings/appearance/config';
-import { themePreferences } from '../../feature/settings/appearance/theme';
 import { onboardingPending } from './first-launch';
 import { Onboarding } from './Onboarding';
 import { aboutRequested } from './open';
@@ -137,16 +136,21 @@ export function SettingsWindow() {
         nav.replace(settingsPages.find((page) => page.id === 'about')!);
     });
   });
-  const position = computed(() =>
-    toastPositions.find(
-      (item) => item.value === themePreferences().toastPosition,
-    )!,
-  );
-  // Overlay 固定在窗口上，额外留出侧栏和内容卡片外边距。
+  // 通知浮层相对窗口定位，按内容卡片的范围居中。引导页占满整个窗口。
   const bounds = signal<Bounds | null>(null);
-  const contentWidth = () => bounds()?.size.width ?? 0;
-  const left = () => (showOnboarding() ? 0 : (bounds()?.origin.x ?? 0));
-  const gutter = () => (showOnboarding() ? 0 : (bounds()?.origin.y ?? 0));
+  const toastStyle = computed<ViewStyle>(() => {
+    const content = showOnboarding() ? null : bounds();
+    const gutter = content?.origin.y ?? 0;
+    return {
+      marginLeft: content?.origin.x ?? 0,
+      marginRight: gutter,
+      // 设置窗口没有系统按钮，抵消标题栏预留，并把默认的 16 点上间距减至 8 点。
+      marginTop: gutter - window.titleBar().height - 8,
+      maxWidth: content?.size.width
+        ? Math.max(0, content.size.width - 32)
+        : '100%',
+    };
+  });
   const exitOnboarding = () => {
     dismissed.set(true);
     previewing.set(false);
@@ -217,19 +221,7 @@ export function SettingsWindow() {
       >
         <Onboarding preview={previewing()} onExit={exitOnboarding} />
       </If>
-      <Toaster
-        side={position().side}
-        align={position().align}
-        style={{
-          marginLeft: left(),
-          marginRight: gutter(),
-          marginVertical: gutter(),
-          maxWidth:
-            showOnboarding() || !contentWidth()
-              ? '100%'
-              : Math.max(0, contentWidth() - 32),
-        }}
-      />
+      <Toaster side="start" align="center" style={toastStyle()} />
       <WindowResizeEdges />
     </View>
   );

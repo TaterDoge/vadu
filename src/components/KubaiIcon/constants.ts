@@ -39,6 +39,7 @@ import Trash from 'kubai-icons/duotone/icons/trash';
 import TriangleAlert from 'kubai-icons/duotone/icons/triangle-alert';
 import Volume from 'kubai-icons/duotone/icons/volume-1';
 import ArrowRightLine from 'kubai-icons/line/icons/arrow-right';
+import CheckLine from 'kubai-icons/line/icons/check';
 import PlusLine from 'kubai-icons/line/icons/plus';
 import type { KubaiIconData } from 'kubai-icons/runtime';
 
@@ -51,6 +52,7 @@ export const KUBAI_SPECS = {
   appearance: { data: Appearance, hue: 'primary' },
   'arrow-right': { data: ArrowRightLine, hue: 'foreground' },
   'book-text': { data: BookText, hue: 'primary' },
+  check: { data: CheckLine, hue: 'success' },
   'circle-arrow-up': { data: CircleArrowUp, hue: 'primary' },
   'circle-alert': { data: CircleAlert, hue: 'primary' },
   'circle-check': { data: CircleCheck, hue: 'success' },

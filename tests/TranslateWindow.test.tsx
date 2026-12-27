@@ -496,6 +496,70 @@ for (const multiple of [false, true]) {
   });
 }
 
+test('手动折叠时浮窗随结果卡逐帧缩小，中途可反向展开', async () => {
+  const text = '第一行\n第二行\n第三行\n第四行';
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    platform: 'macos',
+    host: {},
+    clock: {},
+    reducedMotion: false,
+    storage: providerStorageWithKeys(readyProfile),
+    network: {
+      [completionRoute]: {
+        headers: sseHeaders,
+        body: translationBody(text),
+      },
+    },
+  });
+  const window = app.window('translate');
+  const height = () => window.state()!.contentBounds.size.height;
+  const cardHeight = () => app.layout(result)!.height;
+  const trigger = `${result} >> label:本轮服务翻译内容`;
+  const input = 'id:translation-source-input';
+  await app.host.send('open-translate');
+  await app.waitFor(trigger);
+  await app.type(input, '示例');
+  const closed = height();
+  await app.submit(input);
+  await app.waitFor(`${result} >> text:${text}`);
+  await app.waitUntil(() => app.enabled(input));
+  const expanded = height();
+  const rest = expanded - cardHeight();
+  // 原生窗口高度向上取整，布局按像素对齐，两者最多相差 1 点。
+  const expectInSync = () =>
+    expect(Math.abs(height() - cardHeight() - rest)).toBeLessThanOrEqual(1);
+  expect(expanded).toBeGreaterThan(closed);
+
+  // 暂停测试时钟，避免 press 自动等到动画结束，漏掉窗口先跳到终点的回归。
+  const clock = app.clock!;
+  clock.pause();
+  await app.press(trigger);
+  expect(app.accessibility(trigger)?.expanded).toBe(false);
+  await clock.runFor(50);
+  const first = height();
+  expect(first).toBeLessThan(expanded);
+  expectInSync();
+  await clock.runFor(50);
+  const second = height();
+  expect(second).toBeLessThan(first);
+  expect(second).toBeGreaterThan(closed);
+  expectInSync();
+
+  await app.press(trigger);
+  expect(app.accessibility(trigger)?.expanded).toBe(true);
+  await clock.runFor(50);
+  expect(height()).toBeGreaterThan(second);
+  expect(height()).toBeLessThan(expanded);
+  await clock.runFor(300);
+  expect(height()).toBe(expanded);
+  expect(app.shows(`${result} >> text:${text}`)).toBe(true);
+  await app.press(trigger);
+  await clock.runFor(300);
+  expect(height()).toBe(closed);
+  expect(app.shows(`${result} >> label:复制译文`)).toBe(false);
+  expect(app.requests()).toHaveLength(1);
+});
+
 test('并行翻译、折叠及复制互不串卡，重新展开可查看译文', async () => {
   const other = provider('other', '第二个服务', {
     baseUrl: 'https://second.example.com/v1',

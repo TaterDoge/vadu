@@ -80,7 +80,7 @@ export function TranslateWindow(props: {
             flexShrink: 1,
             maxHeight: layout.screenContentHeight(),
           }}
-          contentClass="gap-2 px-2"
+          contentClass="gap-2 px-2 pb-2"
         >
           <If when={props.store.pointerPermissionMissing() && !recognizing()}>
             <Alert
@@ -93,7 +93,7 @@ export function TranslateWindow(props: {
             </Alert>
           </If>
           <TranslateInput />
-          <View class="gap-2 pb-4" ref={viewport.setResultsRef}>
+          <View class="gap-2" ref={viewport.setResultsRef}>
             <If when={configError()}>
               <Alert variant="destructive" style={{ padding: 4 }}>
                 <AlertDescription>{configError()}</AlertDescription>

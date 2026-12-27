@@ -80,6 +80,47 @@ test('翻译窗口首次唤起即把键盘输入交给原文输入', async () =>
   expect(app.value('id:translation-source-input')).toBe('a');
 });
 
+test('浮窗 Command + C 优先复制选区，否则复制第一个翻译源的译文', async () => {
+  const first = provider('first', '第一服务');
+  const second = provider('second', '第二服务', {
+    baseUrl: 'https://second.example.com/v1',
+  });
+  const app = await openWindows({
+    storage: providerStorageWithKeys(first, second),
+    clock: {},
+    clipboard: '已有内容',
+    network: {
+      [`POST ${first.baseUrl}/chat/completions`]: {
+        headers: { 'content-type': 'text/event-stream' },
+        body: translationBody('第一译文'),
+      },
+      [`POST ${second.baseUrl}/chat/completions`]: {
+        headers: { 'content-type': 'text/event-stream' },
+        body: translationBody('第二译文'),
+      },
+    },
+  });
+  await app.host.send('open-translate');
+  const input = 'id:translation-source-input';
+  await app.type(input, '测试原文');
+  await app.keyboard.press('cmd+c');
+  expect(app.clipboard()).toBe('已有内容');
+  expect(app.shows('text:复制成功')).toBe(false);
+  await app.submit(input);
+  await app.waitFor('text:第一译文');
+  await app.waitFor('text:第二译文');
+  await app.keyboard.press('cmd+c');
+  expect(app.clipboard()).toBe('第一译文');
+  await app.waitFor('text:复制成功');
+  await app.press(input);
+  await app.keyboard.press('cmd+a');
+  await app.keyboard.press('cmd+c');
+  expect(app.clipboard()).toBe('测试原文');
+  expect(app.count('text:复制成功')).toBe(1);
+  await app.wait(2500);
+  expect(app.shows('text:复制成功')).toBe(false);
+});
+
 test('浮窗可用 Tab 到达并激活主要控件', async () => {
   const app = await openWindows({
     clock: {},

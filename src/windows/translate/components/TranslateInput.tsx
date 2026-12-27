@@ -24,6 +24,9 @@ export function TranslateInput() {
         focusStyle={{ borderColor: 'transparent', outlineWidth: 0 }}
         ref={input.setRef}
         onPress={input.focus}
+        onSelectionChange={({ start, end }) =>
+          translation.selectText('source', input.source().slice(start, end))
+        }
         value={input.source()}
         onValueChange={(value) => input.change(value)}
         submitBehavior="submit"

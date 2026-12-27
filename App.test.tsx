@@ -137,7 +137,12 @@ test('快捷键分类挂载独立页面，切换后不残留内容', async () =>
   expect(app.shows('id:settings-shortcuts-page')).toBe(true);
   expect(app.shows('text:全局快捷键')).toBe(true);
   expect(app.shows('text:局内快捷键')).toBe(true);
-  for (const id of ['toggle-translate', 'open-settings', 'pin-translate']) {
+  for (const id of [
+    'toggle-translate',
+    'open-settings',
+    'pin-translate',
+    'copy-translation',
+  ]) {
     expect(app.count(`id:shortcut-${id}`)).toBe(1);
     const selector = `id:shortcut-${id}-enabled`;
     expect(app.accessibility(selector)).toMatchObject({
@@ -149,6 +154,7 @@ test('快捷键分类挂载独立页面，切换后不残留内容', async () =>
     ['toggle-translate', ['点击录入']],
     ['open-settings', ['⌘', ',']],
     ['pin-translate', ['⌘', 'P']],
+    ['copy-translation', ['⌘', 'C']],
   ] as const) {
     expect(app.enabled(`id:shortcut-${id}-input`)).toBe(
       id === 'toggle-translate',

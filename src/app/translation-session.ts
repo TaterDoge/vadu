@@ -227,6 +227,7 @@ export function createTranslationSession(
     classifying: () => waiting() !== null,
     pending: () => waiting() !== null || requestId() !== null,
     result,
+    copyText: () => (dictionary() ? (entry()?.translation ?? '') : result()),
     sentence,
     showAnalysis,
     analyze,

@@ -1,12 +1,15 @@
 import {
   batch,
   cleanup,
+  Clipboard,
   context,
   effect,
   type InputRef,
   signal,
   untracked,
 } from 'nsh';
+
+import { createToaster } from '@/components/ui/toast';
 
 import type {
   TranslationInput,
@@ -59,6 +62,38 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   const languages = useTranslationLanguages();
   const speech = useTranslationSpeech();
   const translation = useTranslationSessions(speech);
+  let selection:
+    { owner: TranslationSession | 'source'; text: string } | undefined;
+  function selectText(owner: TranslationSession | 'source', text: string) {
+    if (text) selection = { owner, text };
+    else if (selection?.owner === owner) selection = undefined;
+  }
+  const { toast, toaster: CopyToaster } = createToaster({
+    side: 'start',
+    align: 'center',
+    duration: 1500,
+  });
+  let copyVersion = 0;
+  async function copyText(text: string) {
+    const version = ++copyVersion;
+    try {
+      const outcome = await Clipboard.writeText(text);
+      // 部分平台只返回 requested，与工具栏的复制反馈保持一致。
+      if (outcome !== 'failed' && version === copyVersion) {
+        toast.success('复制成功', { id: 'translation-copy' });
+      }
+      return outcome !== 'failed';
+    } catch {
+      return false;
+    }
+  }
+  store.copyTranslation = () => {
+    const text = selection?.text ?? translation.sessions()[0]?.copyText();
+    if (text && (selection || text.trim())) void copyText(text);
+  };
+  cleanup(() => {
+    store.copyTranslation = () => {};
+  });
   const viewport = useTranslationScroll(
     translation.pending,
     translation.readResults,
@@ -66,6 +101,9 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
   );
 
   function clearTransientState() {
+    selection = undefined;
+    copyVersion++;
+    toast.dismiss();
     viewport.stopReturnToTop();
     submission.set(null);
     ocr()?.();
@@ -83,6 +121,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
 
   function updateSource(text: string) {
     if (text === source()) return;
+    selectText('source', '');
     speech.stop(sourceSpeechId);
     batch(() => {
       source.set(text);
@@ -155,6 +194,8 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
 
   return {
     window,
+    CopyToaster,
+    copyText,
     viewport,
     settingsLoaded,
     configError,
@@ -203,6 +244,7 @@ export function createTranslationWorkspace(store: TranslateWindowStore) {
       },
     },
     translation: {
+      selectText,
       sessions: translation.sessions,
       pending: translation.pending,
       hasResults: translation.hasResults,

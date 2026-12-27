@@ -12,6 +12,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { scrollbarTheme } from '@/components/ui/scrollbar';
+import { titleBarInset } from '@/lib/ui/surface-look';
 
 import { KubaiIcon } from '../../components/KubaiIcon';
 
@@ -34,6 +35,7 @@ export function TranslateWindow(props: {
   const workspace = createTranslationWorkspace(props.store);
   const { viewport, configError, settingsLoaded, translation, recognizing } =
     workspace;
+  const { CopyToaster } = workspace;
   const { sessions } = translation;
   const layout = useTranslateWindowLayout(
     props.openingPosition,
@@ -156,6 +158,10 @@ export function TranslateWindow(props: {
             onPress={viewport.scrollToTop}
           />
         </If>
+        {/* 浮窗顶部中央没有系统按钮，抵消标题栏预留并将默认间距从 16 点减到 8 点。 */}
+        <CopyToaster
+          style={{ width: 132, marginTop: -titleBarInset('top') - 8 }}
+        />
       </View>
     </TranslationWorkspaceContext.Provider>
   );

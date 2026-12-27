@@ -10,6 +10,7 @@ import { SettingsError } from '../feature/settings/validation';
 import { hideSettings, openSettings } from '../windows/settings/open';
 import { openTranslateWindow } from '../windows/translate/open';
 import {
+  desktopTranslation,
   toggleTranslatePin,
   translateWindowId,
 } from '../windows/translate/translate-window-store';
@@ -30,6 +31,11 @@ const shortcutActions = [
     id: 'pin-translate',
     scope: translateWindowId,
     run: toggleTranslatePin,
+  },
+  {
+    id: 'copy-translation',
+    scope: translateWindowId,
+    run: () => desktopTranslation.copyTranslation(),
   },
   {
     id: 'hide-translate',

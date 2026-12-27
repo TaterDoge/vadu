@@ -262,7 +262,7 @@ test('引导内新增服务商、手动添加模型并启用后可以完成', as
   await app.press('label:完成选择');
   await app.waitUntil(() => !app.shows('label:管理模型'));
   await app.type(providerKey, 'fake-onboarding-key');
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   await app.waitFor('label:新服务商，已启用');
   await app.waitFor('id:onboarding-provider-ready');
   expect(app.shows('id:onboarding-provider-required')).toBe(false);
@@ -365,7 +365,7 @@ test('420x360 新用户直接显示服务商表单，可滚动到保存按钮', 
   const initialY = app.layout(providerName)!.y;
   await app.scroll('id:provider-editor-scroll', 800);
   expect(app.layout(providerName)!.y).toBeLessThan(initialY);
-  expect(app.layout('label:新增服务商')?.clipped).toBe(false);
+  expect(app.layout('label:保存服务商')?.clipped).toBe(false);
 });
 
 test('权限步骤暂停失焦隐藏，进入下一步后恢复', async () => {

@@ -268,7 +268,7 @@ test('连续新增各自使用独立草稿，创建和删除后同步列表选�
   await app.type(name, '新服务商');
   await app.type(address, 'https://new.example/v1');
   await app.type(keyInput, 'fake-new-provider-key');
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(true);
   await app.press('label:删除');
   await app.press('label:确认删除');
@@ -420,7 +420,7 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
   await app.press('id:providers-empty >> label:新增翻译服务商');
   expect(app.shows('id:providers-empty')).toBe(false);
   expect(app.shows('label:服务商搜索与筛选')).toBe(false);
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   expect(app.shows('text:请填写名称和接口地址。')).toBe(true);
   await app.press(modelList);
   expect(app.enabled(modelRefresh)).toBe(false);
@@ -428,11 +428,11 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
 
   await app.type(name, ' 新服务商 ');
   await app.type(address, 'http://127.0.0.1:9876/v1/');
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   await app.waitFor(`${toast} >> text:请填写 API Key。`);
 
   await app.type(keyInput, key);
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   await app.waitFor(`${toast} >> text:服务商已新增。`);
   await app.waitUntil(() => app.value(keyInput) === key);
   expect(app.value(name)).toBe('新服务商');
@@ -536,7 +536,7 @@ test('未保存的服务商可先用输入的地址和密钥获取模型', async
   });
 
   await app.type(name, '新服务商');
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   await app.waitFor('label:新服务商，已启用');
   const [{ id, model: savedModel }] = JSON.parse(
     app.storage()['vadu.config'],
@@ -1484,7 +1484,7 @@ test('服务商深浅配色可读，缩小窗口后列表滚动不影响搜索�
   await app.press(add);
   const editor = 'id:provider-editor-scroll';
   await app.scroll(editor, 700);
-  await app.press('label:新增服务商');
+  await app.press('label:保存服务商');
   await app.scroll(editor, -700);
   expect(app.shows('text:请填写名称和接口地址。')).toBe(true);
 });

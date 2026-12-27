@@ -95,7 +95,7 @@ export function Onboarding(props: { preview: boolean; onExit: () => void }) {
       case 'providers':
         return providerReady()
           ? '已启用带模型的翻译服务商，可以开始使用。'
-          : '填写服务商信息，选择或手动添加模型，点「新增服务商」保存；也可以先跳过。';
+          : '填写服务商信息，选择或手动添加模型，点「保存服务商」提交；也可以先跳过。';
     }
   };
 

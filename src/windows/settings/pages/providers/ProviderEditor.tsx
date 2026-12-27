@@ -176,11 +176,13 @@ export function ProviderEditor(props: { profileId: string }) {
           else={
             <View class="flex-1 items-end">
               <Button
-                accessibilityLabel="新增服务商"
+                accessibilityLabel="保存服务商"
+                variant="secondary"
                 disabled={busy()}
                 onPress={requestCreate}
               >
-                新增服务商
+                <KubaiIcon name="save" size={18} />
+                保存服务商
               </Button>
             </View>
           }

@@ -105,7 +105,7 @@ export function ProviderKeyField(props: {
             ? keyStatus() || '填写服务商的 API Key。'
             : props.editing
               ? '离开此处后自动保存 API Key。'
-              : 'API Key 将随新增服务商保存。')}
+              : 'API Key 将随保存服务商一并保存。')}
       </Text>
     </View>
   );

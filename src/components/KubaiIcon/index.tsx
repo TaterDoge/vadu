@@ -53,6 +53,7 @@ function Icon(
 
 const glyphKeys = [
   'name',
+  'pose',
   'iconSize',
   'controlVariant',
   'primary',
@@ -99,6 +100,7 @@ function RevealButton(
   props: Pick<
     ControlProps<IconButtonProps>,
     | 'name'
+    | 'pose'
     | 'accessibilityLabel'
     | 'accessibilityState'
     | 'background'
@@ -151,6 +153,7 @@ function RevealButton(
       <View class="flex-row items-center">
         <Glyph
           name={props.name}
+          pose={props.pose}
           primary={props.primary}
           disabled={props.disabled}
           background={props.background}

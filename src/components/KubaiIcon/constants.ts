@@ -15,6 +15,7 @@ import FileText from 'kubai-icons/duotone/icons/file-text';
 import Filter from 'kubai-icons/duotone/icons/filter';
 import HeartPulse from 'kubai-icons/duotone/icons/heart-pulse';
 import History from 'kubai-icons/duotone/icons/history';
+import Inbox from 'kubai-icons/duotone/icons/inbox';
 import Info from 'kubai-icons/duotone/icons/info';
 import Invoice from 'kubai-icons/duotone/icons/invoice';
 import Keyboard from 'kubai-icons/duotone/icons/keyboard';
@@ -69,6 +70,7 @@ export const KUBAI_SPECS = {
   filter: { data: Filter, hue: 'primary' },
   'heart-pulse': { data: HeartPulse, hue: 'primary' },
   history: { data: History, hue: 'primary' },
+  inbox: { data: Inbox, hue: 'primary' },
   info: { data: Info, hue: 'primary' },
   invoice: { data: Invoice, hue: 'primary' },
   keyboard: { data: Keyboard, hue: 'primary' },

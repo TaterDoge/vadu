@@ -2,6 +2,7 @@ import { cleanup, computed, effect, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
+import { Empty, EmptyDescription, EmptyMedia } from '@/components/ui/empty';
 import { colors, isDark } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../../../app/translation-session';
@@ -46,7 +47,9 @@ export function TranslateResult(props: { session: TranslationSession }) {
   const profile = session.profile;
   const id = profile().id;
   const summary = () =>
-    session.pending() ? '正在翻译…' : session.unavailable() || '翻译结果';
+    session.pending() ? '正在翻译…' : session.unavailable();
+  const empty = () =>
+    !session.input() && !summary() && !session.error() && !session.result();
 
   effect(() => {
     session.input();
@@ -69,6 +72,14 @@ export function TranslateResult(props: { session: TranslationSession }) {
     >
       <TranslationResultPanel session={session}>
         <View class="gap-1 px-1 pt-1" focusable={false}>
+          <If when={empty()}>
+            <Empty selectable={false} style={{ padding: 8, gap: 4 }}>
+              <EmptyMedia style={{ marginBottom: 0 }}>
+                <KubaiIcon name="inbox" size={28} pose="end" />
+              </EmptyMedia>
+              <EmptyDescription>暂无翻译结果</EmptyDescription>
+            </Empty>
+          </If>
           <If when={session.error()}>
             <Alert variant="destructive" icon={alertIcon()}>
               <AlertDescription>{session.error()}</AlertDescription>
@@ -116,7 +127,8 @@ export function TranslateResult(props: { session: TranslationSession }) {
             when={
               !session.classifying() &&
               !session.dictionary() &&
-              (session.result() || (!session.error() && !session.cancelled()))
+              (session.result() ||
+                (summary() && !session.error() && !session.cancelled()))
             }
           >
             <StreamingTextView
@@ -136,42 +148,44 @@ export function TranslateResult(props: { session: TranslationSession }) {
             />
           </If>
         </View>
-        <View focusable={false} class="-mb-3">
-          <TranslateTextToolbar
-            value={value()}
-            label="译文"
-            speech={speech.controls(id, value(), session.language())}
-          >
-            <If when={canAnalyze()}>
-              <KubaiIcon.RevealButton
-                background={colors.secondary}
-                name={analysisAction().name}
-                accessibilityLabel={analysisAction().label}
-                hoverStyle={toolHoverStyle()}
-                testID={'sentence-action-' + id}
-                onPress={() => {
-                  if (sentence.pending()) {
-                    sentence.reset();
-                    showAnalysis.set(false);
-                  } else if (sentence.result())
-                    showAnalysis.update((shown) => !shown);
-                  else session.analyze();
-                }}
-              />
-            </If>
-            <If when={session.input()}>
-              <KubaiIcon.Button
-                name="rotate-cw"
-                background={colors.secondary}
-                size="sm"
-                accessibilityLabel="重新生成"
-                hoverStyle={toolHoverStyle()}
-                disabled={!canSubmit()}
-                onPress={() => translation.resubmit(session)}
-              />
-            </If>
-          </TranslateTextToolbar>
-        </View>
+        <If when={!empty()}>
+          <View focusable={false} class="-mb-3">
+            <TranslateTextToolbar
+              value={value()}
+              label="译文"
+              speech={speech.controls(id, value(), session.language())}
+            >
+              <If when={canAnalyze()}>
+                <KubaiIcon.RevealButton
+                  background={colors.secondary}
+                  name={analysisAction().name}
+                  accessibilityLabel={analysisAction().label}
+                  hoverStyle={toolHoverStyle()}
+                  testID={'sentence-action-' + id}
+                  onPress={() => {
+                    if (sentence.pending()) {
+                      sentence.reset();
+                      showAnalysis.set(false);
+                    } else if (sentence.result())
+                      showAnalysis.update((shown) => !shown);
+                    else session.analyze();
+                  }}
+                />
+              </If>
+              <If when={session.input()}>
+                <KubaiIcon.Button
+                  name="rotate-cw"
+                  background={colors.secondary}
+                  size="sm"
+                  accessibilityLabel="重新生成"
+                  hoverStyle={toolHoverStyle()}
+                  disabled={!canSubmit()}
+                  onPress={() => translation.resubmit(session)}
+                />
+              </If>
+            </TranslateTextToolbar>
+          </View>
+        </If>
       </TranslationResultPanel>
     </Card>
   );

@@ -1,4 +1,3 @@
-import { Languages } from 'lucide';
 import { type Point, Scroll, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -114,9 +113,10 @@ export function TranslateWindow(props: {
                 <EmptyHeader style={{ flex: 1, flexDirection: 'row' }}>
                   <EmptyMedia
                     variant="icon"
-                    icon={Languages}
                     style={{ marginBottom: 0, flexShrink: 0 }}
-                  />
+                  >
+                    <KubaiIcon name="server" size={24} />
+                  </EmptyMedia>
                   <View class="min-w-0 flex-1 gap-1">
                     <EmptyTitle style={{ textAlign: 'left' }}>
                       尚未配置翻译服务

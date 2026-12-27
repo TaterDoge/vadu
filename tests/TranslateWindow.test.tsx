@@ -355,7 +355,7 @@ test('每个已启用的服务商显示一张卡片，不可用的卡片说明�
     ),
   ).toBe(true);
   for (const label of ['朗读译文', '复制译文']) {
-    expect(app.enabled('id:translation-result-ready >> label:' + label)).toBe(
+    expect(app.shows('id:translation-result-ready >> label:' + label)).toBe(
       false,
     );
   }
@@ -1803,11 +1803,11 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
   const disclosure = 'id:translation-result-ready >> label:本轮服务翻译内容';
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
   await app.press(disclosure);
-  expect(app.spanStyle('text:翻译结果').color).toBe('#737373ff');
+  expect(app.spanStyle('text:暂无翻译结果').color).toBe('#737373ff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#f5f5f5ff');
   await app.setColorScheme('dark');
   expect(app.spanStyle('text:英语').color).toBe('#e5e5e5ff');
-  expect(app.spanStyle('text:翻译结果').color).toBe('#a1a1a1ff');
+  expect(app.spanStyle('text:暂无翻译结果').color).toBe('#a1a1a1ff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#262626ff');
 });
 
@@ -1835,7 +1835,7 @@ test('缩放后整窗随内容滚动，仍可操作输入并看到最后一张�
     await app.setViewport(width, height);
     const before = app.layout('id:translation-source-panel')!;
     await app.scroll(list, 1000);
-    expect(app.layout(lastCard + ' >> label:复制译文')?.clipped).toBe(false);
+    expect(app.layout(lastCard + ' >> text:暂无翻译结果')?.clipped).toBe(false);
     // 原文面板随整窗滚动上移，不再固定。
     expect(app.layout('id:translation-source-panel')!.y).toBeLessThan(before.y);
     expect(app.value('id:translation-source-input')).toBe('草稿');

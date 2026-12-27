@@ -1,6 +1,5 @@
-import { Storage } from 'nsh';
-
 import { hasFields, isRecord } from '../../../lib/utils/record';
+import { appStorage } from '../../storage';
 import { updateSettings, withSettings } from '../store';
 import { invalidConfig, SettingsError } from '../validation';
 import {
@@ -63,7 +62,7 @@ export function readProfileKey(id: string, baseUrl: string) {
 }
 
 async function readBoundKey(id: string, baseUrl: string) {
-  const data = await Storage.getItem(secretStorageKey(id));
+  const data = await appStorage.getItem(secretStorageKey(id));
   if (data === null) return null;
   const damaged = () => invalidConfig('API Key 数据损坏，请重新输入。');
   let secret: unknown;
@@ -131,7 +130,7 @@ export function saveProfile(
 
 async function saveKey(id: string, baseUrl: string, key: string) {
   try {
-    await Storage.setItem(
+    await appStorage.setItem(
       secretStorageKey(id),
       JSON.stringify({ base_url: baseUrl, key }),
     );
@@ -151,15 +150,15 @@ async function commitWithKeyChange(
   commit: () => Promise<void>,
 ) {
   const storageKey = secretStorageKey(id);
-  const previous = await Storage.getItem(storageKey);
+  const previous = await appStorage.getItem(storageKey);
   await changeKey();
   try {
     await commit();
   } catch (cause) {
     // 在同一队列内恢复原始存储值，包括已有但损坏的凭据记录。
     try {
-      if (previous === null) await Storage.removeItem(storageKey);
-      else await Storage.setItem(storageKey, previous);
+      if (previous === null) await appStorage.removeItem(storageKey);
+      else await appStorage.setItem(storageKey, previous);
     } catch {
       throw new SettingsError(
         'CREDENTIAL_ROLLBACK_FAILED',
@@ -210,7 +209,7 @@ export function removeProfile(id: string) {
     if (settings.utilityModel?.profileId === id) settings.utilityModel = null;
     await commitWithKeyChange(
       id,
-      () => Storage.removeItem(secretStorageKey(id)),
+      () => appStorage.removeItem(secretStorageKey(id)),
       commit,
     );
   });

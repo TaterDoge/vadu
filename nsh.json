@@ -28,8 +28,16 @@
     },
     "audio": true,
     "fs": {
-      "read": ["${dataDir}/speech", "${dataDir}/ocr-models"],
-      "write": ["${dataDir}/speech", "${dataDir}/ocr-models"]
+      "read": [
+        "${dataDir}/speech",
+        "${dataDir}/ocr-models",
+        "${dataDir}/development"
+      ],
+      "write": [
+        "${dataDir}/speech",
+        "${dataDir}/ocr-models",
+        "${dataDir}/development"
+      ]
     },
     "process": {
       "execute": ["/usr/bin/say"]

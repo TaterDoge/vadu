@@ -70,16 +70,38 @@ export function createKubaiMotion(
   });
 }
 
-export function useKubaiPose(name: () => KubaiIconName, active: () => boolean) {
+export type StaticPose = 'rest' | 'end';
+
+export function staticKubaiLayers(name: KubaiIconName, pose: StaticPose) {
+  const layers: Layers = {};
+  if (pose === 'rest') return layers;
+  // 让 Kubai 同步计算终帧，首屏即可显示原本隐藏的图层。
+  const controller = createKubaiMotion(name, (value, layer) => {
+    layers[layer] = value;
+  });
+  controller.hover(true, true);
+  controller.destroy();
+  return layers;
+}
+
+export function useKubaiPose(
+  name: () => KubaiIconName,
+  active: () => boolean,
+  pose?: () => StaticPose | undefined,
+) {
   // 图标或系统动效偏好变化时使用全新的帧，旧控制器无需写回复位值。
-  const state = computed(() => ({
-    name: name(),
-    reduced: reduceMotion(),
-    layers: signal<Layers>({}),
-  }));
+  const state = computed(() => {
+    const current = name();
+    const fixed = pose?.() ?? (reduceMotion() ? 'rest' : undefined);
+    return {
+      name: current,
+      fixed,
+      layers: signal<Layers>(fixed ? staticKubaiLayers(current, fixed) : {}),
+    };
+  });
   effect(() => {
-    const { name: current, reduced, layers } = state();
-    if (reduced) return;
+    const { name: current, fixed, layers } = state();
+    if (fixed) return;
     let pending = false;
     let disposed = false;
     let frame: Layers = {};

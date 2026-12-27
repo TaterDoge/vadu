@@ -12,7 +12,21 @@ import {
   motionPaths,
   toolbarPaths,
 } from '../src/components/KubaiIcon/glyph';
-import { createKubaiMotion } from '../src/components/KubaiIcon/motion';
+import {
+  createKubaiMotion,
+  staticKubaiLayers,
+} from '../src/components/KubaiIcon/motion';
+
+test('收件箱固定在终帧时直接显示信件和横线，初始帧保持隐藏', () => {
+  const hidden = motionPaths('inbox').filter((path) => path.hidden);
+  expect(hidden.map((path) => path.layer)).toEqual(['a0', 'a1']);
+  const end = staticKubaiLayers('inbox', 'end');
+  for (const { layer } of hidden) {
+    expect(end[layer]?.opacity).toBe(1);
+    expect(end[layer]?.y).toBe(0);
+  }
+  expect(staticKubaiLayers('inbox', 'rest')).toEqual({});
+});
 
 test('Kubai 自定义双色填充保留蒙版和图标尺寸', () => {
   const svg = decodeURIComponent(

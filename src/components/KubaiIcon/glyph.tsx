@@ -11,10 +11,12 @@ import {
 import { colors, feedback, isDark } from '@/lib/ui/theme';
 
 import { iconSpec, type KubaiIconName } from './constants';
-import { type KubaiPose, useKubaiPose } from './motion';
+import { type KubaiPose, type StaticPose, useKubaiPose } from './motion';
 
 export type KubaiIconProps = {
   name: KubaiIconName;
+  /** 固定在初始帧或结束帧，省略时响应悬停和键盘焦点。 */
+  pose?: StaticPose;
   disabled?: boolean;
   size?: number;
   /** 静态朝向，独立于图层动画。 */
@@ -201,6 +203,7 @@ function MotionIcon(
   const pose = useKubaiPose(
     () => props.name,
     () => !props.disabled && props.active(),
+    () => props.pose,
   );
   const palette = computed(() => iconColors(props, isDark()));
   return (

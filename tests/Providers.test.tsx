@@ -1425,6 +1425,20 @@ test('服务商列表与详情的滚动区为焦点环留白，宽窄布局保�
   }
 });
 
+test('列表只显示一个服务商时移除手柄占位，图标和名称保持靠左', async () => {
+  const app = await openProviders();
+  const title = 'id:provider-row-1 >> text:test';
+  const originalX = app.layout(title)!.x;
+  await app.type('label:搜索服务商', 'test');
+  expect(app.shows('id:provider-grip-1')).toBe(false);
+  const row = app.layout('id:provider-row-1')!;
+  const label = app.layout(title)!;
+  expect(label.x - row.x).toBe(4 + 16 + 8);
+  await app.clear('label:搜索服务商');
+  expect(app.shows('id:provider-grip-1')).toBe(true);
+  expect(app.layout(title)!.x).toBe(originalX);
+});
+
 test('服务商可用手柄排序，拖动保留编辑草稿', async () => {
   const app = await openProviders();
   const order = () =>

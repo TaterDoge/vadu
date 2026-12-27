@@ -181,36 +181,40 @@ export function ProviderList(props: { compact: boolean }) {
                   transform: [{ translateY: rowOffset(index()) }],
                 }}
               >
-                <View
-                  testID={`provider-grip-${item().id}`}
-                  class="h-full w-5 shrink-0 items-center justify-center"
-                  style={{
-                    cursor: preview()?.from === index() ? 'grabbing' : 'grab',
-                  }}
-                  classList={{ 'opacity-0': visibleProfiles().length < 2 }}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                  onStartShouldSetResponder={() =>
-                    visibleProfiles().length > 1 && rowStep > 0
-                  }
-                  onResponderGrant={({ pageY }) => startDrag(index(), pageY)}
-                  onResponderMove={({ pageY }) => pointerY.set(pageY)}
-                  onResponderRelease={({ pageY }) => dropProvider(pageY)}
-                  onResponderTerminate={() => drag.set(null)}
-                >
-                  <Icon
-                    icon={GripVertical}
-                    size={14}
-                    tint={colors.mutedForeground}
-                  />
-                </View>
+                <If when={visibleProfiles().length > 1}>
+                  <View
+                    testID={`provider-grip-${item().id}`}
+                    class="h-full w-5 shrink-0 items-center justify-center"
+                    style={{
+                      cursor: preview()?.from === index() ? 'grabbing' : 'grab',
+                    }}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    onStartShouldSetResponder={() => rowStep > 0}
+                    onResponderGrant={({ pageY }) => startDrag(index(), pageY)}
+                    onResponderMove={({ pageY }) => pointerY.set(pageY)}
+                    onResponderRelease={({ pageY }) => dropProvider(pageY)}
+                    onResponderTerminate={() => drag.set(null)}
+                  >
+                    <Icon
+                      icon={GripVertical}
+                      size={14}
+                      tint={colors.mutedForeground}
+                    />
+                  </View>
+                </If>
                 <KubaiIcon name="server" size={16} />
                 <Text
                   class="min-w-0 flex-1 text-xs text-foreground"
                   classList={{
                     'font-semibold': selectedId() === item().id,
                   }}
-                  style={{ numberOfLines: 1, textOverflow: 'ellipsis' }}
+                  style={{
+                    numberOfLines: 1,
+                    textOverflow: 'ellipsis',
+                    // 字形在行盒内略偏下，向上微调以对齐图标中心。
+                    transform: [{ translateY: -1 }],
+                  }}
                 >
                   {item().name}
                 </Text>

@@ -1,7 +1,8 @@
-import { cleanup, Storage } from 'nsh';
+import { cleanup } from 'nsh';
 import { shellInfo } from 'nsh/updater';
 
 import { Settings } from '../feature/settings';
+import { appStorage } from '../feature/storage';
 import { updater } from '../feature/updater';
 
 const scheduleKey = 'vadu.updater.schedule';
@@ -42,7 +43,7 @@ export function afterCheck(
 
 async function loadSchedule(): Promise<Schedule> {
   try {
-    const state = JSON.parse((await Storage.getItem(scheduleKey)) ?? 'null');
+    const state = JSON.parse((await appStorage.getItem(scheduleKey)) ?? 'null');
     if (
       state &&
       [state.lastSuccessAt, state.lastAttemptAt, state.failures].every(
@@ -74,7 +75,9 @@ async function check(trigger?: Trigger) {
   const success = await updater.check(!!trigger);
   if (success === undefined || !schedule) return;
   schedule = afterCheck(schedule, success, Date.now());
-  await Storage.setItem(scheduleKey, JSON.stringify(schedule)).catch(() => {});
+  await appStorage
+    .setItem(scheduleKey, JSON.stringify(schedule))
+    .catch(() => {});
 }
 
 export const checkManually = () => check();

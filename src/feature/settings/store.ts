@@ -1,6 +1,7 @@
-import { signal, Storage } from 'nsh';
+import { signal } from 'nsh';
 
 import { isRecord } from '../../lib/utils/record';
+import { appStorage } from '../storage';
 import {
   type AppSettings,
   decodeSettings,
@@ -17,7 +18,10 @@ export const currentSettings = () => current();
 
 async function persist(settings: AppSettings, protectedData: ProtectedData) {
   try {
-    await Storage.setItem(CONFIG_KEY, encodeSettings(settings, protectedData));
+    await appStorage.setItem(
+      CONFIG_KEY,
+      encodeSettings(settings, protectedData),
+    );
   } catch (error) {
     if (isRecord(error) && error.code === 'ERR_NSH_QUOTA_EXCEEDED') {
       throw new SettingsError('STORAGE_FULL', '配置存储空间不足，修改未保存。');
@@ -39,7 +43,7 @@ export function withSettings<T>(
   ) => T | Promise<T>,
 ): Promise<T> {
   const result = queue.then(async () => {
-    const saved = await Storage.getItem(CONFIG_KEY);
+    const saved = await appStorage.getItem(CONFIG_KEY);
     const { settings, protectedData } = decodeSettings(saved);
     if (section === 'all' && Object.keys(protectedData).length) {
       throw new SettingsError(

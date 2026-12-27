@@ -1,4 +1,4 @@
-import { appInfo, cleanup, signal, Storage, Text, View } from 'nsh';
+import { appInfo, cleanup, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
@@ -13,13 +13,14 @@ import {
 import { toneColor, toneTint } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
+import { appStorage } from '../../../../feature/storage';
 import type { PermissionDefinition } from './permission-definitions';
 
 type Status = 'checking' | 'granted' | 'denied' | 'checkFailed';
 
 const waitCheckInterval = 1_000;
 const waitTimeout = 30_000;
-// 开发宿主和安装版可能共用存储，但系统分别授权。
+// 系统分别向开发宿主和安装版授权。
 const requestPrefix = appInfo().development
   ? 'vadu.devPermissionRequested'
   : 'vadu.permissionRequested';
@@ -121,13 +122,13 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
     pending.set('request');
     const requested =
       requestedPermissions.has(permission.id) ||
-      (await Storage.getItem(requestKey).catch(() => null)) === '1';
+      (await appStorage.getItem(requestKey).catch(() => null)) === '1';
     if (current !== revision) return;
     if (!requested) {
       requestedPermissions.add(permission.id);
       try {
         const result = permission.request();
-        void Storage.setItem(requestKey, '1').catch(() => {});
+        void appStorage.setItem(requestKey, '1').catch(() => {});
         const granted = await result;
         if (current !== revision) return;
         if (granted) {

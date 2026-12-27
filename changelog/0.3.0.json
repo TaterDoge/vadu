@@ -1,0 +1,50 @@
+{
+  "version": "0.3.0",
+  "changes": [
+    {
+      "type": "breaking",
+      "scope": "system",
+      "description": "Mac 版现在需要 Apple Silicon 和 macOS 15 或更高版本。"
+    },
+    {
+      "type": "fix",
+      "scope": "ocr",
+      "description": "修复 macOS 截图识别时鼠标箭头或 I 形指针遮挡文字的问题。"
+    },
+    {
+      "type": "improvement",
+      "scope": "providers",
+      "description": "已选模型失效时，模型名称后会显示红点和「模型已失效」提示。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "修复翻译结果卡片标题栏中服务商或模型名称过长时停止和折叠按钮被挤出容器的问题。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "修复翻译浮窗内容超出时滚动条始终显示的问题，滚动或悬停时显示并在停止操作后自动隐藏。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "修复翻译浮窗「回到顶部」按钮遮挡「重新生成」按钮的问题，并改用圆形图标。"
+    },
+    {
+      "type": "improvement",
+      "scope": "appearance",
+      "description": "首次启动按平台选择默认界面风格：macOS 使用 Apple，Windows 使用 WinUI 3，其他平台使用 shadcn/ui。"
+    },
+    {
+      "type": "improvement",
+      "scope": "appearance",
+      "description": "设置窗口的通知固定在内容区顶部居中显示，缩小顶部间距，移除位置选项和预览。"
+    },
+    {
+      "type": "improvement",
+      "scope": "appearance",
+      "description": "界面风格卡片并排预览浅色和深色效果，随主题色同步更新，移除独立的控件与快捷键预览。"
+    }
+  ]
+}

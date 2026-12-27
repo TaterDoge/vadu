@@ -21,6 +21,7 @@ import Keyboard from 'kubai-icons/duotone/icons/keyboard';
 import Layers from 'kubai-icons/duotone/icons/layers';
 import Lightbulb from 'kubai-icons/duotone/icons/lightbulb';
 import Minimize from 'kubai-icons/duotone/icons/minimize';
+import Pause from 'kubai-icons/duotone/icons/pause';
 import Pin from 'kubai-icons/duotone/icons/pin';
 import Play from 'kubai-icons/duotone/icons/play';
 import PlusSquare from 'kubai-icons/duotone/icons/plus-square';
@@ -74,6 +75,7 @@ export const KUBAI_SPECS = {
   layers: { data: Layers, hue: 'primary' },
   lightbulb: { data: Lightbulb, hue: 'warning' },
   minimize: { data: Minimize, hue: 'primary' },
+  pause: { data: Pause, hue: 'destructive' },
   pin: { data: Pin, hue: 'primary' },
   play: { data: Play, hue: 'primary' },
   plus: { data: PlusLine, hue: 'primary' },

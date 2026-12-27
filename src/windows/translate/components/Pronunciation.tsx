@@ -21,7 +21,7 @@ export function Pronunciation(props: {
   return (
     <>
       <KubaiIcon.Button
-        name={controls()?.playing ? 'stop' : 'volume-1'}
+        name={controls()?.playing ? 'pause' : 'volume-1'}
         size="sm"
         disabled={!controls() || !props.text}
         accessibilityLabel={

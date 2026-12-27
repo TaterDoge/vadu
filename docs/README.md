@@ -16,6 +16,8 @@ bun install
 nsh run
 ```
 
+`nsh run --target macos` 使用 `~/Library/Application Support/io.github.taterdoge.vadu/development/storage.json`。开发版单独初始化设置和服务商凭据，不会导入安装版配置。开发密钥也以明文保存在本机，请使用测试密钥。运行 `nsh test tests/DevelopmentStorage.test.tsx --target macos --headless` 在临时目录验证配置和密钥隔离。
+
 全新配置首次启动时自动显示引导，后续启动从托盘打开设置。开发构建可在「权限」页顶部说明文字后点击「重新打开新手引导」复查。NSH 会生成 `.nsh/`，根目录的 `tsconfig.json` 继承其中的类型配置。首次检出时若编辑器提示找不到 NSH 类型，先执行 `nsh check`。
 
 ## 检查与测试

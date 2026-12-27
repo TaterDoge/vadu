@@ -69,6 +69,8 @@
 
 [备份恢复](../src/feature/settings/backup/commands.ts) 在配置队列中读出完整设置，经 `encodeSettings` 导出。恢复时逐项核对解码后的字段与输入，拒绝缺失或错误数据。用户确认后在队列内重新检查本机受保护模块，单次写入 `vadu.config`。备份和恢复均不读写独立密钥。[WebDAV](../src/feature/settings/backup/webdav.ts) 通过 NSH `fetch` 对目录下的 `vadu-backup.json` 执行 PUT 或 GET，使用 Basic 认证，禁止跟随重定向，除本机回环地址外要求 HTTPS。地址和用户名仅在本次运行期间复用，密码只留在页面内存中。
 
+[存储入口](../src/feature/storage.ts) 根据 `appInfo().development` 和数据目录选择存储。安装版沿用 NSH Storage。开发宿主在默认应用目录下独立读写 `development/storage.json`，使用相同的键名，串行更新并通过临时文件重命名提交。开发文件缺失时从空配置开始，读取错误时直接报错，不回退到安装版。`nsh test` 的内存存储和独立临时目录沿用 NSH Storage。
+
 界面通过 [Settings](../src/feature/settings/index.ts) 读取状态并提交单项修改。[配置文档](../src/feature/settings/document.ts) 定义默认值、校验和序列化规则。[store.ts](../src/feature/settings/store.ts) 在同一引擎内串行读取最新配置并写回，写入成功后更新界面状态。NSH Storage 在后台写盘。仅在存储键缺失时写入初始配置；全新配置的 `general.onboardingPending` 初始为 true，已有文档缺失该字段时按 false 默认。读取已有文档时，偏好按字段校验并补充默认值，快捷键按动作 ID 匹配。保存时写入当前结构，移除未知偏好字段。JSON 或文档结构损坏时拒绝读写并提示错误。服务商列表、自定义翻译提示词、词典模板或长难句模板校验失败时，该模块在内存中使用默认值，禁止修改该模块及关联凭据，其他模块保存时保留异常模块的原数据。
 
 | 位置                                 | 内容与生命周期                                                                                                                                                                         |

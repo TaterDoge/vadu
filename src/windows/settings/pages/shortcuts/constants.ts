@@ -53,6 +53,12 @@ export const inWindowShortcutGroup: ShortcutGroup = {
       icon: 'pin',
     },
     {
+      id: 'copy-translation',
+      title: '复制译文',
+      description: '未选中文字时，复制第一个翻译源的译文',
+      icon: 'copy',
+    },
+    {
       id: 'hide-translate',
       title: '隐藏翻译浮窗',
       description: '快速连按两次 Esc，仅翻译浮窗聚焦时生效',

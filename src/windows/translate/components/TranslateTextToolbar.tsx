@@ -1,9 +1,10 @@
-import { cleanup, Clipboard, type JSX, signal, Text, View } from 'nsh';
+import { cleanup, type JSX, signal, Text, View } from 'nsh';
 
 import { alpha, colors, feedback } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../components/KubaiIcon';
 import type { SpeechControls } from '../hooks/use-translation-speech';
+import { useTranslationWorkspace } from '../translation-workspace';
 
 // Gallery 的默认悬停色与灰底面板同色。
 export const toolHoverStyle = () => ({
@@ -18,6 +19,7 @@ export function TranslateTextToolbar(props: {
   speech?: SpeechControls;
   clear?: { disabled: boolean; onPress: () => void };
 }) {
+  const { copyText } = useTranslationWorkspace();
   const copyFailedFor = signal<string | null>(null);
   const copiedFor = signal<string | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -44,15 +46,10 @@ export function TranslateTextToolbar(props: {
   async function copy() {
     const version = ++copyVersion;
     const text = props.value;
-    let outcome: Awaited<ReturnType<typeof Clipboard.writeText>>;
-    try {
-      outcome = await Clipboard.writeText(text);
-    } catch {
-      outcome = 'failed';
-    }
+    const success = await copyText(text);
     if (version !== copyVersion) return;
     clearTimeout(copiedTimer);
-    if (outcome === 'failed') {
+    if (!success) {
       copyFailedFor.set(text);
       copiedFor.set(null);
     } else {

@@ -1,4 +1,4 @@
-import { computed, effect, Text, untracked, View } from 'nsh';
+import { cleanup, computed, effect, Text, untracked, View } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
@@ -23,10 +23,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
   // 卡片按 Profile ID 挂载；重排和保存时复用会话及其内部信号。
   const session = props.session;
   const { speech, translation, input } = useTranslationWorkspace();
-  const value = () =>
-    session.dictionary()
-      ? (session.entry().translation ?? '')
-      : session.result();
+  const value = session.copyText;
   const alertIcon = computed(() =>
     kubaiIconSource({ name: 'circle-alert', size: 16 }, isDark()),
   );
@@ -53,6 +50,7 @@ export function TranslateResult(props: { session: TranslationSession }) {
 
   effect(() => {
     session.input();
+    cleanup(() => translation.selectText(session, ''));
     untracked(() => speech.stop(id));
   });
 
@@ -124,6 +122,9 @@ export function TranslateResult(props: { session: TranslationSession }) {
             <StreamingTextView
               testID={`translation-result-text-${id}`}
               selectable
+              onSelectionChange={({ text }) =>
+                translation.selectText(session, text)
+              }
               class={`text-sm leading-5 ${session.result() ? 'text-foreground' : 'text-muted-foreground'}`}
               markdown={session.result() || summary()}
               streaming={session.pending()}

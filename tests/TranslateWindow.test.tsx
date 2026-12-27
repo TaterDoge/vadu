@@ -1206,9 +1206,11 @@ test('系统拒绝复制时展示失败，重试成功后清除错误', async ()
   await app.press('label:复制原文');
   expect(app.shows('text:复制原文失败')).toBe(true);
   expect(app.shows('label:已复制原文')).toBe(false);
+  expect(app.shows('text:复制成功')).toBe(false);
   await app.press('label:复制原文');
   await app.waitFor('label:已复制原文');
   expect(app.shows('text:复制原文失败')).toBe(false);
+  await app.waitFor('text:复制成功');
 });
 
 test('Google 朗读分段保留代理对和查询参数中的特殊字符', () => {

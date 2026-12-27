@@ -16,6 +16,7 @@ export function createTranslateWindowStore() {
     ocr: signal<(() => void) | null>(null),
     pointerPermissionMissing: signal(false),
     pinned: signal(false),
+    copyTranslation: (): void => {},
   };
 }
 

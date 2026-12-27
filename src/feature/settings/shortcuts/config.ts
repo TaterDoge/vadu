@@ -15,6 +15,7 @@ const DEFAULT_SHORTCUTS = [
   { id: 'toggle-translate', keystroke: null, enabled: true, global: true },
   { id: 'open-settings', keystroke: 'mod+,', enabled: true, global: false },
   { id: 'pin-translate', keystroke: 'mod+p', enabled: true, global: false },
+  { id: 'copy-translation', keystroke: 'mod+c', enabled: true, global: false },
   { id: 'ocr-translate', keystroke: null, enabled: true, global: true },
   { id: 'ocr-copy', keystroke: null, enabled: true, global: true },
 ] as const satisfies readonly ShortcutBinding[];

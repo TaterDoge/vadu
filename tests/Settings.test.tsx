@@ -107,7 +107,9 @@ function status(app: Awaited<ReturnType<typeof open>>) {
 function snapshot(shortcuts: Record<string, unknown>[]) {
   return shortcuts.map((binding) => ({
     ...binding,
-    global: !['open-settings', 'pin-translate'].includes(binding.id as string),
+    global: !['open-settings', 'pin-translate', 'copy-translation'].includes(
+      binding.id as string,
+    ),
   }));
 }
 

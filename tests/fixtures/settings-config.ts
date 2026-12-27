@@ -22,6 +22,7 @@ export const defaultShortcuts = [
   { id: 'toggle-translate', keystroke: null, enabled: true },
   { id: 'open-settings', keystroke: 'mod+,', enabled: true },
   { id: 'pin-translate', keystroke: 'mod+p', enabled: true },
+  { id: 'copy-translation', keystroke: 'mod+c', enabled: true },
   { id: 'ocr-translate', keystroke: null, enabled: true },
   { id: 'ocr-copy', keystroke: null, enabled: true },
 ];

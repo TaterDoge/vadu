@@ -28,6 +28,7 @@ import Play from 'kubai-icons/duotone/icons/play';
 import PlusSquare from 'kubai-icons/duotone/icons/plus-square';
 import RotateCcw from 'kubai-icons/duotone/icons/rotate-ccw';
 import RotateCw from 'kubai-icons/duotone/icons/rotate-cw';
+import Save from 'kubai-icons/duotone/icons/save';
 import ScanText from 'kubai-icons/duotone/icons/scan-text';
 import Search from 'kubai-icons/duotone/icons/search';
 import Server from 'kubai-icons/duotone/icons/server';
@@ -82,6 +83,7 @@ export const KUBAI_SPECS = {
   play: { data: Play, hue: 'primary' },
   plus: { data: PlusLine, hue: 'primary' },
   'plus-square': { data: PlusSquare, hue: 'primary' },
+  save: { data: Save, hue: 'primary' },
   'scan-text': { data: ScanText, hue: 'primary' },
   search: { data: Search, hue: 'primary' },
   server: { data: Server, hue: 'primary' },

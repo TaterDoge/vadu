@@ -85,7 +85,12 @@ function Button(
   const [glyph, button] = split(props, [...glyphKeys, 'interaction'] as const);
   const state = glyph.interaction ?? interaction();
   return (
-    <IconButton {...button} variant={glyph.controlVariant} {...state.events}>
+    <IconButton
+      {...button}
+      variant={glyph.controlVariant}
+      style={[{ cursor: props.disabled ? 'default' : 'pointer' }, button.style]}
+      {...state.events}
+    >
       <Glyph
         {...glyph}
         disabled={props.disabled}
@@ -147,7 +152,10 @@ function RevealButton(
       accessibilityState={props.accessibilityState}
       hoverStyle={props.hoverStyle}
       onPress={props.onPress}
-      style={{ width: controlHeight[size()] + reveal() }}
+      style={{
+        cursor: props.disabled ? 'default' : 'pointer',
+        width: controlHeight[size()] + reveal(),
+      }}
       {...state.events}
     >
       <View class="flex-row items-center">
@@ -196,7 +204,12 @@ function ToggleButton(props: ControlProps<ToggleProps>) {
   const [glyph, toggle] = split(props, glyphKeys);
   const state = interaction();
   return (
-    <Toggle {...toggle} variant={glyph.controlVariant} {...state.events}>
+    <Toggle
+      {...toggle}
+      variant={glyph.controlVariant}
+      style={[{ cursor: props.disabled ? 'default' : 'pointer' }, toggle.style]}
+      {...state.events}
+    >
       <Glyph
         {...glyph}
         disabled={props.disabled}

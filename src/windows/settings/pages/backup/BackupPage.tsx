@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { colors } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
@@ -256,11 +257,10 @@ export function BackupPage(props: { toastStyle: () => ViewStyle }) {
               />
             </View>
             <View style={{ flexBasis: 160, flexGrow: 1 }}>
-              <Input
+              <PasswordInput
                 testID="backup-password"
                 accessibilityLabel="WebDAV 密码"
                 placeholder="密码或应用专用密码"
-                masked
                 autoCorrect={false}
                 autoCapitalize="none"
                 value={password()}

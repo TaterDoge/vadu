@@ -138,11 +138,10 @@ async function expectInitialized(
   expect(app.storage()['vadu.config']).toBe(storage['vadu.config']);
 }
 
-test('缺失参与偏好默认参与翻译，无效工具选择只在内存中清除', async () => {
+test('无效工具选择只在内存中清除', async () => {
   const profile = provider('one', '测试');
-  const { translationEnabled, ...saved } = profile;
   const raw = JSON.stringify({
-    profiles: [saved],
+    profiles: [{ ...profile, extra: false }],
     settings: { utilityModel: { profileId: 'one', model: 'removed' } },
   });
   const app = await open('fixtures/Settings.tsx', {
@@ -153,9 +152,6 @@ test('缺失参与偏好默认参与翻译，无效工具选择只在内存中�
   expect(status(app).settings.profiles).toEqual([profile]);
   expect(status(app).settings.utilityModel).toBeNull();
   expect(app.storage()['vadu.config']).toBe(raw);
-  expect(() =>
-    checkProfile({ ...profile, translationEnabled: 'false' }),
-  ).toThrow();
 });
 
 test('缺失字段和无效选项只影响对应设置，保存后保留用户数据和已有绑定', async () => {

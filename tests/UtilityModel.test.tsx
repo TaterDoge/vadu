@@ -16,7 +16,6 @@ const second = provider('second', '翻译二', {
   baseUrl: 'https://second.example.com/v1',
 });
 const tool = provider('tool', '分类服务', {
-  translationEnabled: false,
   model: ['vendor/fast'],
 });
 const utilityModel = { profileId: tool.id, model: tool.model[0] };
@@ -63,6 +62,17 @@ function storage(...profiles: ProviderProfile[]) {
   return { ...saved, 'vadu.config': JSON.stringify(config) };
 }
 
+function sharedStorage(...others: ProviderProfile[]) {
+  const shared = { ...ready, model: [...ready.model, utilityModel.model] };
+  const saved = providerStorageWithKeys(shared, ...others);
+  const config = JSON.parse(saved['vadu.config']);
+  config.settings.utilityModel = {
+    profileId: shared.id,
+    model: utilityModel.model,
+  };
+  return { ...saved, 'vadu.config': JSON.stringify(config) };
+}
+
 test('在设置中选择工具模型后浮窗使用独立分类结果', async () => {
   const app = await open('./fixtures/Windows.tsx', {
     platform: 'macos',
@@ -70,7 +80,10 @@ test('在设置中选择工具模型后浮窗使用独立分类结果', async ()
     height: 780,
     storage: providerStorageWithKeys(ready, tool),
     network: {
-      [classify]: dictionary,
+      [classify]: ({ body }) =>
+        JSON.parse(body!).response_format
+          ? { headers, body: plainTranslationBody(entry) }
+          : dictionary,
       [firstRoute]: { headers, body: plainTranslationBody(entry) },
     },
   });
@@ -83,10 +96,11 @@ test('在设置中选择工具模型后浮窗使用独立分类结果', async ()
   await app.type(input, 'branch');
   await app.submit(input);
   await app.waitFor(card + ' >> text:树枝');
-  expect(app.shows('id:translation-result-tool')).toBe(false);
+  await app.waitFor('id:translation-result-tool >> text:树枝');
   expect(app.requests().map((r) => JSON.parse(r.body!).model)).toEqual([
     utilityModel.model,
     'generation',
+    utilityModel.model,
   ]);
 });
 
@@ -94,7 +108,6 @@ test('同一服务商可用不同模型完成分类和翻译，关闭查词后�
   const shared = {
     ...tool,
     model: ['generation', utilityModel.model],
-    translationEnabled: true,
   };
   for (const automatic of [true, false]) {
     const saved = storage(shared);
@@ -135,7 +148,7 @@ test('工具模型未保存绑定凭据时不发送分类请求，无翻译会�
 
   const empty = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: storage(tool),
+    storage: storage(),
   });
   await empty.waitFor('text:尚未配置翻译服务');
   await empty.type(input, 'branch');
@@ -146,14 +159,16 @@ test('工具模型未保存绑定凭据时不发送分类请求，无翻译会�
 test('分类一次后并行查词，重新生成和换模型只提交当前卡片', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: storage(ready, second, tool),
+    storage: sharedStorage(second),
     network: {
-      [classify]: dictionary,
-      [firstRoute]: { headers, body: plainTranslationBody(entry) },
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? dictionary
+          : { headers, body: plainTranslationBody(entry) },
       [secondRoute]: { headers, body: plainTranslationBody(entry) },
     },
   });
-  expect(app.shows('id:translation-result-tool')).toBe(false);
+
   await app.type(input, 'branch');
   expect(app.requests()).toHaveLength(0);
   await app.submit(input);
@@ -189,8 +204,11 @@ test('分类一次后并行查词，重新生成和换模型只提交当前卡�
 test('分类不按语言和长度筛选，列表与多行直接普通翻译', async () => {
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: storage(ready, tool),
-    network: { [classify]: translate, [firstRoute]: generation },
+    storage: sharedStorage(),
+    network: {
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model ? translate : generation,
+    },
   });
   let requests = 0;
   for (const [text, shouldClassify] of [
@@ -239,7 +257,7 @@ for (const api of llmResponses) {
     await app.type(input, 'I love you');
     await app.submit(input);
     await app.waitFor(card + ' >> text:普通译文');
-    expect(app.requests()).toHaveLength(2);
+    await app.waitUntil(() => app.requests().length === 3);
     expect(app.requests()[0].headers).toMatchObject(api.auth);
     expect(JSON.parse(app.requests()[0].body!).model).toBe(utilityModel.model);
     expect(JSON.parse(app.requests()[1].body!).response_format).toBeUndefined();
@@ -270,8 +288,13 @@ test('分类错误只回退一次，拒绝重复字段、额外正文和超限�
   let index = 0;
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
-    storage: storage(ready, tool),
-    network: { [classify]: () => responses[index++], [firstRoute]: auto },
+    storage: sharedStorage(),
+    network: {
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? responses[index++]
+          : auto,
+    },
   });
   await app.type(input, 'branch');
   for (let i = 1; i <= responses.length; i++) {
@@ -292,10 +315,12 @@ test('分类等待期间停止一张卡片，剩余卡片继续，全部停止�
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     clock: {},
-    storage: storage(ready, second, tool),
+    storage: sharedStorage(second),
     network: {
-      [classify]: { ...translate, delay: 1500 },
-      [firstRoute]: generation,
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? { ...translate, delay: 1500 }
+          : generation,
       [secondRoute]: generation,
     },
   });
@@ -328,8 +353,13 @@ test('分类超过两秒恢复自主判断，拒绝迟到的词典结果', async
   const app = await open('./fixtures/Translate.tsx', {
     ...viewport,
     clock: {},
-    storage: storage(ready, tool),
-    network: { [classify]: { ...dictionary, delay: 3000 }, [firstRoute]: auto },
+    storage: sharedStorage(),
+    network: {
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? { ...dictionary, delay: 3000 }
+          : auto,
+    },
   });
   await app.type(input, 'branch');
   await app.submit(input);
@@ -346,14 +376,19 @@ test('等待分类时撤销授权会回退，已停用的卡片不再参与', as
     ...viewport,
     host: {},
     clock: {},
-    storage: storage(ready, second, tool),
-    network: { [classify]: { ...dictionary, delay: 1800 }, [firstRoute]: auto },
+    storage: sharedStorage(second),
+    network: {
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? { ...dictionary, delay: 1800 }
+          : auto,
+    },
   });
   await app.host.send('translate-text', 'branch');
   await app.waitUntil(() => app.requests().length === 1);
   await app.host.send('change-profile', {
     id: second.id,
-    changes: { translationEnabled: false },
+    changes: { enabled: false },
   });
   await app.waitUntil(() => !app.shows(other));
   await app.host.send('disable-utility');
@@ -370,10 +405,12 @@ test('隐藏浮窗保留等待中的分类，恢复后显示生成结果', async
     ...viewport,
     host: {},
     clock: {},
-    storage: storage(ready, tool),
+    storage: sharedStorage(),
     network: {
-      [classify]: { ...translate, delay: 1200 },
-      [firstRoute]: generation,
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? { ...translate, delay: 1200 }
+          : generation,
     },
   });
   await app.host.send('open-translate');
@@ -408,7 +445,6 @@ test('保存、重排模型保留引用，停用、变更接收方和移除模�
       changes: {
         name: '新名称',
         model: ['new-default', utilityModel.model],
-        translationEnabled: true,
       },
     });
     await app.waitUntil(
@@ -429,10 +465,12 @@ test('外部提交替换等待中的分类，关窗后不分发', async () => {
     ...viewport,
     host: {},
     clock: {},
-    storage: storage(ready, tool),
+    storage: sharedStorage(),
     network: {
-      [classify]: { ...translate, delay: 1200 },
-      [firstRoute]: generation,
+      [firstRoute]: ({ body }) =>
+        JSON.parse(body!).model === utilityModel.model
+          ? { ...translate, delay: 1200 }
+          : generation,
     },
   });
   await app.host.send('translate-text', '旧原文');

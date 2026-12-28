@@ -19,7 +19,7 @@ export type TrialModel = {
 
 export function trialModels(): TrialModel[] {
   return (Settings.current()?.profiles ?? [])
-    .filter((profile) => profile.enabled && profile.translationEnabled)
+    .filter((profile) => profile.enabled)
     .flatMap((profile) =>
       profile.model.map((model) => ({
         value: profile.id + '/' + model,

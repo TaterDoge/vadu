@@ -55,7 +55,7 @@ export function useTranslationSessions(speech: TranslationSpeech) {
         );
         const next: TranslationSession[] = [];
         for (const profile of profiles) {
-          if (!profile.enabled || !profile.translationEnabled) continue;
+          if (!profile.enabled) continue;
           const session = previous.get(profile.id);
           if (session) {
             previous.delete(profile.id);

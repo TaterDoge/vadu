@@ -581,18 +581,17 @@ test('词典模板与翻译模板分开保存，沿用原文变量校验', async
   expect(app.shows('label:编辑技术文档')).toBe(true);
 });
 
-test('工具专用服务商不进入词典试查模型候选', async () => {
+test('所有启用的服务商都进入词典试查模型候选', async () => {
   const storage = providerStorageWithKeys(
-    provider('tool', '工具专用', {
+    provider('tool', '分类服务', {
       model: ['tool-model'],
-      translationEnabled: false,
     }),
     provider('ready', '测试服务商', { model: ['first'] }),
   );
   const app = await openDictionary({ storage });
   await app.press(dictionaryAdd);
   await app.press('id:dictionary-preview-model');
-  expect(app.shows('text:工具专用 · tool-model')).toBe(false);
+  expect(app.shows('text:分类服务 · tool-model')).toBe(true);
   expect(app.shows('text:测试服务商 · first')).toBe(true);
   await app.press('text:测试服务商 · first');
   expect(

@@ -66,11 +66,7 @@ export async function streamTranslation(
   signal.throwIfAborted();
   const { userMessage, systemMessage } = buildMessages(request, settings);
   const profile = await savedConnection(profileId, signal);
-  if (
-    !profile.enabled ||
-    !profile.translationEnabled ||
-    !profile.model.includes(model)
-  ) {
+  if (!profile.enabled || !profile.model.includes(model)) {
     throw new ProviderRequestError(
       'INVALID_CONFIG',
       '请选择已启用且已设置模型的服务商。',

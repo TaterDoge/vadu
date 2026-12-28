@@ -1803,6 +1803,7 @@ test('翻译窗口使用语义配色，跟随系统切换深浅主题', async ()
   const disclosure = 'id:translation-result-ready >> label:本轮服务翻译内容';
   expect(app.accessibility(disclosure)?.expanded).toBe(false);
   await app.press(disclosure);
+  await app.waitFor('text:暂无翻译结果');
   expect(app.spanStyle('text:暂无翻译结果').color).toBe('#737373ff');
   expect(app.viewStyle(result)?.backgroundColor).toBe('#f5f5f5ff');
   await app.setColorScheme('dark');

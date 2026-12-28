@@ -16,6 +16,8 @@ import { Picker } from '@/components/ui/select';
 import { Icon } from '@/lib/ui/icons';
 import { alpha, colors } from '@/lib/ui/theme';
 
+import { KubaiIcon } from './KubaiIcon';
+
 const popupMaxHeight = 280;
 const popupGap = 4;
 
@@ -174,6 +176,13 @@ export function LanguagePicker(props: LanguagePickerProps) {
             }}
             class="border-0 bg-transparent"
             accessibilityLabel={`${props.accessibilityLabel}列表`}
+            searchPrefix={
+              <KubaiIcon
+                name="search"
+                size={16}
+                primary={colors.mutedForeground}
+              />
+            }
             searchAccessibilityLabel="搜索语言"
             placeholder="搜索语言"
             items={props.items.map(({ value, title }) => ({

@@ -49,6 +49,7 @@ export function ProviderModelPicker() {
             {...pickerIcon.events}
             testID="provider-model-list"
             accessibilityLabel="选择模型"
+            class="cursor-pointer"
             variant="secondary"
             disabled={model.editorBusy()}
             onPress={() => model.changeModelPicker(true)}

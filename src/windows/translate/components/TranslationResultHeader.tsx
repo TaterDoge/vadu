@@ -49,7 +49,7 @@ export function TranslationResultHeader(props: {
                 minWidth: 0,
                 flexShrink: 1,
                 height: 26,
-                backgroundColor: colors.background,
+                backgroundColor: colors.muted,
               }}
             />
             <SelectContent

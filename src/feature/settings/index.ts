@@ -1,5 +1,6 @@
 import { setAppearance } from './appearance/commands';
 import { createBackup, prepareRestore } from './backup/commands';
+import { readWebDav, saveWebDav } from './backup/webdav';
 import {
   removeDictionaryPrompt,
   saveDictionaryPrompt,
@@ -57,6 +58,8 @@ export { SettingsError, settingsErrorMessage } from './validation';
 export const Settings = {
   createBackup,
   prepareRestore,
+  readWebDav,
+  saveWebDav,
   load: loadSettings,
   read: readSettings,
   current: currentSettings,

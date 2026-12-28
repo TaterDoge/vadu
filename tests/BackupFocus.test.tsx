@@ -20,6 +20,10 @@ test('取消 JSON 导入和导出后设置窗口保有焦点', async () => {
     const button = `id:backup-${action}`;
     await app.waitUntil(() => app.enabled(button));
     await app.press(button);
+    if (action === 'export') {
+      await app.waitFor('id:backup-confirm');
+      await app.press('id:backup-confirm');
+    }
     await app.waitUntil(
       () => app.enabled(button) || settings.state()?.focused === false,
     );

@@ -58,17 +58,9 @@ type UtilityModel = { profileId: string; model: string } | null;
 
 选择前不展示数据用途与接收方提示，接收方由选择器当前值体现。选择「未启用」后停止后续工具请求。未配置时不推选首个服务商，不新增密钥副本。
 
-### 3.2 工具专用服务商
+### 3.2 服务商选择
 
-现有 `profile.enabled` 同时影响卡片创建和请求许可。保留它作为总开关，在 [ProviderProfile](../src/feature/settings/providers/config.ts) 增加 `translationEnabled`，默认 `true`。在服务商编辑页提供「参与浮窗翻译」。选择工具模型本身不新增卡片，也不改变现有参与状态。
-
-| `enabled` | `translationEnabled` | 浮窗生成 | 可用于分类               |
-| --------- | -------------------- | -------- | ------------------------ |
-| `false`   | 任意                 | 否       | 否                       |
-| `true`    | `false`              | 否       | 用户明确选择该模型后可以 |
-| `true`    | `true`               | 是       | 用户明确选择该模型后可以 |
-
-工具专用 Profile 不计入[新手引导](../src/windows/settings/Onboarding.tsx)的可翻译服务商，不进入翻译会话或词典试查候选。连接测试与模型列表仍可用。若同一 Profile 同时承担两种角色，工具模型和用户在翻译卡片选择的模型可以不同。关闭「参与浮窗翻译」不取消工具授权，关闭服务商总开关则停止两种用途。
+每个启用的服务商都创建翻译卡片，已保存的模型可供模板试用和工具模型选择。同一服务商可以用不同模型完成分类和翻译。停用服务商会同时停止两种用途。
 
 ### 3.3 存储和变更
 
@@ -122,7 +114,7 @@ type UtilityModel = { profileId: string; model: string } | null;
 
 | 阶段          | 文件与工作                                                                                               | 完成条件                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1. 配置和权限 | `src/feature/settings/`、`src/windows/settings/pages/providers/`、`Onboarding.tsx`、词典试查与会话过滤   | 默认关闭，引用可保存、取消、重启恢复。工具专用服务商不会收到生成任务       |
+| 1. 配置和权限 | `src/feature/settings/`、`src/windows/settings/pages/providers/`、`Onboarding.tsx`、词典试查与会话过滤   | 默认关闭，引用可保存、取消、重启恢复。所有启用的服务商均显示卡片           |
 | 2. 分类请求   | 新增 `src/api/classify.ts`，复用现有连接、传输及原生适配器                                               | 三种协议均能读取分类，异常输出、超时和取消可区分，没有额外重试             |
 | 3. 工作区调度 | `translation-workspace.ts`、`use-translation-sessions.ts`、`translation-session.ts` 及结果卡片           | 一批一次分类，多卡并行生成。重新生成、切换模型和外部替换均经过统一入口     |
 | 4. 验收与发布 | 更新测试、配置 fixture、[使用说明](../README.md)、[开发指南](./README.md)和[架构说明](./architecture.md) | 自动化和原生验收完成，记录实际耗时与误判样例。关闭工具模型即可恢复原有模式 |
@@ -134,7 +126,7 @@ type UtilityModel = { profileId: string; model: string } | null;
 | 场景                                                                   | 预期结果                                                                                          | 建议测试入口                                                                                                                                         |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 未配置、取消选择、重启、模型重排、含 `/` 的模型 ID、损坏配置及保存失败 | 默认关闭，选中引用稳定，写入失败不改变生效配置，普通配置无密钥                                    | [Settings](../tests/Settings.test.tsx)、[Providers](../tests/Providers.test.tsx)、[配置 fixture](../tests/fixtures/settings-config.ts)               |
-| 专用 Profile 或同时参与翻译，停用、删除、改地址、删除已选模型          | 卡片数量与参与设置一致，失效引用不发送原文，专用 Profile 不满足引导要求                           | [Providers](../tests/Providers.test.tsx)、[Onboarding](../tests/Onboarding.test.tsx)                                                                 |
+| 同一服务商分类和翻译，停用、删除、改地址、删除已选模型                 | 卡片数量与启用服务商数量一致，失效引用不发送原文                                                  | [Providers](../tests/Providers.test.tsx)、[Onboarding](../tests/Onboarding.test.tsx)                                                                 |
 | `branch`、`你好`、`人工智能`、`break the ice`、`我喜欢你`、`ฉันรักคุณ` | 均允许分类。分别注入两种合法结果，验证所有卡片按同一动作执行，模型选择未改变                      | [Dictionary](../tests/Dictionary.test.tsx)                                                                                                           |
 | 两个翻译服务商，开关关闭、多行正文、列表、无工具模型、工具正常         | 前三种只发两次普通翻译。无工具时发两次 `auto`。工具正常时先发一次分类，再并行发两次指定模式的生成 | [Dictionary](../tests/Dictionary.test.tsx)、[OCR](../tests/OcrShortcuts.test.tsx)、[划词](../tests/Selection.test.tsx)                               |
 | 401、429、断流、超时、空结果、非法枚举、重复键、超长响应               | 每批最多一次分类。失败仅回退一次，迟到成功不重复生成，界面不暴露上游正文                          | [UtilityModel](../tests/UtilityModel.test.tsx)，复用[协议数据](../tests/fixtures/llm-responses.ts)                                                   |

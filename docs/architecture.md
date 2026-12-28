@@ -18,7 +18,7 @@
 
 ## 翻译任务
 
-1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个启用且参与浮窗翻译的服务商对应一个[翻译会话](../src/app/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
+1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个已启用的服务商对应一个[翻译会话](../src/app/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
 2. [Translation.start](../src/api/translation-task.ts) 校验语种、原文和请求 ID。校验失败直接返回错误。受理后按 `requestId` 分发普通翻译的 `delta` 或词典的 `dictionary` 字段快照，最后只发送一次 `done`、`error` 或 `cancelled`。
 3. [translation.ts](../src/api/translation.ts) 组织翻译请求，[connection.ts](../src/api/connection.ts) 在同一次配置队列操作中读取服务商及其地址绑定的凭据。翻译、分类和模型检查通过 [completion.ts](../src/api/completion.ts) 统一传入模型参数和增量回调。[vadu-llm](../ext/vadu-llm/) 通过 Rig 处理服务商协议，[request.ts](../src/api/request.ts) 用 NSH `fetch` 传输请求并处理超时与中止。
 
@@ -63,7 +63,7 @@
 
 ## 配置和文件
 
-工具模型默认关闭，`settings.utilityModel` 只保存 `{ profileId, model }` 或 `null`。服务商总开关 `enabled` 控制两种用途，`translationEnabled` 默认开启，仅控制翻译卡片、引导就绪和词典试查。保存时若所选模型失效、服务商停用、被删除或更改地址和协议，同步清空工具引用。分类前重新核对工具引用、地址、协议和绑定的密钥。见[工具模型架构图](./utility-model-architecture.html)。
+工具模型默认关闭，`settings.utilityModel` 只保存 `{ profileId, model }` 或 `null`。服务商的 `enabled` 统一控制翻译卡片、引导就绪、模板试用和工具模型候选。保存时若所选模型失效、服务商停用、被删除或更改地址和协议，同步清空工具引用。分类前重新核对工具引用、地址、协议和绑定的密钥。见[工具模型架构图](./utility-model-architecture.html)。
 
 [提示词页](../src/windows/settings/pages/prompts/PromptsPage.tsx)负责列表与编辑器布局，[页面状态](../src/windows/settings/pages/prompts/use-prompts-page.ts)管理编辑和提交互斥。翻译、词典和长难句各自定义内置模板、默认 ID 和配置字段，共用[模板命令](../src/feature/settings/prompts/collection.ts)。模板 ID 仅在本集合内唯一。删除当前模板时恢复本集合的默认模板，删除其他模板时保留当前选择。
 

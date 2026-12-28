@@ -14,7 +14,7 @@ import {
   disclosurePanel,
   disclosureTriggerLook,
 } from '@/lib/ui/disclosure';
-import { motion } from '@/lib/ui/theme';
+import { colors, isDark, motion } from '@/lib/ui/theme';
 
 import type { TranslationSession } from '../../../app/translation-session';
 import { useTranslationWorkspace } from '../translation-workspace';
@@ -63,7 +63,7 @@ export function TranslationResultPanel(props: {
         role="button"
         accessibilityLabel={profile().name + '翻译内容'}
         accessibilityState={{ expanded: open() }}
-        class={`${look.class} bg-muted`}
+        class={`${look.class} bg-foreground/4 enabled:hover:bg-foreground/8`}
         style={[
           look.style,
           { marginHorizontal: 0, paddingTop: 4, paddingBottom: 4, gap: 0 },

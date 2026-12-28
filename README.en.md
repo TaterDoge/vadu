@@ -24,7 +24,7 @@ Open Settings → About → Update details to review every stable release since 
 2. Assign a global shortcut, open the translation window and press Enter to translate. Use Shift+Enter for a new line. Press `⌘C` (`Ctrl+C` on Windows and Linux) to copy the first provider’s translation. Selected text takes precedence. Open settings again from the menu bar or tray.
 3. On macOS, grant Accessibility access for selection translation or Screen Recording access for screenshots only if needed. OCR downloads models on first use and recognises text locally.
 
-**Privacy** · API keys are stored in plain text in local `storage.json`. Translation providers receive text and prompts. Dictionary routing may call a separate model. Online speech services receive text to read aloud. Opening a translation link can submit text immediately. Local and WebDAV backups contain unencrypted preferences and prompts but exclude separately stored keys. Never share storage files. [Report security issues privately](SECURITY.md).
+**Privacy** · API keys and WebDAV login details (saved as soon as all fields are filled in) are stored in plain text in local `storage.json`. Translation providers receive text and prompts. Dictionary routing may call a separate model. Online speech services receive text to read aloud. Opening a translation link can submit text immediately. Local and WebDAV backups are unencrypted. Each export or upload excludes provider API keys by default. If you include them, anyone with access to the file can read them. Never share storage files. [Report security issues privately](SECURITY.md).
 
 ## Development
 

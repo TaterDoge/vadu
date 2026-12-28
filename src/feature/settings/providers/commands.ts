@@ -61,7 +61,7 @@ export function readProfileKey(id: string, baseUrl: string) {
   });
 }
 
-async function readBoundKey(id: string, baseUrl: string) {
+export async function readBoundKey(id: string, baseUrl: string) {
   const data = await appStorage.getItem(secretStorageKey(id));
   if (data === null) return null;
   const damaged = () => invalidConfig('API Key 数据损坏，请重新输入。');
@@ -167,6 +167,23 @@ async function commitWithKeyChange(
     }
     throw cause;
   }
+}
+
+// 在配置队列内逐个写入，后续密钥或配置提交失败时按相反顺序回滚。
+export function commitWithProfileKeys(
+  keys: { id: string; baseUrl: string; key: string }[],
+  commit: () => Promise<void>,
+) {
+  function write(index: number): Promise<void> {
+    if (index === keys.length) return commit();
+    const { id, baseUrl, key } = keys[index];
+    return commitWithKeyChange(
+      id,
+      () => saveKey(id, baseUrl, key),
+      () => write(index + 1),
+    );
+  }
+  return write(0);
 }
 
 export function duplicateProfile(sourceId: string, id: string) {

@@ -1,10 +1,35 @@
 import { Buffer } from 'buffer';
 
+import { isRecord } from '../../../lib/utils/record';
+import { appStorage } from '../../storage';
 import { normalizeBaseUrl } from '../providers/config';
 import { invalidConfig, SettingsError } from '../validation';
 import { checkSize } from './commands';
 
 export type WebDav = { directory: string; username: string; password: string };
+
+// 独立于 vadu.config 和服务商密钥，备份与恢复均不包含该记录。
+const connectionKey = 'vadu.webdav';
+
+export async function readWebDav(): Promise<WebDav | null> {
+  const raw = await appStorage.getItem(connectionKey);
+  if (raw === null) return null;
+  const data: unknown = JSON.parse(raw);
+  if (isRecord(data)) {
+    const { directory, username, password } = data;
+    if (
+      typeof directory === 'string' &&
+      typeof username === 'string' &&
+      typeof password === 'string'
+    )
+      return { directory, username, password };
+  }
+  throw invalidConfig('无法读取本机 WebDAV 登录信息，请重新填写。');
+}
+
+export function saveWebDav(connection: WebDav) {
+  return appStorage.setItem(connectionKey, JSON.stringify(connection));
+}
 
 async function readBody(response: Response) {
   checkSize(Number(response.headers.get('content-length')));

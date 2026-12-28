@@ -1,5 +1,7 @@
 import { isRecord } from '../../../lib/utils/record';
 import { decodeSettings, encodeSettings } from '../document';
+import { commitWithProfileKeys, readBoundKey } from '../providers/commands';
+import { isValidApiKey } from '../providers/config';
 import { withSettings } from '../store';
 import { invalidConfig } from '../validation';
 
@@ -8,9 +10,19 @@ export function checkSize(bytes: number) {
   if (bytes > backupLimit) throw invalidConfig('备份文件不能超过 8 MiB。');
 }
 
-export function createBackup() {
-  return withSettings('all', (settings) => {
-    const json = encodeSettings(settings, {});
+type BackupKey = { id: string; baseUrl: string; key: string };
+
+export function createBackup(includeKeys = false) {
+  return withSettings('all', async (settings) => {
+    let json = encodeSettings(settings, {});
+    if (includeKeys) {
+      const apiKeys: BackupKey[] = [];
+      for (const { id, baseUrl } of settings.profiles) {
+        const key = await readBoundKey(id, baseUrl);
+        if (key !== null) apiKeys.push({ id, baseUrl, key });
+      }
+      json = JSON.stringify({ ...JSON.parse(json), apiKeys });
+    }
     checkSize(new TextEncoder().encode(json).length);
     return json;
   });
@@ -49,16 +61,38 @@ export function prepareRestore(json: string) {
     !matches(JSON.parse(encodeSettings(settings, {})), raw)
   )
     throw invalid();
+  const keys: BackupKey[] = [];
+  if (raw.apiKeys !== undefined) {
+    if (!Array.isArray(raw.apiKeys)) throw invalid();
+    const addresses = new Map(
+      settings.profiles.map(({ id, baseUrl }) => [id, baseUrl]),
+    );
+    for (const item of raw.apiKeys) {
+      if (!isRecord(item)) throw invalid();
+      const { id, baseUrl, key } = item;
+      if (
+        typeof id !== 'string' ||
+        typeof baseUrl !== 'string' ||
+        addresses.get(id) !== baseUrl ||
+        typeof key !== 'string' ||
+        !isValidApiKey(key)
+      )
+        throw invalid();
+      addresses.delete(id);
+      keys.push({ id, baseUrl, key });
+    }
+  }
   return {
+    keyCount: keys.length,
     profiles: settings.profiles.length,
     templates:
       settings.translationPrompts.custom.length +
       settings.dictionary.custom.length +
       settings.sentencePrompts.custom.length,
-    restore: () =>
+    restore: (includeKeys = false) =>
       withSettings('all', async (current, commit) => {
         Object.assign(current, settings);
-        await commit();
+        await commitWithProfileKeys(includeKeys ? keys : [], commit);
       }),
   };
 }

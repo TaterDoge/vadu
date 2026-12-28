@@ -254,6 +254,21 @@ test('首次使用默认有道，非 macOS 可选在线朗读，系统选项禁�
   );
 });
 
+test('删除服务商确认期间失焦保持可见，取消后恢复焦点和自动隐藏', async () => {
+  const app = await openProviders();
+  const settings = app.window('main');
+  await app.press('label:删除');
+  await app.waitFor('id:delete-confirmation >> text:删除服务商？');
+  await app.wait(350);
+  expect(settings.state()?.visible).toBe(true);
+  await app.press('id:delete-confirmation >> label:取消');
+  await app.waitUntil(() => !app.shows('id:delete-confirmation'));
+  await app.wait(300);
+  expect(settings.state()).toMatchObject({ visible: true, focused: true });
+  await app.host.send('open-translate');
+  await app.waitUntil(() => settings.state()?.visible === false);
+});
+
 test('连续新增各自使用独立草稿，创建和删除后同步列表选中项', async () => {
   const app = await openProviders({ height: 900 });
   const add = 'label:新增翻译服务商';
@@ -271,7 +286,7 @@ test('连续新增各自使用独立草稿，创建和删除后同步列表选�
   await app.press('label:保存服务商');
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(true);
   await app.press('label:删除');
-  await app.press('label:确认删除');
+  await app.press('id:delete-confirmation >> label:确认删除');
   expect(app.value(name)).toBe('test');
   expect(app.shows(`${list} >> label:新服务商，已启用`)).toBe(false);
   await app.press('label:aaa，已启用');
@@ -462,23 +477,18 @@ test('首次保存允许空模型，HTTP 地址直接连接，启停与删除写
     key,
   });
   expect(storage['vadu.config']).not.toContain(key);
-  // 此处验证取消后重开和删除持久化，避免退出动画遮挡第二次点击。
-  const reopened = await openProviders({
-    height,
-    storage,
-    reducedMotion: true,
-  });
+  const reopened = await openProviders({ height, storage });
   expect(reopened.shows('label:新服务商，已停用')).toBe(true);
   expect(reopened.value(address)).toBe('http://127.0.0.1:9876/v1');
-  const dialog = 'id:provider-confirm-dialog';
   await reopened.press('label:删除');
-  expect(reopened.shows(dialog)).toBe(true);
+  await reopened.waitFor(
+    'id:delete-confirmation >> text:删除「新服务商」及其 API Key。',
+  );
   await reopened.keyboard.press('escape');
-  expect(reopened.shows(dialog)).toBe(false);
+  await reopened.waitUntil(() => !reopened.shows('id:delete-confirmation'));
   expect(reopened.storage()).toEqual(storage);
   await reopened.press('label:删除');
-  await reopened.waitFor(`${dialog} >> label:确认删除`);
-  await reopened.press(`${dialog} >> label:确认删除`);
+  await reopened.press('id:delete-confirmation >> label:确认删除');
   expect(reopened.shows('id:providers-empty >> text:暂无翻译服务商')).toBe(
     true,
   );
@@ -1276,14 +1286,14 @@ test('删除配置写入失败时恢复原密钥，重试后清除服务商及�
     },
   });
   await app.press('label:删除');
-  await app.press('label:确认删除');
+  await app.press('id:delete-confirmation >> label:确认删除');
   await app.waitFor(`${toast} >> text:操作失败，请重试。`);
   expect(storage).toEqual(seededWithKeys);
 
-  await app.waitUntil(() => !app.shows('id:provider-confirm-dialog'));
+  await app.waitUntil(() => !app.shows('id:delete-confirmation'));
   fail = false;
   await app.press('label:删除');
-  await app.press('label:确认删除');
+  await app.press('id:delete-confirmation >> label:确认删除');
   expect(
     JSON.parse(storage['vadu.config']).profiles.map(
       (profile: { id: string }) => profile.id,

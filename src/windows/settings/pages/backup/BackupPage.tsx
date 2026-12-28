@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { colors } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
 import { Settings } from '../../../../feature/settings';
@@ -298,6 +299,7 @@ export function BackupPage(props: { toastStyle: () => ViewStyle }) {
         }}
       >
         <DialogContent
+          style={{ backgroundColor: colors.card }}
           role="alertdialog"
           accessibilityLabel={title()}
           accessibilityDescription={description()}

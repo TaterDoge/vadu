@@ -115,10 +115,12 @@ test('可独立新增、编辑、使用和删除多条提示词，重新打开�
   );
   await reopened.press('label:编辑技术文档');
   await reopened.press('id:prompt-delete');
-  await reopened.press('label:取消删除');
+  await reopened.waitFor('id:delete-confirmation >> text:删除提示词？');
+  await reopened.press('id:delete-confirmation >> label:取消');
+  await reopened.waitUntil(() => !reopened.shows('id:delete-confirmation'));
   expect(saved(reopened).custom).toHaveLength(2);
   await reopened.press('id:prompt-delete');
-  await reopened.press('id:prompt-confirm-delete');
+  await reopened.press('id:delete-confirmation >> label:确认删除');
   await reopened.waitUntil(() => saved(reopened).custom.length === 1);
   expect(saved(reopened)).toEqual({ activeId: 'standard', custom: [casual] });
 });
@@ -491,7 +493,7 @@ test('复制词典模板后可直接编辑，删除当前模板恢复日常模�
   await app.waitUntil(() => savedDictionary(app).activeId === copied.id);
   await app.press('label:编辑编程英语 副本');
   await app.press('id:prompt-delete');
-  await app.press('id:prompt-confirm-delete');
+  await app.press('id:delete-confirmation >> label:确认删除');
   await app.waitUntil(() => savedDictionary(app).custom.length === 0);
   expect(savedDictionary(app).activeId).toBe(dailyDictionaryPromptId);
 });
@@ -526,7 +528,7 @@ test('不同模板集合可使用相同 ID，删除未选中的词典模板保�
   });
   await app.press('label:编辑共同名称');
   await app.press('id:prompt-delete');
-  await app.press('id:prompt-confirm-delete');
+  await app.press('id:delete-confirmation >> label:确认删除');
   await app.waitUntil(() => savedDictionary(app).custom.length === 1);
   expect(savedDictionary(app)).toEqual({ ...dictionary, custom: [other] });
   expect(saved(app)).toEqual(prompts);
@@ -669,7 +671,7 @@ test('长难句页签展示内置模板和本地示例，复制、使用和删�
   );
   await reopened.press('label:编辑长难句分析 副本');
   await reopened.press('id:prompt-delete');
-  await reopened.press('id:prompt-confirm-delete');
+  await reopened.press('id:delete-confirmation >> label:确认删除');
   await reopened.waitUntil(() => savedSentence(reopened).custom.length === 0);
   expect(savedSentence(reopened).activeId).toBe(sentencePromptId);
 });

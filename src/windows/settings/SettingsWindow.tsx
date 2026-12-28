@@ -37,7 +37,10 @@ import {
 } from './SettingsSidebar';
 
 type SettingsPage = SettingsSidebarPage & {
-  render: (onPreviewOnboarding: () => void) => JSX.Element;
+  render: (
+    onPreviewOnboarding: () => void,
+    toastStyle: () => ViewStyle,
+  ) => JSX.Element;
   scroll: boolean;
 };
 
@@ -90,7 +93,7 @@ const settingsPages = [
     id: 'backup',
     label: '备份恢复',
     icon: { name: 'history' },
-    render: () => <BackupPage />,
+    render: (_, toastStyle) => <BackupPage toastStyle={toastStyle} />,
     scroll: true,
   },
   {
@@ -209,6 +212,7 @@ export function SettingsWindow() {
                     >
                       <SettingsPageContent
                         page={page}
+                        toastStyle={toastStyle}
                         onPreviewOnboarding={() => previewing.set(true)}
                       />
                     </Card>
@@ -229,11 +233,14 @@ export function SettingsWindow() {
 
 function SettingsPageContent(props: {
   page: SettingsRoute;
+  toastStyle: () => ViewStyle;
   onPreviewOnboarding: () => void;
 }) {
   return props.page.scroll ? (
     <Scroll class="min-h-0 flex-1">
-      <View class="p-6">{props.page.render(props.onPreviewOnboarding)}</View>
+      <View class="p-6">
+        {props.page.render(props.onPreviewOnboarding, props.toastStyle)}
+      </View>
     </Scroll>
   ) : (
     props.page.render()

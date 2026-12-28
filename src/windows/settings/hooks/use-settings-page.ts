@@ -2,7 +2,10 @@ import { cleanup, signal } from 'nsh';
 
 import { Settings, settingsErrorMessage } from '../../../feature/settings';
 
-export function useSettingsPage(fallback = '无法访问配置，请稍后重试。') {
+export function useSettingsPage(
+  fallback = '无法访问配置，请稍后重试。',
+  onError?: (message: string) => void,
+) {
   const ready = signal(false);
   const error = signal('');
   let mounted = true;
@@ -12,7 +15,10 @@ export function useSettingsPage(fallback = '无法访问配置，请稍后重试
   });
 
   function report(cause: unknown) {
-    if (mounted) error.set(settingsErrorMessage(cause, fallback));
+    if (!mounted) return;
+    const message = settingsErrorMessage(cause, fallback);
+    error.set(message);
+    onError?.(message);
   }
 
   void Settings.load().then(() => {

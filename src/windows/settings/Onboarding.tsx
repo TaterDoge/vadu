@@ -36,10 +36,7 @@ export function Onboarding(props: { preview: boolean; onExit: () => void }) {
   const providerReady = () =>
     Boolean(
       Settings.current()?.profiles.some(
-        (profile) =>
-          profile.enabled &&
-          profile.translationEnabled &&
-          profile.model.length > 0,
+        (profile) => profile.enabled && profile.model.length > 0,
       ),
     );
 

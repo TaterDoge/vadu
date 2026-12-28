@@ -9,7 +9,6 @@ export type ProviderProfile = {
   baseUrl: string;
   model: string[];
   enabled: boolean;
-  translationEnabled: boolean;
   temperature: number;
   providerOptions: string;
   headers: string;
@@ -63,13 +62,10 @@ export const defaultProfileFields: Omit<ProviderProfile, 'id'> = {
   baseUrl: '',
   model: [],
   enabled: true,
-  translationEnabled: true,
   temperature: 0.3,
   providerOptions: '',
   headers: '',
 };
-
-const profileFields = ['id', ...Object.keys(defaultProfileFields)];
 
 function jsonObject(text: string, message: string) {
   if (text === '') return {};
@@ -184,7 +180,7 @@ function checkHeaders(text: string) {
 }
 
 export function checkProfile(value: unknown) {
-  if (!hasFields(value, profileFields)) {
+  if (!isRecord(value)) {
     throw invalidConfig('服务商配置格式无效。');
   }
   const {
@@ -194,7 +190,6 @@ export function checkProfile(value: unknown) {
     baseUrl,
     model,
     enabled,
-    translationEnabled,
     temperature: rawTemperature,
     providerOptions,
     headers,
@@ -207,7 +202,6 @@ export function checkProfile(value: unknown) {
       protocol !== 'anthropic-messages') ||
     typeof baseUrl !== 'string' ||
     typeof enabled !== 'boolean' ||
-    typeof translationEnabled !== 'boolean' ||
     typeof providerOptions !== 'string' ||
     typeof headers !== 'string'
   ) {
@@ -257,7 +251,6 @@ export function checkProfile(value: unknown) {
     baseUrl: url.href,
     model: models,
     enabled,
-    translationEnabled,
     temperature,
     providerOptions,
     headers,
@@ -271,10 +264,7 @@ export function decodeProfiles(value: unknown): ProviderProfile[] {
   const ids = new Set<string>();
   for (const item of value) {
     if (!isRecord(item)) throw invalidConfig();
-    const { profile } = checkProfile({
-      translationEnabled: defaultProfileFields.translationEnabled,
-      ...item,
-    });
+    const { profile } = checkProfile(item);
     if (ids.has(profile.id) || profile.baseUrl !== item.baseUrl)
       throw invalidConfig();
     ids.add(profile.id);

@@ -474,17 +474,13 @@ test('原生句法视图可切换主干和断句、悬停关联先行词、点�
 });
 
 test('单卡按提交时的原句和模型分析，不重复分类、不影响其他卡片，折叠后复用结果', async () => {
-  const tool = provider('tool', '分类', {
-    baseUrl: 'https://tool.example.com/v1',
-    translationEnabled: false,
-  });
   const second = provider('second', '另一家', {
     baseUrl: 'https://other.example.com/v1',
   });
-  const storage = providerStorageWithKeys(ready, second, tool);
+  const storage = providerStorageWithKeys(ready, second);
   const config = JSON.parse(storage['vadu.config']);
   config.settings.speechProvider = 'google';
-  config.settings.utilityModel = { profileId: tool.id, model: tool.model[0] };
+  config.settings.utilityModel = { profileId: ready.id, model: ready.model[1] };
   config.settings.sentencePrompts = {
     activeId: 'custom',
     custom: [
@@ -501,18 +497,16 @@ test('单卡按提交时的原句和模型分析，不重复分类、不影响�
     ...viewport,
     storage,
     network: {
-      [`POST ${tool.baseUrl}/chat/completions`]: {
-        headers,
-        body: plainTranslationBody('{"action":"translate"}'),
-      },
       [`POST ${second.baseUrl}/chat/completions`]: {
         headers,
         body: plainTranslationBody('其他译文'),
       },
       [route]: ({ body }) =>
-        JSON.parse(body!).response_format
-          ? analysis
-          : { headers, body: plainTranslationBody('原有译文') },
+        JSON.parse(body!).model === ready.model[1]
+          ? { headers, body: plainTranslationBody('{"action":"translate"}') }
+          : JSON.parse(body!).response_format
+            ? analysis
+            : { headers, body: plainTranslationBody('原有译文') },
     },
   });
   await app.type(input, sentence);

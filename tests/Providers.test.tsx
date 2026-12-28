@@ -1584,17 +1584,17 @@ test('工具模型只列出已启用服务商的模型，支持斜杠并保存�
       model: ['vendor/fast-small', 'plain'],
     }),
     provider('off', '停用', { enabled: false, model: ['off-model'] }),
-    provider('tool', '工具专用', {
-      translationEnabled: false,
+    provider('tool', '分类服务', {
       model: ['tool-model'],
     }),
   );
   const app = await openProviders({ storage });
+  expect(app.shows('label:参与浮窗翻译')).toBe(false);
   await app.press(general);
   await app.waitUntil(() => app.enabled(utilityModel));
   await app.press(utilityModel);
   expect(app.shows('text:Fast · vendor/fast-small')).toBe(true);
-  expect(app.shows('text:工具专用 · tool-model')).toBe(true);
+  expect(app.shows('text:分类服务 · tool-model')).toBe(true);
   expect(app.shows('text:停用 · off-model')).toBe(false);
   await app.press('text:Fast · vendor/fast-small');
   await app.waitUntil(
@@ -1661,22 +1661,4 @@ test('工具模型保存失败时显示错误并保留原选择', async () => {
     profileId: '1',
     model: 'vendor/fast-small',
   });
-});
-
-test('可关闭服务商的浮窗翻译参与，工具模型仍可选择', async () => {
-  const storage = providerStorage(provider('1', 'test'));
-  const app = await openProviders({ storage });
-  const toggle = 'label:参与浮窗翻译';
-  expect(app.accessibility(toggle)?.checked).toBe('true');
-  await app.press(toggle);
-  await app.waitUntil(
-    () =>
-      JSON.parse(app.storage()['vadu.config']).profiles[0]
-        .translationEnabled === false,
-  );
-  expect(app.accessibility(toggle)?.checked).toBe('false');
-  await app.press(general);
-  await app.waitUntil(() => app.enabled(utilityModel));
-  await app.press(utilityModel);
-  expect(app.shows('text:test · demo-model')).toBe(true);
 });

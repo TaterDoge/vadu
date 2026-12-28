@@ -12,7 +12,7 @@ import { Switch } from '@/components/ui/switch';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
 import type { ProviderProfile } from '../../../../feature/settings/providers/config';
-import { DeleteProviderDialog } from './DeleteProviderDialog';
+import { DeleteConfirmation } from '../DeleteConfirmation';
 import { hintClass, providerHeadingClass } from './provider-styles';
 import { ProviderAdvancedFields } from './ProviderAdvancedFields';
 import { ProviderKeyField } from './ProviderKeyField';
@@ -174,9 +174,11 @@ export function ProviderEditor(props: { profileId: string }) {
           />
         </If>
       </View>
-      <DeleteProviderDialog
-        name={deleteName()}
-        onCancel={() => deleteName.set(null)}
+      <DeleteConfirmation
+        open={deleteName() !== null}
+        title="删除服务商？"
+        description={`删除「${deleteName() ?? ''}」及其 API Key。`}
+        onClose={() => deleteName.set(null)}
         onConfirm={confirmDelete}
       />
     </View>

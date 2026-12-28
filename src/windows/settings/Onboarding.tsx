@@ -1,10 +1,10 @@
-import { effect, Image, Scroll, type ScrollRef, signal, Text, View } from 'nsh';
+import { effect, Scroll, type ScrollRef, signal, Text, View } from 'nsh';
 
-import appIcon from '@/assets/icon.png';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { colors } from '@/lib/ui/theme';
 
+import { LogoMark } from '../../components/Logo';
 import { Settings, settingsErrorMessage } from '../../feature/settings';
 import { finishOnboarding, onboardingShown } from './first-launch';
 import { holdSettingsFocus } from './open';
@@ -108,13 +108,7 @@ export function Onboarding(props: { preview: boolean; onExit: () => void }) {
         class="flex-row items-center justify-between gap-4 px-6 pt-5 pb-3"
       >
         <View class="flex-row items-center gap-3">
-          <Image
-            testID="onboarding-logo"
-            src={appIcon}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{ width: 32, height: 32 }}
-          />
+          <LogoMark testID="onboarding-logo" size={32} />
           <Text class="text-lg font-semibold text-foreground">Vadu</Text>
         </View>
         <Button

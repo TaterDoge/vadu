@@ -178,6 +178,26 @@ test('分析原句图标的圆环只在交互时出现', () => {
   );
 });
 
+test('双语卡片分别带动文字向两侧移动，调色保留白色文字', () => {
+  const end = staticKubaiLayers('vadu', 'end');
+  expect(end[0]).toEqual(end[1]);
+  expect(end[2]).toEqual(end[3]);
+  expect(end[0]!.x < 0 && end[0]!.y < 0).toBe(true);
+  expect(end[2]!.x > 0 && end[2]!.y > 0).toBe(true);
+  const paths = motionPaths('vadu');
+  expect(paths[1]!.whiteStroke).toBe(true);
+  expect(paths[2]!.secondary).toBe(true);
+  const svg = decodeURIComponent(
+    kubaiIconSource(
+      { name: 'vadu', primary: '#123456', secondary: '#abcdef' },
+      false,
+    ),
+  );
+  expect(svg.includes('fill="#abcdef"')).toBe(true);
+  expect(svg.includes('stroke="#123456"')).toBe(true);
+  expect(svg.includes('stroke="#fff"')).toBe(true);
+});
+
 test('登记名称、双色与线性资源以及运动层保持一致', () => {
   for (const name of Object.keys(KUBAI_SPECS) as KubaiIconName[]) {
     const spec = iconSpec(name);
@@ -191,7 +211,7 @@ test('登记名称、双色与线性资源以及运动层保持一致', () => {
       ),
     );
     if (name === 'book-text') {
-      // 划词浮标使用完整 SVG，保留封面的蒙版和书脊的裁剪区域。
+      // 词典图标使用完整 SVG，保留封面的蒙版和书脊的裁剪区域。
       expect(motionPaths(name)).toEqual([]);
       expect(svg.includes('mask="url(#ki-x0)"')).toBe(true);
       expect(svg.includes('clip-path="url(#ki-c1)"')).toBe(true);

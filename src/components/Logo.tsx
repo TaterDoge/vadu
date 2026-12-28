@@ -1,20 +1,32 @@
 import { appInfo, Image, Text, View } from 'nsh';
 
-import appIcon from '@/assets/icon.png';
+import wordmark from '@/assets/vadu-wordmark.svg';
+import { colors } from '@/lib/ui/theme';
 
-import { updater } from '../feature/updater';
+import { KubaiIcon } from './KubaiIcon';
+import { UpdateButton } from './UpdateButton';
 
-function Version(props: { updateAvailable: boolean }) {
+export function LogoMark(props: { testID: string; size: number }) {
+  return (
+    <View
+      testID={props.testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <KubaiIcon name="vadu" size={props.size} />
+    </View>
+  );
+}
+
+function Version() {
   const { version } = appInfo();
   return (
     <If when={version}>
       <View class="flex-row items-center gap-2">
         <Text class="text-xs text-muted-foreground">{`v${version}`}</Text>
-        <If when={props.updateAvailable}>
-          <Text class="rounded-full bg-primary px-2 text-xs text-primary-foreground">
-            有新版本
-          </Text>
-        </If>
+        <View class="h-4 justify-center">
+          <UpdateButton testID="settings-update" />
+        </View>
       </View>
     </If>
   );
@@ -29,17 +41,15 @@ export function Logo(props: { expanded: () => boolean }) {
         paddingHorizontal: props.expanded() ? 16 : 0,
       }}
     >
-      <Image
-        testID="settings-logo"
-        src={appIcon}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ width: 44, height: 44 }}
-      />
+      <LogoMark testID="settings-logo" size={44} />
       <If when={props.expanded()}>
-        <View>
-          <Text class="text-xl font-semibold text-foreground">vadu</Text>
-          <Version updateAvailable={!!updater.update()} />
+        <View class="gap-1">
+          <Image
+            src={wordmark}
+            accessibilityLabel="Vadu"
+            style={{ width: 47, height: 15, tintColor: colors.foreground }}
+          />
+          <Version />
         </View>
       </If>
     </View>

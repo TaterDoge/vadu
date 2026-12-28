@@ -107,7 +107,7 @@ export function setupSelectionTranslation(source = Selection) {
               if (displayed) openFor(displayed.id);
             }}
           >
-            <KubaiIcon name="book-text" size={20} />
+            <KubaiIcon name="vadu" size={20} />
           </Button>
         ),
         {

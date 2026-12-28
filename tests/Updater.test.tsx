@@ -141,9 +141,20 @@ test('托盘进入关于，窄窗可查看更新说明和跳过，跳过后清�
     storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
   });
   await reopenSettings(app);
+  const headerPositions = () => [
+    app.layout('id:settings-logo')!.y,
+    app.layout('label:Vadu')!.y,
+    app.layout('id:settings-sidebar-scroll')!.height,
+  ];
+  const initialPositions = headerPositions();
   await app.host.send('show-update');
   await app.waitFor('id:settings-about-page');
-  await app.waitFor('text:有新版本');
+  await app.waitFor('id:settings-update');
+  expect(headerPositions()).toEqual(initialPositions);
+  await app.press('id:settings-general');
+  await app.waitUntil(() => !app.shows('id:settings-about-page'));
+  await app.press('id:settings-update');
+  await app.waitFor('id:settings-about-page');
   await app.setViewport(424, 520);
   await app.press('label:查看更新内容');
   await app.waitFor('text:改进翻译窗口');
@@ -157,7 +168,7 @@ test('托盘进入关于，窄窗可查看更新说明和跳过，跳过后清�
         .skippedVersion !== '',
   );
   await app.setViewport(960, 620);
-  expect(app.count('text:有新版本')).toBe(0);
+  expect(app.count('id:settings-update')).toBe(0);
 });
 
 test('全量比较跨越十个版本，排除已安装及未来记录，按类型模块聚合且保留版本来源', () => {

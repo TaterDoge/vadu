@@ -160,6 +160,7 @@ export function toolbarPaths(markup: string) {
       gap: gaps.get(layer) ?? 0,
       length: strokeLength(d),
       stroke: Number(/stroke-width="([^"]+)"/.exec(attrs)?.[1] ?? 0),
+      whiteStroke: attrs.includes('stroke="#fff"'),
       secondary: attrs.includes('--kd-b'),
     }),
   );
@@ -269,7 +270,7 @@ function MotionIcon(
           }
           if (path.stroke) {
             cx.lineWidth = path.stroke;
-            cx.strokeStyle = ink;
+            cx.strokeStyle = path.whiteStroke ? '#fff' : ink;
             cx.stroke(path.shape);
           } else {
             cx.fillStyle = ink;

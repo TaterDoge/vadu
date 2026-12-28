@@ -1,8 +1,8 @@
 import { View } from 'nsh';
 
 import { KubaiIcon } from '../../../components/KubaiIcon';
-import { updater } from '../../../feature/updater';
-import { aboutRequested, openSettings } from '../../settings/open';
+import { UpdateButton } from '../../../components/UpdateButton';
+import { openSettings } from '../../settings/open';
 import { useTranslationWorkspace } from '../translation-workspace';
 
 export const toolbarHeight = 28;
@@ -26,18 +26,7 @@ export function TranslateTopBar() {
         onPressedChange={togglePin}
       />
       <View class="flex-row items-center gap-1">
-        <If when={!!updater.update()}>
-          <KubaiIcon.Button
-            testID="translation-update"
-            name="circle-arrow-up"
-            size="sm"
-            accessibilityLabel="查看更新"
-            onPress={() => {
-              aboutRequested.set(true);
-              openSettings();
-            }}
-          />
-        </If>
+        <UpdateButton testID="translation-update" />
         <KubaiIcon.Button
           name="settings"
           size="sm"

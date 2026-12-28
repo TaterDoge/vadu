@@ -18,12 +18,12 @@ test('侧栏显示品牌与八个分类，切换时不显示公共标题与说�
   expect(app.shows('label:折叠侧栏')).toBe(true);
   expect(app.shows('id:settings-logo')).toBe(true);
   const expandedLogo = app.layout('id:settings-logo')!;
-  const name = app.layout('text:vadu')!;
+  const name = app.layout('label:Vadu')!;
   const version = app.layout(versionSelector)!;
   expect(name.x).toBeGreaterThan(expandedLogo.x + expandedLogo.width);
   expect(version.x).toBe(name.x);
   expect(version.y).toBeGreaterThan(name.y);
-  expect(app.count('text:有新版本')).toBe(0);
+  expect(app.count('id:settings-update')).toBe(0);
   expect(app.count('text:管理面板')).toBe(0);
   expect(app.shows('label:设置分类')).toBe(true);
   expect(app.count('label:通用')).toBe(2);
@@ -190,7 +190,7 @@ test('首次手动折叠和窄窗口自动折叠时，侧栏图标与切换按�
     const content = app.layout('id:settings-content')!;
     expect(sidebar.width).toBe(collapsedWidth);
     expect(content.x).toBe(sidebar.x + sidebar.width);
-    expect(app.count('text:vadu')).toBe(0);
+    expect(app.count('label:Vadu')).toBe(0);
     expect(app.count(versionSelector)).toBe(0);
     const center = (sidebar.x + content.x) / 2;
     for (const [id, label] of [

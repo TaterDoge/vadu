@@ -48,10 +48,13 @@ import type { KubaiIconData } from 'kubai-icons/runtime';
 
 import type { colors } from '@/lib/ui/theme';
 
+import { vadu } from './vadu';
+
 type KubaiSpec = { hue: keyof typeof colors; data: KubaiIconData };
 
 /** 名称、配色和图标资源在此统一登记。 */
 export const KUBAI_SPECS = {
+  vadu: { data: vadu, hue: 'primary' },
   appearance: { data: Appearance, hue: 'primary' },
   'arrow-right': { data: ArrowRightLine, hue: 'foreground' },
   'book-text': { data: BookText, hue: 'primary' },

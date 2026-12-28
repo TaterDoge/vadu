@@ -67,7 +67,7 @@
 
 [提示词页](../src/windows/settings/pages/prompts/PromptsPage.tsx)负责列表与编辑器布局，[页面状态](../src/windows/settings/pages/prompts/use-prompts-page.ts)管理编辑和提交互斥。翻译、词典和长难句各自定义内置模板、默认 ID 和配置字段，共用[模板命令](../src/feature/settings/prompts/collection.ts)。模板 ID 仅在本集合内唯一。删除当前模板时恢复本集合的默认模板，删除其他模板时保留当前选择。
 
-[备份恢复](../src/feature/settings/backup/commands.ts) 在配置队列中读出完整设置，经 `encodeSettings` 导出。恢复时逐项核对解码后的字段与输入，拒绝缺失或错误数据。用户确认后在队列内重新检查本机受保护模块，单次写入 `vadu.config`。备份和恢复均不读写独立密钥。[WebDAV](../src/feature/settings/backup/webdav.ts) 通过 NSH `fetch` 对目录下的 `vadu-backup.json` 执行 PUT 或 GET，使用 Basic 认证，禁止跟随重定向，除本机回环地址外要求 HTTPS。地址和用户名仅在本次运行期间复用，密码只留在页面内存中。
+[备份恢复](../src/feature/settings/backup/commands.ts) 在配置队列中读出完整设置，经 `encodeSettings` 导出。恢复时逐项核对解码后的字段与输入，拒绝缺失或错误数据。用户确认后在队列内重新检查本机受保护模块，单次写入 `vadu.config`。默认备份和恢复均不读写独立密钥。用户勾选后，备份在顶层 `apiKeys` 数组中保存匹配的 `id`、`baseUrl` 和明文 `key`。恢复校验 ID 唯一性、接口地址绑定和密钥格式，仅在用户勾选后写入独立凭据。后续写入失败时尝试逆序回滚。[WebDAV](../src/feature/settings/backup/webdav.ts) 通过 NSH `fetch` 对目录下的 `vadu-backup.json` 执行 PUT 或 GET，使用 Basic 认证，禁止跟随重定向，除本机回环地址外要求 HTTPS。目录、用户名和密码填齐后，每次编辑完整表单都会将当前值以明文写入 NSH Storage 的独立键 `vadu.webdav`，无需连接服务器。密码仅绑定 URL 来源，同源修改目录或用户名时保留密码。该记录不参与配置备份或恢复。
 
 [存储入口](../src/feature/storage.ts) 根据 `appInfo().development` 和数据目录选择存储。安装版沿用 NSH Storage。开发宿主在默认应用目录下独立读写 `development/storage.json`，使用相同的键名，串行更新并通过临时文件重命名提交。开发文件缺失时从空配置开始，读取错误时直接报错，不回退到安装版。`nsh test` 的内存存储和独立临时目录沿用 NSH Storage。
 

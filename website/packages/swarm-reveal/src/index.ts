@@ -551,7 +551,9 @@ export function createSwarmReveal(
       const owner = node.closest(selector);
       return (
         (!owner || owner === section || section === root) &&
-        !node.closest('[data-rv-skip]')
+        !node.closest('[data-rv-skip]') &&
+        // 收起的 details 内部仍可能测出尺寸，不能只靠宽高判断。
+        node.checkVisibility?.({ visibilityProperty: true }) !== false
       );
     });
     if (!nodes.length || section.contains(document.activeElement)) continue;

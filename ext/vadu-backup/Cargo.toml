@@ -4,6 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-dirs = "5"
-nsh-core = "0.11"
-tempfile = "3"
+dirs = "7.0.0"
+nsh-core = "0.11.1"
+tempfile = "3.27.0"

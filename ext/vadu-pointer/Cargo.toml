@@ -4,23 +4,35 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-nsh-core = "0.9"
+nsh-core = "0.11.1"
 
-# shortcut: 鼠标位置目前只在 macOS 提供；其他平台回退居中，接入 Windows/Linux 坐标换算后再开放。
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+on-selected-text = "0.1.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.101.0", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.14.0", features = ["xinput"] }
+x11-clipboard = "0.9.3"
+rustix = { version = "1.1.7", features = ["event"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
-device_query = "=4.0.1"
-readmouse = "=0.2.1"
-macos-accessibility-client = "0.0.1"
-dispatch2 = { version = "0.3", default-features = false, features = [
+macos-accessibility-client = "0.0.2"
+dispatch2 = { version = "0.3.1", default-features = false, features = [
   "std",
   "objc2",
 ] }
-objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = [
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSBundle",
   "NSString",
 ] }
-objc2-app-kit = { version = "0.3", default-features = false, features = [
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSApplication",
   "NSImage",
   "NSResponder",
@@ -29,10 +41,5 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
   "NSWorkspace",
   "libc",
 ] }
-objc2-application-services = { version = "0.3", default-features = false, features = ["HIServices", "AXError", "AXUIElement", "AXValue", "libc"] }
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString", "CFRunLoop", "CFMachPort"] }
-objc2-core-graphics = { version = "0.3", default-features = false, features = [
-  "CGEvent",
-  "CGEventTypes",
-] }
-unicode-segmentation = "1"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFRunLoop", "CFMachPort"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGEvent", "CGEventTypes"] }

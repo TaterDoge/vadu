@@ -11,6 +11,7 @@ import {
   type ProviderProfile,
   type UtilityModel,
 } from './config';
+import { decodeModelThinking, type ThinkingPreset } from './thinking';
 
 function requireProfile(profiles: ProviderProfile[], id: string) {
   const profile = profiles.find((item) => item.id === id);
@@ -33,13 +34,21 @@ export function readProfileConnection(
   id: string,
   signal: AbortSignal | undefined,
 ) {
-  return withSettings('profiles', async ({ profiles, utilityModel }) => {
-    signal?.throwIfAborted();
-    const profile = requireProfile(profiles, id);
-    const key = await readBoundKey(id, profile.baseUrl);
-    signal?.throwIfAborted();
-    return { profile, key, utilityModel };
-  });
+  return withSettings(
+    'profiles',
+    async ({ profiles, utilityModel, general }) => {
+      signal?.throwIfAborted();
+      const profile = requireProfile(profiles, id);
+      const key = await readBoundKey(id, profile.baseUrl);
+      signal?.throwIfAborted();
+      return {
+        profile,
+        key,
+        utilityModel,
+        thinkingStrategy: general.thinkingStrategy,
+      };
+    },
+  );
 }
 
 function secretStorageKey(id: string) {
@@ -80,6 +89,21 @@ export async function readBoundKey(id: string, baseUrl: string) {
     throw damaged();
   }
   return secret.base_url === baseUrl ? secret.key : null;
+}
+
+export function saveModelThinking(
+  id: string,
+  model: string,
+  preset: ThinkingPreset,
+) {
+  return updateSettings('profiles', (settings) => {
+    const profile = requireProfile(settings.profiles, id);
+    if (!profile.model.includes(model)) throw invalidConfig('该模型已移除。');
+    profile.modelThinking = decodeModelThinking(
+      { ...profile.modelThinking, [model]: preset },
+      profile.model,
+    );
+  });
 }
 
 export function saveProfile(

@@ -20,10 +20,8 @@ export async function savedConnection(
   signal?: AbortSignal,
   utility?: UtilityConnection,
 ) {
-  const { profile, key, utilityModel } = await Settings.readProfileConnection(
-    profileId,
-    signal,
-  );
+  const { profile, key, utilityModel, thinkingStrategy } =
+    await Settings.readProfileConnection(profileId, signal);
   if (
     utility &&
     (utilityModel?.profileId !== profileId ||
@@ -39,5 +37,5 @@ export async function savedConnection(
       '请在设置中为此服务商填写 API Key。',
     );
   }
-  return { ...profile, key };
+  return { ...profile, key, thinkingStrategy };
 }

@@ -42,6 +42,7 @@ export type GeneralSettings = {
   selectionMinLength: number;
   selectionClickOnly: boolean;
   selectionShortcutPrefill: boolean;
+  thinkingStrategy: 'auto' | 'default';
   showDockIcon: boolean;
   onboardingPending: boolean;
   defaultTargetLanguage: LanguageCode;
@@ -63,6 +64,7 @@ export const defaultGeneral: GeneralSettings = {
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
+  thinkingStrategy: 'auto',
   showDockIcon: true,
   onboardingPending: false,
   defaultTargetLanguage,
@@ -87,6 +89,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
+    thinkingStrategy,
     showDockIcon,
     onboardingPending,
     defaultTargetLanguage,
@@ -96,6 +99,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     typeof selectionTranslation !== 'boolean' ||
     typeof selectionClickOnly !== 'boolean' ||
     typeof selectionShortcutPrefill !== 'boolean' ||
+    (thinkingStrategy !== 'auto' && thinkingStrategy !== 'default') ||
     typeof showDockIcon !== 'boolean' ||
     typeof onboardingPending !== 'boolean' ||
     (selectionExcludedLanguage !== null &&
@@ -119,6 +123,7 @@ export function decodeGeneral(value: unknown): GeneralSettings {
     selectionMinLength,
     selectionClickOnly,
     selectionShortcutPrefill,
+    thinkingStrategy,
     showDockIcon,
     onboardingPending,
     defaultTargetLanguage,

@@ -9,6 +9,7 @@ import type { DictionaryEntry } from '../feature/dictionary/entry';
 import type { LanguageCode } from '../feature/language/catalog';
 import { detectLanguage } from '../feature/language/detection';
 import type { ProviderProfile } from '../feature/settings/providers/config';
+import { thinkingForModel } from '../feature/settings/providers/thinking';
 
 export type TranslationInput = Pick<
   TranslationRequest,
@@ -76,6 +77,8 @@ export function createTranslationSession(
     const connectionChanged =
       next.baseUrl !== before.baseUrl || next.protocol !== before.protocol;
     const optionsChanged =
+      thinkingForModel(next.modelThinking, model()) !==
+        thinkingForModel(before.modelThinking, model()) ||
       next.headers !== before.headers ||
       next.providerOptions !== before.providerOptions ||
       next.temperature !== before.temperature;

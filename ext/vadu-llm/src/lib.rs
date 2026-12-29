@@ -64,21 +64,23 @@ pub struct Prompt {
     pub model: String,
     pub text: String,
     pub preamble: Option<String>,
-    pub temperature: f64,
+    pub temperature: Option<f64>,
     pub provider_options: String,
+    pub automatic_options: String,
     pub output_schema: Option<String>,
 }
 
 impl Prompt {
     fn request(self, protocol: &str) -> Result<CompletionRequest, JsError> {
-        let options = if self.provider_options.is_empty() {
-            None
-        } else {
-            Some(
-                serde_json::from_str::<Value>(&self.provider_options)
-                    .map_err(|_| invalid_config())?,
-            )
-        };
+        // 原始 JSON 直接交给 serde_json，避免 JS 重新序列化时丢失整数精度。
+        let mut params = serde_json::Map::new();
+        for raw in [&self.automatic_options, &self.provider_options] {
+            if !raw.is_empty() {
+                let fields = serde_json::from_str(raw).map_err(|_| invalid_config())?;
+                rig_core::json_utils::deep_merge(&mut params, fields);
+            }
+        }
+        let options = (!params.is_empty()).then_some(Value::Object(params));
         let managed: &[&str] = match protocol {
             "responses" => &[
                 "input",

@@ -1,6 +1,7 @@
 import { Llm, type Prompt } from 'vadu-llm';
 
 import type { savedConnection } from './connection';
+import { modelOptions } from './model-options';
 import { withProviderFetch } from './request';
 
 type Profile = Awaited<ReturnType<typeof savedConnection>>;
@@ -12,8 +13,17 @@ export function completeModel(
   message: Message,
   signal?: AbortSignal,
   emit?: (delta: string) => void,
+  purpose: 'translation' | 'sentence' = 'translation',
 ) {
-  const { headers, temperature, providerOptions } = profile;
+  const { headers } = profile;
+  const { omitTemperature, omitSchema, providerOptions, automaticOptions } =
+    modelOptions(
+      profile,
+      message.model,
+      purpose !== 'sentence' && profile.thinkingStrategy === 'auto',
+    );
+  const temperature = omitTemperature ? null : profile.temperature;
+  const outputSchema = omitSchema ? null : message.outputSchema;
   const onDelta = emit
     ? (delta: string) => {
         signal?.throwIfAborted();
@@ -26,11 +36,17 @@ export function completeModel(
     (open, read) =>
       Llm.complete(
         profile,
-        { ...message, temperature, providerOptions },
+        {
+          ...message,
+          temperature,
+          providerOptions,
+          automaticOptions,
+          outputSchema,
+        },
         open,
         read,
         onDelta,
       ),
-    !emit ? 'json' : message.outputSchema ? 'schema-stream' : 'stream',
+    !emit ? 'json' : outputSchema ? 'schema-stream' : 'stream',
   );
 }

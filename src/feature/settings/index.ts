@@ -19,6 +19,7 @@ import {
   readProfileConnection,
   readProfileKey,
   removeProfile,
+  saveModelThinking,
   saveProfile,
   setUtilityModel,
 } from './providers/commands';
@@ -86,6 +87,7 @@ export const Settings = {
   readProfileConnection,
   readProfileKey,
   saveProfile,
+  saveModelThinking,
   removeProfile,
   orderProfiles,
 };

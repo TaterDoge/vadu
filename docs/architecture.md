@@ -16,6 +16,14 @@
 
 [语言识别模块](../ext/vadu-language/src/) 在本机判定中、英、法、德、日、韩、西七种语言，供自动翻译、划词排除和朗读共用。macOS 按 Unicode 文字系统识别中日韩文字，混排时比较中日韩字符数与拉丁词数。拉丁语种由系统 `NLLanguageRecognizer` 区分。其他平台使用 `lingua`。纯汉字和繁体中文都返回 `zh-Hans`。浮窗只读显示原文识别状态，文本变更后延迟 200 毫秒识别。提前提交时同步识别并缓存结果。
 
+## 模型能力与请求参数
+
+[模型目录](../src/feature/models/catalog.ts) 首次使用时解析随包发布的 models.dev 快照。能力始终按实际模型 ID 查询，优先查询完整 ID，再查忽略大小写的 ID 和目录中的规范 ID，不按 URL、模型名前缀或多数票猜测。目录只辅助选择参数，服务商实时列表仍决定模型是否可用。
+
+`settings.general.thinkingStrategy` 取 `auto`（默认）或 `default`。请求与凭据使用同一份配置快照。[参数适配](../src/api/model-options.ts) 在全局开关开启时按完整模型 ID 查找 `profiles[].modelThinking`。未单独配置时默认组合发送五种关闭参数，包括目录未收录的模型。映射只保存非默认选择。队列从最新配置中更新单个模型的键，已保存服务商的下拉框跟随提交结果。新建草稿在调整模型列表时清理被移除的键。重排不影响设置。选择 `auto` 时仅在目录候选预设一致时注入，`default` 跳过注入，其余值按用户指定的等级或格式生成。
+
+手写思考字段（含 `extra_body.google.thinking_config`）优先于所有预设。原句分析跳过自动思考控制。原始高级 JSON 与预设分别传给 Rust，由 Rig 递归合并，手填值优先，保留 64 位整数和推理摘要，结果不回写配置。目录候选一致明确不支持温度或结构化输出时省略对应字段。Messages 自动匹配优先 `thinking.type = disabled`，仅有等级可选时需明确支持 `output_config.effort = low`。手填 `top_p` 或启用 `adaptive`、`enabled` 思考时，Messages 省略应用温度。
+
 ## 翻译任务
 
 1. [翻译工作区](../src/windows/translate/translation-workspace.ts) 协调原文输入、语言选择和翻译提交。窗口就绪后手动提交直接执行，外部入口和初始化期间的提交通过 `submission` 暂存，窗口可见且配置加载结束后消费最新请求。每个已启用的服务商对应一个[翻译会话](../src/app/translation-session.ts)，独立维护模型、输出和请求状态。配置不完整的卡片显示原因并跳过请求。
@@ -32,7 +40,7 @@
 
 [词典预览](../src/windows/settings/pages/prompts/DictionaryPreview.tsx) 与浮窗共用[词条视图](../src/components/DictionaryEntryView.tsx)。本地示例不发请求。试查和翻译浮窗共用应用层的会话实现，各自创建独立实例。试查只向选定的服务商和模型提交词语与经过校验的草稿指令，固定使用 `dictionary` 请求和默认目标语言，直接解析词条，不写入配置。修改草稿、词语或模型，停止试查或关闭编辑器时，取消未完成的请求并清除结果。
 
-[词典指令](../src/feature/dictionary/messages.ts) 单独组合模板与固定字段规则。Rig 默认将 JSON Schema 转换为对应厂商的参数。[请求层](../src/api/schema-rejection.ts) 仅检查结构化请求的 HTTP 400 和 422 错误，最多读取 8 KiB。服务商明确拒绝输出格式参数时，当前任务保留原指令和中止信号，去掉结构化参数重试一次。运行期间按服务商 ID、接口地址、协议和模型 ID 在内存中记录不支持的组合，重启后重新判断。其他错误直接交付给调用方。
+[词典指令](../src/feature/dictionary/messages.ts) 单独组合模板与固定字段规则。Rig 默认将 JSON Schema 转换为对应厂商的参数。[请求层](../src/api/schema-rejection.ts) 检查生成请求的 HTTP 400 和 422 错误，最多读取 8 KiB。思考参数被拒绝时提示调整设置，不自动重试。仅在 `output_config` 只含 `format` 时才将整个父字段被拒识别为格式错误。服务商明确拒绝输出格式参数时，当前任务保留原指令和中止信号，去掉结构化参数重试一次。无 Schema 请求成功后才按服务商 ID、接口地址、协议和模型 ID 在内存中记录不支持的组合，重启后重新判断。其他错误直接交付给调用方。
 
 [词典解析器](../src/feature/dictionary/entry.ts) 按名称收集已完成的字符串字段，限制累计输入长度为 65,536 个 UTF-16 码元。十个字段全部返回且词条、译文与释义非空时才完成任务。任务结果、复制和目标语言朗读均使用 `translation`，释义 `definition` 单独展示。词源 `etymology` 和近义词 `synonyms` 与释义共用一次请求，各自有内容时才显示。中途失败保留先前交付的字段，原始 JSON 不进入结果卡。
 
@@ -54,7 +62,7 @@
 
 ## 截图识别
 
-[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，[vadu-ocr](../ext/vadu-ocr/src/) 冻结各显示器画面。macOS 使用 xcap 的 `capture_image_hdr()`，由 ScreenCaptureKit 在取图时排除系统鼠标指针。冻结帧转换为 SDR 后立即清零临时 HDR 像素。Windows 和 Linux 使用 `capture_image()`。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
+[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，[vadu-ocr](../ext/vadu-ocr/src/) 冻结各显示器画面。macOS 使用 xcap 的 `capture_image_hdr()`，由 ScreenCaptureKit 在取图时排除系统鼠标指针。冻结帧转换为 SDR 后立即清零临时 HDR 像素。Windows 和 Linux 使用 `capture_image()`。冻结完成后立即返回编号和显示器布局，透明选区层可直接响应拖选。各屏预览在后台从同一帧编码，预览就绪前遮罩下仍可看到实时桌面。预览和裁切共享只读像素，最后一个引用释放时清零。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
 
 `vadu-ocr` 统一使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 

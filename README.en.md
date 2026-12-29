@@ -26,6 +26,14 @@ Open Settings → About → Update details to review every stable release since 
 
 **Privacy** · API keys and WebDAV login details (saved as soon as all fields are filled in) are stored in plain text in local `storage.json`. Translation providers receive text and prompts. Dictionary routing may call a separate model. Online speech services receive text to read aloud. Opening a translation link can submit text immediately. Local and WebDAV backups are unencrypted. Each export or upload excludes provider API keys by default. If you include them, anyone with access to the file can read them. Never share storage files. [Report security issues privately](SECURITY.md).
 
+### Model reasoning
+
+By default Vadu sends five common reasoning controls together for translations, dictionary lookups, classification and model checks, including custom model IDs. Some endpoints reject extra fields. In the provider’s advanced settings you can select a single control format, set an effort level, use [models.dev](https://models.dev/) capability matching or skip automatic controls for each model. Matching uses the selected model ID and shows the suggested field or the reason matching was skipped. With ten or more models, you can search by ID. Removing a model clears its override. Manual reasoning parameters in provider options take precedence across all models. Sentence analysis and requests with the global switch off skip Vadu’s presets. The underlying SDK may still supply protocol defaults.
+
+Vadu omits temperature and output schema parameters when all matching catalog entries mark them unsupported. For Anthropic Messages, setting `top_p` or enabling adaptive or extended thinking in provider options also suppresses temperature.
+
+Vadu v0.4.0 requires complete backups. Older exports without `settings.general.thinkingStrategy` cannot be imported directly. Check your local settings and export a fresh backup after upgrading.
+
 ## Development
 
 Install Rust, NSH 0.11.0 and Bun 1.5.0. Run `bun install --frozen-lockfile`, then `nsh run`. Check changes with `bun fmt --check`, `nsh check` and `nsh test`. See the [development guide](docs/README.md) and [contribution guide](CONTRIBUTING.md) in Chinese.

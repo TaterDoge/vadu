@@ -7,7 +7,6 @@ const selection = {
   id: 1,
   text: 'Selected in another app',
   pointer: { x: 95, y: 82 },
-  bounds: { x: 100, y: 85, width: 12, height: 22 },
 };
 const icon = 'id:selection-translate';
 const input = 'id:translation-source-input';
@@ -15,6 +14,8 @@ const input = 'id:translation-source-input';
 async function openSelectionApp(
   settings: Partial<GeneralSettings> = {},
   rejectTake = false,
+  targetPlatform: 'macos' | 'windows' | 'linux' = 'macos',
+  supported = true,
 ) {
   const storage = providerStorageWithKeys(provider('selection', '测试'));
   const config = JSON.parse(storage['vadu.config']);
@@ -24,9 +25,9 @@ async function openSelectionApp(
     settings,
   );
   storage['vadu.config'] = JSON.stringify(config);
-  // 快捷键读取原生选区缓存；浮标用例走 fixtures 注入的替身。
+  // 快捷键即时读取原生选区，浮标用例注入独立的动作快照。
   return open('./fixtures/Selection.tsx', {
-    platform: 'macos',
+    platform: targetPlatform,
     clock: {},
     host: {},
     storage,
@@ -34,21 +35,22 @@ async function openSelectionApp(
       'vadu-pointer': {
         'Selection.start': true,
         'Selection.stop': null,
-        'Selection.current': selection,
-        'Selection.take': rejectTake ? null : selection,
+        'Selection.shortcutText': rejectTake ? null : selection.text,
+        'Pointer.supported': supported,
+        'Pointer.moveX11Panel': true,
       },
     },
   });
 }
 
-test('浮标定位在选区末尾且不抢焦点，悬停直接提交翻译', async () => {
+test('浮标定位在松手位置旁且不抢焦点，悬停直接提交翻译', async () => {
   const app = await openSelectionApp();
   await app.host.send('selection', selection);
   await app.waitFor(icon);
   const panel = app.window('selection-icon');
   expect(panel.state()?.focused).toBe(false);
   expect(panel.state()?.bounds.size).toEqual({ width: 28, height: 28 });
-  expect(panel.state()?.bounds.origin).toEqual({ x: 120, y: 90 });
+  expect(panel.state()?.bounds.origin).toEqual({ x: 103, y: 90 });
 
   await app.hover(icon);
   await app.clock!.runFor(100);
@@ -85,14 +87,14 @@ test('浮标唤起翻译时按设置的居中模式定位', async () => {
   );
 });
 
-test('浮标唤起翻译时按设置的鼠标模式定位在选区', async () => {
+test('浮标唤起翻译时按设置的鼠标模式定位在浮标处', async () => {
   const app = await openSelectionApp({ translatePosition: 'pointer' });
   await app.host.send('selection', selection);
   await app.waitFor(icon);
   await app.press(icon);
   const window = app.window('translate');
   await app.waitUntil(() => window.state()?.visible === true);
-  expect(window.state()?.bounds.origin).toEqual({ x: 120, y: 90 });
+  expect(window.state()?.bounds.origin).toEqual({ x: 103, y: 90 });
 });
 
 test('悬停期间选区失效时不打开翻译窗口', async () => {
@@ -177,6 +179,48 @@ test('快捷键取用选区时复核失败，打开空白浮窗且不发送原�
   await app.waitFor(input);
   expect(app.value(input)).toBe('');
   expect(app.requests()).toEqual([]);
+});
+
+test('Windows 同一次划词的浮标固定，重新划选相同文字才更新位置', async () => {
+  const app = await openSelectionApp({}, false, 'windows');
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  const panel = app.window('selection-icon');
+  expect(panel.state()?.bounds.origin).toEqual({ x: 103, y: 90 });
+  const moved = { ...selection, pointer: { x: 600, y: 410 } };
+  await app.host.send('selection', moved);
+  await app.clock!.runFor(1200);
+  expect(panel.state()?.bounds.origin).toEqual({ x: 103, y: 90 });
+  await app.host.send('selection', { ...moved, id: 2 });
+  await app.clock!.runFor(200);
+  expect(panel.state()?.bounds.origin).toEqual({ x: 608, y: 418 });
+});
+
+test('同文重新划选取消旧浮标的悬停提交', async () => {
+  const app = await openSelectionApp();
+  await app.host.send('selection', selection);
+  await app.waitFor(icon);
+  await app.hover(icon);
+  await app.host.send('selection', {
+    ...selection,
+    id: 2,
+    pointer: { x: 300, y: 200 },
+  });
+  await app.clock!.runFor(300);
+  expect(app.window('translate').state()).toBeNull();
+  expect(app.window('selection-icon').state()?.bounds.origin).toEqual({
+    x: 308,
+    y: 208,
+  });
+});
+
+test('Linux X11 在松手处显示浮标，不支持全局定位的会话不显示', async () => {
+  for (const supported of [true, false]) {
+    const app = await openSelectionApp({}, false, 'linux', supported);
+    await app.host.send('selection', selection);
+    await app.clock!.runFor(200);
+    expect(app.shows(icon)).toBe(supported);
+  }
 });
 
 test('关闭快捷键带入后不填充划词内容', async () => {

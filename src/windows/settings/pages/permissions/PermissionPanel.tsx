@@ -1,4 +1,4 @@
-import { appInfo, cleanup, signal, Text, View } from 'nsh';
+import { appInfo, cleanup, effect, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import {
 import { toneColor, toneTint } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
+import { selectionListenerReady } from '../../../../feature/permissions/accessibility';
 import { appStorage } from '../../../../feature/storage';
 import type { PermissionDefinition } from './permission-definitions';
 
@@ -111,7 +112,10 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
       }
     }),
   );
-  void check(revision);
+  effect(() => {
+    if (permission.id === 'accessibility') selectionListenerReady();
+    void check(revision);
+  });
 
   async function requestOrOpenSettings() {
     if (pending() || status() === 'granted') return;
@@ -172,6 +176,13 @@ export function PermissionPanel(props: { permission: PermissionDefinition }) {
   }
 
   const hint = () => {
+    if (
+      permission.id === 'accessibility' &&
+      status() === 'granted' &&
+      selectionListenerReady() === false
+    ) {
+      return '划词监听暂不可用，正在自动重试。';
+    }
     if (linkFailed()) {
       return `无法打开系统设置，请手动前往“隐私与安全性 → ${permission.settingsTitle}”。`;
     }

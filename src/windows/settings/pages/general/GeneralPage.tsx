@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 
 import { LanguagePicker } from '../../../../components/LanguagePicker';
 import { isLanguage, languages } from '../../../../feature/language/catalog';
-import { accessibilitySupported } from '../../../../feature/permissions/accessibility';
+import { pointerSupported } from '../../../../feature/permissions/accessibility';
 import { Settings } from '../../../../feature/settings';
 import {
   defaultGeneral,
@@ -57,10 +57,10 @@ export function GeneralPage() {
           翻译窗口位置
         </Text>
         <If
-          when={accessibilitySupported}
+          when={pointerSupported}
           else={
             <Text class="text-xs leading-5 text-muted-foreground">
-              当前平台暂只支持屏幕居中显示。
+              当前桌面环境由系统决定窗口位置。
             </Text>
           }
         >
@@ -166,7 +166,7 @@ export function GeneralPage() {
           </View>
         </CardContent>
       </Card>
-      <If when={accessibilitySupported}>
+      <If when={pointerSupported}>
         <SelectionSettings
           settings={preferences()}
           ready={ready()}

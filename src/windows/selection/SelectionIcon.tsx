@@ -5,7 +5,11 @@ import { Selection, type TextSelection } from 'vadu-pointer';
 
 import { KubaiIcon } from '../../components/KubaiIcon';
 import { detectLanguage } from '../../feature/language/detection';
-import { accessibilitySupported } from '../../feature/permissions/accessibility';
+import {
+  pointerSupported,
+  screenPoint,
+  selectionListenerReady,
+} from '../../feature/permissions/accessibility';
 import { Settings } from '../../feature/settings';
 import {
   defaultGeneral,
@@ -13,17 +17,19 @@ import {
 } from '../../feature/settings/general/config';
 import { openTranslationForSelection } from '../translate/open';
 import { atSelection } from '../translate/position';
+import { placeOnX11 } from '../translate/x11';
 
 const size = { width: 28, height: 28 };
 
-export function setupSelectionTranslation(source = Selection) {
-  if (!accessibilitySupported) return;
+export function setupSelectionTranslation(
+  source: Pick<
+    typeof Selection,
+    'start' | 'stop' | 'current' | 'take'
+  > = Selection,
+) {
+  if (!pointerSupported) return;
   const preferences = () => Settings.current()?.general ?? defaultGeneral;
-  const enabled = computed(
-    () =>
-      preferences().selectionTranslation ||
-      preferences().selectionShortcutPrefill,
-  );
+  const enabled = computed(() => preferences().selectionTranslation);
 
   effect(() => {
     if (!enabled()) return;
@@ -76,17 +82,19 @@ export function setupSelectionTranslation(source = Selection) {
     }
 
     function show(selected: TextSelection) {
-      const origin = atSelection(
-        selected.bounds,
-        selected.pointer,
-        size,
-        displays(),
-      );
+      const screens = displays();
+      const pointer = screenPoint(selected.pointer, screens);
+      if (!pointer) {
+        hide();
+        return;
+      }
+      const origin = atSelection(pointer, size, screens);
       clearTimeout(hover);
       displayed = { id: selected.id, origin };
       if (panel) {
         panel.setBounds({ origin });
         panel.show();
+        placeOnX11(panel, true, origin);
         return;
       }
       panel = Window.open(
@@ -127,6 +135,7 @@ export function setupSelectionTranslation(source = Selection) {
           defaultSize: size,
         },
       );
+      placeOnX11(panel, true, origin);
     }
 
     function update() {
@@ -146,11 +155,13 @@ export function setupSelectionTranslation(source = Selection) {
 
     function checkAccess() {
       if (source.start()) {
+        selectionListenerReady.set(true);
         if (poll === undefined) {
           update();
           poll = setInterval(update, 100);
         }
       } else {
+        selectionListenerReady.set(false);
         clearInterval(poll);
         poll = undefined;
         hide();
@@ -163,6 +174,7 @@ export function setupSelectionTranslation(source = Selection) {
       clearInterval(poll);
       hide();
       panel?.close();
+      selectionListenerReady.set(null);
       source.stop();
     });
     untracked(checkAccess);

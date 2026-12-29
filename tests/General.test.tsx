@@ -222,3 +222,21 @@ test('尽量关闭思考默认开启，关闭后保存为模型默认', async ()
     );
   }
 });
+
+test('Windows 开放指针定位和划词设置，不要求 macOS 辅助功能权限', async () => {
+  const app = await open('./fixtures/SettingsApp.tsx', {
+    width: 960,
+    height: 900,
+    platform: 'windows',
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  await reopenSettings(app);
+  await app.waitFor('id:translate-position-pointer');
+  expect(app.enabled('id:selection-translation')).toBe(true);
+  await app.press('id:translate-position-pointer');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).settings.general
+        .translatePosition === 'pointer',
+  );
+});

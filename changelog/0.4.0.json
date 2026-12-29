@@ -40,6 +40,16 @@
       "type": "fix",
       "scope": "system",
       "description": "隔离开发宿主与安装版的设置和服务商凭据，避免开发调试影响安装版数据。"
+    },
+    {
+      "type": "feature",
+      "scope": "selection",
+      "description": "Windows 和 Linux X11 现已支持划词翻译。拖选文字或双击选词后，悬停或点击指针旁的图标即可翻译。Wayland 下不显示划词图标。"
+    },
+    {
+      "type": "improvement",
+      "scope": "selection",
+      "description": "改进多屏环境下划词图标和翻译浮窗的定位。选择「鼠标位置」后，通过划词图标打开的浮窗会靠近图标。"
     }
   ]
 }

@@ -197,3 +197,28 @@ test('通用页保存浮窗位置', async () => {
         .translatePosition === 'pointer',
   );
 });
+
+test('尽量关闭思考默认开启，关闭后保存为模型默认', async () => {
+  const app = await open('./fixtures/SettingsApp.tsx', {
+    platform: 'macos',
+    height: 900,
+    storage: { 'vadu.config': JSON.stringify(settingsDocument()) },
+  });
+  await reopenSettings(app);
+  const toggle = 'id:minimize-thinking';
+  const title = app.layout('text:尽量关闭模型思考')!;
+  const control = app.layout(toggle)!;
+  expect(control.x).toBeGreaterThan(title.x + title.width);
+  expect(control.y).toBeLessThan(title.y + title.height);
+  const utility = app.layout('id:utility-model')!;
+  expect(control.x + control.width).toBe(utility.x + utility.width);
+  expect(app.accessibility(toggle)?.checked).toBe('true');
+  for (const strategy of ['default', 'auto']) {
+    await app.press(toggle);
+    await app.waitUntil(
+      () =>
+        JSON.parse(app.storage()['vadu.config']).settings.general
+          .thinkingStrategy === strategy,
+    );
+  }
+});

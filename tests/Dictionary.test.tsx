@@ -504,6 +504,17 @@ test('其他错误和普通翻译不重试，降级请求失败时只交付一�
       },
     },
     { status: 422, body: 'Bad request' },
+    { status: 400, body: '不支持参数：output_config.effort' },
+    { status: 400, body: 'Unsupported parameter: output_config.effort' },
+    {
+      status: 400,
+      body: {
+        error: {
+          code: 'unsupported_parameter',
+          param: 'response_format.json_schema.strict',
+        },
+      },
+    },
     { status: 400, body: 'Unsupported JSON Schema keyword: pattern' },
     {
       status: 400,
@@ -559,6 +570,12 @@ test('其他错误和普通翻译不重试，降级请求失败时只交付一�
   expect(
     JSON.parse(app.requests().at(-1)!.body!).response_format,
   ).toBeUndefined();
+  await app.host.send('translate-text', word);
+  await app.waitUntil(() => events().length === failures.length + 3);
+  expect(app.requests()).toHaveLength(failures.length + 5);
+  expect(JSON.parse(app.requests().at(-2)!.body!).response_format.type).toBe(
+    'json_schema',
+  );
   expect(events().every((e) => e.endsWith(':error'))).toBe(true);
   expect(app.texts().join('')).not.toContain('private upstream');
 });
@@ -780,3 +797,92 @@ for (const api of llmResponses) {
     ]);
   });
 }
+
+test('Messages 拒绝思考等级或共享父字段时不降级，明确拒绝格式才重试', async () => {
+  const api = llmResponses[1];
+  const failures = [
+    { error: { message: '不支持参数：output_config.effort' } },
+    { error: { param: 'output_config.effort', code: 'unsupported_parameter' } },
+    { detail: [{ loc: ['body', 'output_config'], type: 'extra_forbidden' }] },
+    { error: { message: 'Unsupported parameter: output_config' } },
+    { error: { message: '不支持参数：output_config.format' } },
+  ];
+  let index = 0;
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    ...viewport,
+    host: {},
+    storage: providerStorageWithKeys(
+      provider('ready', '代理', {
+        protocol: api.protocol,
+        modelThinking: { 'demo-model': 'high' },
+      }),
+    ),
+    network: {
+      [api.completionRoute]: () => ({ status: 400, body: failures[index] }),
+    },
+  });
+  for (index = 0; index < failures.length; index++) {
+    await app.host.send('translate-text', word);
+    await app.waitUntil(() =>
+      app
+        .texts()
+        .some(
+          (t) =>
+            t.startsWith('任务事件 ') &&
+            JSON.parse(t.slice(5)).length === index + 1,
+        ),
+    );
+    expect(app.requests()).toHaveLength(index === 4 ? 6 : index + 1);
+    expect(JSON.parse(app.requests()[index].body!).output_config).toMatchObject(
+      {
+        effort: 'high',
+        format: { type: 'json_schema' },
+      },
+    );
+    if (index === 0)
+      expect(app.texts().join('')).toContain('接口拒绝了思考参数');
+  }
+  expect(JSON.parse(app.requests().at(-1)!.body!).output_config).toEqual({
+    effort: 'high',
+  });
+});
+
+test('目录一致不支持结构化输出时首次查词直接使用提示词', async () => {
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: providerStorageWithKeys(
+      provider('ready', '代理', {
+        model: ['@cf/qwen/qwen2.5-coder-32b-instruct'],
+      }),
+    ),
+    network: { [route]: chat(json) },
+  });
+  await app.type(input, word);
+  await app.submit(input);
+  await app.waitFor('id:dictionary-entry-ready');
+  expect(app.requests()).toHaveLength(1);
+  expect(JSON.parse(app.requests()[0].body!).response_format).toBeUndefined();
+});
+
+test('关闭思考优化时不注入自动预设', async () => {
+  const storage = storageWithDictionary({});
+  const config = JSON.parse(storage['vadu.config']);
+  Object.assign(config.profiles[0], {
+    model: ['custom-model'],
+    providerOptions: '{"top_p":0.9}',
+  });
+  config.settings.general.thinkingStrategy = 'default';
+  const app = await open('./fixtures/Translate.tsx', {
+    ...viewport,
+    storage: { ...storage, 'vadu.config': JSON.stringify(config) },
+    network: { [route]: chat(json) },
+  });
+  await app.paste(input, { text: word });
+  await app.submit(input);
+  await app.waitFor('id:dictionary-entry-ready');
+  expect(app.requests().length).toBe(1);
+  const body = JSON.parse(app.requests()[0].body!);
+  expect(body.response_format.type).toBe('json_schema');
+  expect(body.enable_thinking).toBeUndefined();
+  expect(body.top_p).toBe(0.9);
+});

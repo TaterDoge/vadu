@@ -91,6 +91,7 @@ test('可复制服务商配置，副本独立保存并保留绑定 API Key', asy
     model: ['model-a', 'model-b'],
     enabled: false,
     temperature: 0.8,
+    modelThinking: { 'model-a': 'low', 'model-b': 'default' },
     providerOptions: '{"max_tokens":512}',
     headers: '{"X-Client":"source"}',
   });
@@ -136,7 +137,17 @@ test('可复制服务商配置，副本独立保存并保留绑定 API Key', asy
         profile.id === duplicate.id && profile.name === '独立副本',
     );
   });
+  await app.press(advanced);
+  await app.press('label:model-a 的思考参数');
+  await app.press('text:高 · high');
+  await app.waitUntil(
+    () =>
+      JSON.parse(app.storage()['vadu.config']).profiles[1].modelThinking[
+        'model-a'
+      ] === 'high',
+  );
   const updatedProfiles = JSON.parse(app.storage()['vadu.config']).profiles;
+  expect(updatedProfiles[0].modelThinking).toEqual(source.modelThinking);
   expect(
     updatedProfiles.find((profile: { id: string }) => profile.id === source.id)
       .name,
@@ -1000,6 +1011,11 @@ test('检测弹窗可选择未启用的已获取模型并使用已保存的连�
   });
   expect(JSON.parse(app.requests()[1].body!)).toEqual({
     model: 'model-b',
+    enable_thinking: false,
+    thinking: { type: 'disabled' },
+    reasoning_effort: 'none',
+    reasoning: { effort: 'none' },
+    chat_template_kwargs: { enable_thinking: false },
     temperature: 0.3,
     max_tokens: 1,
     stream: false,
@@ -1671,4 +1687,201 @@ test('工具模型保存失败时显示错误并保留原选择', async () => {
     profileId: '1',
     model: 'vendor/fast-small',
   });
+});
+
+test('切换服务商后按最新配置保存各模型的思考参数，迟到的写入同步回界面', async () => {
+  const app = await open('./fixtures/ProviderQueue.tsx', {
+    platform: 'macos',
+    width: 960,
+    height: 1050,
+    host: {},
+    storage: providerStorageWithKeys(
+      provider('1', '代理', {
+        model: ['__proto__', 'constructor', 'Alpha', 'alpha'],
+      }),
+      provider('2', '另一家'),
+    ),
+  });
+  const saved = () =>
+    JSON.parse(app.storage()['vadu.config']).profiles[0].modelThinking;
+  await app.waitFor(advanced);
+  await app.press(advanced);
+  await app.host.send('hold', null);
+  await app.press('label:__proto__ 的思考参数');
+  await app.press('text:高 · high');
+  await app.press('label:另一家，已启用');
+  await app.press('label:代理，已启用');
+  await app.press(advanced);
+  expect(saved()).toBeUndefined();
+  await app.press('label:constructor 的思考参数');
+  await app.press('text:低 · low');
+  await app.host.send('release', null);
+  await app.waitFor('text:高 · high');
+  await app.waitFor('text:低 · low');
+  for (const [id, choice] of [
+    ['Alpha', '不添加参数'],
+    ['alpha', '中 · medium'],
+  ]) {
+    await app.press('label:' + id + ' 的思考参数');
+    await app.press('text:' + choice);
+  }
+  await app.waitUntil(() => saved()?.alpha === 'medium');
+  expect(saved()).toEqual({
+    ['__proto__']: 'high',
+    constructor: 'low',
+    Alpha: 'default',
+    alpha: 'medium',
+  });
+});
+
+test('新建服务商的模型移除后重新添加不恢复旧档位', async () => {
+  const app = await openProviders({
+    height: 1060,
+    storage: {},
+    network: {
+      'https://draft.example/v1/models': { body: { data: [{ id: 'alpha' }] } },
+    },
+  });
+  await app.press('id:providers-empty >> label:新增翻译服务商');
+  await app.type(name, '新服务商');
+  await app.type(address, 'https://draft.example/v1');
+  await app.type(keyInput, 'fixture-key');
+  async function add() {
+    await app.press(modelList);
+    await app.waitFor('label:alpha');
+    await app.press('label:alpha');
+    await app.press(modelDone);
+    await app.waitUntil(() => !app.shows(modelDrawer));
+  }
+  await add();
+  await app.press(advanced);
+  await app.press('label:alpha 的思考参数');
+  await app.press('text:高 · high');
+  await app.press(model + ' >> label:移除模型 alpha');
+  await add();
+  await app.waitFor('text:组合关闭（默认）');
+  await app.press('label:保存服务商');
+  await app.waitFor('label:新服务商，已启用');
+  const profile = JSON.parse(app.storage()['vadu.config']).profiles[0];
+  expect(profile.model).toEqual(['alpha']);
+  expect(profile.modelThinking).toBeUndefined();
+});
+
+test('按模型能力匹配显示实际预设、未收录和冲突，手填参数优先', async () => {
+  const app = await openProviders({
+    height: 1080,
+    storage: providerStorageWithKeys(
+      provider('1', '代理', {
+        model: ['o3', 'custom/not-listed', 'kimi-k2.5'],
+        modelThinking: {
+          o3: 'auto',
+          'custom/not-listed': 'auto',
+          'kimi-k2.5': 'auto',
+        },
+      }),
+    ),
+  });
+  await app.press(advanced);
+  await app.waitFor('text:目录未收录，沿用接口默认值');
+  expect(app.shows('text:目录记录不一致，沿用接口默认值')).toBe(true);
+  expect(app.texts().join('')).toContain('reasoning_effort');
+  await app.paste(providerOptions, { text: '{"reasoning_effort":"high"}' });
+  await app.waitFor('text:服务商选项已指定思考参数，优先于下列所有模型预设。');
+  expect(app.shows('text:目录未收录，沿用接口默认值')).toBe(false);
+});
+
+test('高级选项按模型保存思考设置，重排不串用，删除和恢复默认清除覆盖', async () => {
+  const app = await openProviders({
+    height: 1060,
+    storage: providerStorageWithKeys(
+      provider('1', '代理', { model: ['first', 'second'] }),
+    ),
+  });
+  const current = () => JSON.parse(app.storage()['vadu.config']).profiles[0];
+  await app.press(advanced);
+  expect(app.shows('label:模型服务商类型')).toBe(false);
+  const first = 'label:first 的思考参数';
+  const second = 'label:second 的思考参数';
+  await app.press(first);
+  await app.press('text:低 · low');
+  await app.waitUntil(() => current().modelThinking?.first === 'low');
+  await app.press(second);
+  await app.press('text:不添加参数');
+  await app.waitUntil(() => current().modelThinking?.second === 'default');
+  await app.press(`${model} >> label:将 second 设为默认模型`);
+  await app.waitUntil(() => current().model[0] === 'second');
+  expect(current().modelThinking).toEqual({ first: 'low', second: 'default' });
+  await app.press(`${model} >> label:移除模型 second`);
+  await app.waitUntil(() => current().model.length === 1);
+  expect(current().modelThinking).toEqual({ first: 'low' });
+  await app.press(first);
+  await app.press('text:组合关闭（默认）');
+  await app.waitUntil(() => current().modelThinking === undefined);
+});
+
+test('模型列表较长时可以筛选，保存失败保留原档位，重试只更新匹配模型', async () => {
+  const models = Array.from(
+    { length: 20 },
+    (_, index) => `Vendor/model-${index}`,
+  );
+  const target = models[19];
+  const storage: Record<string, string> = providerStorage(
+    provider('1', '模型库', {
+      model: models,
+      modelThinking: { [models[0]]: 'default', [target]: 'low' },
+    }),
+  );
+  let fail = true;
+  const app = await openProviders({
+    height: 1050,
+    modules: {
+      nsh: {
+        'Storage.getItem': (key: string) => storage[key] ?? null,
+        'Storage.setItem': (key: string, value: string) => {
+          if (fail) throw new Error('mock');
+          storage[key] = value;
+        },
+      },
+    },
+  });
+  const query = 'label:筛选思考设置中的模型';
+  const selector = `label:${target} 的思考参数`;
+  const saved = () =>
+    JSON.parse(storage['vadu.config']).profiles[0].modelThinking;
+  await app.press(advanced);
+  await app.type(query, 'missing');
+  await app.waitFor('text:没有匹配的模型');
+  await app.clear(query);
+  await app.type(query, target.toLowerCase());
+  await app.waitFor(selector);
+  expect(app.shows(`label:${models[0]} 的思考参数`)).toBe(false);
+  await app.press(selector);
+  await app.press('text:高 · high');
+  await app.waitFor(`${toast} >> text:服务商修改未保存，请重试。`);
+  expect(saved()[target]).toBe('low');
+  expect(app.shows('text:低 · low')).toBe(true);
+  fail = false;
+  await app.press(selector);
+  await app.press('text:高 · high');
+  await app.waitUntil(() => saved()[target] === 'high');
+  await app.clear(query);
+  expect(saved()).toEqual({ [models[0]]: 'default', [target]: 'high' });
+});
+
+test('全局关闭时保留模型选择并标记预设暂不生效', async () => {
+  const storage = providerStorageWithKeys(
+    provider('1', '代理', { model: ['o3'], modelThinking: { o3: 'auto' } }),
+  );
+  const config = JSON.parse(storage['vadu.config']);
+  config.settings.general.thinkingStrategy = 'default';
+  const app = await openProviders({
+    height: 1000,
+    storage: { ...storage, 'vadu.config': JSON.stringify(config) },
+  });
+  await app.press(advanced);
+  await app.waitFor(
+    'text:通用设置已关闭「尽量关闭模型思考」，下列预设暂不生效。',
+  );
+  expect(app.texts().join('')).not.toContain('reasoning_effort');
+  expect(app.shows('text:按模型能力匹配')).toBe(true);
 });

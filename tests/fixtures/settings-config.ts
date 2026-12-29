@@ -11,6 +11,7 @@ export const defaultGeneral = {
   selectionMinLength: 0,
   selectionClickOnly: false,
   selectionShortcutPrefill: true,
+  thinkingStrategy: 'auto',
   showDockIcon: true,
   onboardingPending: false,
   defaultTargetLanguage: 'en',

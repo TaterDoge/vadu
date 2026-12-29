@@ -4,7 +4,10 @@ import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 import { settingsDocument } from './fixtures/settings-config';
 
 const storage: Record<string, string> = providerStorageWithKeys(
-  provider('test', '测试服务商'),
+  provider('test', '测试服务商', {
+    model: ['demo-model', 'other'],
+    modelThinking: { 'demo-model': 'high', other: 'default' },
+  }),
 );
 async function openBackup(options: Parameters<typeof open>[1] = {}) {
   const app = await open('./fixtures/Windows.tsx', {
@@ -34,7 +37,11 @@ function backup() {
   return {
     settings: {
       ...settings,
-      general: { ...settings.general, selectionMinLength: 12 },
+      general: {
+        ...settings.general,
+        selectionMinLength: 12,
+        thinkingStrategy: 'default',
+      },
       translationPrompts: { activeId: 'custom', custom },
       dictionary: { ...settings.dictionary, custom },
       sentencePrompts: { ...settings.sentencePrompts, custom },

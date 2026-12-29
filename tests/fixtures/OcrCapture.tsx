@@ -80,7 +80,6 @@ function OcrCaptureFixture() {
     return {
       ...capture,
       displays: displays().map((display) => ({
-        src: transparentPng,
         scale: display.scaleFactor,
         x: display.bounds.origin.x,
         y: display.bounds.origin.y,
@@ -88,6 +87,20 @@ function OcrCaptureFixture() {
         pointHeight: display.bounds.size.height,
       })),
     };
+  };
+  let holdPreview = false;
+  const pendingPreviews: (() => void)[] = [];
+  host.on('hold-preview', () => {
+    holdPreview = true;
+  });
+  host.on('release-preview', () => {
+    holdPreview = false;
+    for (const resolve of pendingPreviews.splice(0)) resolve();
+  });
+  ScreenCapture.preview = async () => {
+    if (holdPreview)
+      await new Promise<void>((resolve) => pendingPreviews.push(resolve));
+    return transparentPng;
   };
   const recognize = Ocr.recognize;
   Ocr.recognize = async (...args) => {

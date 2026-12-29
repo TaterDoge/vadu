@@ -1,7 +1,11 @@
 use std::io::{self, Write};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use image::{ExtendedColorType, ImageEncoder, RgbaImage, codecs::png::PngEncoder, imageops};
+use image::{
+    ExtendedColorType, ImageEncoder, RgbaImage,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+    imageops,
+};
 use nsh_core::prelude::*;
 
 mod plan;
@@ -29,10 +33,9 @@ pub struct ScreenRegion {
     pub height: f64,
 }
 
-/// 冻结画面中的一块显示器图片，`src` 直接供框选遮罩显示。
+/// 冻结画面的显示器布局，预览按数组下标单独读取。
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct FrozenDisplay {
-    pub src: String,
     pub scale: f64,
     pub x: f64,
     pub y: f64,
@@ -46,7 +49,7 @@ pub struct FrozenCapture {
     pub displays: Vec<FrozenDisplay>,
 }
 
-/// 原生侧保留的冻结像素；裁切后立即释放并清零。
+/// 原生侧保留的冻结像素；裁切和预览读取结束后释放并清零。
 #[derive(Default)]
 pub(crate) struct FrozenSnapshot {
     displays: Vec<DisplayInfo>,
@@ -134,11 +137,15 @@ fn encode_png(image: &SensitiveRgbaImage) -> Result<SensitiveBytes, CaptureError
     let (width, height) = image.image().dimensions();
     let mut png = SensitiveBytes::new(Vec::new());
     let mut exceeded_limit = false;
-    let encoded = PngEncoder::new(BoundedWriter {
-        bytes: png.as_mut_vec(),
-        limit: MAX_CAPTURE_PNG_BYTES,
-        exceeded_limit: &mut exceeded_limit,
-    })
+    let encoded = PngEncoder::new_with_quality(
+        BoundedWriter {
+            bytes: png.as_mut_vec(),
+            limit: MAX_CAPTURE_PNG_BYTES,
+            exceeded_limit: &mut exceeded_limit,
+        },
+        CompressionType::Fast,
+        FilterType::Up,
+    )
     .write_image(
         image.image().as_raw(),
         width,
@@ -189,7 +196,7 @@ fn capture_monitor(monitor: &xcap::Monitor) -> Result<SensitiveRgbaImage, Captur
     }
 }
 
-/// 先冻结全部显示器再编码，避免多屏之间因 PNG 编码产生时间差。
+/// 只冻结像素并返回布局，让框选窗口无需等待预览编码。
 pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), CaptureError> {
     if !screen_recording_granted() {
         return Err(CaptureError::PermissionDenied);
@@ -213,10 +220,8 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
     }
 
     let mut frozen = Vec::with_capacity(displays.len());
-    for (display, image) in displays.iter().zip(&images) {
-        let png = encode_png(image)?;
+    for display in &displays {
         frozen.push(FrozenDisplay {
-            src: format!("data:image/png;base64,{}", STANDARD.encode(png.as_slice())),
             scale: display.scale,
             x: display.x,
             y: display.y,
@@ -228,9 +233,22 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
     Ok((frozen, FrozenSnapshot { displays, images }))
 }
 
+impl FrozenSnapshot {
+    pub(crate) fn preview(&self, index: u32) -> Result<String, CaptureError> {
+        let image = self
+            .images
+            .get(index as usize)
+            .ok_or(CaptureError::OutOfBounds)?;
+        let png = encode_png(image)?;
+        let mut src = String::from("data:image/png;base64,");
+        STANDARD.encode_string(png.as_slice(), &mut src);
+        Ok(src)
+    }
+}
+
 /// 从冻结像素裁切并合成选区，不读取当前屏幕。
 pub(crate) fn crop_frozen(
-    snapshot: FrozenSnapshot,
+    snapshot: &FrozenSnapshot,
     region: ScreenRegion,
 ) -> Result<SensitiveRgbaImage, CaptureError> {
     let plan = plan_capture(region, &snapshot.displays)?;
@@ -446,7 +464,16 @@ mod tests {
             displays: displays.to_vec(),
             images: vec![SensitiveRgbaImage::new(image)],
         };
-        let output = crop_frozen(snapshot, region(20.0, 30.0, 10.0, 10.0)).unwrap();
+        assert_eq!(snapshot.preview(1), Err(CaptureError::OutOfBounds));
+        let preview = snapshot.preview(0).unwrap();
+        let bytes = STANDARD
+            .decode(preview.strip_prefix("data:image/png;base64,").unwrap())
+            .unwrap();
+        assert_eq!(
+            &image::load_from_memory(&bytes).unwrap().to_rgba8(),
+            snapshot.images[0].image()
+        );
+        let output = crop_frozen(&snapshot, region(20.0, 30.0, 10.0, 10.0)).unwrap();
         assert_eq!(output.image().dimensions(), (10, 10));
         assert_eq!(
             output.image().get_pixel(0, 0),
@@ -461,7 +488,7 @@ mod tests {
         assert!(!frozen.is_empty());
         let display = &frozen[0];
         let side = display.point_width.min(display.point_height).min(100.0);
-        let output = crop_frozen(snapshot, region(display.x, display.y, side, side)).unwrap();
+        let output = crop_frozen(&snapshot, region(display.x, display.y, side, side)).unwrap();
         assert!(output.image().width() > 0 && output.image().height() > 0);
     }
 }

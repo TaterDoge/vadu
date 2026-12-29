@@ -124,11 +124,23 @@ test('截图失败后设置也保持隐藏', async () => {
   expect(app.window('hidden').state()?.visible).toBe(false);
 });
 
+test('预览仍在编码时即可完成拖选，迟到的预览不会重开窗口', async () => {
+  const { app, captures } = await openCapture();
+  await app.host.send('hold-preview');
+  await startCapture(app);
+  expect(app.count('id:ocr-snapshot')).toBe(0);
+  await app.drag('id:ocr-overlay', { x: 120, y: 80 });
+  expect(await readResult(app)).toEqual({ width: 240, height: 160 });
+  await app.host.send('release-preview');
+  expect(app.count('id:ocr-overlay')).toBe(0);
+  expect(captures).toHaveLength(1);
+});
+
 test('拖选后关闭非激活框选层，从冻结帧裁切选区', async () => {
   const { app, captures } = await openCapture();
   await startCapture(app);
   expect(app.count('id:ocr-overlay')).toBeGreaterThan(0);
-  expect(app.count('id:ocr-snapshot')).toBeGreaterThan(0);
+  await app.waitFor('id:ocr-snapshot');
   await app.drag('id:ocr-overlay', { x: 120, y: 80 });
   expect(await readResult(app)).toEqual({ width: 240, height: 160 });
   expect(captures).toHaveLength(1);

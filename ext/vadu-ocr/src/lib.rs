@@ -51,11 +51,11 @@ impl SafeError {
 static REQUESTS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-static FROZEN: Mutex<Option<(String, capture::FrozenSnapshot)>> = Mutex::new(None);
+static FROZEN: Mutex<Option<(String, Arc<capture::FrozenSnapshot>)>> = Mutex::new(None);
 static NEXT_FREEZE: AtomicU64 = AtomicU64::new(1);
 
 // 识别和取消都只能取走自己的冻结帧，迟到的旧任务不能清掉新帧。
-fn take_frozen(id: &str) -> Option<capture::FrozenSnapshot> {
+fn take_frozen(id: &str) -> Option<Arc<capture::FrozenSnapshot>> {
     FROZEN
         .lock()
         .unwrap_or_else(|error| error.into_inner())
@@ -158,7 +158,8 @@ impl Ocr {
         blocking(move || {
             let guard = guard;
             recognize::check_cancelled(&guard.cancelled).map_err(SafeError::into_js)?;
-            let crop = capture::crop_frozen(snapshot, region).map_err(capture_error)?;
+            let crop = capture::crop_frozen(&snapshot, region).map_err(capture_error)?;
+            drop(snapshot);
             recognize::run(Path::new(&cache_dir), crop, &guard.cancelled)
                 .map_err(SafeError::into_js)
         })
@@ -186,8 +187,36 @@ impl ScreenCapture {
             .map_err(|_| capture_error(capture::CaptureError::Failed))?
             .map_err(capture_error)?;
         let id = format!("frozen-{}", NEXT_FREEZE.fetch_add(1, Ordering::Relaxed));
-        *FROZEN.lock().unwrap_or_else(|error| error.into_inner()) = Some((id.clone(), snapshot));
+        *FROZEN.lock().unwrap_or_else(|error| error.into_inner()) =
+            Some((id.clone(), Arc::new(snapshot)));
         Ok(capture::FrozenCapture { id, displays })
+    }
+
+    /// 只在取引用时加锁，拖选完成或取消无需等待 PNG 编码。
+    pub async fn preview(id: String, index: u32) -> Result<String, JsError> {
+        blocking(move || {
+            let snapshot = FROZEN
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .as_ref()
+                .filter(|(current, _)| current == &id)
+                .map(|(_, snapshot)| Arc::clone(snapshot))
+                .ok_or(capture::CaptureError::Failed)?;
+            let src = snapshot.preview(index)?;
+            // 快速框选时避免再把大字符串传给已关闭的窗口。
+            if !FROZEN
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .as_ref()
+                .is_some_and(|(current, _)| current == &id)
+            {
+                return Ok(String::new());
+            }
+            Ok(src)
+        })
+        .await
+        .map_err(|_| capture_error(capture::CaptureError::Failed))?
+        .map_err(capture_error)
     }
 
     /// 放弃未裁切的冻结画面，释放截图像素。

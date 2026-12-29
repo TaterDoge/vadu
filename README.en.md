@@ -24,6 +24,8 @@ Open Settings → About → Update details to review every stable release since 
 2. Assign a global shortcut, open the translation window and press Enter to translate. Use Shift+Enter for a new line. Press `⌘C` (`Ctrl+C` on Windows and Linux) to copy the first provider’s translation. Selected text takes precedence. Open settings again from the menu bar or tray.
 3. On macOS, grant Accessibility access for selection translation or Screen Recording access for screenshots only if needed. OCR downloads models on first use and recognises text locally.
 
+On macOS, Windows and Linux X11, drag to select text or double-click a word in another app. The translation icon stays next to the point where you released the mouse. Hover over it or click to translate. The source app must expose the selection. X11 uses PRIMARY and window placement depends on the window manager. Wayland controls window placement and has no selection icon.
+
 **Privacy** · API keys and WebDAV login details (saved as soon as all fields are filled in) are stored in plain text in local `storage.json`. Translation providers receive text and prompts. Dictionary routing may call a separate model. Online speech services receive text to read aloud. Opening a translation link can submit text immediately. Local and WebDAV backups are unencrypted. Each export or upload excludes provider API keys by default. If you include them, anyone with access to the file can read them. Never share storage files. [Report security issues privately](SECURITY.md).
 
 ### Model reasoning
@@ -36,6 +38,6 @@ Vadu v0.4.0 requires complete backups. Older exports without `settings.general.t
 
 ## Development
 
-Install Rust, NSH 0.11.0 and Bun 1.5.0. Run `bun install --frozen-lockfile`, then `nsh run`. Check changes with `bun fmt --check`, `nsh check` and `nsh test`. See the [development guide](docs/README.md) and [contribution guide](CONTRIBUTING.md) in Chinese.
+Install Rust, NSH 0.11.1 and Bun 1.5.0. Run `bun install --frozen-lockfile`, then `nsh run`. Check changes with `bun fmt --check`, `nsh check` and `nsh test`. See the [development guide](docs/README.md) and [contribution guide](CONTRIBUTING.md) in Chinese.
 
 Vadu's original code is available under the [MIT License](LICENSE). [Third-party notices](NOTICE) apply separately.

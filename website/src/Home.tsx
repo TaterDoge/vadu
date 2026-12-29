@@ -51,7 +51,7 @@ function Workflows() {
       className="blockspace relative grid items-center gap-12 lg:grid-cols-2 lg:gap-24"
     >
       <div>
-        <hr className="absolute inset-x-6 top-0 border-slate-200" />
+        <hr className="absolute inset-x-(--landing-gutter) top-0 border-slate-200" />
         <div data-type="text" className="eyebrow">
           01 / 输入方式
         </div>
@@ -337,7 +337,7 @@ export function Home() {
           ))}
         </div>
       </section>
-      <section data-section="install" className="mx-auto max-w-6xl px-6 py-12">
+      <section data-section="install" className="install py-12">
         <div
           data-frame
           className="scenery rounded-3xl px-4 pt-12 pb-28 text-center"

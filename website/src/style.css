@@ -32,8 +32,15 @@ footer a:hover {
 .secondary {
   @apply bg-white text-slate-900 shadow-md shadow-blue-900/10 hover:bg-slate-50;
 }
+#root:has(> .landing) > :is(header, footer),
+.landing :is(.hero, .blockspace, .install) {
+  --landing-gutter: clamp(24px, 6vw, 72px);
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: var(--landing-gutter);
+}
 .blockspace {
-  @apply mx-auto max-w-6xl px-6 py-12 md:py-18;
+  @apply py-12 md:py-18;
 }
 .eyebrow {
   @apply mb-4 text-sm font-semibold tracking-widest text-blue-700;
@@ -189,10 +196,10 @@ kbd {
   }
 }
 .hero {
-  @apply mx-auto grid max-w-7xl items-center gap-10 px-5 pt-10 pb-18 lg:grid-cols-[.8fr_1.2fr] lg:gap-6 lg:pt-14 lg:pb-24;
+  @apply grid items-center gap-10 pt-10 pb-18 lg:grid-cols-[.8fr_1.2fr] lg:gap-6 lg:pt-14 lg:pb-24;
 }
 .pitch {
-  @apply mx-auto max-w-lg lg:pl-6;
+  @apply mx-auto max-w-lg lg:mx-0;
 }
 .release {
   @apply inline-flex items-center gap-2 text-sm font-medium text-blue-700;
@@ -231,11 +238,7 @@ kbd {
   }
 }
 @media (max-width: 600px) {
-  .hero {
-    padding-inline: 12px;
-  }
   .pitch > p {
-    padding-inline: 8px;
     font-size: 16px;
   }
   .pitch .platforms {

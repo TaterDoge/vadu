@@ -37,7 +37,7 @@ export function DownloadPage() {
           return (
             <section
               key={name}
-              className="rounded-3xl border border-slate-200/80 bg-white p-5 md:max-lg:p-4 shadow-xl shadow-blue-900/[0.08] lg:p-8"
+              className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xl shadow-blue-900/[0.08] md:max-lg:p-4 lg:p-8"
             >
               <div className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-600">
@@ -54,7 +54,7 @@ export function DownloadPage() {
                     <a
                       key={file}
                       href={href}
-                      className={`flex min-h-14 items-center gap-2 rounded-xl px-4 py-3 md:max-lg:px-2 md:max-lg:text-sm font-semibold ${current ? 'bg-blue-600 text-white shadow-lg shadow-blue-800/20 hover:bg-blue-700' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
+                      className={`flex min-h-14 items-center gap-2 rounded-xl px-4 py-3 font-semibold md:max-lg:px-2 md:max-lg:text-sm ${current ? 'bg-blue-600 text-white shadow-lg shadow-blue-800/20 hover:bg-blue-700' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
                     >
                       <span className="mr-auto">
                         {label}

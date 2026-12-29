@@ -87,7 +87,7 @@ function Workflows() {
       </div>
       <div
         data-frame
-        className={`grid min-h-90 lg:order-first place-items-center overflow-hidden rounded-3xl p-6 sm:min-h-112 sm:p-12 ${index === 1 ? 'scenery' : 'bg-[#e9f2ff]'}`}
+        className={`grid min-h-90 place-items-center overflow-hidden rounded-3xl p-6 sm:min-h-112 sm:p-12 lg:order-first ${index === 1 ? 'scenery' : 'bg-[#e9f2ff]'}`}
         aria-hidden="true"
       >
         <motion.div

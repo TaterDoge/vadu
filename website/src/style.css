@@ -167,7 +167,8 @@ kbd {
 .guide .prose :is(th, td) {
   @apply border-0 px-4 py-3 align-top;
 }
-.guide .prose tr + tr, .guide .prose tbody {
+.guide .prose tr + tr,
+.guide .prose tbody {
   @apply border-t border-slate-200;
 }
 .guide .prose :is(th, td:first-child) {
@@ -272,7 +273,7 @@ kbd {
   border-radius: inherit;
 }
 .shot-switch {
-  @apply flex gap-1 rounded-xl bg-blue-100/70 p-1 ring-1 ring-inset ring-blue-900/5;
+  @apply flex gap-1 rounded-xl bg-blue-100/70 p-1 ring-1 ring-blue-900/5 ring-inset;
 }
 .shot-switch button {
   @apply rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-white/50 hover:text-blue-700;

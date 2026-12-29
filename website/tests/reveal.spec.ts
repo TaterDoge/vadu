@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+
+import { expect, test } from '@playwright/test';
+
 import type { SwarmController } from '../packages/swarm-reveal/src';
 declare global {
   interface Window {
@@ -127,7 +129,9 @@ test('开场时进入文档再后退不重播，刷新后重新播放', async ({
   ).toHaveCount(0);
 });
 
-test('首页光束覆盖整个视口，滚动后保持位置并响应减少动态效果设置', async ({ page }) => {
+test('首页光束覆盖整个视口，滚动后保持位置并响应减少动态效果设置', async ({
+  page,
+}) => {
   await page.goto('./');
   const rays = page.locator('.landing > [aria-hidden=true]');
   const viewport = { x: 0, y: 0, ...page.viewportSize() };

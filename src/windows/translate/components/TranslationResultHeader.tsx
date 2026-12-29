@@ -17,12 +17,10 @@ export function TranslationResultHeader(props: {
   return (
     <View class="min-w-0 flex-row items-center gap-2" style={{ paddingEnd: 8 }}>
       <View class="min-w-0 flex-1 flex-row items-center gap-2">
-        <View class="h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
+        <View class="h-6 w-6 shrink-0 items-center justify-center">
           <KubaiIcon
             name={session.dictionary() ? 'book-text' : 'server'}
-            background={colors.primary}
-            size={14}
-            primary={colors.primaryForeground}
+            size={18}
           />
         </View>
         <View class="min-w-0 shrink" style={{ maxWidth: '50%' }}>

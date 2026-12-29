@@ -1,50 +1,45 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "changes": [
     {
       "type": "breaking",
-      "scope": "system",
-      "description": "Mac 版现在需要 Apple Silicon 和 macOS 15 或更高版本。"
+      "scope": "providers",
+      "description": "所有已启用且配置了模型的翻译服务商都会收到浮窗原文。升级后请在首次翻译前停用不需要的服务商。"
     },
     {
-      "type": "fix",
-      "scope": "ocr",
-      "description": "修复 macOS 截图识别时鼠标箭头或 I 形指针遮挡文字的问题。"
+      "type": "breaking",
+      "scope": "backup",
+      "description": "缺少 settings.general.thinkingStrategy 的旧备份无法直接导入。请保留原备份，升级后检查本机设置并重新导出。"
+    },
+    {
+      "type": "feature",
+      "scope": "settings",
+      "description": "新增默认开启的「尽量关闭模型思考」。可在服务商高级选项中为每个模型选择关闭方式、思考等级或按模型能力匹配。"
+    },
+    {
+      "type": "feature",
+      "scope": "backup",
+      "description": "导出和恢复时可选择包含服务商 API Key，默认不勾选。备份未加密，请妥善保管。WebDAV 登录信息以明文保存在本机，不随备份导出。"
     },
     {
       "type": "improvement",
       "scope": "providers",
-      "description": "已选模型失效时，模型名称后会显示红点和「模型已失效」提示。"
-    },
-    {
-      "type": "fix",
-      "scope": "translation",
-      "description": "修复翻译结果卡片标题栏中服务商或模型名称过长时停止和折叠按钮被挤出容器的问题。"
-    },
-    {
-      "type": "fix",
-      "scope": "translation",
-      "description": "修复翻译浮窗内容超出时滚动条始终显示的问题，滚动或悬停时显示并在停止操作后自动隐藏。"
-    },
-    {
-      "type": "fix",
-      "scope": "translation",
-      "description": "修复翻译浮窗「回到顶部」按钮遮挡「重新生成」按钮的问题，并改用圆形图标。"
+      "description": "按模型能力调整温度与结构化输出参数。接口拒绝思考参数时会提示调整设置，可为该模型选择「不添加参数」。"
     },
     {
       "type": "improvement",
       "scope": "appearance",
-      "description": "首次启动按平台选择默认界面风格：macOS 使用 Apple，Windows 使用 WinUI 3，其他平台使用 shadcn/ui。"
+      "description": "更新应用标识、更新入口和翻译结果卡片标题样式，统一服务商与提示词的删除确认对话框。"
     },
     {
-      "type": "improvement",
-      "scope": "appearance",
-      "description": "设置窗口的通知固定在内容区顶部居中显示，缩小顶部间距，移除位置选项和预览。"
+      "type": "performance",
+      "scope": "ocr",
+      "description": "冻结屏幕后即可拖动框选，各屏预览在后台加载。"
     },
     {
-      "type": "improvement",
-      "scope": "appearance",
-      "description": "界面风格卡片并排预览浅色和深色效果，随主题色同步更新，移除独立的控件与快捷键预览。"
+      "type": "fix",
+      "scope": "system",
+      "description": "隔离开发宿主与安装版的设置和服务商凭据，避免开发调试影响安装版数据。"
     }
   ]
 }

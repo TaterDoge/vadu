@@ -1,60 +1,66 @@
 import {
   ArrowRight,
-  ArrowUpRight,
-  AudioLines,
   BookOpen,
   ChevronDown,
-  Cloud,
   Command,
   Download,
   Keyboard,
   MousePointer2,
   Plus,
   ScanText,
-  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { createSwarmReveal } from '../packages/swarm-reveal/src';
+import '../packages/swarm-reveal/src/style.css';
 import { Demo } from './Demo';
-import { releases } from './links';
+import { LightRays } from './LightRays';
+import { deviceDownloadUrl, releases } from './links';
 
 const inputs = [
   {
     name: '划词翻译',
     icon: MousePointer2,
     intro:
-      '阅读英文文章时，选中想了解的文字，指向翻译图标即可查看结果。macOS 支持设置最短选区和排除语言。',
+      '在 macOS 上选中文字，将指针移到翻译图标上即可翻译。也可以改为点击图标后再翻译。',
     path: 'input',
   },
   {
     name: '截图识字',
     icon: ScanText,
     intro:
-      '视频字幕和图片里的字也能选。绑定 OCR 快捷键，拖动框选区域，在本机识别文字后直接复制或提交翻译。',
+      '框选图片或视频字幕，Vadu 会在本机识别文字。用「OCR 复制」复制原文，或用「OCR 翻译」查看译文。',
     path: 'input',
   },
   {
     name: '快捷键输入',
     icon: Keyboard,
     intro:
-      '设置自己的全局快捷键，随时唤起翻译浮窗。按 Enter 翻译，Shift + Enter 换行，连按两次 Esc 收起。',
+      '用自定义快捷键打开浮窗，输入或粘贴原文。按 Enter 翻译，Shift + Enter 换行，连按两次 Esc 隐藏浮窗。',
     path: 'start',
   },
 ];
 function Workflows() {
   const [index, setIndex] = useState(0);
   return (
-    <section className="blockspace grid items-center gap-12 lg:grid-cols-[.85fr_1.15fr] lg:gap-20">
+    <section
+      data-section="inputs"
+      className="blockspace relative grid items-center gap-12 lg:grid-cols-2 lg:gap-24"
+    >
       <div>
-        <div className="eyebrow">输入方式</div>
-        <h2>看到哪里，译到哪里</h2>
+        <hr className="absolute inset-x-6 top-0 border-slate-200" />
+        <div data-type="text" className="eyebrow">
+          01 / 输入方式
+        </div>
+        <h2>划词、截图或直接输入</h2>
         <div className="mt-9">
           {inputs.map(({ name, icon: Icon, intro, path }, i) => (
-            <div key={name} className="border-b border-slate-200 py-5">
+            <div key={name} className="py-4">
               <button
+                data-type="text"
                 aria-expanded={i === index}
                 onClick={() => setIndex(i)}
                 className={`flex w-full items-center gap-3 text-lg font-semibold ${index === i ? 'text-blue-600' : ''}`}
@@ -70,7 +76,7 @@ function Workflows() {
               {i === index && (
                 <div className="pl-9">
                   <p className="my-4 leading-7 text-slate-600">{intro}</p>
-                  <Link className="more" to={'/docs/' + path}>
+                  <Link data-type="text" className="more" to={'/docs/' + path}>
                     查看操作步骤 <ArrowRight size={16} />
                   </Link>
                 </div>
@@ -80,12 +86,13 @@ function Workflows() {
         </div>
       </div>
       <div
-        className={`grid min-h-90 place-items-center overflow-hidden rounded-[32px] p-6 sm:min-h-112 sm:p-12 ${index === 1 ? 'scenery' : 'bg-gradient-to-br from-sky-100 via-blue-100 to-indigo-200'}`}
+        data-frame
+        className={`grid min-h-90 lg:order-first place-items-center overflow-hidden rounded-3xl p-6 sm:min-h-112 sm:p-12 ${index === 1 ? 'scenery' : 'bg-[#e9f2ff]'}`}
         aria-hidden="true"
       >
         <motion.div
           key={index}
-          initial={{ opacity: 0, scale: 0.97 }}
+          initial={false}
           animate={{ opacity: 1, scale: 1 }}
           className="w-full max-w-100"
         >
@@ -144,118 +151,168 @@ function Workflows() {
   );
 }
 const cards = [
-  {
-    title: '调整翻译风格',
-    text: '为邮件、技术文档或日常对话编写不同的提示词，用同一句原文试用草稿。',
-    icon: SlidersHorizontal,
-    path: 'window',
-    color: 'bg-indigo-50 text-indigo-700',
-  },
-  {
-    title: '听原文，也听例句',
-    text: '选择有道、Google、Bing 或百度朗读，也可以在 Mac 上使用系统语音。',
-    icon: AudioLines,
-    path: 'window',
-    color: 'bg-sky-50 text-sky-700',
-  },
-  {
-    title: '带走你的设置',
-    text: '将模型配置、提示词和快捷键导出到本地或 WebDAV。恢复后重新填写密钥。',
-    icon: Cloud,
-    path: 'backup',
-    color: 'bg-teal-50 text-teal-700',
-  },
+  [
+    'dictionary',
+    '单词词典',
+    '查看音标、释义和双语例句，听单词发音，比较近义词的用法。',
+    'full',
+  ],
+  [
+    'sentence',
+    '长难句分析',
+    '对照译文看英语句子的主干，点选从句或短语查看语法解释。',
+    'full',
+  ],
+  [
+    'providers',
+    '模型服务商',
+    '为每个服务商选好模型，在同一浮窗对照译文。每张卡片都可以切换模型或复制译文。',
+    'settings',
+  ],
+  [
+    'prompts',
+    '翻译提示词',
+    '切换内置模板，或自定义提示词，指定译文的语气和用词。',
+    'settings',
+  ],
+  [
+    'shortcuts',
+    '全局快捷键',
+    '分别为打开浮窗、截图翻译和复制截图文字设置快捷键。',
+    'preferences',
+  ],
+  [
+    'themes',
+    '外观设置',
+    '切换浅色或深色模式，自选主题色和 Apple、WinUI 3 或 shadcn/ui 界面风格。',
+    'preferences',
+  ],
+  [
+    'backup',
+    '备份与恢复',
+    '通过本地文件或 WebDAV 备份和恢复偏好设置、提示词与模型配置。',
+    'backup',
+  ],
 ];
 const faq = [
   [
     '翻译需要自己提供 API Key 吗？',
-    '需要。添加支持 Chat Completions、Responses 或 Anthropic Messages 的服务商，填写地址和密钥并选择模型。服务商可能按量收费，同时启用多个模型会分别产生请求。',
+    '需要。添加翻译服务商时，填入接口地址和 API Key，再选择模型。多个服务商参与翻译时，Vadu 会分别发送请求，费用按各自的计费规则计算。',
     'start',
   ],
   [
-    '可以完全离线使用吗？',
-    '首次下载 OCR 模型后，可在本机识别并复制截图文字。翻译、词典和长句分析需要连接配置的模型服务。',
+    '哪些功能可以离线使用？',
+    '首次联网下载识别模型后，可以离线框选并复制图片或字幕中的文字。翻译、查词和长难句分析需要连接你配置的模型服务。',
     'input',
   ],
   [
-    '我的原文和密钥会保存在哪里？',
-    'API Key 明文保存在本机 storage.json，请勿分享。参与翻译的服务商会收到原文和提示词，启用工具模型或在线朗读也可能发送文字。',
+    '原文会发给谁？密钥存在哪里？',
+    '参与翻译的服务商会收到原文和提示词。启用工具模型后，原文还可能用于判断是否查词。在线朗读服务会收到朗读内容。API Key 以明文保存在本机的 storage.json 中，请勿分享该文件。',
     'privacy',
   ],
   [
-    '测试版支持哪些系统？',
-    '构建目标包括 macOS 15 及以上的 Apple Silicon 设备、Windows x64、Windows ARM64 和 Linux x86_64。请以 Releases 附件为准。初期构建尚无正式代码签名或 Apple 公证，系统可能阻止运行。',
+    'Vadu 支持哪些操作系统？',
+    'Vadu 支持搭载 Apple Silicon 的 Mac（macOS 15 或更高版本）、Windows（x64 或 ARM64）和 Linux（x86_64）。点击「下载」会自动匹配安装包。如果浏览器无法识别系统或处理器架构，请在 GitHub Releases 手动选择。',
     'install',
   ],
 ];
+
+// 路由切换会重新挂载首页，模块状态保留到整页刷新。
+const playedSections = new Set<string>();
+
 export function Home() {
+  const [downloadUrl, setDownloadUrl] = useState(releases);
+  useEffect(() => {
+    void deviceDownloadUrl().then(setDownloadUrl);
+  }, []);
+
+  useLayoutEffect(() => {
+    const swarm = createSwarmReveal(document.getElementById('root')!, {
+      playedSections,
+      cursors: 7,
+      orbit: { logo: './vadu-transparent.png' },
+      names: ['Lin', 'Bo', 'Kai', 'Yu', 'An', 'Jo', 'Mo'],
+      targets: '[data-frame],[data-type],h2,h3,p,summary,hr,img',
+    });
+    return swarm.destroy;
+  }, []);
   return (
-    <main>
-      <section className="hero relative isolate -mt-20 px-4 pt-32 text-center sm:pt-36">
-        <Link
-          to="/changelog"
-          className="inline-flex items-center gap-2 rounded-full border border-white bg-white/60 px-4 py-1.5 text-sm font-medium text-blue-800 shadow-xs backdrop-blur-sm hover:bg-white"
-        >
-          <Sparkles size={15} /> 0.1.0 公开测试计划 <ArrowRight size={15} />
-        </Link>
-        <h1 className="mt-6 text-[clamp(2.1rem,6vw,5.4rem)] leading-tight font-bold tracking-[-.055em]">
-          一句原文，<span className="text-blue-600">多种译法</span>
-        </h1>
-        <p className="mx-auto mt-5 max-w-[33em] text-base leading-relaxed text-slate-600 sm:text-xl">
-          Vadu 是一款开源桌面翻译工具。划词、截图或直接输入，
-          <br className="hidden sm:block" />
-          在一个浮窗里对照多个模型的译文。
-        </p>
-        <div className="mt-7 flex justify-center gap-3">
-          <a className="cta" href={releases}>
-            <Download size={19} />
-            下载测试版
-          </a>
-          <Link to="/docs" className="cta secondary">
-            <BookOpen size={19} />
-            使用文档
+    <main className="landing">
+      <LightRays />
+      <section data-section="hero" data-intro className="hero">
+        <div className="pitch">
+          <Link data-type="text" to="/changelog" className="release">
+            <Sparkles size={15} /> Vadu 0.3.0 更新日志 <ArrowRight size={15} />
           </Link>
+          <h1>
+            <span data-type="text" data-scale="0.72">
+              一句原文
+            </span>
+            <span data-type="text" data-scale="0.72" data-delay="360">
+              多种译法
+            </span>
+          </h1>
+          <p>
+            在同一个浮窗里对照多个模型的译文。遇到生词，查看释义和例句。读到英语长句，逐段查看语法解释。
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a data-frame className="cta" href={downloadUrl}>
+              <Download size={18} />
+              下载
+            </a>
+            <Link data-type="border" to="/docs" className="cta secondary">
+              <BookOpen size={18} />
+              使用文档
+            </Link>
+          </div>
+          <p className="platforms">
+            开源桌面翻译 · macOS 15+ (Apple Silicon) · Windows · Linux
+          </p>
         </div>
-        <p className="mt-4 text-[13px] font-medium text-slate-600">
-          macOS 15+ Apple Silicon · Windows x64 / ARM64 · Linux x86_64
-        </p>
         <Demo />
       </section>
       <Workflows />
-      <section className="bg-[#f5f8fc]">
+      <section data-section="features">
         <div className="blockspace">
-          <div className="eyebrow">个性化设置</div>
-          <h2>让翻译贴合你的习惯</h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {cards.map(({ title, text, icon: Icon, path, color }) => (
-              <Link
-                key={title}
-                to={'/docs/' + path}
-                className="group rounded-3xl border border-slate-200/70 bg-white p-7 shadow-xs transition hover:-translate-y-1 hover:shadow-lg"
+          <hr className="mb-14 border-slate-200" />
+          <div data-type="text" className="eyebrow">
+            02 / 功能一览
+          </div>
+          <h2>查词、分析长句与自定义翻译</h2>
+          <div className="gallery">
+            {cards.map(([image, title, text, size], i) => (
+              <article
+                key={image}
+                data-frame
+                data-repeat={size}
+                data-delay={i * 270}
+                className={'feature ' + size}
               >
-                <div
-                  className={
-                    'mb-8 grid size-13 place-items-center rounded-2xl ' + color
-                  }
-                >
-                  <Icon size={26} />
-                </div>
-                <h3 className="flex items-center justify-between text-xl font-bold">
-                  {title}
-                  <ArrowUpRight
-                    size={20}
-                    className="text-slate-400 group-hover:text-blue-600"
+                <div data-type="media" className="feature-media">
+                  <img
+                    data-rv-skip
+                    loading="lazy"
+                    src={`./screens/${image}.webp`}
+                    alt={size === 'full' ? `Vadu 翻译浮窗 · ${title}` : ''}
                   />
-                </h3>
-                <p className="mt-3 leading-7 text-slate-600">{text}</p>
-              </Link>
+                </div>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
-      <section className="blockspace grid items-start gap-8 md:grid-cols-[1fr_2fr]">
+      <section
+        data-section="faq"
+        className="blockspace grid items-start gap-8 md:grid-cols-[1fr_2fr]"
+      >
         <div>
-          <div className="eyebrow">使用前须知</div>
+          <div data-type="text" className="eyebrow">
+            03 / 使用前须知
+          </div>
           <h2>常见问题</h2>
         </div>
         <div>
@@ -271,24 +328,30 @@ export function Home() {
                   size={19}
                 />
               </summary>
+
               <p className="my-4 leading-8 text-slate-600">{answer}</p>
-              <Link className="more" to={'/docs/' + path}>
+              <Link data-type="text" className="more" to={'/docs/' + path}>
                 阅读文档 <ArrowRight size={16} />
               </Link>
             </details>
           ))}
         </div>
       </section>
-      <section className="scenery mx-auto mb-20 max-w-6xl px-6 py-20 text-center sm:rounded-[36px]">
-        <img
-          className="mx-auto mb-4 w-20"
-          src="./vadu-transparent.png"
-          alt=""
-        />
-        <h2>开始你的第一次翻译</h2>
-        <Link to="/docs/install" className="cta mt-7">
-          安装 Vadu <ArrowRight size={18} />
-        </Link>
+      <section data-section="install" className="mx-auto max-w-6xl px-6 py-12">
+        <div
+          data-frame
+          className="scenery rounded-3xl px-4 pt-12 pb-28 text-center"
+        >
+          <img
+            className="mx-auto mb-4 w-20"
+            src="./vadu-transparent.png"
+            alt=""
+          />
+          <h2>用 Vadu 对照不同译法</h2>
+          <Link data-frame to="/docs/install" className="cta mt-7">
+            安装 Vadu <ArrowRight size={18} />
+          </Link>
+        </div>
       </section>
     </main>
   );

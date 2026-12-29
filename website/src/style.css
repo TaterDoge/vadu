@@ -1,7 +1,17 @@
 @import 'tailwindcss';
+@import '@ordchaos/maple-mono-normal-nl-nf-cn/400.css';
+@import '@ordchaos/maple-mono-normal-nl-nf-cn/700.css';
 @theme {
   --font-sans:
-    Inter,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+    'Maple Mono Normal NL NF CN', 'PingFang SC', 'Microsoft YaHei', monospace;
+}
+html {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
 }
 body {
   @apply bg-white text-slate-900 antialiased;
@@ -21,29 +31,17 @@ header nav a:hover,
 footer a:hover {
   color: var(--color-blue-700);
 }
-.hero:before {
-  content: '';
-  position: absolute;
-  inset: 0 0 0;
-  z-index: -1;
-  background:
-    linear-gradient(transparent 76%, white 100%),
-    url('/alpine.webp') center/100% 100% no-repeat;
-}
 .scenery {
-  background: url('/alpine.webp') center 56% / cover;
+  background: url('/alpine.webp') center 56% / cover no-repeat;
 }
 .cta {
-  @apply inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3.5 font-semibold text-white shadow-lg shadow-blue-800/20 hover:bg-blue-700 sm:px-7;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 font-semibold text-white shadow-lg shadow-blue-800/20 hover:bg-blue-700 sm:px-7;
 }
 .secondary {
   @apply bg-white text-slate-900 shadow-md shadow-blue-900/10 hover:bg-slate-50;
 }
-.pane {
-  @apply flex flex-col justify-center rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs sm:px-5;
-}
 .blockspace {
-  @apply mx-auto max-w-6xl px-6 py-18 md:py-26;
+  @apply mx-auto max-w-6xl px-6 py-12 md:py-18;
 }
 .eyebrow {
   @apply mb-4 text-sm font-semibold tracking-widest text-blue-700;
@@ -100,21 +98,299 @@ kbd {
 .prose th {
   @apply bg-slate-50;
 }
-@media (max-width: 760px) {
-  .hero:before {
-    background-size:
-      100% 100%,
-      auto 90%;
-    background-position:
-      center,
-      24% bottom;
-    background-color: #e9f6ff;
-    background-image:
-      linear-gradient(#edf8ff 10%, #ffffff88 36%, transparent 65%, white),
-      url('/alpine.webp');
+.reading {
+  @apply mx-auto grid min-h-[75vh] max-w-[1104px] items-start gap-6 px-5 pt-5 pb-14 md:grid-cols-[180px_minmax(0,1fr)] md:gap-10 md:px-8 md:pt-12 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-16;
+}
+.reading aside {
+  @apply md:sticky md:top-8 md:max-h-[calc(100dvh-4rem)] md:overflow-y-auto;
+}
+.guide aside {
+  @apply md:border-r md:border-slate-200 md:pr-5;
+}
+.guide summary {
+  @apply flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-600;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.chapters {
+  @apply grid gap-5 py-4 md:gap-6 md:py-1;
+}
+.chapters p {
+  @apply mb-2 px-3 text-base font-bold text-slate-900;
+}
+.chapters a {
+  @apply ml-4 block rounded-lg px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-blue-700;
+}
+.chapters [aria-current] {
+  @apply bg-blue-50 font-bold text-blue-700;
+}
+.pager {
+  @apply mt-12 flex gap-4 border-t border-slate-200 pt-6 text-sm font-bold text-slate-800 [&_a:hover]:text-blue-700;
+}
+.pager span {
+  @apply mb-1 flex items-center gap-1 text-xs font-normal text-slate-500;
+}
+.guide .prose {
+  @apply text-[15px] leading-[1.95] sm:text-base;
+}
+.guide .prose h1 {
+  @apply mb-5 text-3xl sm:text-[34px];
+}
+.guide .prose h2 {
+  @apply mt-9 mb-3 border-0 pt-0 text-xl sm:text-[22px];
+}
+.guide .prose strong {
+  @apply text-slate-900;
+}
+.guide .prose ol {
+  @apply list-none pl-0;
+  counter-reset: step;
+}
+.guide .prose ol > li {
+  @apply relative pl-9;
+  counter-increment: step;
+}
+.guide .prose ol > li::before {
+  content: counter(step);
+  @apply absolute top-1 left-0 grid size-6 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700;
+}
+.table-scroll {
+  @apply overflow-auto;
+}
+.guide .table-scroll {
+  @apply my-6 rounded-xl border border-slate-200;
+}
+.guide .prose table {
+  @apply m-0 w-full min-w-0;
+}
+.guide .prose :is(th, td) {
+  @apply border-0 px-4 py-3 align-top;
+}
+.guide .prose tr + tr, .guide .prose tbody {
+  @apply border-t border-slate-200;
+}
+.guide .prose :is(th, td:first-child) {
+  @apply font-bold text-slate-900;
+}
+@media (width >= 64rem) {
+  .guide .prose td:first-child {
+    min-width: 9.75rem;
+  }
+}
+.installer {
+  @apply inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap;
+}
+@media (width < 64rem) {
+  .guide .prose thead {
+    @apply sr-only;
+  }
+  .guide .prose :is(table, tbody, tr, td) {
+    @apply block border-0;
+  }
+  .guide .prose tr {
+    @apply space-y-1.5 p-4;
+  }
+  .guide .prose tr td {
+    @apply p-0;
+  }
+}
+.hero {
+  @apply mx-auto grid max-w-7xl items-center gap-10 px-5 pt-10 pb-18 lg:grid-cols-[.8fr_1.2fr] lg:gap-6 lg:pt-14 lg:pb-24;
+}
+.pitch {
+  @apply mx-auto max-w-lg lg:pl-6;
+}
+.release {
+  @apply inline-flex items-center gap-2 text-sm font-medium text-blue-700;
+}
+.pitch h1 {
+  font-size: clamp(56px, 6.35vw, 86px);
+  font-weight: 780;
+  line-height: 1.13;
+  letter-spacing: -0.055em;
+  margin: 24px 0;
+}
+.pitch h1 span {
+  display: block;
+  width: fit-content;
+  padding-right: 0.08em;
+}
+.pitch h1 span:last-child {
+  color: #2165f5;
+}
+.pitch > p {
+  @apply max-w-[22em] text-lg leading-8 text-slate-600;
+}
+.pitch .platforms {
+  @apply mt-5 max-w-none text-xs leading-5 text-slate-500;
+}
+@media (max-width: 1023px) {
+  .pitch {
+    text-align: center;
+  }
+  .pitch h1 span,
+  .pitch > p {
+    margin-inline: auto;
+  }
+  .pitch > div {
+    justify-content: center;
+  }
+}
+@media (max-width: 600px) {
+  .hero {
+    padding-inline: 12px;
+  }
+  .pitch > p {
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+  .pitch .platforms {
+    font-size: 11px;
   }
   .cta {
     font-size: 14px;
-    padding-inline: 16px;
+    padding-inline: 14px;
+  }
+}
+.showcase {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  padding: clamp(18px, 3vw, 44px) 6% 9%;
+  border-radius: 30px;
+  width: 100%;
+  max-width: 740px;
+  margin: auto;
+}
+.showcase .scenery {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+}
+.shot-switch {
+  @apply flex gap-1 rounded-xl bg-blue-100/70 p-1 ring-1 ring-inset ring-blue-900/5;
+}
+.shot-switch button {
+  @apply rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-white/50 hover:text-blue-700;
+}
+.shot-switch button[aria-pressed='true'] {
+  @apply bg-white font-bold text-blue-700 shadow-sm shadow-blue-900/15;
+}
+.shot-stage {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  /* 为宽度占 88% 的翻译浮窗预留完整高度。 */
+  aspect-ratio: 960 / calc(730 * 0.88);
+}
+.shot-stage img {
+  width: 100%;
+  border-radius: clamp(7px, 1.1vw, 15px);
+  box-shadow:
+    0 25px 52px -12px #0a205a70,
+    0 2px 8px #04164918;
+}
+.shot-stage .translate {
+  width: 88%;
+  max-width: 500px;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 36px;
+}
+.feature {
+  overflow: hidden;
+  border: 1px solid #dfe3e8;
+  border-radius: 18px;
+  background: #fcfcfb;
+  padding-bottom: 24px;
+}
+.feature-media {
+  display: grid;
+  place-items: center;
+  background: #e9edf2;
+  border-bottom: 1px solid #dfe3e8;
+  padding: clamp(16px, 2vw, 26px);
+}
+.feature-media img {
+  width: 100%;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #26344a13;
+}
+.full .feature-media {
+  position: relative;
+  aspect-ratio: 1 / 1.13;
+  padding: 0;
+}
+.full img {
+  position: absolute;
+  height: 92%;
+  width: auto;
+  border-radius: 3.5%;
+}
+@media (min-width: 761px) {
+  .settings .feature-media {
+    aspect-ratio: 2 / 1;
+  }
+  .preferences .feature-media {
+    aspect-ratio: 1.45;
+  }
+  .feature.backup {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 58% 1fr;
+    align-items: center;
+    padding-bottom: 0;
+  }
+  .backup .feature-media {
+    border: 0;
+    border-right: 1px solid #dfe3e8;
+  }
+  .feature.backup h3 {
+    margin-top: 0;
+  }
+}
+.feature h3 {
+  margin: 20px 24px 7px;
+  font-size: 20px;
+  font-weight: 650;
+}
+.feature p {
+  margin: 0 24px;
+  text-wrap: balance;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #586273;
+}
+@media (max-width: 760px) {
+  .gallery {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .showcase {
+    gap: 16px;
+    padding-inline: 4%;
+    border-radius: 20px;
+  }
+  .shot-stage .translate {
+    width: 100%;
+  }
+  .shot-stage {
+    aspect-ratio: 960 / 730;
+  }
+  .feature h3 {
+    font-size: 18px;
+    margin: 17px 18px 6px;
+  }
+  .feature p {
+    margin-inline: 18px;
   }
 }

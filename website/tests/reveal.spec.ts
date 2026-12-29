@@ -35,6 +35,7 @@ test('常见问题只绘制可见的问题，跳过收起的答案和链接', as
 });
 
 test('首屏逐层绘制，后续区块滚动时只绘制一次', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {

@@ -98,9 +98,9 @@ export default function Reading({ changes = false }: { changes?: boolean }) {
           </div>
           <details key={slug} className="group md:hidden">
             <summary>
-              <List size={17} /> 文档目录
+              <List size="1.0625rem" /> 文档目录
               <ChevronDown
-                size={16}
+                size="1rem"
                 className="ml-auto group-open:rotate-180"
               />
             </summary>
@@ -137,7 +137,7 @@ export default function Reading({ changes = false }: { changes?: boolean }) {
                       className="installer"
                       href={`${releases}/latest/download/${children}`}
                     >
-                      <Download size={14} aria-hidden="true" />
+                      <Download size="0.875rem" aria-hidden="true" />
                       {children}
                     </a>
                   );
@@ -156,14 +156,14 @@ export default function Reading({ changes = false }: { changes?: boolean }) {
         </article>
         {changes ? (
           <Link className="more mt-6" to="/docs/install">
-            安装与更新 <ArrowRight size={16} />
+            安装与更新 <ArrowRight size="1rem" />
           </Link>
         ) : (
           <nav aria-label="章节翻页" className="pager">
             {previous && (
               <Link to={'/docs/' + previous.slug}>
                 <span>
-                  <ArrowLeft size={14} /> 上一篇
+                  <ArrowLeft size="0.875rem" /> 上一篇
                 </span>
                 {previous.title}
               </Link>
@@ -171,7 +171,7 @@ export default function Reading({ changes = false }: { changes?: boolean }) {
             {next && (
               <Link className="ml-auto text-right" to={'/docs/' + next.slug}>
                 <span className="justify-end">
-                  下一篇 <ArrowRight size={14} />
+                  下一篇 <ArrowRight size="0.875rem" />
                 </span>
                 {next.title}
               </Link>

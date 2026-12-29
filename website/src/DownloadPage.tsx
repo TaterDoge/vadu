@@ -28,7 +28,7 @@ export function DownloadPage() {
           下载 <span className="text-[#2165f5]">Vadu</span>
         </h1>
         <a className="release mt-5 hover:underline" href={`${releases}/latest`}>
-          最新稳定版 <ArrowUpRight size={16} />
+          最新稳定版 <ArrowUpRight size="1rem" />
         </a>
       </div>
       <div className="relative mx-auto -mt-14 grid max-w-6xl gap-5 px-2 sm:-mt-20 sm:px-5 md:grid-cols-3 md:max-lg:gap-3 md:max-lg:px-2 lg:gap-6">
@@ -41,7 +41,7 @@ export function DownloadPage() {
             >
               <div className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-600">
-                  <Icon size={22} aria-hidden />
+                  <Icon size="1.375rem" aria-hidden />
                 </span>
                 <h2 className="text-2xl! lg:text-3xl!">{name}</h2>
               </div>
@@ -67,7 +67,7 @@ export function DownloadPage() {
                       <span className="text-sm font-normal">
                         {file.slice(file.indexOf('.'))}
                       </span>
-                      <Download size={18} />
+                      <Download size="1.125rem" />
                     </a>
                   );
                 })}
@@ -78,19 +78,19 @@ export function DownloadPage() {
       </div>
       <div className="mt-10 flex flex-wrap items-center justify-center gap-x-9 gap-y-5 text-sm text-slate-600">
         <Link className="more" to="/docs/install">
-          安装与更新 <ArrowRight size={16} />
+          安装与更新 <ArrowRight size="1rem" />
         </Link>
         <a
           className="flex items-center gap-2 hover:text-blue-700"
           href={`${releases}/latest/download/SHA256SUMS.txt`}
         >
-          <FileCheck2 size={16} /> SHA256 校验和
+          <FileCheck2 size="1rem" /> SHA256 校验和
         </a>
         <a
           className="flex items-center gap-2 hover:text-blue-700"
           href={releases}
         >
-          <History size={16} /> 历史版本
+          <History size="1rem" /> 历史版本
         </a>
       </div>
     </main>

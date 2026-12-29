@@ -65,19 +65,19 @@ function Workflows() {
                 onClick={() => setIndex(i)}
                 className={`flex w-full items-center gap-3 text-lg font-semibold ${index === i ? 'text-blue-600' : ''}`}
               >
-                <Icon size={22} />
+                <Icon size="1.375rem" />
                 {name}
                 {index === i ? (
-                  <ChevronDown size={18} className="ml-auto" />
+                  <ChevronDown size="1.125rem" className="ml-auto" />
                 ) : (
-                  <Plus size={18} className="ml-auto" />
+                  <Plus size="1.125rem" className="ml-auto" />
                 )}
               </button>
               {i === index && (
                 <div className="pl-9">
                   <p className="my-4 leading-7 text-slate-600">{intro}</p>
                   <Link data-type="text" className="more" to={'/docs/' + path}>
-                    查看操作步骤 <ArrowRight size={16} />
+                    查看操作步骤 <ArrowRight size="1rem" />
                   </Link>
                 </div>
               )}
@@ -242,7 +242,7 @@ export function Home() {
       <section data-section="hero" data-intro className="hero">
         <div className="pitch">
           <Link data-type="text" to="/changelog" className="release">
-            <Sparkles size={15} /> Vadu 0.3.0 更新日志 <ArrowRight size={15} />
+            <Sparkles size="0.9375rem" /> Vadu 0.3.0 更新日志 <ArrowRight size="0.9375rem" />
           </Link>
           <h1>
             <span data-type="text" data-scale="0.72">
@@ -257,11 +257,11 @@ export function Home() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a data-frame className="cta" href={downloadUrl}>
-              <Download size={18} />
+              <Download size="1.125rem" />
               下载
             </a>
             <Link data-type="border" to="/docs" className="cta secondary">
-              <BookOpen size={18} />
+              <BookOpen size="1.125rem" />
               使用文档
             </Link>
           </div>
@@ -325,13 +325,13 @@ export function Home() {
                 {title}
                 <Plus
                   className="shrink-0 transition group-open:rotate-45"
-                  size={19}
+                  size="1.1875rem"
                 />
               </summary>
 
               <p className="my-4 leading-8 text-slate-600">{answer}</p>
               <Link data-type="text" className="more" to={'/docs/' + path}>
-                阅读文档 <ArrowRight size={16} />
+                阅读文档 <ArrowRight size="1rem" />
               </Link>
             </details>
           ))}
@@ -349,7 +349,7 @@ export function Home() {
           />
           <h2>用 Vadu 对照不同译法</h2>
           <Link data-frame to="/docs/install" className="cta mt-7">
-            安装 Vadu <ArrowRight size={18} />
+            安装 Vadu <ArrowRight size="1.125rem" />
           </Link>
         </div>
       </section>

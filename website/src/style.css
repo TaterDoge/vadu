@@ -32,9 +32,14 @@ footer a:hover {
 .secondary {
   @apply bg-white text-slate-900 shadow-md shadow-blue-900/10 hover:bg-slate-50;
 }
-#root:has(> .landing) > :is(header, footer),
+@media (width >= 64rem) {
+  html {
+    font-size: 80%;
+  }
+}
+#root > :is(header, footer),
 .landing :is(.hero, .blockspace, .install) {
-  --landing-gutter: clamp(24px, 6vw, 72px);
+  --landing-gutter: clamp(1.5rem, 6vw, 4.5rem);
   max-width: 76rem;
   margin-inline: auto;
   padding-inline: var(--landing-gutter);
@@ -98,7 +103,7 @@ kbd {
   @apply bg-slate-50;
 }
 .reading {
-  @apply mx-auto grid min-h-[75vh] max-w-[1104px] items-start gap-6 px-5 pt-5 pb-14 md:grid-cols-[180px_minmax(0,1fr)] md:gap-10 md:px-8 md:pt-12 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-16;
+  @apply mx-auto grid min-h-[75vh] max-w-[69rem] items-start gap-6 px-5 pt-5 pb-14 md:grid-cols-[11.25rem_minmax(0,1fr)] md:gap-10 md:px-8 md:pt-12 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16;
 }
 .reading aside {
   @apply md:sticky md:top-8 md:max-h-[calc(100dvh-4rem)] md:overflow-y-auto;
@@ -131,13 +136,13 @@ kbd {
   @apply mb-1 flex items-center gap-1 text-xs font-normal text-slate-500;
 }
 .guide .prose {
-  @apply text-[15px] leading-[1.95] sm:text-base;
+  @apply text-[0.9375rem] leading-[1.95] sm:text-base;
 }
 .guide .prose h1 {
-  @apply mb-5 text-3xl sm:text-[34px];
+  @apply mb-5 text-3xl sm:text-[2.125rem];
 }
 .guide .prose h2 {
-  @apply mt-9 mb-3 border-0 pt-0 text-xl sm:text-[22px];
+  @apply mt-9 mb-3 border-0 pt-0 text-xl sm:text-[1.375rem];
 }
 .guide .prose strong {
   @apply text-slate-900;
@@ -179,7 +184,7 @@ kbd {
   }
 }
 .installer {
-  @apply inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap;
+  @apply inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap;
 }
 @media (width < 64rem) {
   .guide .prose thead {
@@ -205,11 +210,11 @@ kbd {
   @apply inline-flex items-center gap-2 text-sm font-medium text-blue-700;
 }
 .pitch h1 {
-  font-size: clamp(56px, 6.35vw, 86px);
+  font-size: clamp(3.5rem, 6.35vw, 5.375rem);
   font-weight: 780;
   line-height: 1.13;
   letter-spacing: -0.055em;
-  margin: 24px 0;
+  margin: 1.5rem 0;
 }
 .pitch h1 span {
   display: block;
@@ -254,11 +259,11 @@ kbd {
   isolation: isolate;
   display: grid;
   justify-items: center;
-  gap: 28px;
-  padding: clamp(18px, 3vw, 44px) 6% 9%;
-  border-radius: 30px;
+  gap: 1.75rem;
+  padding: clamp(1.125rem, 3vw, 2.75rem) 6% 9%;
+  border-radius: 1.875rem;
   width: 100%;
-  max-width: 740px;
+  max-width: 46.25rem;
   margin: auto;
 }
 .showcase .scenery {
@@ -286,39 +291,39 @@ kbd {
 }
 .shot-stage img {
   width: 100%;
-  border-radius: clamp(7px, 1.1vw, 15px);
+  border-radius: clamp(0.4375rem, 1.1vw, 0.9375rem);
   box-shadow:
-    0 25px 52px -12px #0a205a70,
-    0 2px 8px #04164918;
+    0 1.5625rem 3.25rem -0.75rem #0a205a70,
+    0 0.125rem 0.5rem #04164918;
 }
 .shot-stage .translate {
   width: 88%;
-  max-width: 500px;
+  max-width: 31.25rem;
 }
 .gallery {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 36px;
+  gap: 1rem;
+  margin-top: 2.25rem;
 }
 .feature {
   overflow: hidden;
   border: 1px solid #dfe3e8;
-  border-radius: 18px;
+  border-radius: 1.125rem;
   background: #fcfcfb;
-  padding-bottom: 24px;
+  padding-bottom: 1.5rem;
 }
 .feature-media {
   display: grid;
   place-items: center;
   background: #e9edf2;
   border-bottom: 1px solid #dfe3e8;
-  padding: clamp(16px, 2vw, 26px);
+  padding: clamp(1rem, 2vw, 1.625rem);
 }
 .feature-media img {
   width: 100%;
-  border-radius: 10px;
-  box-shadow: 0 4px 16px #26344a13;
+  border-radius: 0.625rem;
+  box-shadow: 0 0.25rem 1rem #26344a13;
 }
 .full .feature-media {
   position: relative;
@@ -354,14 +359,14 @@ kbd {
   }
 }
 .feature h3 {
-  margin: 20px 24px 7px;
-  font-size: 20px;
+  margin: 1.25rem 1.5rem 0.4375rem;
+  font-size: 1.25rem;
   font-weight: 650;
 }
 .feature p {
-  margin: 0 24px;
+  margin: 0 1.5rem;
   text-wrap: balance;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.75;
   color: #586273;
 }

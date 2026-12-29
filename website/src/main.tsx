@@ -25,7 +25,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
       data-type="text"
       className="flex items-center gap-2 text-2xl font-bold tracking-tight"
     >
-      <img src="./vadu-transparent.png" width="48" alt="" />
+      <img src="./vadu-transparent.png" className="w-12" alt="" />
       Vadu
     </Link>
   );
@@ -50,7 +50,7 @@ function Header() {
       className="relative z-20 mx-auto flex h-20 max-w-7xl items-center justify-between px-5"
     >
       <Brand onClick={() => setOpen(false)} />
-      <div className="flex items-center gap-5 text-[15px] text-slate-600 md:gap-6">
+      <div className="flex items-center gap-5 text-[0.9375rem] text-slate-600 md:gap-6">
         <NavLink
           className="hover:text-blue-700 aria-[current=page]:text-blue-700"
           data-type="text"
@@ -77,8 +77,7 @@ function Header() {
           >
             <svg
               aria-hidden="true"
-              width="20"
-              height="20"
+              className="size-5"
               viewBox="0 0 16 16"
               fill="currentColor"
             >

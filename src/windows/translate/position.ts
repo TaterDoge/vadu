@@ -27,34 +27,13 @@ export function atPointer(
   return fit(at, size, screenAt(at, screens) ?? screens[0]);
 }
 
-/** 以末字符所在屏为准，右侧放不下时翻到左侧。 */
+/** 在松手位置旁边留出间隔，避免图标出现时直接触发悬停。 */
 export function atSelection(
-  bounds:
-    { x: number; y: number; width: number; height: number } | null | undefined,
   pointer: Rect['origin'],
   size: Rect['size'],
   screens: readonly Screen[],
 ) {
-  // 命中区域四周各留 4 点，图形距选区仍为 12 点。
   const gap = 8;
-  const center = bounds && {
-    x: bounds.x + bounds.width / 2,
-    y: bounds.y + bounds.height / 2,
-  };
-  const selectionScreen = center && screenAt(center, screens);
-  if (bounds && center && (selectionScreen || !screens.length)) {
-    const area = selectionScreen?.visibleBounds;
-    const right = bounds.x + bounds.width + gap;
-    const x =
-      area && right + size.width > area.origin.x + area.size.width
-        ? bounds.x - size.width - gap
-        : right;
-    return fit(
-      { x, y: center.y - size.height / 2 + 8 },
-      size,
-      selectionScreen || undefined,
-    );
-  }
   const screen = screenAt(pointer, screens) ?? screens[0];
   const area = screen?.visibleBounds;
   const right = pointer.x + gap;

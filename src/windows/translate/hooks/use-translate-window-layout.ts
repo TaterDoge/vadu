@@ -3,6 +3,7 @@ import { currentWindow, displays } from 'nsh/desktop';
 
 import { toolbarHeight } from '../components/TranslateTopBar';
 import { atPointer } from '../position';
+import { placeOnX11 } from '../x11';
 
 export function useTranslateWindowLayout(
   position: Point | 'center' | undefined,
@@ -36,10 +37,11 @@ export function useTranslateWindowLayout(
     const position = openingPosition;
     openingPosition = undefined;
     if (position === 'center') window.center();
-    else
-      window.setBounds({
-        origin: atPointer(position, state.bounds.size, displays()),
-      });
+    else {
+      const origin = atPointer(position, state.bounds.size, displays());
+      window.setBounds({ origin });
+      placeOnX11(window, false, origin);
+    }
   });
 
   // 上限取所在屏幕可用高度，屏幕未知时不限制，交给窗口测量。

@@ -13,6 +13,7 @@ import {
   type TranslationSubmission,
 } from './translate-window-store';
 import { TranslateWindow } from './TranslateWindow';
+import { placeOnX11 } from './x11';
 
 const windowMinSize = { width: 480, height: 0 };
 const windowDefaultSize = { width: 480, height: 320 };
@@ -23,32 +24,28 @@ function launchTranslation(
   placement?: Point | 'center',
 ) {
   if (request) ocr()?.();
-  // 获取 translate 窗口
   const translateWindow = Window.get(translateWindowId);
-  // 获取 translate 窗口状态
   const windowState = translateWindow?.state();
-  const isShow = windowState?.visible;
+  const visible = windowState?.visible;
   const usePointer =
-    !isShow && generalSettings().translatePosition === 'pointer';
+    !visible && generalSettings().translatePosition === 'pointer';
   const position =
     placement === 'center'
       ? null
       : (placement ?? (usePointer ? pointerPosition() : null));
-  if (!isShow || placement !== undefined) {
+  if (!visible || placement !== undefined) {
     pointerPermissionMissing.set(position === 'denied' && !ocr());
   }
   const point = position === 'denied' ? null : position;
-  if (translateWindow && (!isShow || (point && placement))) {
-    if (point) {
-      translateWindow.setBounds({
-        origin: atPointer(
-          point,
-          windowState?.bounds.size ?? windowDefaultSize,
-          displays(),
-        ),
-      });
-    } else translateWindow.center();
-  }
+  const origin = point
+    ? atPointer(
+        point,
+        windowState?.bounds.size ?? windowDefaultSize,
+        displays(),
+      )
+    : null;
+  if (translateWindow && origin) translateWindow.setBounds({ origin });
+  else if (translateWindow && !visible) translateWindow.center();
   const window =
     translateWindow ??
     Window.open(
@@ -71,13 +68,12 @@ function launchTranslation(
         defaultSize: windowDefaultSize,
         minSize: windowMinSize,
         sizeToContent: 'height',
-        defaultPosition: point
-          ? atPointer(point, windowDefaultSize, displays())
-          : 'center',
+        defaultPosition: origin ?? 'center',
         shadow: true,
       },
     );
   window.focus();
+  if (origin) placeOnX11(window, false, origin);
   if (request) submission.set(request);
   return window;
 }
@@ -87,13 +83,11 @@ export function openTranslateWindow() {
   return launchTranslation(text ? { text } : undefined);
 }
 
-// 快捷键唤起时取走当前选区，避免隐藏后再次唤起覆盖新草稿。
+// 快捷键独立于浮标监听，键盘划选也可带入。
 function shortcutSelectionText() {
   if (!generalSettings().selectionShortcutPrefill) return;
-  const selection = Selection.current();
-  if (!selection) return;
-  const taken = Selection.take(selection.id);
-  if (taken?.text.trim()) return taken.text;
+  const text = Selection.shortcutText();
+  if (text?.trim()) return text;
 }
 
 export function translateText(text: string, target?: LanguageCode) {

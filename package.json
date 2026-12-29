@@ -1,5 +1,8 @@
 {
   "private": true,
+  "scripts": {
+    "update-model-catalog": "bun scripts/update-model-catalog.mjs"
+  },
   "dependencies": {
     "kubai-icons": "0.33.1",
     "lucide": "^1.94.0"

@@ -141,3 +141,7 @@ assets/licenses/Rust-dependencies.txt.
 Kubai Icons
 Copyright (c) 2026 Kubai087 and the Kubai Icons contributors
 MIT License, see assets/licenses/Kubai-Icons-LICENSE.txt.
+
+models.dev (model metadata, selected fields with deduplicated capabilities)
+Source: https://models.dev/api.json
+Copyright (c) 2025 models.dev. MIT License, see assets/licenses/models.dev-LICENSE.txt.

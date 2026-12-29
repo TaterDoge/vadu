@@ -1,0 +1,169 @@
+[data-rv-relative] {
+  position: relative;
+}
+[data-rv-pending] {
+  opacity: 0 !important;
+}
+[data-rv-active] {
+  mask: var(--rv-mask, none);
+}
+[data-rv-active][data-scale] {
+  scale: var(--rv-scale, 1);
+  transform-origin: left center;
+}
+.rv-layer * {
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.rv-layer [hidden] {
+  display: none !important;
+}
+.rv-layer,
+.rv-hands {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 40;
+}
+.rv-hand,
+.rv-frame,
+.rv-guide {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.rv-hand {
+  width: 28px;
+  height: 28px;
+  will-change: transform;
+}
+.rv-hand svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: none;
+  stroke: var(--hand);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px white);
+}
+.rv-hand[data-tool='arrow'] svg {
+  fill: var(--hand);
+  stroke: white;
+  stroke-width: 1.4;
+}
+/* 对齐 20 × 20 viewBox 中的箭头尖端和笔尖。 */
+.rv-hand[data-tool='arrow'] {
+  translate: -15% -10%;
+}
+.rv-hand[data-tool='pen'] {
+  translate: -5% -95%;
+}
+.rv-hand[data-below] {
+  translate: -5% -5%;
+}
+.rv-hand[data-below] svg {
+  transform: scaleY(-1);
+}
+.rv-hand[data-tool='text'],
+.rv-hand[data-tool='crosshair'] {
+  translate: -50% -50%;
+}
+.rv-tag {
+  position: absolute;
+  top: 90%;
+  left: 90%;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--hand);
+  color: white;
+  white-space: nowrap;
+  font: 11px monospace;
+}
+.rv-tag:empty {
+  display: none;
+}
+.rv-guide {
+  bottom: 0;
+  border-left: 1px solid #ff544966;
+}
+.rv-guide.across {
+  bottom: auto;
+  right: 0;
+  border-top: 1px solid #ff544966;
+}
+
+.rv-frame {
+  background: #199bff0e;
+  outline: 1px solid #1597ef;
+}
+.rv-frame[data-line] {
+  outline: none;
+  background: #1597ef;
+}
+.rv-frame i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #1597ef;
+  background: white;
+  transform: translate(-50%, -50%);
+}
+.rv-frame i:nth-child(even) {
+  left: 100%;
+}
+.rv-frame i:nth-child(n + 3) {
+  top: 100%;
+}
+.rv-frame[data-line] i,
+.rv-frame[data-line] .rv-size {
+  display: none;
+}
+.rv-size {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  background: #118de6;
+  font: 10px/1.4 monospace;
+  padding: 1px 5px;
+  white-space: nowrap;
+  border-radius: 3px;
+}
+.rv-orbit {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2147483646;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--rv-backdrop, white);
+}
+.rv-orbit img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 12px #184abb26);
+}
+.rv-orbit .rv-hand {
+  animation: rv-intro 0.24s ease-out both;
+}
+@keyframes rv-intro {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.rv-edge {
+  position: absolute;
+  border: 1.5px solid #1597ef;
+  border-radius: 10px;
+}

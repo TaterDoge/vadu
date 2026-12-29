@@ -6,9 +6,9 @@
 
 ## 本地开发
 
-项目使用 shadcn-nsh 0.32.0。本地验证及 CI 使用 NSH 0.11.0（`02c8f4f`）和 Bun 1.5.0。
+项目使用 shadcn-nsh 0.32.0。本地验证及 CI 使用 NSH 0.11.1（`9b9260c`）和 Bun 1.5.0。
 
-在仓库根目录执行以下命令。Bun 安装前端依赖并检查格式，NSH 构建 TSX 应用和 [nsh.json](../nsh.json) 声明的 Rust 原生模块。保留 [.cargo/config.toml](../.cargo/config.toml) 中的本地依赖补丁。
+在仓库根目录执行以下命令。Bun 安装前端依赖并检查格式，NSH 构建 TSX 应用和 [nsh.json](../nsh.json) 声明的 Rust 原生模块。
 
 ```sh
 nsh --version
@@ -41,6 +41,8 @@ nsh test
 | 长难句定位、单卡分析、悬停与模板试用   | [Sentence](../tests/Sentence.test.tsx)、[Prompts](../tests/Prompts.test.tsx)                                                                               |
 | 工具模型、共享分类、超时和取消         | [UtilityModel](../tests/UtilityModel.test.tsx)                                                                                                             |
 | 冻结屏幕、裁切、识别与复制             | [OcrCapture](../tests/OcrCapture.test.tsx)、[OcrShortcuts](../tests/OcrShortcuts.test.tsx)                                                                 |
+
+在 macOS、Windows 和 Linux X11 的其他应用中分别测试拖选和双击选词。拖选期间不应出现浮标。松手后立即移开鼠标，检查浮标留在松手处，悬停或点击只提交一次。重新划选同一段文字时浮标应换到新位置。测试切换应用、单击空白处、拖动图片和关闭划词，确认旧浮标不再提交。关闭浮标后单独测试快捷键带入选区。Windows 需在不同缩放比例的主副屏上验证边缘避让，X11 需确认窗口管理器允许移动面板，Wayland 下应隐藏鼠标定位入口。
 
 macOS 原生快捷键录入测试会占用前台焦点。运行 `nsh test "tests/Shortcuts.test.tsx" --target macos --foreground` 时让测试窗口保持聚焦。运行 `nsh test tests/TranslateWindow.test.tsx --filter 目标语言 --target macos --foreground` 验证目标语言列表的悬停、搜索和点击原文后的焦点切换。运行 `nsh test tests/General.test.tsx --filter 程序坞 --target macos --foreground` 验证连续切换图标时设置窗口保持可见、切换后可用 ⌘W 关闭。
 

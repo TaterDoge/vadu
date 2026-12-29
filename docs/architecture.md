@@ -14,6 +14,10 @@
 
 [浮窗入口](../src/windows/translate/open.tsx) 负责创建或复用窗口。划词浮标在提交前复核选区和权限。[链接入口](../src/windows/translate/url.ts) 只接受主机为 `translate`、路径为空或 `/`、不含用户名和密码的 `vadu` 链接。外部调用可指定原文和目标语言，服务商和模型由应用配置决定。
 
+[划词监听](../ext/vadu-pointer/src/selection.rs)使用 macOS CGEventTap、Windows 低级鼠标钩子和 X11 XInput2 识别拖选或双击。松手时记录位置，后台等待 50 毫秒后读取选区。macOS 和 Windows 通过 `on-selected-text` 读取，禁用模拟复制。X11 通过 XFixes 确认本次动作更新了 PRIMARY。快照保留 5 秒，新动作、切换应用和停止监听都会使它失效。[浮标](../src/windows/selection/SelectionIcon.tsx)每 100 毫秒查看一次快照，只在出现新动作编号时定位。提交前复核选中文字。快捷键单独读取当前选区，不依赖浮标。
+
+鼠标定位和划词共用[屏幕坐标换算](../src/feature/permissions/accessibility.ts)。macOS 直接使用屏幕点，Windows 按显示器标识将屏内物理像素换算到 NSH 逻辑坐标，X11 使用根窗口像素与 GTK 缩放。NSH 0.11.1 的 GTK 4 宿主忽略窗口位置，[X11 适配](../ext/vadu-pointer/src/x11.rs)只移动本进程的翻译窗口和浮标。Wayland 不启用全局鼠标定位和划词监听。
+
 [语言识别模块](../ext/vadu-language/src/) 在本机判定中、英、法、德、日、韩、西七种语言，供自动翻译、划词排除和朗读共用。macOS 按 Unicode 文字系统识别中日韩文字，混排时比较中日韩字符数与拉丁词数。拉丁语种由系统 `NLLanguageRecognizer` 区分。其他平台使用 `lingua`。纯汉字和繁体中文都返回 `zh-Hans`。浮窗只读显示原文识别状态，文本变更后延迟 200 毫秒识别。提前提交时同步识别并缓存结果。
 
 ## 模型能力与请求参数

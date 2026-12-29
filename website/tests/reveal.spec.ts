@@ -21,6 +21,19 @@ test('高窗口首次打开首页，无需滚动即可显示输入方式', async
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test('常见问题只绘制可见的问题，跳过收起的答案和链接', async ({ page }) => {
+  await page.goto('./');
+  const faq = page.locator('[data-section=faq]');
+  await faq.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(faq.locator('.rv-layer')).toHaveCount(1);
+  const targets = faq.locator('details :is([data-rv-pending],[data-rv-active])');
+  await expect(targets.first()).toHaveJSProperty('tagName', 'SUMMARY');
+  await expect(targets.and(faq.locator('p, a'))).toHaveCount(0);
+  await faq.locator('summary').last().click();
+  await expect(faq.locator('details[open] p')).toHaveCSS('opacity', '1');
+  await expect(faq.locator('details[open] a')).toBeVisible();
+});
+
 test('首屏逐层绘制，后续区块滚动时只绘制一次', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

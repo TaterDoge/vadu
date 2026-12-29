@@ -18,7 +18,7 @@ def rust_notices(platform):
     indexes = sorted(registry.glob('index.crates.io-*'))
     for row in sorted(set(tree.replace(' (*)', '').splitlines())):
         package, license_id = row.split('|', 1)
-        if ' (' in package:  # 本地模块及 readmouse 的声明单独提供，避免输出本机路径。
+        if ' (' in package:  # 本地模块的声明单独提供，避免输出本机路径。
             continue
         name, version = package.split(' v', 1)
         yield f'\n=== {package} | {license_id} ===\nhttps://crates.io/api/v1/crates/{name}/{version}/download\n'

@@ -1,15 +1,29 @@
 use nsh_core::prelude::*;
 
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod platform;
+#[cfg(target_os = "windows")]
+#[path = "windows.rs"]
+mod platform;
+#[cfg(target_os = "linux")]
+#[path = "x11.rs"]
+mod platform;
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[path = "unsupported.rs"]
+mod platform;
 mod selection;
 use selection::Selection;
 
-/// 屏幕坐标中的鼠标位置，单位为点。
+/// macOS 使用屏幕点，Windows 使用所在显示器内的像素，X11 使用根窗口像素。
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct PointerPosition {
     /// 屏幕坐标 x。
     pub x: f64,
     /// 屏幕坐标 y。
     pub y: f64,
+    /// Windows 显示器标识，与 NSH displays() 一致。
+    pub display_id: Option<String>,
 }
 
 /// 系统鼠标位置，以及 macOS 读取它所需的辅助功能权限。
@@ -20,22 +34,27 @@ pub struct Pointer;
 impl Pointer {
     /// 当前鼠标位置；未授权或平台不支持时为 null。
     pub fn position() -> Option<PointerPosition> {
-        #[cfg(target_os = "macos")]
-        {
-            if !Self::accessibility_granted() {
-                return None;
-            }
-            use device_query::DeviceQuery;
-            // macOS 的 DeviceState 是无状态值；checked_new 会再检查权限并可能弹系统提示。
-            let coords = device_query::DeviceState.get_mouse().coords;
-            (coords != readmouse::UNAVAILABLE_COORDS).then(|| PointerPosition {
-                x: f64::from(coords.0),
-                y: f64::from(coords.1),
-            })
+        if !Self::accessibility_granted() {
+            return None;
         }
-        #[cfg(not(target_os = "macos"))]
+        platform::position()
+    }
+
+    /// 当前会话能否在鼠标位置显示面板。
+    pub fn supported() -> bool {
+        platform::supported()
+    }
+
+    /// GTK 4 忽略窗口位置，X11 下单独移动本进程的面板。
+    pub fn move_x11_panel(icon: bool, x: i32, y: i32) -> bool {
+        #[cfg(target_os = "linux")]
         {
-            None
+            platform::move_panel(icon, x, y).is_some()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (icon, x, y);
+            false
         }
     }
 

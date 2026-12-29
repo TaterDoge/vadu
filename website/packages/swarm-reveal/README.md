@@ -13,7 +13,7 @@
     <p>打开页面，光标开始绘制。</p>
   </section>
   <section data-section>
-    <hr>
+    <hr />
     <article data-frame><h2>第一张卡片</h2></article>
     <article data-frame data-delay="350"><h2>第二张卡片</h2></article>
   </section>
@@ -21,30 +21,30 @@
 ```
 
 ```js
-import { createSwarmReveal } from '@vadu/swarm-reveal'
-import '@vadu/swarm-reveal/style.css'
+import { createSwarmReveal } from '@vadu/swarm-reveal';
+import '@vadu/swarm-reveal/style.css';
 
 const swarm = createSwarmReveal(document.querySelector('#product'), {
   cursors: 5,
   speed: 1.15,
   names: ['Ari', 'Lee', 'Noa', 'Sam', 'Jo'],
-})
+});
 ```
 
 在内容挂载后调用。React 可以在 `useLayoutEffect` 中创建实例并 `return swarm.destroy`。同一根节点再次初始化会销毁前一个实例。`swarm.finish(section)` 立即显示指定区块，省略参数时显示所有区块。`swarm.destroy()` 同时移除监听器和观察器。销毁后可以重新初始化。
 
 ## 标记与配置
 
-| 选项 | 行为 |
-| --- | --- |
-| `sections` | 默认匹配根下的 `[data-section]`，找不到时把根当作单个区块。建议使用互不嵌套的块级容器。 |
-| `playedSections` | 可选的 `Set<string>`。区块开始播放时写入唯一的 `data-section` 值，重新挂载时传入同一个集合即可跳过已播放区块。 |
-| `intro` | 默认 `[data-intro]`，无匹配时自动播放首段。其余区块在进入视口时各播放一次。首屏内的区块随首段一起播放，无需滚动。 |
-| `targets` | CSS 选择器，默认匹配 `[data-frame]`、`[data-type]`、标题、段落、列表项、summary、hr、图片、视频、按钮和链接。`data-rv-skip` 排除节点及后代。 |
-| `cursors` / `names` / `colors` | 每区块默认 5 支光标，上限 24。名称和 CSS 颜色按数组顺序分配，颜色循环使用。 |
-| `speed` | 正数，默认 1。2 表示两倍速度。 |
-| `scrollRoot` / `rootMargin` | 自定义滚动容器和 IntersectionObserver 边距。默认跟随浏览器视口。 |
-| `allowTouch` | 默认关闭触屏、粗指针、无悬停设备上的动画。设为 true 仍尊重减少动态效果偏好。 |
+| 选项                           | 行为                                                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sections`                     | 默认匹配根下的 `[data-section]`，找不到时把根当作单个区块。建议使用互不嵌套的块级容器。                                                      |
+| `playedSections`               | 可选的 `Set<string>`。区块开始播放时写入唯一的 `data-section` 值，重新挂载时传入同一个集合即可跳过已播放区块。                               |
+| `intro`                        | 默认 `[data-intro]`，无匹配时自动播放首段。其余区块在进入视口时各播放一次。首屏内的区块随首段一起播放，无需滚动。                            |
+| `targets`                      | CSS 选择器，默认匹配 `[data-frame]`、`[data-type]`、标题、段落、列表项、summary、hr、图片、视频、按钮和链接。`data-rv-skip` 排除节点及后代。 |
+| `cursors` / `names` / `colors` | 每区块默认 5 支光标，上限 24。名称和 CSS 颜色按数组顺序分配，颜色循环使用。                                                                  |
+| `speed`                        | 正数，默认 1。2 表示两倍速度。                                                                                                               |
+| `scrollRoot` / `rootMargin`    | 自定义滚动容器和 IntersectionObserver 边距。默认跟随浏览器视口。                                                                             |
+| `allowTouch`                   | 默认关闭触屏、粗指针、无悬停设备上的动画。设为 true 仍尊重减少动态效果偏好。                                                                 |
 
 `data-type` 支持 `text`、`box`、`media`、`line`。`data-frame` 等同于 `box`。用 `hr` 或独立线条节点标记分隔线。`data-delay` 是相对于本段开场的最早启动时间，单位为毫秒。`data-scale` 为文本输入阶段的起始缩放比例，范围为 0 到 1 之间，建议用在块级标题上。
 

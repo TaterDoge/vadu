@@ -23,12 +23,9 @@ export function cancelOcrCapture() {
   cancelSelection?.();
 }
 
-function findFrozenDisplay(
-  display: Display,
-  frozen: FrozenDisplay[],
-): FrozenDisplay | undefined {
+function frozenDisplayIndex(display: Display, frozen: FrozenDisplay[]): number {
   const { origin, size } = display.bounds;
-  return frozen.find(
+  return frozen.findIndex(
     (item) =>
       Math.abs(item.x - origin.x) < 1 &&
       Math.abs(item.y - origin.y) < 1 &&
@@ -124,13 +121,13 @@ export async function captureScreenRegion(
       if (selection.done()) return null;
       const snapshots = [];
       for (const display of available) {
-        const snapshot = findFrozenDisplay(display, frozen.displays);
-        if (!snapshot) return null;
-        snapshots.push({ display, snapshot });
+        const index = frozenDisplayIndex(display, frozen.displays);
+        if (index < 0) return null;
+        snapshots.push({ display, index });
       }
 
-      for (const { display, snapshot } of snapshots) {
-        const window = openCaptureOverlay(display, snapshot, selection);
+      for (const { display, index } of snapshots) {
+        const window = openCaptureOverlay(display, frozen.id, index, selection);
         overlays.push(window);
         window.on('close', selection.cancel);
       }

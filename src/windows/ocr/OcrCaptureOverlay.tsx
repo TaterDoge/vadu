@@ -1,11 +1,20 @@
-import { cleanup, computed, effect, Image, Text, untracked, View } from 'nsh';
+import {
+  cleanup,
+  computed,
+  effect,
+  Image,
+  signal,
+  Text,
+  untracked,
+  View,
+} from 'nsh';
 import {
   type Display,
   displays,
   Window,
   type WindowOptions,
 } from 'nsh/desktop';
-import { type FrozenDisplay } from 'vadu-ocr';
+import { ScreenCapture } from 'vadu-ocr';
 
 import { KubaiIcon } from '@/src/components/KubaiIcon';
 
@@ -17,14 +26,16 @@ import {
 
 export function openCaptureOverlay(
   display: Display,
-  snapshot: FrozenDisplay,
+  frozenId: string,
+  index: number,
   selection: ReturnType<typeof createSelection>,
 ) {
   return Window.open(
     () => (
       <OcrCaptureOverlay
         display={display}
-        snapshot={snapshot}
+        frozenId={frozenId}
+        index={index}
         selection={selection}
       />
     ),
@@ -34,11 +45,19 @@ export function openCaptureOverlay(
 
 function OcrCaptureOverlay(props: {
   display: Display;
-  snapshot: FrozenDisplay;
+  frozenId: string;
+  index: number;
   selection: ReturnType<typeof createSelection>;
 }) {
   // 每个覆盖层只服务于创建时的屏幕与框选会话；屏幕变化会取消整次框选。
-  const { display, snapshot, selection } = props;
+  const { display, frozenId, index, selection } = props;
+  const preview = signal('');
+  // 透明遮罩先响应拖选，预览迟到或失败都不影响冻结帧的裁切。
+  void ScreenCapture.preview(frozenId, index)
+    .then((src) => {
+      if (src && !selection.done()) preview.set(src);
+    })
+    .catch(() => {});
   const selectionStyle = computed(() => {
     const local = selection.localRegion(display);
     if (!local) return { display: 'none' as const };
@@ -110,19 +129,21 @@ function OcrCaptureOverlay(props: {
         if (event.key === 'Escape') selection.cancel();
       }}
     >
-      <Image
-        testID="ocr-snapshot"
-        src={snapshot.src}
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: display.bounds.size.width,
-          height: display.bounds.size.height,
-          objectFit: 'fill',
-          pointerEvents: 'none',
-        }}
-      />
+      <If when={!!preview()}>
+        <Image
+          testID="ocr-snapshot"
+          src={preview()}
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: display.bounds.size.width,
+            height: display.bounds.size.height,
+            objectFit: 'fill',
+            pointerEvents: 'none',
+          }}
+        />
+      </If>
       <View
         style={{
           position: 'absolute',

@@ -1,6 +1,10 @@
 [fmt]
 singleQuote = true
-ignorePatterns = [".nsh/", "./target"]
+ignorePatterns = [
+  ".nsh/",
+  "./target",
+  "src/feature/models/catalog.generated.ts",
+]
 sortImports = true
 
 [fmt.sortTailwindcss]

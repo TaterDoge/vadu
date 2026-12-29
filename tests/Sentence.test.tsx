@@ -480,6 +480,10 @@ test('单卡按提交时的原句和模型分析，不重复分类、不影响�
   const storage = providerStorageWithKeys(ready, second);
   const config = JSON.parse(storage['vadu.config']);
   config.settings.speechProvider = 'google';
+  config.profiles[0].modelThinking = {
+    [ready.model[0]]: 'high',
+    [ready.model[1]]: 'low',
+  };
   config.settings.utilityModel = { profileId: ready.id, model: ready.model[1] };
   config.settings.sentencePrompts = {
     activeId: 'custom',
@@ -521,6 +525,20 @@ test('单卡按提交时的原句和模型分析，不重复分类、不影响�
   expect(app.shows('text:其他译文')).toBe(true);
   const request = JSON.parse(app.requests()[3].body!);
   expect(request.model).toBe('demo-model');
+  expect(request.reasoning_effort).toBeUndefined();
+  expect(request.enable_thinking).toBeUndefined();
+  const [classifier, ...translations] = app
+    .requests()
+    .slice(0, 3)
+    .map((r) => JSON.parse(r.body!));
+  expect(classifier).toMatchObject({
+    model: ready.model[1],
+    reasoning_effort: 'low',
+  });
+  expect(translations.map((body) => body.reasoning_effort).sort()).toEqual([
+    'high',
+    'none',
+  ]);
   expect(request.messages[0].content).toContain('重点分析定语从句。');
   expect(request.messages[1].content).toBe('原句 ' + sentence);
   const schema = request.response_format.json_schema.schema;

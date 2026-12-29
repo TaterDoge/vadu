@@ -2,7 +2,7 @@ import { expect, open, test } from 'nsh/test';
 
 import { Translation } from '../src/api/translation-task';
 import type { TranslationPrompt } from '../src/feature/settings/prompts/config';
-import { llmResponses } from './fixtures/llm-responses';
+import { llmResponses, plainTranslationBody } from './fixtures/llm-responses';
 import { provider, providerStorageWithKeys } from './fixtures/provider-config';
 
 function withPrompts(
@@ -332,3 +332,195 @@ for (const api of llmResponses) {
     ]);
   });
 }
+
+for (const protocol of [
+  'chat-completions',
+  'responses',
+  'anthropic-messages',
+] as const) {
+  test(`${protocol} 经代理发送当前模型的思考参数并保留手动选项`, async () => {
+    const api = llmResponses.find((item) => item.protocol === protocol);
+    const model =
+      protocol === 'chat-completions'
+        ? 'o3'
+        : protocol === 'responses'
+          ? 'gpt-5.1'
+          : 'claude-sonnet-4-6';
+    const app = await open('./fixtures/TranslationTasks.tsx', {
+      platform: 'macos',
+      host: {},
+      storage: providerStorageWithKeys(
+        provider('ready', '代理', {
+          model: ['demo-model', model],
+          protocol,
+          modelThinking: {
+            [model]: protocol === 'chat-completions' ? 'auto' : 'none',
+          },
+          providerOptions:
+            protocol === 'chat-completions' ? '{"seed":42}' : '{"top_p":0.8}',
+        }),
+      ),
+      network: {
+        [api?.completionRoute ??
+        'POST https://example.com/v1/chat/completions']: {
+          headers: { 'content-type': 'text/event-stream' },
+          body: api ? api.deltas + api.end : plainTranslationBody('OK'),
+        },
+      },
+    });
+    await app.host.send('start', { id: 'fast', model });
+    await app.waitUntil(() => app.requests().length === 1);
+    const body = JSON.parse(app.requests()[0].body!);
+    if (protocol === 'chat-completions') {
+      expect(body.seed).toBe(42);
+      expect(body.temperature).toBeUndefined();
+      expect(body.reasoning_effort).toBe('low');
+    } else if (protocol === 'responses') {
+      expect(body.top_p).toBe(0.8);
+      expect(body.reasoning.effort).toBe('none');
+    } else {
+      expect(body.top_p).toBe(0.8);
+      expect(body.temperature).toBeUndefined();
+      expect(body.thinking.type).toBe('disabled');
+    }
+  });
+}
+
+test('Google 手动控制在最终请求中排除所有自动思考字段', async () => {
+  const model = 'google/gemini-3.5-flash';
+  const providerOptions =
+    '{"extra_body":{"google":{"thinking_config":{"thinking_level":"low"}}}}';
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    platform: 'macos',
+    host: {},
+    storage: providerStorageWithKeys(
+      provider('ready', '代理', { model: [model], providerOptions }),
+    ),
+    network: {
+      'POST https://example.com/v1/chat/completions': ({ body }) =>
+        'reasoning_effort' in JSON.parse(body!)
+          ? { status: 400, body: 'Unsupported parameter: reasoning_effort' }
+          : {
+              headers: { 'content-type': 'text/event-stream' },
+              body: plainTranslationBody('OK'),
+            },
+    },
+  });
+  for (const preset of ['combined', 'high', 'auto']) {
+    await app.host.send('change-profile', {
+      id: 'ready',
+      changes: { modelThinking: { [model]: preset } },
+    });
+    await app.host.send('start', { id: preset, model });
+    await app.waitUntil(() => events(app).includes(preset + ':done'));
+    const body = JSON.parse(app.requests().at(-1)!.body!);
+    expect(body.extra_body).toEqual(JSON.parse(providerOptions).extra_body);
+    for (const field of [
+      'reasoning_effort',
+      'reasoning',
+      'enable_thinking',
+      'thinking',
+      'chat_template_kwargs',
+    ])
+      expect(body[field]).toBeUndefined();
+  }
+  expect(app.requests()).toHaveLength(3);
+});
+
+for (const protocol of [
+  'chat-completions',
+  'responses',
+  'anthropic-messages',
+] as const) {
+  test(
+    protocol + ' 组合参数被拒绝时不自动重试，单独停用后下一次请求恢复',
+    async () => {
+      const api = llmResponses.find((a) => a.protocol === protocol);
+      const app = await open('./fixtures/TranslationTasks.tsx', {
+        platform: 'macos',
+        host: {},
+        storage: providerStorageWithKeys(
+          provider('ready', '严格接口', { protocol }),
+        ),
+        network: {
+          [api?.completionRoute ??
+          'POST https://example.com/v1/chat/completions']: ({ body }) =>
+            'enable_thinking' in JSON.parse(body!)
+              ? {
+                  status: 400,
+                  body: {
+                    error: {
+                      code: 'unknown_parameter',
+                      param: 'enable_thinking',
+                    },
+                  },
+                }
+              : {
+                  headers: { 'content-type': 'text/event-stream' },
+                  body: api ? api.deltas + api.end : plainTranslationBody('OK'),
+                },
+        },
+      });
+      await app.host.send('start', 'first');
+      await app.waitUntil(() => events(app).includes('first:error'));
+      expect(app.requests()).toHaveLength(1);
+      expect(JSON.parse(app.requests()[0].body!)).toMatchObject({
+        enable_thinking: false,
+        thinking: { type: 'disabled' },
+        reasoning_effort: 'none',
+        reasoning: { effort: 'none' },
+        chat_template_kwargs: { enable_thinking: false },
+      });
+      await app.host.send('change-profile', {
+        id: 'ready',
+        changes: { modelThinking: { 'demo-model': 'default' } },
+      });
+      await app.host.send('start', 'second');
+      await app.waitUntil(() => events(app).includes('second:done'));
+      expect(app.requests()).toHaveLength(2);
+      const second = JSON.parse(app.requests()[1].body!);
+      for (const field of [
+        'reasoning_effort',
+        'reasoning',
+        'enable_thinking',
+        'thinking',
+        'chat_template_kwargs',
+      ])
+        expect(second[field]).toBeUndefined();
+    },
+  );
+}
+
+test('原生层合并组合参数，保留路由 ID、嵌套选项和 64 位整数', async () => {
+  const model = 'custom/aliased-model';
+  const app = await open('./fixtures/TranslationTasks.tsx', {
+    platform: 'macos',
+    host: {},
+    storage: providerStorageWithKeys(
+      provider('ready', '代理', {
+        model: [model],
+        providerOptions:
+          '{"seed":9007199254740993,"reasoning":{"summary":"auto"},"chat_template_kwargs":{"size":18446744073709551615,"language":"zh"}}',
+      }),
+    ),
+    network: {
+      'POST https://example.com/v1/chat/completions': {
+        headers: { 'content-type': 'text/event-stream' },
+        body: plainTranslationBody('OK'),
+      },
+    },
+  });
+  await app.host.send('start', { id: 'custom', model });
+  await app.waitUntil(() => app.requests().length === 1);
+  const raw = app.requests()[0].body!;
+  expect(raw).toContain('9007199254740993');
+  expect(raw).toContain('18446744073709551615');
+  expect(JSON.parse(raw)).toMatchObject({
+    model,
+    enable_thinking: false,
+    thinking: { type: 'disabled' },
+    reasoning: { effort: 'none', summary: 'auto' },
+    chat_template_kwargs: { enable_thinking: false, language: 'zh' },
+    reasoning_effort: 'none',
+  });
+});

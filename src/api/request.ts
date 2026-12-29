@@ -1,6 +1,6 @@
 import type { FetchHead, FetchRequest } from 'vadu-llm';
 
-import { rejectsOutputSchema } from './schema-rejection';
+import { parameterRejection } from './schema-rejection';
 
 type ResponseMode = 'json' | 'stream' | 'schema-stream';
 
@@ -88,7 +88,17 @@ async function openResponse(
     redirect: 'manual',
     credentials: 'omit',
   });
-  if (mode === 'schema-stream' && (await rejectsOutputSchema(response))) {
+  const rejected =
+    !response.ok && request.body
+      ? await parameterRejection(response, request.body)
+      : undefined;
+  if (rejected === 'thinking') {
+    throw new ProviderRequestError(
+      'INVALID_CONFIG',
+      '接口拒绝了思考参数。请在服务商高级选项中检查手填参数，或为该模型选择单一格式或「不添加参数」。',
+    );
+  }
+  if (mode === 'schema-stream' && rejected === 'schema') {
     throw new ProviderRequestError(
       'UNSUPPORTED_OUTPUT_SCHEMA',
       '服务商不支持结构化输出。',

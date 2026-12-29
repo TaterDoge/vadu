@@ -1,8 +1,10 @@
 import { hasFields, isRecord } from '../../../lib/utils/record';
 import { exceedsCodePointLimit } from '../../../lib/utils/text-length';
 import { invalidConfig } from '../validation';
+import { decodeModelThinking, type ModelThinking } from './thinking';
 
 export type ProviderProfile = {
+  modelThinking?: ModelThinking;
   id: string;
   name: string;
   protocol: 'chat-completions' | 'responses' | 'anthropic-messages';
@@ -244,7 +246,9 @@ export function checkProfile(value: unknown) {
     throw invalidConfig('服务商选项不能包含认证或凭据字段。');
   }
   checkHeaders(headers);
+  const modelThinking = decodeModelThinking(value.modelThinking, models);
   const profile: ProviderProfile = {
+    ...(modelThinking ? { modelThinking } : {}),
     id,
     name,
     protocol,

@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 
 import { LanguagePicker } from '../../../../components/LanguagePicker';
 import { isLanguage, languages } from '../../../../feature/language/catalog';
@@ -139,6 +140,32 @@ export function GeneralPage() {
         </Card>
       </View>
       <UtilityModelSettings />
+      <Card>
+        <CardContent>
+          <View class="flex-row items-center justify-between gap-3">
+            <View class="flex-1 gap-1">
+              <Text class="text-sm text-foreground">尽量关闭模型思考</Text>
+              <Text class="text-xs text-muted-foreground">
+                翻译、查词和分类时默认组合关闭思考。可在服务商高级选项中按模型调整。
+              </Text>
+            </View>
+            <Switch
+              size="sm"
+              testID="minimize-thinking"
+              accessibilityLabel="尽量关闭模型思考"
+              checked={preferences().thinkingStrategy === 'auto'}
+              disabled={!ready()}
+              onCheckedChange={(enabled) =>
+                void run(() =>
+                  Settings.setGeneral({
+                    thinkingStrategy: enabled ? 'auto' : 'default',
+                  }),
+                )
+              }
+            />
+          </View>
+        </CardContent>
+      </Card>
       <If when={accessibilitySupported}>
         <SelectionSettings
           settings={preferences()}

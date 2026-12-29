@@ -78,6 +78,7 @@ export async function streamTranslation(
       { model, text: userMessage, preamble: systemMessage, outputSchema },
       signal,
       emit,
+      action === 'sentence' ? 'sentence' : 'translation',
     );
 
   if (action === 'translate') return complete(null);
@@ -97,7 +98,7 @@ export async function streamTranslation(
     )
       throw cause;
     signal.throwIfAborted();
-    unsupportedSchemas.add(key);
     await complete(null);
+    unsupportedSchemas.add(key);
   }
 }

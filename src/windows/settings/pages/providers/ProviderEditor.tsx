@@ -38,6 +38,8 @@ export function ProviderEditor(props: { profileId: string }) {
     models,
     deleteName,
     patchDraft,
+    modelThinking,
+    changeModelThinking,
     saveField,
     saveKey,
     requestCreate,
@@ -135,9 +137,13 @@ export function ProviderEditor(props: { profileId: string }) {
         <ProviderModelPicker />
       </ProviderModelsContext.Provider>
       <ProviderAdvancedFields
+        models={draft().model}
+        modelThinking={modelThinking()}
+        protocol={draft().protocol}
         value={draft()}
         busy={busy()}
         onChange={patchDraft}
+        onThinkingChange={changeModelThinking}
         onBlur={saveField}
       />
       <View class="flex-row items-center justify-between gap-2">

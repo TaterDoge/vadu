@@ -11,6 +11,10 @@ import {
   defaultProfileFields,
   type ProviderProfile,
 } from '../../../../feature/settings/providers/config';
+import {
+  decodeModelThinking,
+  type ThinkingPreset,
+} from '../../../../feature/settings/providers/thinking';
 import { useProviderWorkspace } from './provider-workspace-store';
 import type { AdvancedFields } from './ProviderAdvancedFields';
 import { useProviderModels } from './use-provider-models';
@@ -23,6 +27,7 @@ function profileFields(value: Draft) {
   return {
     name: value.name.trim(),
     protocol: value.protocol,
+    modelThinking: value.modelThinking,
     baseUrl: value.baseUrl.trim(),
     model: value.model,
     enabled: value.enabled,
@@ -39,6 +44,8 @@ export function useProviderEditor(profileId: string) {
     Settings.current()?.profiles.find((p) => p.id === profileId),
   );
   const draft = signal<Draft>(saved() ?? defaultProfileFields);
+  const modelThinking = () =>
+    draft().id ? saved()?.modelThinking : draft().modelThinking;
   const draftKey = signal<{ value: string; baseUrl: string } | null>(null);
   const keyVersion = signal(0);
   const deleteName = signal<string | null>(null);
@@ -84,7 +91,15 @@ export function useProviderEditor(profileId: string) {
     // 地址由用户自己填写，直接连接；只补上先填密钥时缺失的地址边界。
     useAddress,
     changeModel: (model) => {
-      patchDraft({ model });
+      const current = draft();
+      patchDraft(
+        current.id
+          ? { model }
+          : {
+              model,
+              modelThinking: decodeModelThinking(current.modelThinking, model),
+            },
+      );
       saveField('model', true);
     },
   });
@@ -134,9 +149,27 @@ export function useProviderEditor(profileId: string) {
     draft.set({ ...value, ...patch });
   }
 
-  const pending = new Map<keyof ProviderFields, Promise<ProviderProfile>>();
+  function changeModelThinking(model: string, preset: ThinkingPreset) {
+    const current = draft();
+    if (busy() || !current.model.includes(model)) return;
+    if (current.id) {
+      void Settings.saveModelThinking(profileId, model, preset).catch(
+        showSaveError,
+      );
+      return;
+    }
+    patchDraft({
+      modelThinking: decodeModelThinking(
+        { ...current.modelThinking, [model]: preset },
+        current.model,
+      ),
+    });
+  }
 
-  function saveField(field: keyof ProviderFields, revertOnError = false) {
+  type Field = Exclude<keyof ProviderFields, 'modelThinking'>;
+  const pending = new Map<Field, Promise<ProviderProfile>>();
+
+  function saveField(field: Field, revertOnError = false) {
     const current = draft();
     if (!current.id) return;
     const value = current[field];
@@ -239,6 +272,8 @@ export function useProviderEditor(profileId: string) {
     models,
     deleteName,
     patchDraft,
+    modelThinking,
+    changeModelThinking,
     saveField,
     saveKey,
     requestCreate,

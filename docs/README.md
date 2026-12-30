@@ -6,7 +6,7 @@
 
 ## 本地开发
 
-项目使用 shadcn-nsh 0.32.0。本地验证及 CI 使用 NSH 0.11.1（`9b9260c`）和 Bun 1.5.0。
+项目使用 shadcn-nsh 0.33.4。本地验证及 CI 使用 NSH 0.11.1（`9b9260c`）和 Bun 1.5.0。
 
 在仓库根目录执行以下命令。Bun 安装前端依赖并检查格式，NSH 构建 TSX 应用和 [nsh.json](../nsh.json) 声明的 Rust 原生模块。
 

@@ -242,7 +242,8 @@ export function Home() {
       <section data-section="hero" data-intro className="hero">
         <div className="pitch">
           <Link data-type="text" to="/changelog" className="release">
-            <Sparkles size="0.9375rem" /> Vadu 0.3.0 更新日志 <ArrowRight size="0.9375rem" />
+            <Sparkles size="0.9375rem" /> Vadu 0.3.0 更新日志{' '}
+            <ArrowRight size="0.9375rem" />
           </Link>
           <h1>
             <span data-type="text" data-scale="0.72">

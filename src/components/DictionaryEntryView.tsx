@@ -44,7 +44,7 @@ function DictionaryExample(props: {
   audio?: JSX.Element;
 }) {
   return (
-    <View class="gap-1 rounded-md bg-card p-2">
+    <View class="gap-1 rounded-md bg-foreground/4 p-2 enabled:hover:bg-foreground/8">
       <TextView
         selectable
         class="text-sm leading-5 text-foreground"

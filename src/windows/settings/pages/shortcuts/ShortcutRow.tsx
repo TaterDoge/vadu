@@ -1,4 +1,4 @@
-import { keymap, type Signal, Text, View, type ViewRef } from 'nsh';
+import { keymap, platform, type Signal, Text, View, type ViewRef } from 'nsh';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { buttonLook, iconButtonGlyph } from '@/components/ui/button';
@@ -12,7 +12,14 @@ import {
 } from '@/components/ui/item';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
-import { controlHeight, feedback, rounded, shape } from '@/lib/ui/theme';
+import { Icon, type IconNode } from '@/lib/ui/icons';
+import {
+  colors,
+  controlHeight,
+  feedback,
+  rounded,
+  shape,
+} from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
 import {
@@ -21,6 +28,28 @@ import {
 } from '../../../../feature/settings';
 import { shortcutStatus } from '../../../../feature/settings/shortcuts/state';
 import type { ShortcutGroupItem } from './constants';
+
+const windowsModifiers = new Map<string, IconNode>([
+  ['Ctrl', [['path', { d: 'M4 16 12 8 20 16' }]]],
+  ['Alt', [['path', { d: 'M3 5h5l7 14h6M14 5h7' }]]],
+  ['Shift', [['path', { d: 'M12 3 2 13h6v8h8v-8h6Z' }]]],
+  ['Win', [['path', { d: 'M3 3h18v18H3ZM12 3v18M3 12h18' }]]],
+]);
+
+function ShortcutKey(props: { name: string }) {
+  const icon = () =>
+    platform.os === 'windows' ? windowsModifiers.get(props.name) : undefined;
+  return (
+    <If
+      when={icon()}
+      else={<Kbd class="h-6 min-h-6 min-w-6">{props.name}</Kbd>}
+    >
+      <Kbd testID={'shortcut-modifier-' + props.name} class="size-6 min-h-6">
+        <Icon icon={icon()!} size={14} tint={colors.mutedForeground} />
+      </Kbd>
+    </If>
+  );
+}
 
 export function ShortcutRow(props: {
   shortcut: () => ShortcutGroupItem;
@@ -118,15 +147,7 @@ export function ShortcutRow(props: {
               else={
                 <KbdGroup>
                   <Each of={keys()}>
-                    {(key) => (
-                      <Kbd
-                        class={
-                          fixedKeys() ? 'h-6 min-h-6 min-w-6' : 'size-6 min-h-6'
-                        }
-                      >
-                        {key()}
-                      </Kbd>
-                    )}
+                    {(key) => <ShortcutKey name={key()} />}
                   </Each>
                 </KbdGroup>
               }

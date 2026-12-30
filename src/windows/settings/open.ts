@@ -1,6 +1,8 @@
 import { signal } from 'nsh';
 import { Window } from 'nsh/desktop';
 
+import { translateWindowId } from '../translate/translate-window-store';
+
 export const aboutRequested = signal(false);
 export const settingsOpen = signal(false);
 
@@ -47,6 +49,8 @@ export function settingsFocusChanged(focused: boolean) {
   hideTimer = setTimeout(() => {
     hideTimer = undefined;
     if (settingsFocusHeld() || Window.get('main')?.state()?.focused) return;
+    // 翻译面板接管键盘时保留主窗，避免隐藏主窗使应用失活、连带收起面板。
+    if (Window.get(translateWindowId)?.state()?.focused) return;
     hideSettings();
   }, blurSettle);
 }

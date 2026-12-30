@@ -19,6 +19,7 @@ export function TranslateTopBar() {
     >
       <KubaiIcon.Toggle
         name="pin"
+        tone="primary"
         size="sm"
         rotateDeg={pinned() ? -45 : 0}
         accessibilityLabel={pinned() ? '取消固定窗口' : '固定窗口'}

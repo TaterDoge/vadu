@@ -343,6 +343,8 @@ test('WebDAV 填齐后即保存，修改密码无需连接，离开后可以回�
   await app.type('id:backup-username', 'demo');
   expect(app.storage()).toEqual(storage);
   await app.type('id:backup-password', 'first');
+  await app.press('label:Show password');
+  await app.press('label:Hide password');
   expect(JSON.parse(app.storage()['vadu.webdav'])).toEqual({
     directory,
     username: 'demo',

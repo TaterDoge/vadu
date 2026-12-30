@@ -230,7 +230,8 @@ test('服务商可选择、筛选与切换翻译、识别、朗读分类', async
 
   await app.press('label:识别');
   expect(app.shows('id:ocr-settings')).toBe(true);
-  expect(app.texts().join(' ')).toContain('Spatial');
+  expect(app.shows('id:ocr-settings >> text:截图识别')).toBe(true);
+  expect(app.texts().join(' ')).not.toContain('Spatial');
   expect(app.shows('label:新增翻译服务商')).toBe(false);
   await app.press('label:朗读');
   expect(app.shows('id:speech-providers >> text:有道')).toBe(true);

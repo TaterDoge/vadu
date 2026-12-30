@@ -1,55 +1,45 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "changes": [
     {
-      "type": "breaking",
-      "scope": "providers",
-      "description": "所有已启用且配置了模型的翻译服务商都会收到浮窗原文。升级后请在首次翻译前停用不需要的服务商。"
-    },
-    {
-      "type": "breaking",
-      "scope": "backup",
-      "description": "缺少 settings.general.thinkingStrategy 的旧备份无法直接导入。请保留原备份，升级后检查本机设置并重新导出。"
-    },
-    {
       "type": "feature",
-      "scope": "settings",
-      "description": "新增默认开启的「尽量关闭模型思考」。可在服务商高级选项中为每个模型选择关闭方式、思考等级或按模型能力匹配。"
-    },
-    {
-      "type": "feature",
-      "scope": "backup",
-      "description": "导出和恢复时可选择包含服务商 API Key，默认不勾选。备份未加密，请妥善保管。WebDAV 登录信息以明文保存在本机，不随备份导出。"
-    },
-    {
-      "type": "improvement",
-      "scope": "providers",
-      "description": "按模型能力调整温度与结构化输出参数。接口拒绝思考参数时会提示调整设置，可为该模型选择「不添加参数」。"
-    },
-    {
-      "type": "improvement",
-      "scope": "appearance",
-      "description": "更新应用标识、更新入口和翻译结果卡片标题样式，统一服务商与提示词的删除确认对话框。"
-    },
-    {
-      "type": "performance",
       "scope": "ocr",
-      "description": "冻结屏幕后即可拖动框选，各屏预览在后台加载。"
+      "description": "应用启动或设置窗口获得焦点时，会在后台补齐缺失或损坏的识别模型文件（共约 30 MB）。可在设置侧栏底部查看下载进度，下载失败后可直接重试。"
+    },
+    {
+      "type": "improvement",
+      "scope": "ocr",
+      "description": "在「服务商 → 识别」中可查看支持的语言和模型是否已准备好，模型就绪后可离线识别截图。"
     },
     {
       "type": "fix",
-      "scope": "system",
-      "description": "隔离开发宿主与安装版的设置和服务商凭据，避免开发调试影响安装版数据。"
+      "scope": "ocr",
+      "description": "修复 Windows 多屏缩放比例不同时截图选区偏移的问题。框选期间屏幕布局有变动时会提示重新截图。"
     },
     {
       "type": "feature",
-      "scope": "selection",
-      "description": "Windows 和 Linux X11 现已支持划词翻译。拖选文字或双击选词后，悬停或点击指针旁的图标即可翻译。Wayland 下不显示划词图标。"
+      "scope": "shortcuts",
+      "description": "Windows 上可按 Ctrl+W 隐藏当前聚焦的设置窗口或翻译浮窗。已自定义该组合键时，优先执行自定义操作。"
+    },
+    {
+      "type": "fix",
+      "scope": "translation",
+      "description": "从设置窗口切换到翻译浮窗时保留设置窗口，避免浮窗随之意外收起。"
     },
     {
       "type": "improvement",
-      "scope": "selection",
-      "description": "改进多屏环境下划词图标和翻译浮窗的定位。选择「鼠标位置」后，通过划词图标打开的浮窗会靠近图标。"
+      "scope": "dictionary",
+      "description": "调整词典例句卡片的背景，鼠标悬停时突出显示当前例句。"
+    },
+    {
+      "type": "improvement",
+      "scope": "settings",
+      "description": "统一服务商 API Key 和 WebDAV 密码的显示与隐藏按钮，改进 Windows 快捷键的图标显示。"
+    },
+    {
+      "type": "fix",
+      "scope": "settings",
+      "description": "修复按 Esc 取消删除服务商或提示词后，立即再次点击删除无法打开确认框的问题。"
     }
   ]
 }

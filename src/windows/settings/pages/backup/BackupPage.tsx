@@ -15,6 +15,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { colors } from '@/lib/ui/theme';
 
 import { KubaiIcon } from '../../../../components/KubaiIcon';
+import { PasswordToggle } from '../../../../components/PasswordToggle';
 import { Settings } from '../../../../feature/settings';
 import {
   pickBackup,
@@ -269,7 +270,9 @@ export function BackupPage(props: { toastStyle: () => ViewStyle }) {
                   setPassword(value);
                   saveConnection();
                 }}
-              />
+              >
+                <PasswordToggle />
+              </PasswordInput>
             </View>
           </View>
           <View class="flex-row flex-wrap gap-2">

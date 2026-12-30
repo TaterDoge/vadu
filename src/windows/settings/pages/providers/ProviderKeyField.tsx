@@ -1,11 +1,9 @@
 import { computed, effect, linkedSignal, signal, Text, View } from 'nsh';
 import { currentWindow } from 'nsh/desktop';
 
-import {
-  PasswordInput,
-  PasswordInputToggle,
-} from '@/components/ui/password-input';
+import { PasswordInput } from '@/components/ui/password-input';
 
+import { PasswordToggle } from '../../../../components/PasswordToggle';
 import { Settings, settingsErrorMessage } from '../../../../feature/settings';
 import { apiKeyError } from '../../../../feature/settings/providers/config';
 import { hintClass, providerHeadingClass } from './provider-styles';
@@ -90,7 +88,7 @@ export function ProviderKeyField(props: {
         visible={keyVisible()}
         onVisibleChange={keyVisible.set}
       >
-        <PasswordInputToggle
+        <PasswordToggle
           accessibilityLabel={keyVisible() ? '隐藏密钥' : '显示密钥'}
           disabled={props.busy || !hasKey()}
         />

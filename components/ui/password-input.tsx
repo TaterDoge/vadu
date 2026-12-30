@@ -5,7 +5,7 @@ import { context, split } from 'nsh';
 import { t } from 'nsh/i18n';
 
 import type { FieldSize, FieldVariant } from '../../lib/ui/field-look';
-import { Eye, EyeOff } from '../../lib/ui/icons';
+import { Eye, EyeOff, type IconSource } from '../../lib/ui/icons';
 import {
   type ChangeDetails,
   createControllable,
@@ -170,6 +170,14 @@ export type PasswordInputToggleProps = Omit<
   InputGroupButtonProps,
   'size' | 'variant' | 'children' | 'icon' | 'accessibilityLabel'
 > & {
+  /** The icon for showing the password, displayed while the text is masked.
+   * @default Eye
+   */
+  showIcon?: IconSource | JSX.Element;
+  /** The icon for hiding the password, displayed while the text is visible.
+   * @default EyeOff
+   */
+  hideIcon?: IconSource | JSX.Element;
   /**
    * What screen readers say. Default the library's, saying what the press does: "Show password"
    * (`ui.passwordInput.show`) while the text is masked, "Hide password" (`ui.passwordInput.hide`)
@@ -179,14 +187,16 @@ export type PasswordInputToggleProps = Omit<
 };
 
 /**
- * The button that shows a password input's text, and hides it again: an eye while the text is
- * masked, an eye with its slash while it is shown, in the trailing addon of the frame. The press
+ * The button that shows a password input's text, and hides it again. By default it shows an eye
+ * while the text is masked and a slashed eye while it is visible. The press
  * stays off the keyboard, so the keys go back to the field.
  */
 export function PasswordInputToggle(props: PasswordInputToggleProps) {
   const input = PasswordInputContext() ?? unattached;
   const shown = () => input.shown();
   const [, rest] = split(props, [
+    'showIcon',
+    'hideIcon',
     'accessibilityLabel',
     'accessibilityState',
     'disabled',
@@ -199,7 +209,7 @@ export function PasswordInputToggle(props: PasswordInputToggleProps) {
     <InputGroupButton
       {...rest}
       variant="ghost"
-      icon={shown() ? EyeOff : Eye}
+      icon={shown() ? (props.hideIcon ?? EyeOff) : (props.showIcon ?? Eye)}
       accessibilityLabel={
         props.accessibilityLabel ??
         (shown() ? t('ui.passwordInput.hide') : t('ui.passwordInput.show'))

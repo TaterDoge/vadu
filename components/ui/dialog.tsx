@@ -31,8 +31,14 @@ import {
 
 import { isTopModalRoot, Layers, setModalRootOpen } from '../../lib/ui/layer';
 import { joinClass, lookClasses } from '../../lib/ui/look';
-import { cssMotion, presetFrameStyles } from '../../lib/ui/motion';
-import { backdrop, dialogText, dialogTitle } from '../../lib/ui/popup';
+import { atOnce, cssMotion, presetFrameStyles } from '../../lib/ui/motion';
+import {
+  backdrop,
+  dialogText,
+  dialogTitle,
+  keptWhileClosing,
+  PopupChildren,
+} from '../../lib/ui/popup';
 import {
   type ChangeDetails,
   createOpenState,
@@ -295,6 +301,9 @@ export function DialogContent(props: DialogContentProps) {
   // The card enters and leaves over the theme's `dialogEnter` preset, held mounted through its CSS
   // exit so closing mid-entrance reverses it from the current opacity/transform.
   const phase = signal<'closed' | 'starting' | 'open' | 'ending'>('closed');
+  // One value for the whole time it is up: `BaseDialog` builds its layer again each time `open` is
+  // set, and the phase changes under an open card.
+  const mounted = computed(() => phase() !== 'closed');
   const instant = () =>
     props.animation === 'none' || presented() || reduceMotion();
   const root = {};
@@ -348,6 +357,8 @@ export function DialogContent(props: DialogContentProps) {
   const backdropPhase = (): ViewStyle | null => {
     const current = phase();
     if (current === 'closed' || instant()) return null;
+    // The first frame is not eased: a new card would fade out from its open look before it fades in.
+    if (current === 'starting') return { ...atOnce, opacity: 0 };
     return {
       ...cssMotion(current === 'ending' ? motion.instant : motion.fast),
       transitionProperty: 'opacity',
@@ -356,16 +367,20 @@ export function DialogContent(props: DialogContentProps) {
   };
   const phaseStyle = (): ViewStyle | null => {
     const current = phase();
-    if (current === 'starting') return frames().starting ?? null;
+    if (current === 'starting') return { ...frames().starting, ...atOnce };
     if (current === 'ending') return frames().ending ?? null;
     return null;
   };
   // `scroll={false}` draws the children as given: the body is the app's own.
   const Body = props.scroll === false ? Unscrolled : Scroll;
+  // On its way out the card keeps what it holds, its header and its footer too; gone, it lets them go.
+  const shown = () => ctx.open() || phase() === 'closed';
+  const header = keptWhileClosing(shown, () => ctx.header());
+  const footer = keptWhileClosing(shown, () => ctx.footer());
   // The header and the footer stay where they are while the body scrolls under them.
   const content = (
     <>
-      {ctx.header()}
+      {header()}
       {() => (
         // Made at opening, not with the closed dialog. One position draws it, scrolling or not. A drag on it puts the keyboard away (a
         // form's fields come and go in a dialog; the body is where a finger lands when the reader
@@ -379,10 +394,12 @@ export function DialogContent(props: DialogContentProps) {
           fadingEdgeLength={props.fadingEdgeLength ?? 0}
         >
           {/* children-lint: a host tag held in a variable reads its children twice; an insert is read once. */}
-          {() => props.children}
+          {() => (
+            <PopupChildren open={ctx.open()}>{props.children}</PopupChildren>
+          )}
         </Body>
       )}
-      {ctx.footer()}
+      {footer()}
     </>
   );
   const page = () => dialogPage();
@@ -394,7 +411,7 @@ export function DialogContent(props: DialogContentProps) {
       accessibilityDescription={
         props.accessibilityDescription ?? ctx.description() ?? undefined
       }
-      open={phase() !== 'closed'}
+      open={mounted()}
       animation={presented() ? (props.animation ?? 'fade') : 'none'}
       onOpenChange={({ open, reason }) =>
         ctx.setOpen(open, { reason, source: inputSource() })

@@ -1,14 +1,21 @@
 // The surface, motion and scrim shared by menus, popovers and dialogs.
 
 import type { JSX, StyleProp, TextStyle, ViewStyle } from 'nsh';
-import { horizontalSizeClass, platform, reduceMotion, View } from 'nsh';
+import {
+  computed,
+  horizontalSizeClass,
+  platform,
+  reduceMotion,
+  untracked,
+  View,
+} from 'nsh';
 
 import { currentRowInk } from './feedback';
 import { CheckMark } from './icons';
 import { popupContentLook, popupHost } from './layer';
 import { joinClass, lookClasses } from './look';
 import { motionClass, presetFrameStyles } from './motion';
-import { SurfaceFrame } from './surface-look';
+import { classCornerStyle, flattened, SurfaceFrame } from './surface-look';
 import {
   colors,
   control,
@@ -321,26 +328,76 @@ export function popInStyles(
   };
 }
 
-/**
- * A popup's surface for a `Popover`, `HoverCard` and color picker: the look is `class` and `style`
- * on the overlay surface. Its enter and leave are `popInStyles` on the base popup's own box, so
- * the panel and its shadow move together.
- */
-export function PopIn(props: {
+/** What an app gives a popover's panel to wear over its look. */
+interface PopoverFrame {
   class?: string;
   /** Tailwind classes toggled on the surface. */
   classList?: Record<string, boolean | null | undefined>;
   style?: StyleProp<ViewStyle>;
-  testID?: string;
-  children: JSX.Element;
-}) {
+}
+
+/** The corners a frame's `style` states, else those of its classes. */
+function frameCorners(frame: PopoverFrame): ViewStyle | undefined {
+  const stated = Object.entries(flattened(frame.style)).filter(([key]) =>
+    key.endsWith('Radius'),
+  );
+  return stated.length > 0
+    ? (Object.fromEntries(stated) as ViewStyle)
+    : classCornerStyle(frame.class, frame.classList);
+}
+
+/**
+ * The base popup's own box around a `PopIn` (its `popupStyle`): the enter and leave
+ * (`popInStyles`), and the blur behind the panel, in the panel's corners. The two go on one view: a
+ * blur inside a view that is fading has nothing behind it to blur, so the page would show sharp
+ * through the panel until the fade ends.
+ */
+export function popoverBox(
+  side: PopupSide,
+  frame: PopoverFrame = {},
+): ViewStyle {
+  const { backdropFilter, glassEffect } = popoverSurface();
+  return {
+    ...rounded(control('popup').corner),
+    ...frameCorners(frame),
+    ...(backdropFilter === undefined ? {} : { backdropFilter }),
+    ...(glassEffect === undefined ? {} : { glassEffect }),
+    ...popInStyles(side).style,
+  };
+}
+
+/**
+ * A popup's surface for a `Popover`, `HoverCard` and color picker: `popoverSurface`, with `class` and
+ * `style` over it. Its enter, its leave and its blur are the base popup's own box's (`popoverBox`),
+ * so the panel and its shadow move together.
+ */
+export function PopIn(
+  props: PopoverFrame & {
+    /** `popoverSurface`'s `compact` and `width`. */
+    compact?: boolean;
+    width?: number;
+    testID?: string;
+    children: JSX.Element;
+  },
+) {
+  const skin = (): ViewStyle => {
+    const {
+      backdropFilter: _blur,
+      glassEffect: _glass,
+      ...rest
+    } = popoverSurface({
+      compact: props.compact,
+      width: props.width,
+    });
+    return rest;
+  };
   // The frame follows the popup host's overlay surface across theme switches.
   return (
     <SurfaceFrame
       look={popupContentLook(
         resolveSurface({ layer: 'popover', host: 'popup', part: 'popover' }),
       )}
-      skin={popupSurface({ part: 'popover' })}
+      skin={skin()}
       testID={props.testID}
       class={props.class}
       classList={props.classList}
@@ -349,6 +406,43 @@ export function PopIn(props: {
       {props.children}
     </SurfaceFrame>
   );
+}
+
+/**
+ * What `read` gives, kept as it was while the popup closes: an app may clear what its content reads as
+ * it closes the popup (`<Sheet open={user() !== null}>` around `{card(user()!)}`), which the popup
+ * still shows on its way out. It is read again if the popup opens before it is gone.
+ */
+export function keptWhileClosing(
+  open: () => boolean,
+  read: () => JSX.Element,
+): () => JSX.Element {
+  let last: JSX.Element;
+  return computed(() => {
+    // Open, only what `read` reads runs this again; kept while closing, it follows `open` too.
+    if (untracked(open) || open()) last = read();
+    return last;
+  });
+}
+
+/**
+ * A popup's `children`, each expression among them kept as it was while the popup closes
+ * (`keptWhileClosing`). `nsh/base` does this for its own only child, which here is the popup's frame.
+ */
+export function PopupChildren(props: {
+  open: boolean;
+  children?: JSX.Element;
+}) {
+  const open = () => props.open;
+  // Beside another child, an expression is a function of its own.
+  const keep = (child: JSX.Element): JSX.Element =>
+    typeof child === 'function' ? keptWhileClosing(open, child) : child;
+  const kids = keptWhileClosing(open, () => {
+    // children-lint: read again only as what the children read changes, and not while closing.
+    const made = props.children;
+    return Array.isArray(made) ? made.map(keep) : keep(made);
+  });
+  return <>{kids()}</>;
 }
 
 /** The indicator part a `MenuMark` goes in: a `group` whose `group-checked:` classes the mark's

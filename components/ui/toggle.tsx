@@ -14,6 +14,8 @@ import { joinFieldState } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import { Icon, type IconSource } from '../../lib/ui/icons';
 import {
+  faceEdgeWidth,
+  faceState,
   inkClass,
   joinClass,
   lookClasses,
@@ -505,16 +507,45 @@ function toggleLook(o?: ToggleLookOptions) {
       borderColor: control('button').outline.edge,
     };
   };
+  // A theme that replaces the face of a disabled control paints its own: it wins over the on fill,
+  // so the on states are left out.
+  const replacesFace = () =>
+    !!read(o?.disabled) && feedback.disabled.replaceFace;
+  // An on toggle takes the theme's disabled face whole, a bare one stays bare and an outline or
+  // tinted keeps its ground in the disabled face's edge.
+  const replaced = (): ViewStyle => {
+    const off = feedback.disabled.style;
+    if (read(o?.on)) return off;
+    if (!outline && !tinted) {
+      return {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
+        boxShadow: 'none',
+      };
+    }
+    return {
+      ...ground(),
+      borderColor:
+        typeof off.borderColor === 'string' ? off.borderColor : colors.border,
+      boxShadow: 'none',
+    };
+  };
+  // The face it wears now, and the edge's width under it.
+  const worn = (): ViewStyle => ({
+    ...ground(),
+    ...(replacesFace() ? replaced() : read(o?.on) ? onFill(o) : undefined),
+  });
+  const edge = (): number => faceEdgeWidth(worn(), stroke.control);
+  const over = <T extends ViewStyle | undefined>(state: T) =>
+    faceState(state, worn(), stroke.control);
   return {
     get class(): string {
       const on = !!read(o?.on);
       const disabled = !!read(o?.disabled);
-      // A theme that replaces the face of a disabled control paints its own: it wins over the
-      // on fill, so the on states are left out.
-      const splitFace = disabled && feedback.disabled.replaceFace;
+      const splitFace = replacesFace();
       const face: ViewStyle = {
         ...rounded(buttonCorner(read(o?.size) ?? 'md')),
-        borderWidth: stroke.control,
+        borderWidth: edge(),
         ...ground(),
       };
       const classes: (string | undefined)[] = [lookClasses(face).class];
@@ -537,31 +568,10 @@ function toggleLook(o?: ToggleLookOptions) {
         );
       }
       classes.push(weightClass(font.weight('label')));
-      if (splitFace) {
-        // The theme's disabled face: an on toggle takes it whole, a bare one stays bare and an
-        // outline or tinted keeps its ground in the disabled face's edge.
-        const off = feedback.disabled.style;
-        const replaced = on
-          ? off
-          : outline || tinted
-            ? {
-                ...ground(),
-                borderColor:
-                  typeof off.borderColor === 'string'
-                    ? off.borderColor
-                    : colors.border,
-                boxShadow: 'none',
-              }
-            : {
-                backgroundColor: 'transparent',
-                borderColor: 'transparent',
-                boxShadow: 'none',
-              };
-        classes.push(lookClasses(replaced, 'disabled').class);
-      }
+      if (splitFace) classes.push(lookClasses(replaced(), 'disabled').class);
       classes.push(
-        enabledStateClass(disabled, hover(), 'hover') ?? '',
-        enabledStateClass(disabled, active(), 'active') ?? '',
+        enabledStateClass(disabled, over(hover()), 'hover') ?? '',
+        enabledStateClass(disabled, over(active()), 'active') ?? '',
       );
       classes.push(disabledFadeClass());
       return classes.filter(Boolean).join(' ');
@@ -571,17 +581,20 @@ function toggleLook(o?: ToggleLookOptions) {
       return {
         minWidth: dims.side,
         minHeight: dims.side,
+        // With a label, the padding takes the width the edge gives up, so the toggle keeps its size.
         paddingHorizontal: o?.text
           ? sidePadding(
               dims.pad,
               dims.side,
               buttonCorner(read(o?.size) ?? 'md'),
-            )
+            ) +
+            stroke.control -
+            edge()
           : 0,
         ...TOGGLE_CONTENT,
         ...buttonStateTransition(),
-        // The outline's shade, the one part of the ground no class draws.
-        ...lookClasses(ground()).rest,
+        // The ground's shade, the one part of it no class draws.
+        ...lookClasses(replacesFace() ? replaced() : ground()).rest,
         ...read(o?.style),
       };
     },
@@ -597,13 +610,13 @@ function toggleLook(o?: ToggleLookOptions) {
       };
     },
     get hoverStyle(): ViewStyle | undefined {
-      return lookClasses(hover()).rest;
+      return lookClasses(over(hover())).rest;
     },
     get activeStyle(): ViewStyle | undefined {
-      return lookClasses(active()).rest;
+      return lookClasses(over(active())).rest;
     },
     get focusVisibleStyle(): ViewStyle {
-      return feedback.focusRing();
+      return over(feedback.focusRing());
     },
     get hitSlop(): number | undefined {
       return feedback.touchSlop(dimensions(o).side);

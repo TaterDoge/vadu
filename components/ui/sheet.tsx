@@ -33,6 +33,8 @@ import {
   backdrop,
   dialogText,
   dialogTitle,
+  keptWhileClosing,
+  PopupChildren,
   sheetGrabber,
   sheetTopBand,
 } from '../../lib/ui/popup';
@@ -305,6 +307,7 @@ export function SheetContent(props: SheetContentProps) {
     ctx.setTitle(null);
     ctx.setDescription(null);
   });
+  const footer = keptWhileClosing(ctx.open, () => ctx.footer());
   // `scroll={false}` draws the children as given: the body is the app's own.
   const Body = props.scroll === false ? Unscrolled : Scroll;
   return (
@@ -338,12 +341,12 @@ export function SheetContent(props: SheetContentProps) {
       backdropStyle={props.backdropStyle}
       popupClass={joinClass(panel().class, props.class)}
       popupStyle={[panel().rest, props.style ?? null]}
-      footer={ctx.footer()}
+      footer={footer()}
     >
       <MaterialBacking look={material()} box={materialBox(side())}>
         {/* Read in its own insert: the header arrives while the children are made, and must not
             build them again. */}
-        {() => ctx.header()}
+        <PopupChildren open={ctx.open()}>{ctx.header()}</PopupChildren>
         {/* One position draws the body, scrolling or not, so the children are made inside it and
             the panel's ink reaches their text. */}
         <Body
@@ -353,7 +356,9 @@ export function SheetContent(props: SheetContentProps) {
           keyboardShouldPersistTaps="handled"
         >
           {/* children-lint: a host tag held in a variable reads its children twice; an insert is read once. */}
-          {() => props.children}
+          {() => (
+            <PopupChildren open={ctx.open()}>{props.children}</PopupChildren>
+          )}
         </Body>
       </MaterialBacking>
     </BaseSheet>

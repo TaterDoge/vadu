@@ -49,6 +49,12 @@ export const motionRise = {
   roll: 10,
 } as const;
 
+/** No transition: the look lands at once. */
+export const atOnce = {
+  transitionProperty: 'none',
+  transitionDuration: 0,
+} as const;
+
 /**
  * A theme's motion role as a CSS transition: the two properties a `transitionProperty` needs, for
  * the feedback the CSS states own — a thumb's `scale` under `hover:` and `active:` — because an
@@ -68,8 +74,7 @@ export function cssMotion(
   transitionDuration?: number;
   transitionTimingFunction?: ViewStyle['transitionTimingFunction'];
 } {
-  if (reduceMotion())
-    return { transitionProperty: 'none', transitionDuration: 0 };
+  if (reduceMotion()) return atOnce;
   if (spring) {
     return { transitionTimingFunction: themeMotion.springCss(spring) };
   }

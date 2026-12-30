@@ -169,8 +169,10 @@ export interface ElevationScale {
   readonly lg: string | null;
   readonly xl: string | null;
   readonly inset: string | null;
-  readonly edgeSurface?: string | null;
-  readonly edgeAccent?: string | null;
+  /** The light on a raised surface's edge; per input tier where a touch screen needs it quieter. */
+  readonly edgeSurface?: TieredOrFlat<string | null>;
+  /** The light on an accent face's edge; per input tier as `edgeSurface`. */
+  readonly edgeAccent?: TieredOrFlat<string | null>;
 }
 
 export type ShadowPart = keyof ElevationScale;
@@ -616,12 +618,6 @@ export interface ControlsSpec {
     };
   };
   readonly field: {
-    /**
-     * How a picker's trigger rests: `field` is the field's own well; `button` is the standard
-     * button's raised face and edge (`face.raised`), and a combobox shows the field's edge only
-     * while its input has the keys.
-     */
-    readonly trigger: 'field' | 'button';
     /** The field's face at rest. */
     readonly face: ModeOrFlat<ColorExpr>;
     /** The `soft` variant's resting face; it draws no resting edge. */

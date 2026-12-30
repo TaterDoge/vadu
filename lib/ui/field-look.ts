@@ -13,10 +13,8 @@ import {
   fieldEdgeThickness,
   fieldEdgeWidths,
   fieldFocusEdge,
-  fieldFocusTone,
   type FieldLook,
   fieldRestEdge,
-  fieldRing,
   fieldShade,
   wellEdgeClasses,
 } from './field-edge';
@@ -26,15 +24,11 @@ import {
   alpha,
   colors,
   control,
-  controlFace,
   controlHeight,
   feedback,
   font,
   isDark,
   motion,
-  rounded,
-  shape,
-  stroke,
   terminal,
   TERMINAL_COLUMN,
   TERMINAL_ROW,
@@ -49,35 +43,10 @@ export function fieldDisabledClass(): string {
   return feedback.disabled.replaceFace ? '' : disabledClass();
 }
 
-/**
- * Whether a picker's trigger rests as a standard button (`field.trigger`); a terminal keeps its box.
- * Only `default` follows the theme there: `soft` and `ghost` draw as `Input`'s in every theme.
- */
-export function triggerIsButton(variant: FieldVariant = 'default'): boolean {
-  return (
-    !terminal && variant === 'default' && control('field').trigger === 'button'
-  );
-}
-
 /** The states a picker's trigger is drawn in. */
 interface TriggerState {
   disabled?: Live<boolean | undefined>;
   invalid?: Live<boolean | undefined>;
-}
-
-/**
- * The standard button's resting box, for a trigger that rests as one: the raised control face
- * with its edge (`face.raised`) and the control's corners. Disabled, the theme's own disabled box
- * takes the face's and the edge's place where it states one; invalid, the edge is the danger tone.
- */
-export function buttonTriggerFace(state: TriggerState = {}): ViewStyle {
-  const replaced = read(state.disabled) && feedback.disabled.replaceFace;
-  return {
-    borderWidth: stroke.control,
-    ...rounded(shape.control),
-    ...(replaced ? feedback.disabled.style : controlFace('raised').style),
-    ...(read(state.invalid) ? buttonTriggerEdge(colors.destructive) : {}),
-  };
 }
 
 /** Whether a field draws a uniform non-zero edge across all four sides (not split-edge or borderless). */
@@ -89,14 +58,13 @@ function fieldHasUniformEdge(field: FieldLook): boolean {
 
 /**
  * What a picker's trigger adds while its list is open: `default` lights its edge, `soft` keeps the
- * hover fill, `ghost` stays quiet, and so does one that rests as a button, is disabled or invalid.
+ * hover fill, `ghost` stays quiet, and so does one that is disabled or invalid.
  */
 export function triggerOpenStyle(
   variant: FieldVariant,
   state: TriggerState = {},
 ): ViewStyle | undefined {
-  if (triggerIsButton(variant) || read(state.disabled) || read(state.invalid))
-    return undefined;
+  if (read(state.disabled) || read(state.invalid)) return undefined;
   if (variant === 'ghost') return undefined;
   const drawn = fieldDrawn(control('field'));
   if (variant === 'soft') {
@@ -107,18 +75,6 @@ export function triggerOpenStyle(
   return fieldHasUniformEdge(drawn) && drawn.hoverEdge !== null
     ? { borderColor: drawn.hoverEdge }
     : undefined;
-}
-
-/** One color on every side of a button trigger, over an edge that carries a bevel line: the line goes. */
-export function buttonTriggerEdge(color: string): ViewStyle {
-  return {
-    borderColor: color,
-    borderTopColor: color,
-    borderRightColor: color,
-    borderBottomColor: color,
-    borderLeftColor: color,
-    boxShadow: 'none',
-  };
 }
 
 // `fieldLook` is the well; the recipe is `control("field")`.
@@ -267,6 +223,12 @@ function fieldEdge(o: FieldLookOptions | undefined): string {
     : wellEdgeClasses({ rest: 'border-input', hover: true });
 }
 
+/** The colour a field's focus draws in: `destructive` when invalid, else the theme's `field.focus.color`. */
+function fieldFocusTone(field: FieldLook, invalid: boolean): string {
+  if (invalid) return colors.destructive;
+  return field.focusColor === 'ring' ? colors.ring : colors.primaryLine;
+}
+
 /** A field with the keys: the theme's focus ground (ghost and soft keep their resting fill) and focus edge. */
 function fieldFocus(o: FieldLookOptions | undefined): ViewStyle {
   const { invalid, ghost, soft } = fieldFlags(o);
@@ -315,11 +277,9 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
     : invalid && field.width === 0 && !focused
       ? // No edge to turn red: the error wears the focus edge, in the danger tone.
         fieldFocusEdge(field, tone)
-      : field.focusLine
-        ? { outlineStyle: 'none', outlineWidth: 0 }
-        : focused
-          ? {}
-          : fieldRing(field, tone);
+      : focused && !field.focusLine
+        ? {}
+        : fieldFocusEdge(field, tone, false);
   return {
     ...fieldCorners(field),
     ...fieldEdgeWidths(field),

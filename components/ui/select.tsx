@@ -10,7 +10,6 @@ import {
   type InputStyle,
   type JSX,
   platform,
-  reduceMotion,
   type Signal,
   signal,
   split,
@@ -36,14 +35,11 @@ import {
   fieldRestEdge,
 } from '../../lib/ui/field-edge';
 import {
-  buttonTriggerFace,
-  fieldDisabledClass,
   fieldLook,
   fieldPadStep,
   type FieldSize,
   fieldSize,
   type FieldVariant,
-  triggerIsButton,
   triggerOpenStyle,
 } from '../../lib/ui/field-look';
 import {
@@ -69,7 +65,6 @@ import {
   lookClasses,
   placeholderInkClass,
 } from '../../lib/ui/look';
-import { cssMotion } from '../../lib/ui/motion';
 import {
   itemSpacing,
   type MenuPresentation,
@@ -87,14 +82,7 @@ import {
   type OpenState,
   type Slot,
 } from '../../lib/ui/state';
-import {
-  colors,
-  control,
-  feedback,
-  motion,
-  resolveSurface,
-  stroke,
-} from '../../lib/ui/theme';
+import { colors, control, feedback, resolveSurface } from '../../lib/ui/theme';
 import { typeClass } from '../../lib/ui/typography';
 import { type Live, pointer, read } from '../../lib/ui/utils';
 
@@ -739,9 +727,8 @@ interface PickerLookOptions {
   /** Layout over the look (a width), or a function reading it; it may be a list. */
   style?: Live<StyleProp<ViewStyle>>;
   /**
-   * `default`: the field's well, as `Input`'s (where `field.trigger` is `"button"` the standard
-   * button); `soft`: a faint fill without a resting edge; `ghost`: neither until the keys are in
-   * it. `soft` and `ghost` draw as `Input`'s in every theme.
+   * `default`: the field's well; `soft`: a faint fill without a resting edge; `ghost`: neither until
+   * the keys are in it. Each draws as `Input`'s in every theme.
    */
   variant?: Live<FieldVariant | undefined>;
   /** It cannot be opened: takes the theme's disabled field where it states one, else `feedback.disabled.contentOpacity`. */
@@ -787,8 +774,7 @@ function selectSearchLook() {
  * the keys are in it (`ghost`), drawn as `Input`'s in every theme. Its edge strengthens under the
  * pointer, the danger tone while invalid, the field's focus edge while it has the keys and the
  * pressed opacity while pressed. While the list is open `default` lights its edge, `soft` keeps
- * the hover fill and `ghost` stays quiet. Where the theme rests its pickers as standard buttons
- * (`field.trigger`), `default` wears that button's face, edge, hover, press and focus ring instead.
+ * the hover fill and `ghost` stays quiet.
  *
  * Its face, edge, corners, ink and opacity are `class` in every state, so an app's `class` restyles
  * them: the focus edge is a `focus-visible:` class and the disabled fade a `disabled:` one, the rest
@@ -797,7 +783,6 @@ function selectSearchLook() {
  */
 function pickerLook(o?: PickerLookOptions) {
   const variant = (): FieldVariant => read(o?.variant) ?? 'default';
-  const button = () => triggerIsButton(variant());
   const box = (): ViewStyle => ({
     flexDirection: 'row',
     alignItems: 'center',
@@ -806,17 +791,11 @@ function pickerLook(o?: PickerLookOptions) {
     minWidth: pointer ? minTriggerWidth : undefined,
     // With a pointer its title truncates before a row's label is squeezed.
     flexShrink: pointer ? 1 : undefined,
-    // Where the theme rests its pickers as buttons (WinUI) the label is inset like the button's, in
-    // every variant, so a variant never moves it; elsewhere it aligns with the form's other fields,
-    // whose padding is the list's own inset.
-    paddingStart:
-      (triggerIsButton() ? itemSpacing.pad : triggerPadding()) +
-      fieldPadStep(read(o?.size)),
+    paddingStart: triggerPadding() + fieldPadStep(read(o?.size)),
     // Room for the clear button, which goes over the trigger's end in place of the chevron.
     paddingEnd: read(o?.clearSpace)
       ? clearInset() + controlSize.clear + 8
-      : (button() ? triggerPadding() + stroke.control : triggerPadding()) +
-        fieldPadStep(read(o?.size)),
+      : triggerPadding() + fieldPadStep(read(o?.size)),
   });
 
   const field = () =>
@@ -829,47 +808,15 @@ function pickerLook(o?: PickerLookOptions) {
       style: box,
     });
 
-  const buttonFace = (disabled: boolean, invalid: boolean): ViewStyle => ({
-    ...box(),
-    ...buttonTriggerFace({ disabled, invalid }),
-  });
-  const buttonRest = () =>
-    buttonFace(false, !read(o?.disabled) && !!read(o?.invalid));
-  const buttonHover = (): ViewStyle | undefined =>
-    read(o?.invalid) || read(o?.disabled) ? undefined : feedback.hoverSurface();
-  const buttonActive = (): ViewStyle =>
-    read(o?.invalid) || read(o?.disabled)
-      ? { opacity: feedback.passive.pressedOpacity }
-      : feedback.press('surface').activeStyle;
-  const buttonOff = () => {
-    const invalid = !read(o?.disabled) && !!read(o?.invalid);
-    return changed(buttonRest(), buttonFace(true, invalid));
-  };
-  // A field-drawn trigger dims while pressed, as it always opens on a press rather than taking text.
+  // It dims while pressed, as it always opens on a press rather than taking text.
   const pressed = (): ViewStyle | undefined =>
-    button()
-      ? buttonActive()
-      : read(o?.disabled)
-        ? undefined
-        : { opacity: feedback.passive.pressedOpacity };
+    read(o?.disabled)
+      ? undefined
+      : { opacity: feedback.passive.pressedOpacity };
   const expanded = () => triggerOpenStyle(variant(), o);
 
   return {
     get class(): string {
-      if (button()) {
-        return [
-          pickerInk(o),
-          lookClasses(buttonRest()).class,
-          lookClasses(buttonHover(), 'hover').class,
-          lookClasses(pressed(), 'active').class,
-          lookClasses(expanded(), 'aria-expanded').class,
-          lookClasses(buttonOff(), 'disabled').class,
-          lookClasses(feedback.focusRing(), 'focus-visible').class,
-          fieldDisabledClass(),
-        ]
-          .filter(Boolean)
-          .join(' ');
-      }
       return (
         joinClass(
           pickerInk(o),
@@ -884,23 +831,13 @@ function pickerLook(o?: PickerLookOptions) {
       );
     },
     get style(): ViewStyle {
-      if (button()) {
-        return {
-          ...lookClasses(buttonRest()).rest,
-          transitionProperty: reduceMotion()
-            ? 'none'
-            : 'border-color, background-color, outline-color, opacity',
-          ...cssMotion(motion.instant),
-          ...flatStyle(read(o?.style) ?? {}),
-        };
-      }
       return {
         ...field().style,
         ...flatStyle(read(o?.style) ?? {}),
       };
     },
     get hoverStyle(): ViewStyle | undefined {
-      return button() ? lookClasses(buttonHover()).rest : field().hoverStyle;
+      return field().hoverStyle;
     },
     get activeStyle(): ViewStyle | undefined {
       return lookClasses(pressed()).rest;
@@ -908,39 +845,13 @@ function pickerLook(o?: PickerLookOptions) {
     // The border with the outline, which not every platform draws over it; `focus-visible` is above `hover` in the
     // states' order. Only for the keyboard: a click's focus, and the focus a closing list gives back, draw nothing.
     get focusVisibleStyle(): ViewStyle | undefined {
-      return button()
-        ? lookClasses(feedback.focusRing()).rest
-        : field().focusVisibleStyle;
+      return field().focusVisibleStyle;
     },
     // What no class says of the open and the disabled looks: they follow the trigger's own state.
     get expandedStyle(): ViewStyle | undefined {
       return lookClasses(expanded()).rest;
     },
   };
-}
-
-/** The keys of `state` that differ from `base`: what a state class or a state style lays over it. */
-function changed(base: ViewStyle, state: ViewStyle): ViewStyle | undefined {
-  const diff: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(state)) {
-    if (
-      JSON.stringify(value) !==
-      JSON.stringify((base as Record<string, unknown>)[key])
-    ) {
-      diff[key] = value;
-    }
-  }
-  // A side colour the resting edge sets alone is laid over by the state's own edge.
-  const edge = (state as Record<string, unknown>).borderColor;
-  for (const key of Object.keys(base)) {
-    if (
-      /^border(Top|Bottom|Left|Right|Start|End)Color$/.test(key) &&
-      !(key in state) &&
-      edge
-    )
-      diff[key] = edge;
-  }
-  return Object.keys(diff).length ? (diff as ViewStyle) : undefined;
 }
 
 /** A trigger's ink as a class on its view (its title inherits it), and the theme's disabled ink. */

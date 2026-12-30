@@ -37,6 +37,7 @@ import { disabledClass } from '../../lib/ui/feedback';
 import { joinFieldState, useFieldControl } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import {
+  faceEdgeWidth,
   inkClass,
   joinClass,
   lookClasses,
@@ -435,7 +436,6 @@ export function Checkbox(props: CheckboxProps) {
                   testID={partTestID(props.testID, 'box')}
                   // Read here, where the mark is made, so it follows a value the app changes.
                   mark={markOf(checked())}
-                  ink={choiceLook().checkedInk}
                   scale={scale}
                   round={round}
                 />
@@ -497,7 +497,9 @@ function checkboxLook(o?: ChoiceOptions): CheckboxLook {
       borderRadius: read(o?.round) ? boxSize / 2 : corner,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: look.edge.width,
+      borderWidth: read(o?.lit)
+        ? faceEdgeWidth(face(), look.edge.width)
+        : look.edge.width,
       ...well,
       // A chosen face's image is a state class; the empty box's `bg-none` would clear it.
       ...(read(o?.lit) && well.backgroundImage === 'none'

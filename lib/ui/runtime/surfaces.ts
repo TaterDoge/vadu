@@ -56,6 +56,7 @@ import {
   isDark,
   materialIntensity,
   readMode,
+  readTiered,
   terminal,
   tier,
   windowBackdrop,
@@ -101,14 +102,14 @@ export function resolveShadow(
   if (typeof shadow === 'string') {
     if (shadow in elevationScale()) {
       return resolveTokenAliases(
-        elevationScale()[shadow as ShadowPart] ?? 'none',
+        readTiered(elevationScale()[shadow as ShadowPart]) ?? 'none',
       );
     }
     return resolveTokenAliases(shadow);
   }
   const scale = elevationScale();
   const parts = shadow
-    .map((part) => scale[part])
+    .map((part) => readTiered(scale[part]))
     .filter((s): s is string => typeof s === 'string' && s.length > 0)
     .map((s) => resolveTokenAliases(s));
   return parts.length > 0 ? parts.join(', ') : 'none';
@@ -705,8 +706,9 @@ export function controlFace(
   );
   const out: ResolvedControlFace = {
     ...layer,
-    // A control always keeps its border width, so a face with no border states a transparent one:
-    // left out, the engine's own border colour would show and the face would look a point smaller.
+    // A face with no border states a transparent one: left out, the engine's own border colour would
+    // show. A control keeps its border width under it, except where the face draws its light inside
+    // itself (`faceEdgeWidth`).
     style: { borderColor: 'transparent', ...layer.style },
     face,
   };

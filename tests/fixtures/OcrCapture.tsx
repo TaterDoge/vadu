@@ -1,5 +1,5 @@
 import { host, mount, signal, Text, View } from 'nsh';
-import { displays, GlobalShortcut, Window, windows } from 'nsh/desktop';
+import { GlobalShortcut, Window, windows } from 'nsh/desktop';
 import { Ocr, ScreenCapture } from 'vadu-ocr';
 
 import { Button } from '@/components/ui/button';
@@ -73,17 +73,21 @@ function OcrCaptureFixture() {
   GlobalShortcut.register = async () => true;
   GlobalShortcut.unregister = () => {};
   const freeze = ScreenCapture.freeze;
-  ScreenCapture.freeze = async () => {
-    const capture = await freeze();
+  let mismatch = false;
+  host.on('mismatch', () => {
+    mismatch = true;
+  });
+  ScreenCapture.freeze = async (layout) => {
+    const capture = await freeze(layout);
     freezeCount.set(freezeCount() + 1);
     // 测试宿主没有真实屏幕快照，按当前显示器布局补上静态遮罩图片。
     return {
       ...capture,
-      displays: displays().map((display) => ({
+      displays: layout.map((display) => ({
         scale: display.scaleFactor,
         x: display.bounds.origin.x,
         y: display.bounds.origin.y,
-        pointWidth: display.bounds.size.width,
+        pointWidth: display.bounds.size.width + (mismatch ? 10 : 0),
         pointHeight: display.bounds.size.height,
       })),
     };

@@ -212,3 +212,18 @@ test('选区层不激活或抢焦点，且显式接收鼠标', async () => {
     pointerEvents: 'auto',
   });
 });
+
+test('屏幕布局不匹配时报告错误并释放冻结帧，恢复其他窗口', async () => {
+  const { app, captures } = await openCapture();
+  await openCaptureWindows(app);
+  await app.host.send('mismatch');
+  await app.press('id:ocr-start');
+  expect(await readResult(app)).toEqual({
+    error: 'ERR_VADU_OCR_DISPLAY_MISMATCH',
+  });
+  expect(app.texts()).toContain('冻结次数 1 释放次数 1');
+  expect(app.shows('id:ocr-overlay')).toBe(false);
+  expect(captures).toHaveLength(0);
+  for (const id of otherWindows)
+    expect(app.window(id).state()?.visible).toBe(true);
+});

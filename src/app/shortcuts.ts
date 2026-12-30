@@ -40,13 +40,13 @@ const shortcutActions = [
   {
     id: 'hide-translate',
     scope: translateWindowId,
-    keystroke: 'cmd+w',
+    keystroke: 'mod+w',
     run: () => Window.get(translateWindowId)?.hide(),
   },
   {
     id: 'hide-settings',
     scope: 'main',
-    keystroke: 'cmd+w',
+    keystroke: 'mod+w',
     run: hideSettings,
   },
   {
@@ -161,8 +161,8 @@ export function setupShortcuts(loaded: Promise<AppSettings>) {
       const bindings = currentSettings()?.shortcuts;
       if (!bindings) return;
       if ('keystroke' in action) {
-        if (platform.os !== 'macos') return;
-        // 用户已分配的组合优先，包括 mod+w 等别名。
+        if (platform.os !== 'macos' && platform.os !== 'windows') return;
+        // 用户已分配的组合优先，包括 cmd+w 或 ctrl+w 等等效写法。
         const label = keymap.label(action.keystroke);
         if (
           bindings.some(

@@ -47,6 +47,7 @@ export function createSelection() {
     mode: SelectionMode;
   } | null>(null);
   let done = false;
+  let layoutChanged = false;
   let resolve!: (result: SelectionResult | null) => void;
   const result = new Promise<SelectionResult | null>((finish) => {
     resolve = finish;
@@ -68,6 +69,12 @@ export function createSelection() {
     result,
     done: () => done,
     cancel: () => finish(null),
+    invalidateLayout() {
+      if (done) return;
+      layoutChanged = true;
+      finish(null);
+    },
+    layoutChanged: () => layoutChanged,
     start(display: Display, point: Point, mode: SelectionMode) {
       if (done || drag()?.mode === mode) return;
       const origin = screenPoint(display, point);

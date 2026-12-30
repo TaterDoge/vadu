@@ -9,6 +9,8 @@ const safeBodies: Record<string, string> = {
   ERR_VADU_OCR_CAPTURE_INVALID_REGION: '选区无效，请重新框选。',
   ERR_VADU_OCR_CAPTURE_OUT_OF_BOUNDS: '选区超出屏幕范围，请重新框选。',
   ERR_VADU_OCR_CAPTURE_TOO_LARGE: '选区过大，请缩小范围后重试。',
+  ERR_VADU_OCR_DISPLAY_MISMATCH:
+    '截图与显示器布局不一致，请等待屏幕或缩放设置稳定后重试。',
   ERR_VADU_OCR_CAPTURE_FAILED: '截图失败，请重试。',
   ERR_VADU_OCR_MODEL_CACHE: '模型缓存不可用，请重试。',
   ERR_VADU_OCR_MODELS_UNAVAILABLE: '模型不可用，请检查网络或稍后重试。',
@@ -30,16 +32,18 @@ export function ocrErrorCode(cause: unknown): string {
   return 'ERR_VADU_OCR_UNKNOWN';
 }
 
-/** 通知权限不可用时静默失败，不阻断后续重试。 */
-export async function notifyOcrFailure(cause: unknown): Promise<void> {
+/** 系统未接收通知时，只将安全文案交给应用内提示。 */
+export async function notifyOcrFailure(cause: unknown): Promise<string | null> {
+  const body = safeBodies[ocrErrorCode(cause)] ?? FALLBACK_BODY;
   try {
-    await Notifications.show({
+    const shown = await Notifications.show({
       id: OCR_NOTIFICATION_ID,
       title: NOTIFICATION_TITLE,
-      body: safeBodies[ocrErrorCode(cause)] ?? FALLBACK_BODY,
+      body,
       silent: true,
     });
+    return shown ? null : body;
   } catch {
-    // 无通知能力或未授权：保持静默。
+    return body;
   }
 }

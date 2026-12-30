@@ -1,16 +1,16 @@
 import { randomUUID } from 'crypto';
-import process from 'process';
 
 import { Clipboard } from 'nsh';
 import { Application } from 'nsh/desktop';
 import { Ocr, ScreenCapture } from 'vadu-ocr';
 
 import { detectLanguage } from '../feature/language/detection';
-import { notifyOcrFailure } from '../feature/ocr/errors';
+import { modelCacheDirectory, ocrModels } from '../feature/ocr/models';
 import { screenRecordingPermissionMissing } from '../feature/permissions/screen-recording';
 import { Settings } from '../feature/settings';
 import { resolveAutomaticTarget } from '../feature/settings/general/config';
 import { captureScreenRegion, type FrozenRegion } from '../windows/ocr/capture';
+import { reportOcrFailure } from '../windows/ocr/feedback';
 import { showScreenRecordingPermissionDialog } from '../windows/ocr/screen-recording-permission';
 import { beginOcrTranslation } from '../windows/translate/open';
 
@@ -26,6 +26,7 @@ class OcrFailure extends Error {
 export const ocrRuntime = {
   capture: captureScreenRegion,
   cacheDirectory: modelCacheDirectory,
+  waitForBase: ocrModels.waitForBase,
   prepare: (cacheDir: string, requestId: string) =>
     Ocr.prepare(cacheDir, requestId),
   recognize: (
@@ -37,7 +38,7 @@ export const ocrRuntime = {
   release: (id: string) => ScreenCapture.releaseFrozen(id),
   cancelNative: (requestId: string) => Ocr.cancel(requestId),
   copy: (text: string) => Clipboard.writeText(text),
-  notify: notifyOcrFailure,
+  notify: reportOcrFailure,
 };
 
 type OcrRun = {
@@ -76,13 +77,6 @@ async function loadOcrSettings() {
   }
 }
 
-function modelCacheDirectory(): string {
-  if (!process.dataDir) {
-    throw new OcrFailure('ERR_VADU_OCR_MODEL_CACHE');
-  }
-  return `${process.dataDir}/ocr-models/rusto`;
-}
-
 async function copyResult(text: string): Promise<void> {
   let outcome: Awaited<ReturnType<typeof ocrRuntime.copy>>;
   try {
@@ -97,6 +91,8 @@ async function prepareModel(run: OcrRun) {
   const settings = await loadOcrSettings();
   run.controller.signal.throwIfAborted();
   const cacheDir = ocrRuntime.cacheDirectory();
+  await ocrRuntime.waitForBase();
+  run.controller.signal.throwIfAborted();
   run.nativePending = true;
   try {
     await ocrRuntime.prepare(cacheDir, run.requestId);

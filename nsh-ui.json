@@ -28,6 +28,7 @@
     "components/ui/number-input.tsx": "fe3210eaa27283da",
     "components/ui/password-input.tsx": "3807d20a500a3b4b",
     "components/ui/popover.tsx": "cfeaed5d6042ea71",
+    "components/ui/progress.tsx": "e7b5351e7eb71079",
     "components/ui/radio-group.tsx": "524d53f1ad97adf6",
     "components/ui/resizable.tsx": "c1b0287a8e1b0e91",
     "components/ui/scrollbar.tsx": "21ef0a981b93c50f",

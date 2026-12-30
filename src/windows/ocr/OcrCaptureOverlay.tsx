@@ -87,7 +87,7 @@ function OcrCaptureOverlay(props: {
       current.bounds.size.height !== display.bounds.size.height ||
       current.scaleFactor !== display.scaleFactor
     ) {
-      untracked(selection.cancel);
+      untracked(selection.invalidateLayout);
     }
   });
 

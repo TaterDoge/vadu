@@ -23,6 +23,12 @@ export function cancelOcrCapture() {
   cancelSelection?.();
 }
 
+function displayMismatch() {
+  return Object.assign(new Error('OCR 显示器布局不匹配'), {
+    code: 'ERR_VADU_OCR_DISPLAY_MISMATCH',
+  });
+}
+
 function frozenDisplayIndex(display: Display, frozen: FrozenDisplay[]): number {
   const { origin, size } = display.bounds;
   return frozen.findIndex(
@@ -88,7 +94,7 @@ export async function captureScreenRegion(
 ): Promise<FrozenRegion | null> {
   if (cancelSelection || signal?.aborted) return null;
   const available = displays();
-  if (available.length === 0) return null;
+  if (available.length === 0) throw displayMismatch();
 
   const selection = createSelection();
   const overlays: WindowRef[] = [];
@@ -117,12 +123,12 @@ export async function captureScreenRegion(
       if (selection.done()) return null;
 
       // 先冻结当前屏幕；之后框选和模型准备期间画面变化都不影响 OCR。
-      frozen = await ScreenCapture.freeze();
+      frozen = await ScreenCapture.freeze(available);
       if (selection.done()) return null;
       const snapshots = [];
       for (const display of available) {
         const index = frozenDisplayIndex(display, frozen.displays);
-        if (index < 0) return null;
+        if (index < 0) throw displayMismatch();
         snapshots.push({ display, index });
       }
 
@@ -132,6 +138,7 @@ export async function captureScreenRegion(
         window.on('close', selection.cancel);
       }
       result = await selection.result;
+      if (selection.layoutChanged()) throw displayMismatch();
     } finally {
       selection.cancel();
       signal?.removeEventListener('abort', selection.cancel);
@@ -139,7 +146,11 @@ export async function captureScreenRegion(
       if (globalEscapeRegistered) GlobalShortcut.unregister('escape');
       closed = (await Promise.all(overlays.map(closeWindow))).every(Boolean);
     }
-    if (!result || !closed || signal?.aborted) return null;
+    if (!result || signal?.aborted) return null;
+    if (!closed)
+      throw Object.assign(new Error('Unable to close capture windows'), {
+        code: 'ERR_VADU_OCR_CAPTURE_FAILED',
+      });
 
     // 先开窗再裁切：大选区裁切可能耗时数秒，不能推迟翻译浮窗。
     // 裁切只读取冻结帧，此时显示的窗口不会进入识别图像。

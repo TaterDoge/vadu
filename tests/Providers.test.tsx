@@ -277,7 +277,7 @@ test('删除服务商确认期间失焦保持可见，取消后恢复焦点和�
   await app.waitUntil(() => !app.shows('id:delete-confirmation'));
   await app.wait(300);
   expect(settings.state()).toMatchObject({ visible: true, focused: true });
-  await app.host.send('open-translate');
+  await app.host.send('focus-other-window');
   await app.waitUntil(() => settings.state()?.visible === false);
 });
 

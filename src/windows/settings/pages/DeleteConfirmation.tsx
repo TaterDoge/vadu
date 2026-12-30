@@ -23,8 +23,10 @@ export function DeleteConfirmation(props: {
         if (!open) props.onClose();
       }}
     >
+      {/* Esc 会直接关闭原生对话框，同步结束挂载才能立即再次打开。 */}
       <DialogContent
         testID="delete-confirmation"
+        animation="none"
         role="alertdialog"
         accessibilityLabel={props.title}
         accessibilityDescription={props.description}

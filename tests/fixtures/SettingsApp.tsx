@@ -1,4 +1,5 @@
-import { host } from 'nsh';
+import { host, Text } from 'nsh';
+import { Window } from 'nsh/desktop';
 
 import current from '../../changelog/current.json';
 
@@ -9,6 +10,14 @@ import { openTranslateWindow } from '../../src/windows/translate/open';
 
 // 模拟用户从菜单栏明确选择「打开设置」，与系统 reopen 区分。
 host.on('open-settings', openSettings);
+
+// 普通窗口夺取焦点会触发自动隐藏，翻译浮窗接管焦点时则保留设置窗口。
+host.on('focus-other-window', () => {
+  const id = 'other-window';
+  const other =
+    Window.get(id) ?? Window.open(() => <Text>其他窗口</Text>, { id });
+  other.focus();
+});
 
 // 模拟从托盘打开已发现更新的页面，不发起真实网络请求。
 function showUpdate(mode: 'single' | 'many' | 'bad' = 'many') {

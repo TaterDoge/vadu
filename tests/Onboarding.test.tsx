@@ -378,7 +378,7 @@ test('权限步骤暂停失焦隐藏，进入下一步后恢复', async () => {
   await app.press('id:translation-toolbar >> label:打开设置');
   await app.waitFor('id:permission-accessibility');
 
-  await app.host.send('open-translate');
+  await app.host.send('focus-other-window');
   await app.wait(200);
   expect(main.state()).toMatchObject({ visible: true, focused: false });
 
@@ -386,7 +386,7 @@ test('权限步骤暂停失焦隐藏，进入下一步后恢复', async () => {
   await app.waitUntil(() => main.state()?.focused === true);
   await app.press('id:onboarding-next');
   await app.waitFor(shortcutInput);
-  await app.host.send('open-translate');
+  await app.host.send('focus-other-window');
   await app.waitUntil(() => main.state()?.visible === false);
 });
 

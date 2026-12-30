@@ -36,6 +36,6 @@ test('取消 JSON 导入和导出后设置窗口保有焦点', async () => {
     expect(settings.state()).toMatchObject({ visible: true, focused: true });
   }
 
-  await app.host.send('open-translate');
+  await app.host.send('focus-other-window');
   await app.waitUntil(() => settings.state()?.visible === false);
 });

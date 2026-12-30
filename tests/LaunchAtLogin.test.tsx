@@ -98,8 +98,9 @@ test('重新显示设置窗口时重新读取系统登录项状态', async () =>
   expect(app.accessibility(switchId)?.checked).toBe('false');
 
   enabled = true;
-  await app.host.send('open-translate');
+  await app.window('main').pressClose();
   await app.waitUntil(() => app.window('main').state()?.visible === false);
+  await app.host.send('open-translate');
   await app.press('id:translation-toolbar >> label:打开设置');
   await app.waitUntil(() => app.accessibility(switchId)?.checked === 'true');
 });

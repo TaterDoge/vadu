@@ -300,6 +300,7 @@ test('浮窗更新入口直达关于，下载完成和重新打开设置均不�
   expect(app.shows('id:update-ready')).toBe(false);
   await app.press('id:settings-general');
   await app.wait(400);
+  await app.window('main').pressClose();
   await app.host.send('open-translate');
   await app.wait(400);
   await app.waitFor('id:translation-update');

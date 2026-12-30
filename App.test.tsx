@@ -115,7 +115,7 @@ test('设置窗口失焦后隐藏，重新打开保留当前分类', async () =>
   await app.press('id:settings-shortcuts');
   expect(settings.state()).toMatchObject({ visible: true, focused: true });
 
-  await app.host.send('open-translate');
+  await app.host.send('focus-other-window');
   await app.waitUntil(() => settings.state()?.visible === false);
   expect(settings.state()).toMatchObject({ focused: false, minimized: false });
 

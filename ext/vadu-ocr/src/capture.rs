@@ -9,6 +9,8 @@ use image::{
 use nsh_core::prelude::*;
 
 mod plan;
+#[cfg(any(target_os = "windows", test))]
+mod windows;
 
 use super::sensitive::{SensitiveBytes, SensitiveRgbaImage};
 use plan::{CapturePlan, plan_capture};
@@ -22,6 +24,7 @@ pub(crate) enum CaptureError {
     OutOfBounds,
     TooLarge,
     PermissionDenied,
+    DisplayMismatch,
     Failed,
 }
 
@@ -197,7 +200,9 @@ fn capture_monitor(monitor: &xcap::Monitor) -> Result<SensitiveRgbaImage, Captur
 }
 
 /// 只冻结像素并返回布局，让框选窗口无需等待预览编码。
-pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), CaptureError> {
+pub(crate) fn freeze_displays(
+    layout: Vec<nsh_core::desktop::Display>,
+) -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), CaptureError> {
     if !screen_recording_granted() {
         return Err(CaptureError::PermissionDenied);
     }
@@ -205,9 +210,15 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
     if monitors.is_empty() {
         return Err(CaptureError::Failed);
     }
+    if monitors.len() != layout.len() {
+        return Err(CaptureError::DisplayMismatch);
+    }
+    #[cfg(target_os = "windows")]
+    let mut layout = layout;
     let mut displays = Vec::with_capacity(monitors.len());
     let mut images = Vec::with_capacity(monitors.len());
     for monitor in &monitors {
+        #[cfg(not(target_os = "windows"))]
         let display = DisplayInfo {
             x: f64::from(monitor.x().map_err(|_| CaptureError::Failed)?),
             y: f64::from(monitor.y().map_err(|_| CaptureError::Failed)?),
@@ -215,7 +226,14 @@ pub(crate) fn freeze_displays() -> Result<(Vec<FrozenDisplay>, FrozenSnapshot), 
             height: f64::from(monitor.height().map_err(|_| CaptureError::Failed)?),
             scale: f64::from(monitor.scale_factor().map_err(|_| CaptureError::Failed)?),
         };
-        images.push(capture_monitor(monitor)?);
+        let image = capture_monitor(monitor)?;
+        #[cfg(target_os = "windows")]
+        let display = windows::take_display(
+            &mut layout,
+            windows::monitor_id(monitor)?,
+            image.image().dimensions(),
+        )?;
+        images.push(image);
         displays.push(display);
     }
 
@@ -484,7 +502,26 @@ mod tests {
     #[test]
     #[ignore = "requires screen recording permission on the native host"]
     fn real_freeze_and_crop_smoke_returns_pixels() {
-        let (frozen, snapshot) = freeze_displays().unwrap();
+        let monitors = xcap::Monitor::all().unwrap();
+        let layout = monitors
+            .iter()
+            .map(|_monitor| {
+                let display = nsh_core::desktop::Display::default();
+                #[cfg(target_os = "windows")]
+                let display = {
+                    let mut display = display;
+                    display.id = windows::monitor_id(_monitor).unwrap();
+                    display.scale_factor = _monitor.scale_factor().unwrap();
+                    display.bounds.size.width.0 =
+                        _monitor.width().unwrap() as f32 / display.scale_factor;
+                    display.bounds.size.height.0 =
+                        _monitor.height().unwrap() as f32 / display.scale_factor;
+                    display
+                };
+                display
+            })
+            .collect();
+        let (frozen, snapshot) = freeze_displays(layout).unwrap();
         assert!(!frozen.is_empty());
         let display = &frozen[0];
         let side = display.point_width.min(display.point_height).min(100.0);

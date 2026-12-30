@@ -10,6 +10,7 @@ use std::{
 use nsh_core::prelude::*;
 
 mod capture;
+mod models;
 mod recognize;
 mod sensitive;
 
@@ -117,6 +118,9 @@ fn capture_error(error: capture::CaptureError) -> JsError {
         capture::CaptureError::PermissionDenied => {
             ("ERR_VADU_OCR_CAPTURE_PERMISSION", "需要屏幕录制权限")
         }
+        capture::CaptureError::DisplayMismatch => {
+            ("ERR_VADU_OCR_DISPLAY_MISMATCH", "OCR 显示器布局不匹配")
+        }
         capture::CaptureError::Failed => ("ERR_VADU_OCR_CAPTURE_FAILED", "OCR 截图失败"),
     };
     JsError::Error(message.to_owned()).with_code(code)
@@ -133,7 +137,28 @@ impl Ocr {
         cancel_request(&request_id)
     }
 
-    /// 初始化或下载默认模型；冻结帧在快捷键触发时保存，识别在模型准备完成后开始。
+    /// 启动时后台校验并补齐模型，下载与单次截图的生命周期独立。
+    pub async fn ensure_models(
+        cache_dir: String,
+        supplementary: bool,
+        on_progress: Callback<u32>,
+    ) -> Result<(), JsError> {
+        // JS 回调留在宿主线程，下载线程只发送变化的整数百分比。
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let task = blocking(move || {
+            models::ensure(Path::new(&cache_dir), supplementary, |percent| {
+                let _ = tx.send(percent);
+            })
+        });
+        while let Some(percent) = rx.recv().await {
+            let _ = on_progress.call_async(percent).await;
+        }
+        task.await
+            .map_err(|_| SafeError::ModelsUnavailable.into_js())?
+            .map_err(|_| SafeError::ModelsUnavailable.into_js())
+    }
+
+    /// 仅从本地初始化识别器。
     pub async fn prepare(cache_dir: String, request_id: String) -> Result<(), JsError> {
         let guard = RequestGuard::register(request_id).map_err(SafeError::into_js)?;
         blocking(move || {
@@ -181,8 +206,10 @@ pub struct ScreenCapture;
 #[module]
 impl ScreenCapture {
     /// 冻结所有显示器画面；框选遮罩显示该静态图片，OCR 只从冻结像素裁切。
-    pub async fn freeze() -> Result<capture::FrozenCapture, JsError> {
-        let (displays, snapshot) = blocking(capture::freeze_displays)
+    pub async fn freeze(
+        layout: Vec<nsh_core::desktop::Display>,
+    ) -> Result<capture::FrozenCapture, JsError> {
+        let (displays, snapshot) = blocking(move || capture::freeze_displays(layout))
             .await
             .map_err(|_| capture_error(capture::CaptureError::Failed))?
             .map_err(capture_error)?;

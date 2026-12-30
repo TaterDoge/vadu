@@ -8,7 +8,7 @@ use std::{
 
 use rusto::{
     DetectionRunOptions, EngineSession, GlobalConfig, InitializeConfig, TextDetector,
-    TextRecognizer, TextResult, download::parse_config_with_auto_download,
+    TextRecognizer, TextResult,
 };
 use rusto_core::{
     Mat, Point2f,
@@ -65,7 +65,7 @@ fn model_config(lang: Option<&str>, cache_dir: &Path) -> Result<InitializeConfig
     if let Some(lang) = lang {
         config["lang"] = serde_json::Value::String(lang.to_owned());
     }
-    parse_config_with_auto_download(&config.to_string()).map_err(|_| SafeError::ModelsUnavailable)
+    InitializeConfig::from_json(&config.to_string()).map_err(|_| SafeError::ModelsUnavailable)
 }
 
 fn recognizer(config: InitializeConfig) -> Result<TextRecognizer, SafeError> {
@@ -93,14 +93,20 @@ fn engines(cache_dir: &Path) -> Result<MutexGuard<'static, Option<Engines>>, Saf
         *engines = Some(Engines {
             detector,
             base: recognizer(config)?,
-            korean: model_config(Some("ko"), cache_dir)
-                .and_then(recognizer)
-                .ok(),
-            japanese: model_config(Some("ja"), cache_dir)
-                .and_then(recognizer)
-                .ok(),
+            korean: None,
+            japanese: None,
             global,
         });
+    }
+    // 基础模型可先工作，补充模型下载完成后无需重启即可加载。
+    if let Some(engine) = engines.as_mut() {
+        for (lang, slot) in [("ko", &mut engine.korean), ("ja", &mut engine.japanese)] {
+            if slot.is_none() {
+                *slot = model_config(Some(lang), cache_dir)
+                    .and_then(recognizer)
+                    .ok();
+            }
+        }
     }
     Ok(engines)
 }

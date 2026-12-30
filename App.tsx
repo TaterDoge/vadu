@@ -5,6 +5,7 @@ import { setupDock } from './src/app/dock';
 import { setupShortcuts } from './src/app/shortcuts';
 import { setupTray } from './src/app/tray';
 import { setupUpdater } from './src/app/updater';
+import { ocrModels } from './src/feature/ocr/models';
 import { Settings } from './src/feature/settings';
 import { setupTheme } from './src/feature/settings/appearance/theme';
 import { setupSelectionTranslation } from './src/windows/selection/SelectionIcon';
@@ -56,6 +57,7 @@ function App() {
     created = true;
   });
   setupUpdater(settings);
+  ocrModels.start();
   void settings
     .then(async () => {
       if (!(await shouldIntroduce(created))) return;
@@ -82,7 +84,10 @@ function App() {
       transparent
       closeOnPress={false}
       onClosePress={hideSettings}
-      onFocusChange={({ focused }) => settingsFocusChanged(focused)}
+      onFocusChange={({ focused }) => {
+        settingsFocusChanged(focused);
+        if (focused) ocrModels.checkOnFocus();
+      }}
     >
       <SettingsWindow />
     </Window>

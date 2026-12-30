@@ -5,6 +5,8 @@ import { colors } from '@/lib/ui/theme';
 
 import { KubaiIcon, type KubaiIconProps } from '../../components/KubaiIcon';
 import { Logo } from '../../components/Logo';
+import { ocrModels } from '../../feature/ocr/models';
+import { SidebarTask } from './SidebarTask';
 
 /** 展开时的宽度；折叠时只留图标一列。 */
 export const SETTINGS_SIDEBAR_BREAKPOINT = 768;
@@ -91,9 +93,19 @@ export function SettingsSidebar(props: {
         </View>
       </Scroll>
       <View
-        class="p-3"
-        style={{ alignItems: expanded() ? 'flex-end' : 'center' }}
+        class="flex-row items-center gap-2 p-3"
+        style={{ justifyContent: expanded() ? 'flex-end' : 'center' }}
       >
+        <If when={expanded()}>
+          <SidebarTask
+            label="OCR 模型"
+            progress={ocrModels.progress}
+            failed={() =>
+              ocrModels.phase() === 'partial' || ocrModels.phase() === 'failed'
+            }
+            retry={ocrModels.start}
+          />
+        </If>
         <KubaiIcon.Button
           accessibilityLabel={expanded() ? '折叠侧栏' : '展开侧栏'}
           name="sidebar"

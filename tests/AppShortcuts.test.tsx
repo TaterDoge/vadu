@@ -275,6 +275,34 @@ test('切换朗读服务停止当前音频并更新浮窗原文和译文', async
   ]);
 });
 
+test('Windows Ctrl + W 隐藏聚焦的设置或翻译窗口，保留分类和草稿', async () => {
+  const app = await openWindows({ platform: 'windows' });
+  const main = app.window('main');
+  await app.press('id:settings-appearance');
+  await app.keyboard.press('ctrl+w');
+  expect(main.state()?.visible).toBe(false);
+  await app.host.send('open-settings');
+  expect(app.count('label:外观')).toBe(2);
+
+  await app.host.send('open-translate');
+  await app.type('id:translation-source-input', '草稿');
+  await app.keyboard.press('ctrl+w');
+  expect(app.window('translate').state()?.visible).toBe(false);
+  expect(main.state()?.visible).toBe(true);
+  await app.host.send('open-translate');
+  expect(app.value('id:translation-source-input')).toBe('草稿');
+});
+
+test('Windows 录入 Ctrl + W 后优先使用自定义快捷键', async () => {
+  const app = await openWindows({ platform: 'windows' });
+  await app.press('id:settings-shortcuts');
+  await app.press('id:shortcut-toggle-translate-input');
+  await app.keyboard.press('ctrl+w');
+  expect(app.shows('id:shortcut-toggle-translate-input >> text:W')).toBe(true);
+  await app.keyboard.press('ctrl+w');
+  expect(app.window('main').state()?.visible).toBe(true);
+});
+
 test('翻译窗口 Command + W 隐藏窗口，重新唤起后保留原文与输入焦点', async () => {
   const app = await openWindows();
   await app.host.send('open-translate');

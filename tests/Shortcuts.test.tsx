@@ -347,16 +347,30 @@ test('存储配额不足时保留旧配置与键帽，不显示保存成功', as
   expect(app.shows(emptyInput)).toBe(true);
 });
 
-test('Windows 录入 Ctrl 组合并以可移植 mod 保存', async () => {
+test('Windows 修饰键显示图标，保留完整读屏名称并以可移植 mod 保存', async () => {
   const app = await openShortcuts({ platform: 'windows' });
   expect(app.shows(emptyInput)).toBe(true);
   await app.press(toggle);
   await app.keyboard.press('ctrl+shift+k');
-  expect(app.shows(`${toggle} >> text:Ctrl`)).toBe(true);
+  expect(app.shows(`${toggle} >> id:shortcut-modifier-Ctrl`)).toBe(true);
+  expect(app.shows(`${toggle} >> id:shortcut-modifier-Shift`)).toBe(true);
+  expect(app.shows(`${toggle} >> text:Ctrl`)).toBe(false);
   expect(app.shows(`${toggle} >> text:K`)).toBe(true);
   expect(
     JSON.parse(app.storage()['vadu.config']).settings.shortcuts[0].keystroke,
   ).toBe('mod+shift+k');
+
+  await app.press(toggle);
+  await app.keyboard.press('ctrl+alt+1');
+  expect(app.shows('label:唤起翻译浮窗快捷键 Ctrl+Alt+1')).toBe(true);
+  expect(app.shows(`${toggle} >> id:shortcut-modifier-Alt`)).toBe(true);
+  expect(app.shows(`${toggle} >> text:Alt`)).toBe(false);
+  expect(app.shows(`${toggle} >> text:1`)).toBe(true);
+
+  await app.press(toggle);
+  await app.keyboard.press('cmd+k');
+  expect(app.shows(`${toggle} >> id:shortcut-modifier-Win`)).toBe(true);
+  expect(app.shows(`${toggle} >> text:K`)).toBe(true);
 });
 
 const ocrTranslate = 'id:shortcut-ocr-translate-input';

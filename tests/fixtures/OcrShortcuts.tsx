@@ -3,7 +3,8 @@ import { Window } from 'nsh/desktop';
 
 import { Button } from '@/components/ui/button';
 import { cancelOcr, ocrRuntime, runOcrAction } from '@/src/app/ocr';
-import { notifyOcrFailure, ocrErrorCode } from '@/src/feature/ocr/errors';
+import { ocrErrorCode } from '@/src/feature/ocr/errors';
+import { reportOcrFailure } from '@/src/windows/ocr/feedback';
 
 const events = signal<string[]>([]);
 const record = (event: string) => events.set([...events(), event]);
@@ -21,6 +22,7 @@ const pendingCapture: (() => void)[] = [];
 const pendingPrepare: (() => void)[] = [];
 
 ocrRuntime.cacheDirectory = () => '/models';
+ocrRuntime.waitForBase = async () => {};
 ocrRuntime.prepare = async () => {
   record('prepare');
   if (holdPrepare) {
@@ -81,7 +83,7 @@ function OcrShortcutsFixture() {
   });
   host.on('hide-translate', () => Window.get('translate')?.hide());
   host.on<unknown>('notify', async (cause) => {
-    await notifyOcrFailure(cause);
+    await reportOcrFailure(cause);
     record('notified');
   });
 

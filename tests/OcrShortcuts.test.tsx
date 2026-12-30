@@ -572,3 +572,28 @@ for (const [name, code] of [
     expect(JSON.stringify(shown)).not.toContain('private');
   });
 }
+
+for (const mode of ['拒绝', '异常']) {
+  test(`系统通知${mode}时显示安全的布局错误提示，随后自动关闭`, async () => {
+    const app = await openOcr({
+      clock: {},
+      modules: {
+        nsh: {
+          'Notifications.show': () => {
+            if (mode === '异常') throw new Error('private');
+            return false;
+          },
+        },
+      },
+    });
+    await app.host.send('notify', {
+      code: 'ERR_VADU_OCR_DISPLAY_MISMATCH',
+      message: 'private',
+    });
+    await app.waitFor('id:ocr-failure-hint');
+    expect(app.texts().join(' ')).toContain('截图与显示器布局不一致');
+    expect(app.texts().join(' ')).not.toContain('private');
+    await app.wait(4100);
+    expect(app.shows('id:ocr-failure-hint')).toBe(false);
+  });
+}

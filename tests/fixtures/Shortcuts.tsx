@@ -129,6 +129,7 @@ function recordOcr(event: string) {
 
 // 框选、模型下载与识别由测试控制；交付仍走真实翻译窗口与系统剪贴板。
 ocrRuntime.cacheDirectory = () => '/models';
+ocrRuntime.waitForBase = async () => {};
 ocrRuntime.prepare = async () => {
   recordOcr('prepare');
 };

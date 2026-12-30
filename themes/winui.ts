@@ -345,7 +345,6 @@ export const winui = defineTheme({
       destructive: { edge: 'none' },
     },
     field: {
-      trigger: 'button',
       // TextBox: ControlFillColorDefault, Secondary under the pointer, InputActive with the keys.
       face: controlFill,
       // Soft fields: foreground ink at 5% / 6% at rest and 8% / 9% under the pointer.

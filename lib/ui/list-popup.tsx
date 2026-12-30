@@ -221,10 +221,18 @@ export function Chevron(props: { open: boolean; hidden?: boolean }) {
 /** A trigger's 1-point border. */
 const TRIGGER_BORDER = 1;
 
+/** The most a trigger's text sits past an input's, so the fields of a form start on one line. */
+const TRIGGER_PAST_FIELD = 2;
+
 /** A trigger's text inset, and its padding at the end (the side the chevron or the clear button
  * sits on): a row's text inset in the list (`inset + pad`), so a chosen row lies title on title
- * over the trigger. */
-export const triggerPadding = (): number => itemSpacing.inset + itemSpacing.pad;
+ * under the trigger, up to `TRIGGER_PAST_FIELD` past an input's text where a theme's rows sit
+ * deeper (WinUI). */
+export const triggerPadding = (): number =>
+  Math.min(
+    itemSpacing.inset + itemSpacing.pad,
+    fieldSize().pad + TRIGGER_PAST_FIELD,
+  );
 
 /** The clear button's inset from a trigger's end: centered where the chevron's lane is. The button is in the
  * select's view, outside the trigger, so its inset counts the trigger's 1-point border too. */

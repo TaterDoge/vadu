@@ -33,6 +33,7 @@ import {
 } from '../../lib/ui/field-state';
 import { selectionHaptic } from '../../lib/ui/haptics';
 import {
+  faceEdgeWidth,
   inkClass,
   joinClass,
   lookClasses,
@@ -319,7 +320,10 @@ export function RadioRing(props: {
   const scale = () => read(props.scale) ?? 1;
   const look = () => choiceLook();
   const size = () => choiceDims(scale()).control;
-  const border = () => look().edge.width;
+  const border = () => {
+    const lit = face();
+    return lit ? faceEdgeWidth(lit, look().edge.width) : look().edge.width;
+  };
   /** A theme that leaves the box empty draws its mark as the ring itself, and keeps the edge while on. */
   const ringOnly = () => look().radioStyle === null;
   const wellStyle = () => {

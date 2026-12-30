@@ -211,11 +211,7 @@ const MARK_WEIGHT = 3.84;
  * opacity with a slight scale, over `motion.fast`, at once with reduced motion.
  */
 export function CheckboxMark(
-  props: {
-    mark: CheckboxMarkKind;
-    testID?: string;
-    ink?: string;
-  } & ChoiceOptions,
+  props: { mark: CheckboxMarkKind; testID?: string } & ChoiceOptions,
 ) {
   const look = () => choiceLook();
   const d = () => choiceDims(read(props.scale));
@@ -225,7 +221,7 @@ export function CheckboxMark(
     <Icon
       icon={icon}
       size={d().check}
-      tint={props.ink ?? controlFace('primary').ink}
+      tint={look().checkedInk}
       weight={MARK_WEIGHT}
     />
   );

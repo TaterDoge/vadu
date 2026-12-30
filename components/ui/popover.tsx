@@ -16,11 +16,13 @@ import {
 } from 'nsh/base';
 
 import { popupHost } from '../../lib/ui/layer';
-import { joinClass, lookClasses } from '../../lib/ui/look';
+import { joinClass } from '../../lib/ui/look';
 import {
   PopIn,
   popInStyles,
+  popoverBox,
   popoverSurface,
+  PopupChildren,
   type PopupPositioning,
 } from '../../lib/ui/popup';
 import {
@@ -32,12 +34,7 @@ import {
   type Slot,
 } from '../../lib/ui/state';
 import { SurfaceFrame } from '../../lib/ui/surface-look';
-import {
-  control,
-  layerHost,
-  resolveSurface,
-  rounded,
-} from '../../lib/ui/theme';
+import { layerHost, resolveSurface } from '../../lib/ui/theme';
 import { typeClass } from '../../lib/ui/typography';
 import { AsText } from '../../lib/ui/utils';
 import {
@@ -227,26 +224,25 @@ export function PopoverContent(props: PopoverContentProps) {
     'testID',
   ]);
   const side = () => props.side ?? 'bottom';
-  // The panel's look as classes, read where it is drawn (a theme switch re-reads it); the width,
-  // the padding, the shadow and the material stay in the style.
-  const look = () =>
-    lookClasses(popoverSurface({ compact: props.compact, width: props.width }));
+  const shown = () => !ctx.disabled() && ctx.open();
   const panel = () => (
     <PopIn
       testID={props.testID}
-      class={joinClass(look().class, props.class)}
+      compact={props.compact}
+      width={props.width}
+      class={props.class}
       classList={props.classList}
-      style={[look().rest, props.style ?? null]}
+      style={props.style}
     >
       {/* children-lint: the panel's contents, built when it opens, not before. */}
-      {props.children}
+      <PopupChildren open={shown()}>{props.children}</PopupChildren>
     </PopIn>
   );
   // One panel builder: the content draws it and the base control places it.
   return (
     <BasePopover
       {...rest}
-      open={ctx.disabled() ? false : ctx.open()}
+      open={shown()}
       trigger={ctx.trigger.get() ?? <View />}
       placement={side()}
       align={props.align}
@@ -273,10 +269,7 @@ export function PopoverContent(props: PopoverContentProps) {
           resolveSurface({ layer: 'popover', host: 'popup', part: 'popover' }),
         ).popupWindows
       }
-      popupStyle={{
-        ...rounded(control('popup').corner),
-        ...popInStyles(side()).style,
-      }}
+      popupStyle={popoverBox(side(), props)}
       popupStartingStyle={popInStyles(side()).starting}
       popupEndingStyle={popInStyles(side()).ending}
     >

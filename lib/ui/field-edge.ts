@@ -127,22 +127,6 @@ export function fieldRestEdge(field: FieldLook, shade?: Shadow): ViewStyle {
       };
 }
 
-/**
- * A field's ring, invisible until a state lights it (`fieldFocusEdge`), at the size it lights up in.
- */
-export function fieldRing(field: FieldLook, tone: string): ViewStyle {
-  const { width, offset } = fieldRingValues(field);
-  return {
-    // No ring drawn at rest: a solid one would show the 100% `currentcolor` it starts from while the
-    // frame's colour transition runs on mount. The width, offset and a near-zero tone stay, so focus
-    // only turns the style on and the colour fades in from the ring's hue.
-    outlineStyle: 'none',
-    outlineWidth: width,
-    outlineOffset: offset,
-    outlineColor: alpha(tone, 0.004),
-  };
-}
-
 /** The state a field's edge answers: `focus` on the well itself, `focus-within` around it, `focus-visible` for a keyboard-only trigger. */
 export type EdgeFocus = 'focus' | 'focus-within' | 'focus-visible';
 
@@ -189,12 +173,6 @@ function fieldFocusRole(field: FieldLook, invalid = false): FocusTone {
   return invalid ? 'destructive' : field.focusColor;
 }
 
-/** `fieldFocusRole` as a colour. */
-export function fieldFocusTone(field: FieldLook, invalid = false): string {
-  const role = fieldFocusRole(field, invalid);
-  return role === 'primary-line' ? colors.primaryLine : colors[role];
-}
-
 /**
  * The ring a field draws with the keys (`field.focus.shape`): the theme's own; a halo `focus.width`
  * wide against the edge; or an outline two control strokes wide, one stroke inside the edge, both
@@ -213,11 +191,17 @@ function fieldRingValues(field: FieldLook): FocusRingValues {
 
 /**
  * A field's edge with the keys, in `style`, in `tone`: the border and the ring together, or for a
- * field whose focus is a line, its bottom edge in `tone`, `focus.width` wide, and no ring.
+ * field whose focus is a line, its bottom edge in `tone`, `focus.width` wide, and no ring. Not
+ * `lit`, only the ring's place: its size, unseen until the field has the keys.
  */
-export function fieldFocusEdge(field: FieldLook, tone: string): ViewStyle {
+export function fieldFocusEdge(
+  field: FieldLook,
+  tone: string,
+  lit = true,
+): ViewStyle {
   const look = fieldDrawn(field);
   if (look.focusLine) {
+    if (!lit) return { outlineStyle: 'none', outlineWidth: 0 };
     return {
       outlineStyle: 'none',
       outlineWidth: 0,
@@ -226,6 +210,17 @@ export function fieldFocusEdge(field: FieldLook, tone: string): ViewStyle {
     };
   }
   const values = fieldRingValues(look);
+  if (!lit) {
+    return {
+      // No ring drawn at rest: a solid one would show the 100% `currentcolor` it starts from while the
+      // frame's colour transition runs on mount. The width, offset and a near-zero tone stay, so focus
+      // only turns the style on and the colour fades in from the ring's hue.
+      outlineStyle: 'none',
+      outlineWidth: values.width,
+      outlineOffset: values.offset,
+      outlineColor: alpha(tone, 0.004),
+    };
+  }
   if (look.focusShape === 'edge') {
     return {
       outlineStyle: 'solid',

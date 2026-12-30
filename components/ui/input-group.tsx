@@ -32,7 +32,7 @@ import {
   joinFieldState,
   useFieldControl,
 } from '../../lib/ui/field-state';
-import { X } from '../../lib/ui/icons';
+import { type IconSource, X } from '../../lib/ui/icons';
 import { inkClass, joinClass } from '../../lib/ui/look';
 import {
   baseChange,
@@ -157,7 +157,12 @@ export type InputGroupTextProps = Omit<ViewProps, 'children'> & {
  * `variant` is a button's, `ghost` unless set, and the style props go over the look's. A string
  * child is the label; an icon alone needs an `accessibilityLabel`.
  */
-export type InputGroupButtonProps = Omit<ButtonProps, 'size' | 'variant'> & {
+export type InputGroupButtonProps = Omit<
+  ButtonProps,
+  'size' | 'variant' | 'icon'
+> & {
+  /** A Lucide node, image source or an element that draws its own icon. */
+  icon?: IconSource | JSX.Element;
   /** Default `md`.
    * @default "md"
    */
@@ -451,10 +456,22 @@ export function InputGroupText(props: InputGroupTextProps) {
   );
 }
 
+// Lucide nodes are arrays of [tag, attributes] pairs. JSX fragments can also be arrays.
+function isIconSource(value: IconSource | JSX.Element): value is IconSource {
+  return (
+    typeof value === 'string' ||
+    (Array.isArray(value) &&
+      Array.isArray(value[0]) &&
+      typeof value[0][0] === 'string' &&
+      typeof value[0][1] === 'object')
+  );
+}
+
 /** A button in a group: a trailing clear, a send. */
 export function InputGroupButton(props: InputGroupButtonProps) {
   const group = useInputGroup();
   const [, rest] = split(props, [
+    'icon',
     'size',
     'class',
     'classList',
@@ -464,10 +481,16 @@ export function InputGroupButton(props: InputGroupButtonProps) {
   // Read where it is drawn, so the button follows the group's step, its own `size` and an icon.
   const size = () => props.size ?? group.size();
   const kids = computed(() => props.children);
-  const iconOnly = () => props.icon != null && kids() == null;
+  const icon = computed(() => {
+    const value = props.icon;
+    return isIconSource(value) ? { source: value } : { element: value };
+  });
+  const iconOnly = () =>
+    (icon().source ?? icon().element) != null && kids() == null;
   return (
     <Button
       {...rest}
+      icon={icon().source}
       variant={props.variant ?? 'ghost'}
       size={groupButtonSize(size())}
       hitSlop={props.hitSlop ?? feedback.touchSlop(groupButtonHeight(size()))}
@@ -475,6 +498,7 @@ export function InputGroupButton(props: InputGroupButtonProps) {
       classList={props.classList}
       style={[groupButtonStyle(size(), iconOnly()), props.style ?? null]}
     >
+      {icon().element}
       {kids()}
     </Button>
   );

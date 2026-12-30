@@ -120,13 +120,21 @@ export const base = defineTheme({
       lg: '0 1px 0 oklch(0.1686 0.02256 263.693 / 0.04), 0 12px 28px -10px oklch(0.1686 0.02256 263.693 / 0.22)',
       xl: '0 1px 0 oklch(0.1686 0.02256 263.693 / 0.04), 0 12px 28px -10px oklch(0.1686 0.02256 263.693 / 0.22)',
       inset: 'inset 0 1px 1px oklch(0.1686 0.02256 263.693 / 0.06)',
-      edgeSurface:
-        'inset 0 1px 0 oklch(1 0 0), inset 0 2px 0 oklch(1 0 0 / 0.6)',
+      // A touch screen draws a point as three pixels: two lit lines under the border read as a second
+      // layer there, so touch keeps one, fainter.
+      edgeSurface: {
+        pointer: 'inset 0 1px 0 oklch(1 0 0), inset 0 2px 0 oklch(1 0 0 / 0.6)',
+        touch: 'inset 0 1px 0 oklch(1 0 0 / 0.6)',
+      },
       // The official finish (a lit top line, a shaded bottom line, a 1-point drop), each a share of
       // primary's own lightness: a fixed white or a fixed step is faint on the lime and glares on a
-      // blue or a red accent.
-      edgeAccent:
-        'inset 0 1px 0 oklch(from {primary} calc(l * 1.094) calc(c * 0.496) h), inset 0 -1px 0 oklch(from {primary} calc(l * 0.9448) calc(c * 0.96) h), 0 1px 0 oklch(from {primary} calc(l * 0.5045) calc(c * 0.625) h / 0.14)',
+      // blue or a red accent. Touch takes half of each line's step from primary, for the same reason.
+      edgeAccent: {
+        pointer:
+          'inset 0 1px 0 oklch(from {primary} calc(l * 1.094) calc(c * 0.496) h), inset 0 -1px 0 oklch(from {primary} calc(l * 0.9448) calc(c * 0.96) h), 0 1px 0 oklch(from {primary} calc(l * 0.5045) calc(c * 0.625) h / 0.14)',
+        touch:
+          'inset 0 1px 0 oklch(from {primary} calc(l * 1.047) calc(c * 0.748) h), inset 0 -1px 0 oklch(from {primary} calc(l * 0.9724) calc(c * 0.98) h), 0 1px 0 oklch(from {primary} calc(l * 0.5045) calc(c * 0.625) h / 0.14)',
+      },
     },
     dark: {
       sm: '0 1px 1px oklch(0 0 0 / 0.12)',
@@ -135,8 +143,12 @@ export const base = defineTheme({
       xl: '0 1px 0 oklch(0 0 0 / 0.4), 0 16px 32px -10px oklch(0 0 0 / 0.6)',
       inset: 'inset 0 1px 1px oklch(0 0 0 / 0.2)',
       edgeSurface: 'inset 0 1px 1px oklch(1 0 0 / 0.08)',
-      edgeAccent:
-        'inset 0 1px 0 oklch(from {primary} calc(l * 1.0644) calc(c * 0.476) h), inset 0 -1px 0 oklch(from {primary} calc(l * 0.9078) calc(c * 0.932) h), 0 1px 0 oklch(0 0 0 / 0.35)',
+      edgeAccent: {
+        pointer:
+          'inset 0 1px 0 oklch(from {primary} calc(l * 1.0644) calc(c * 0.476) h), inset 0 -1px 0 oklch(from {primary} calc(l * 0.9078) calc(c * 0.932) h), 0 1px 0 oklch(0 0 0 / 0.35)',
+        touch:
+          'inset 0 1px 0 oklch(from {primary} calc(l * 1.0322) calc(c * 0.738) h), inset 0 -1px 0 oklch(from {primary} calc(l * 0.9539) calc(c * 0.966) h), 0 1px 0 oklch(0 0 0 / 0.35)',
+      },
     },
   },
   surfaces: {
@@ -332,7 +344,6 @@ export const base = defineTheme({
       field: { corner: 'control', face: 'muted', edge: 'none' },
     },
     field: {
-      trigger: 'field',
       // The official gallery's input: the page's ground in light, a wash of its own edge in dark.
       face: { light: 'background', dark: { color: 'input', alpha: 0.3 } },
       // A faint neutral wash of the ink, a step from the default's fill; hover deepens.

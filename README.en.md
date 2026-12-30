@@ -21,8 +21,8 @@ Open Settings → About → Update details to review every stable release since 
 ## Get started
 
 1. Add a provider using Chat Completions, Responses or Anthropic Messages. Enter a trusted HTTPS endpoint and API key, then select a model.
-2. Assign a global shortcut, open the translation window and press Enter to translate. Use Shift+Enter for a new line. Press `⌘C` (`Ctrl+C` on Windows and Linux) to copy the first provider’s translation. Selected text takes precedence. Open settings again from the menu bar or tray.
-3. On macOS, grant Accessibility access for selection translation or Screen Recording access for screenshots only if needed. OCR downloads models on first use and recognises text locally.
+2. Assign a global shortcut, open the translation window and press Enter to translate. Use Shift+Enter for a new line. Press `⌘C` (`Ctrl+C` on Windows and Linux) to copy the first provider’s translation. Selected text takes precedence. Press `⌘W` on macOS or `Ctrl+W` on Windows to hide the active settings or translation window. Open settings again from the menu bar or tray.
+3. On macOS, grant Accessibility access for selection translation or Screen Recording access for screenshots only if needed. Vadu checks its OCR models at startup and when Settings gains focus. It downloads missing or damaged files in the background (about 30 MB for a full install). Track progress or retry at the bottom of the expanded settings sidebar. Recognition runs locally.
 
 On macOS, Windows and Linux X11, drag to select text or double-click a word in another app. The translation icon stays next to the point where you released the mouse. Hover over it or click to translate. The source app must expose the selection. X11 uses PRIMARY and window placement depends on the window manager. Wayland controls window placement and has no selection icon.
 

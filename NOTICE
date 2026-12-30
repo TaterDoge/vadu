@@ -86,7 +86,7 @@ Model weights license: Apache License, Version 2.0, as identified by rusto-rs 0.
 https://docs.rs/crate/rusto-rs/0.4.1/source/README.md
 Upstream PaddleOCR license: https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
 
-Model files are downloaded by rusto-rs on first use and are not distributed in
+Vadu downloads model files in the background on first launch. Files are not distributed in
 this repository. Re-verify weight-file licensing before packaging bundled models.
 
 xcap 0.11.0

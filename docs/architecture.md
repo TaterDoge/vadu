@@ -66,7 +66,9 @@
 
 ## 截图识别
 
-[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，[vadu-ocr](../ext/vadu-ocr/src/) 冻结各显示器画面。macOS 使用 xcap 的 `capture_image_hdr()`，由 ScreenCaptureKit 在取图时排除系统鼠标指针。冻结帧转换为 SDR 后立即清零临时 HDR 像素。Windows 和 Linux 使用 `capture_image()`。冻结完成后立即返回编号和显示器布局，透明选区层可直接响应拖选。各屏预览在后台从同一帧编码，预览就绪前遮罩下仍可看到实时桌面。预览和裁切共享只读像素，最后一个引用释放时清零。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
+[启动任务](../src/feature/ocr/models.ts)与快捷键共享基础模型准备结果。应用启动或设置窗口获得焦点时，[下载器](../ext/vadu-ocr/src/models.rs) 在后台通过 HTTPS 从 Hugging Face 的固定版本下载文件，校验长度和 SHA-256 后原子替换。复用校验通过的文件。下载期间再次聚焦不会重复发起任务。展开的设置侧栏底部显示模型文件的字节进度，校验完成后隐藏，失败时显示重试按钮。基础模型就绪后继续下载日语、韩语模型，失败可在 OCR 设置页重试。取消框选不影响后台下载。RustO 只读取本地文件，在使用 OCR 时初始化。
+
+[OCR 调度器](../src/app/ocr.ts) 在任务运行期间忽略重复触发。模型准备与框选并行。[框选流程](../src/windows/ocr/capture.ts)负责临时快捷键、窗口隐藏与恢复、冻结帧的释放与交接。[选区层](../src/windows/ocr/OcrCaptureOverlay.tsx) 通过[选区状态](../src/windows/ocr/selection.ts)统一处理跨屏坐标。隐藏应用窗口后，[vadu-ocr](../ext/vadu-ocr/src/) 冻结各显示器画面。macOS 使用 xcap 的 `capture_image_hdr()`，由 ScreenCaptureKit 在取图时排除系统鼠标指针。冻结帧转换为 SDR 后立即清零临时 HDR 像素。Windows 和 Linux 使用 `capture_image()`。Windows 通过设备接口路径匹配 NSH 显示器和 xcap 冻结帧，保留 NSH 的逻辑原点、尺寸和缩放比例，用原图像素尺寸校验布局。布局不匹配或框选期间屏幕配置改变时，释放冻结帧并提示重试。用户通过 Esc 或右键取消时保持静默。系统未接收错误通知时，应用在主屏显示不抢焦点的短提示。冻结完成后立即返回编号和显示器布局，透明选区层可直接响应拖选。各屏预览在后台从同一帧编码，预览就绪前遮罩下仍可看到实时桌面。预览和裁切共享只读像素，最后一个引用释放时清零。松开鼠标后，选区层只交付冻结帧编号和选区坐标。Rust 在后台一次性取出对应帧。[裁切计划](../ext/vadu-ocr/src/capture/plan.rs)按参与屏幕的最大缩放确定输出尺寸，按各冻结图像的实际尺寸计算取样范围。[截图模块](../ext/vadu-ocr/src/capture.rs)完成裁切和拼接，RustO 使用 RGB 像素。未进入识别的冻结帧按编号释放。
 
 `vadu-ocr` 统一使用 rusto-rs 的 `ppocrv6-tiny` 基座和日文、韩文识别器，返回保留行列间距的 Spatial 文本。截图只在内存中处理，识别结束后清零截图缓冲区。
 
@@ -89,7 +91,7 @@
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Storage 键 `vadu.config`             | `settings` 保存通用（含待引导标记）、外观、快捷键、朗读服务、翻译提示词、词典设置 `dictionary`、长难句模板 `sentencePrompts` 和工具引用 `utilityModel`，`profiles` 保存服务商配置。    |
 | Storage 键 `vadu.secret.<profileId>` | [凭据管理](../src/feature/settings/providers/commands.ts) 将规范化地址和 API Key 明文保存在 `storage.json` 中。仅地址匹配时读取对应密钥。                                              |
-| 应用数据目录 `ocr-models/rusto/`     | 选择 PP-OCRv6 Tiny 时首次下载的模型文件，供后续本地识别复用。                                                                                                                          |
+| 应用数据目录 `ocr-models/rusto/`     | 首次启动后台下载的基础模型和日韩识别文件，供后续本地识别复用。                                                                                                                         |
 | 应用数据目录 `speech/`               | [音频播放](../src/feature/speech/audio-playback.ts) 使用的临时文件，使用后尝试删除。                                                                                                   |
 | 用户选择的 JSON 文件                 | [备份保存模块](../ext/vadu-backup/src/lib.rs) 使用 NSH `FileDialog::save_file`，默认定位到文稿目录。JS 不能指定路径。仅在确认后写同目录临时文件并重命名。导入使用 `Picker.pickFiles`。 |
 
